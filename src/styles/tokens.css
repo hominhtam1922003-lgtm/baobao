@@ -63,7 +63,7 @@
 
   /* Depth */
   --lip-h: 4px;
-  --shadow-clay: 0 6px 0 rgba(61, 54, 84, .04), 0 18px 32px -18px rgba(61, 54, 84, .18);
+  --shadow-clay: 0 5px 0 rgba(61, 54, 84, .055), 0 18px 32px -18px rgba(61, 54, 84, .20);
   --shadow-pop: 0 12px 28px -10px rgba(61, 54, 84, .22);
 
   /* Motion */
@@ -73,7 +73,7 @@
   --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
 
   /* Layout */
-  --sidebar-w: 240px;
+  --sidebar-w: 252px;
   --shell-max: 1200px;
   --focus-max: 880px;
 }

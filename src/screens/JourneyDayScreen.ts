@@ -1,12 +1,12 @@
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg, type IconName } from '../components/Icons';
+import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
   buildJourney,
   completedTopicIds,
   isNodeDone,
   isTopicComplete,
-  mapCropStyle,
   type JourneyNode,
 } from '../data/journey';
 import { audioService } from '../services/audioPlayer';
@@ -19,8 +19,6 @@ import {
 } from '../services/srsEngine';
 import type { LessonItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
-
-const base = import.meta.env.BASE_URL;
 
 const SKILL_META: Record<
   LessonItem['type'],
@@ -73,10 +71,6 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
     settings,
   });
 
-  const heroMedia = node.place.scene
-    ? `<img src="${base}${node.place.scene}" alt="Cảnh 3D ${escapeHtml(node.place.name)}" />`
-    : '';
-
   let detailHtml = '';
   let startHref = '#/review';
   let startLabel = 'Bắt đầu ôn tập →';
@@ -111,7 +105,7 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
           ${topic.storyTagVi ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">📖 ${escapeHtml(topic.storyTagVi)}</span>` : ''}
           ${topicDone ? `<span class="chip" style="background:var(--read-soft);border-color:var(--read);">✓ Đã hoàn thành</span>` : ''}
         </div>
-        <h3 style="margin:2px 0 4px;font-size:21px;font-weight:800;">${escapeHtml(topic.title)}</h3>
+        <h3 style="margin:2px 0 4px;font-size:23px;font-weight:800;">${escapeHtml(topic.title)}</h3>
         <p style="margin:0;color:var(--ink-muted);font-size:15px;">${escapeHtml(topic.subtitle)}</p>
         ${previewHanzi ? `<div style="margin-top:8px;font-size:13px;color:var(--ink-muted);">Từ trọng tâm: <span class="hanzi" style="font-size:20px;color:var(--ink);font-weight:600;">${escapeHtml(previewHanzi)}</span></div>` : ''}
 
@@ -122,8 +116,8 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
               const isDone = completedSet.has(lesson.id);
               const coinBonus = lesson.coinReward ?? (lesson.type === 'giao-tiep' ? 40 : 30);
               return `
-                <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:${meta.soft};border:1.5px solid ${meta.color};flex-wrap:wrap;">
-                  <span style="width:42px;height:42px;border-radius:999px;background:${meta.color};box-shadow:0 3px 0 ${meta.lip};display:flex;align-items:center;justify-content:center;flex:0 0 42px;">${iconSvg(meta.icon, 20)}</span>
+                <div class="day-skill-row" style="--skill:${meta.color};--skill-lip:${meta.lip};--skill-soft:${meta.soft};">
+                  <span class="day-skill-ico">${iconSvg(meta.icon, 20)}</span>
                   <div style="flex:1;min-width:180px;">
                     <div style="font-weight:800;font-size:15px;">${escapeHtml(meta.label)} — ${escapeHtml(lesson.title)}</div>
                     <div style="font-size:12px;color:var(--ink-muted);font-weight:700;">+${lesson.xp} XP · 🎋 +${coinBonus} Xu ${isDone ? '· ✓ Đã xong' : ''}</div>
@@ -168,8 +162,8 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
     </div>
 
     <section class="clay-card" style="padding:18px;margin-bottom:18px;">
-      <div class="day-hero-media" ${node.place.scene ? '' : `style="${mapCropStyle(node.place)}"`}>
-        ${heroMedia}
+      <div class="day-hero-media">
+        ${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh 3D ${node.place.name}` })}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
         <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${node.day}/36</span>
@@ -177,15 +171,16 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
         <span class="chip">${node.kind === 'topic' ? `Chủ đề ${node.topic?.id ?? ''}` : 'Ôn tập'}</span>
         ${done ? `<span class="chip" style="background:var(--read-soft);border-color:var(--read);">✓ Đã hoàn thành</span>` : ''}
       </div>
-      <h2 style="margin:10px 0 2px;font-size:27px;font-weight:800;">${escapeHtml(node.place.name)}</h2>
-      <p style="margin:0;color:var(--ink-muted);font-size:15px;">
-        ${node.kind === 'topic' ? 'Điểm dừng chân hôm nay — hoàn thành chủ đề bên dưới để đi tiếp chặng đường!' : 'Ngày nghỉ chân ôn tập — củng cố lại những gì đã học trước khi đi tiếp!'}
-      </p>
+      <h2 style="margin:10px 0 2px;font-size:30px;font-weight:800;letter-spacing:-0.01em;">${escapeHtml(node.place.name)}</h2>
+      <div class="day-intro">
+        <div class="day-intro-head">📍 Giới thiệu địa điểm</div>
+        <p class="day-intro-text">${escapeHtml(node.place.intro)}</p>
+      </div>
     </section>
 
     <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;margin-bottom:18px;">
       <div data-day-bao>
-        ${renderBaoPhoto({ size: 128 })}
+        ${renderBaoPhoto({ size: 148 })}
       </div>
       <div style="flex:1;min-width:240px;display:flex;flex-direction:column;gap:12px;">
         <a href="${startHref}" class="btn btn-comm btn-lg" style="width:100%;">${startLabel}</a>
@@ -207,5 +202,10 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
     });
   }
 
-  return () => {};
+  // Ảnh cảnh: chưa có file thì tự lộ placeholder (không crop bản đồ)
+  const unwireSceneArt = wireSceneArt(body);
+
+  return () => {
+    unwireSceneArt();
+  };
 }
