@@ -261,6 +261,10 @@ export const SHOP_CATALOG: ShopItem[] = [
     descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời. (Ảnh bộ đã có sẵn trong app)', price: 130, rarity: 'de-thuong', tagColor: 'var(--review)',
   },
   {
+    id: 'kungfu-set', slot: 'outfit', nameVi: 'Bộ Kung Fu xanh ngọc', nameZh: '功夫服', pinyin: 'gōng fu fú',
+    descVi: 'Bộ võ phục xanh viền vàng thắt đai đen — Bao tung cước như cao thủ Thiếu Lâm!', price: 150, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
     id: 'qipao-set', slot: 'outfit', nameVi: 'Sườn xám hoa mai', nameZh: '旗袍', pinyin: 'qí páo',
     descVi: 'Sườn xám cách tân thêu hoa mai, duyên dáng như cô nàng Thượng Hải xưa.', price: 205, rarity: 'le-hoi', tagColor: 'var(--vocab)',
   },

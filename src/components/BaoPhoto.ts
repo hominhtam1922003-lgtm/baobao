@@ -19,6 +19,8 @@ const FRAMES: BaoFrame[] = [
   { img: 'bao/face-wink.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
   { img: 'bao/face-happy.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
   { img: 'bao/face-surprised.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
+  { img: 'bao/face-sad.webp', line: 'Hơi buồn một chút thôi… ôm Bao một cái rồi mình học tiếp nhé!' },
+  { img: 'bao/face-sleepy.webp', line: 'Buồn ngủ rồi… nghỉ ngơi cho khoẻ, mai mình học tiếp nhé!' },
 ];
 
 let preloaded = false;

@@ -54,6 +54,8 @@ const ITEM_ART: Record<string, string> = {
   'lau-dai': 'items/art-lau-dai.webp',
   'tu-hop-vien': 'items/art-tu-hop-vien.webp',
   'leu-mong-co': 'items/art-leu-mong-co.webp',
+  'chef-hat': 'bao/set-daubep.webp',
+  'kungfu-set': 'bao/set-kungfu.webp',
 };
 
 const BAO_QUOTES = [
