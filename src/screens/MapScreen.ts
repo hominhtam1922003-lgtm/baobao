@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
-import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
+import { renderBao3D, wireBao3D } from '../components/Bao3D';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -271,7 +271,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     <section class="clay-card journey-hero">
       <div class="hero-grid">
         <div class="hero-bao" data-map-bao>
-          ${renderBaoPhoto({ size: 192 })}
+          ${renderBao3D({ size: 192 })}
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
@@ -367,9 +367,11 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     </style>
   `;
 
+  // Ảnh cảnh và linh thú đều đăng ký disposer để dọn listener/WebGL khi đổi route.
+  const disposers: Array<() => void> = [wireSceneArt(body)];
   const baoScope = body.querySelector('[data-map-bao]');
   if (baoScope) {
-    wireBaoPhoto(baoScope, {
+    disposers.push(wireBao3D(baoScope, {
       reducedMotion: settings.reducedMotion,
       onTap: () => {
         audioService.playSfx('pop');
@@ -377,15 +379,12 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
           confetti({ particleCount: 14, spread: 45, origin: { x: 0.25, y: 0.25 } });
         }
       },
-    });
+    }));
   }
 
   body.querySelector('[data-journey-start]')?.addEventListener('click', () => {
     requestPersistentStorage();
   });
-
-  // Ảnh cảnh: điểm chưa có file thì tự lộ placeholder (không crop bản đồ)
-  const disposers: Array<() => void> = [wireSceneArt(body)];
 
   // Popup thông tin ghim: hover do CSS lo; chạm/bấm thì bật-tắt trạng thái mở
   const pinWraps = Array.from(body.querySelectorAll<HTMLElement>('[data-pin-wrap]'));
