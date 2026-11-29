@@ -32,6 +32,10 @@ export const ITEM_ART: Record<string, string> = {
   'paper-fan': 'items/art-paper-fan.webp',
   'music-notes': 'items/art-music-notes.webp',
   'bamboo-grove': 'items/art-bamboo-grove.webp',
+  'boba-cafe': 'items/art-boba-cafe.webp',
+  'lantern-street': 'items/art-lantern-street.webp',
+  'pyjama-set': 'bao/set-pyjama.webp',
+  'sport-set': 'bao/set-thethao.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
