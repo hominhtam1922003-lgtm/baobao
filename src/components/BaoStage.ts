@@ -13,7 +13,6 @@ export interface BaoStageLayers {
 }
 
 const SLOT_PRIORITY: WardrobeSlot[] = ['nha', 'xe', 'bg', 'outfit', 'hat', 'glasses', 'prop', 'shoes'];
-const SCENE_SLOTS: WardrobeSlot[] = ['xe', 'nha', 'bg'];
 
 export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStageLayers {
   const applied: BaoStageLayers['applied'] = [];
