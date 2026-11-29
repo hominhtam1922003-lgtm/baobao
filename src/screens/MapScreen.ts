@@ -310,6 +310,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       </div>
       <div class="journey-map">
         <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 36 ngày của Bao" />
+        <div class="journey-pop-backdrop" aria-hidden="true"></div>
         ${nodes.map(pinHtml).join('')}
         <div class="journey-legend" aria-hidden="true">
           <span><i class="dot" style="background:var(--read);"></i>Đã xong <b class="legend-badge is-done-badge">✓</b></span>
@@ -411,6 +412,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     if (mobilePopQuery.matches) {
       pop.style.left = '';
       pop.style.top = '';
+      pop.style.transformOrigin = '';
       return;
     }
     const mapRect = mapEl.getBoundingClientRect();
@@ -425,11 +427,16 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     const maxLeft = Math.max(POP_MARGIN, mapRect.width - POP_MARGIN - popW);
     const leftInMap = Math.min(Math.max(pinCx - popW / 2, POP_MARGIN), maxLeft);
     // Dọc: trên ghim trước; không đủ thì dưới ghim; không đủ nữa thì clamp.
+    // transform-origin hướng về phía ghim để hiệu ứng scale mở popup
+    // "mọc" từ ghim: popup nằm trên ghim → origin ở đáy; dưới ghim → ở đỉnh.
     let topInMap = pinTop - POP_GAP - popH;
+    let originY = '100%';
     if (topInMap < POP_MARGIN) {
       const maxTop = Math.max(POP_MARGIN, mapRect.height - POP_MARGIN - popH);
       topInMap = Math.min(Math.max(pinBottom + POP_GAP, POP_MARGIN), maxTop);
+      originY = '0%';
     }
+    pop.style.transformOrigin = `50% ${originY}`;
     // Đổi từ toạ độ khung bản đồ sang toạ độ cục bộ của wrap (gốc là hộp
     // viền của wrap — transform của wrap là tịnh tiến thuần nên cộng trừ 1:1).
     pop.style.left = `${Math.round(leftInMap - (wrapRect.left - mapRect.left))}px`;

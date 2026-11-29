@@ -1090,14 +1090,16 @@ html.reduced-motion *::after {
   z-index: 30;
 }
 
-/* Ghim thường: nhỏ, trầm, dễ đọc — chỉ ghim "đang tới" mới thật nổi bật */
+/* Ghim thường: nhỏ, trầm, dễ đọc — chỉ ghim "đang tới" mới thật nổi bật.
+   Mọi chuyển động của ghim dùng easing nảy nhẹ cubic-bezier(.2,.7,.3,1.25):
+   hover nhấc lên + phóng nhẹ 160ms, nhấn xuống thì lún scale .96. */
 .journey-pin {
   position: relative;
   width: 27px;
   height: 27px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.94);
-  border: 2px solid #FFFFFF;
+  border: 2.5px solid #FFFFFF;
   color: var(--ink-pinyin);
   font-family: inherit;
   font-size: 11.5px;
@@ -1108,12 +1110,16 @@ html.reduced-motion *::after {
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 0 rgba(61, 54, 84, 0.16), 0 6px 12px -6px rgba(61, 54, 84, 0.30);
-  transition: transform var(--t-fast) var(--ease-bounce);
+  box-shadow: 0 3px 8px rgba(90, 50, 20, 0.35);
+  transition: transform 160ms cubic-bezier(.2, .7, .3, 1.25);
 }
 
 .journey-pin:hover {
-  transform: scale(1.18);
+  transform: translateY(-2px) scale(1.12);
+}
+
+.journey-pin:active {
+  transform: scale(0.96);
 }
 
 .journey-pin.is-review {
@@ -1134,6 +1140,7 @@ html.reduced-motion *::after {
   font-size: 15px;
   border-width: 3px;
   box-shadow: 0 3px 0 rgba(224, 78, 102, 0.4), 0 10px 18px -6px rgba(224, 78, 102, 0.55);
+  will-change: transform;
 }
 
 /* Vòng pulse lan toả quanh ghim đang tới (không animate transform của ghim để giữ đúng vị trí) */
@@ -1260,7 +1267,14 @@ html.reduced-motion *::after {
 
 /* ===== Popup thông tin địa điểm (hover / chạm vào ghim) ===== */
 /* Vị trí do JS đo kích thước thật rồi clamp trong khung bản đồ
-   (positionPop ở MapScreen) — CSS chỉ lo hiện/ẩn + trượt nhẹ trục dọc. */
+   (positionPop ở MapScreen) — CSS lo hiệu ứng MỞ/ĐÓNG:
+   mở = fade + scale .92→1 + trượt lên 6px→0 trong 200ms, easing nảy nhẹ
+   cubic-bezier(.2,.9,.25,1.2); transform-origin hướng về phía ghim
+   (JS set inline: popup trên ghim → 50% 100%, dưới ghim → 50% 0%).
+   Đóng = fade/trượt ngược nhanh 120ms (transition của trạng thái ẩn).
+   Chuyển giữa hai ghim: popup cũ fade-out 120ms trong lúc popup mới
+   fade-in 200ms → hiệu ứng cross-fade, không nhảy cắt.
+   prefers-reduced-motion: rule toàn cục ở đầu file đã tắt mọi transition. */
 .journey-pop {
   position: absolute;
   left: 0;
@@ -1275,8 +1289,9 @@ html.reduced-motion *::after {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(6px);
-  transition: opacity var(--t-fast) ease, transform var(--t-fast) var(--ease-bounce), visibility 0s linear var(--t-fast);
+  transform: translateY(6px) scale(0.92);
+  transform-origin: 50% 100%;
+  transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
   z-index: 31;
 }
 
@@ -1286,8 +1301,14 @@ html.reduced-motion *::after {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translateY(0);
-  transition-delay: 0s;
+  transform: translateY(0) scale(1);
+  transition: opacity 200ms cubic-bezier(.2, .9, .25, 1.2), transform 200ms cubic-bezier(.2, .9, .25, 1.2), visibility 0s;
+}
+
+/* Lớp mờ sau popup giữa màn trên mobile (chỉ hiện ≤640px, xem media query
+   ở cuối file) — desktop không dùng backdrop. */
+.journey-pop-backdrop {
+  display: none;
 }
 
 .journey-pop-media {
@@ -1737,6 +1758,24 @@ html.reduced-motion *::after {
   .journey-pop .journey-status { display: inline-flex; }
   .journey-pop { width: min(252px, 72vw); }
   .journey-pop-media { height: 86px; }
+  /* Backdrop mờ đồng bộ với popup giữa màn: fade-in 200ms cùng nhịp mở,
+     bấm vào backdrop = bấm ra ngoài ghim → handler đóng popup sẵn có lo. */
+  .journey-pop-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    background: rgba(61, 54, 84, 0.35);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms ease;
+  }
+  .journey-map:has(.journey-pin-wrap.is-open) .journey-pop-backdrop {
+    opacity: 1;
+    pointer-events: auto;
+  }
   /* Màn hình nhỏ: popup mở dạng thẻ giữa màn hình để không bị mép bản đồ cắt */
   .journey-pin-wrap.is-open .journey-pop {
     position: fixed;
@@ -1745,7 +1784,8 @@ html.reduced-motion *::after {
     top: 50%;
     bottom: auto;
     width: min(300px, 86vw);
-    transform: translate(-50%, -50%);
+    transform: translate(-50%, -50%) scale(1);
+    transform-origin: 50% 50%;
     z-index: 80;
   }
   .journey-pin-wrap.is-open .journey-pop-media { height: 86px; }
