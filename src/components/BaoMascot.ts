@@ -30,6 +30,10 @@ const MOOD_IMG: Record<BaoMood, string> = {
   backpack: 'bao/bao-tet.webp',
 };
 
+export function baoMoodSrc(mood: BaoMood): string {
+  return MOOD_IMG[mood] ?? MOOD_IMG.happy;
+}
+
 export function renderBaoSvg(opts: BaoOptions = {}): string {
   const mood = opts.mood ?? 'happy';
   const size = opts.size ?? 96;

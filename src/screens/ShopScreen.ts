@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
-import { renderBaoSvg, type BaoMood } from '../components/BaoMascot';
+import { baoMoodSrc, renderBaoSvg, type BaoMood } from '../components/BaoMascot';
 import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
@@ -129,7 +129,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           </div>
 
           <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Vuốt ve gấu trúc Bao" style="width:100%;">
-            ${renderBaoStage(displayedWardrobe, { height: 250 })}
+            ${renderBaoStage(displayedWardrobe, { height: 250, focusId: Object.values(previewWardrobe)[0], moodSrc: baoMoodSrc(previewMood) })}
             <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
           </button>
 
@@ -153,10 +153,10 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           <!-- Active 5 slots bar -->
           <div style="width:100%;margin-top:14px;padding:12px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong style="font-size:13px;">Đang phối (5 ngăn đồ):</strong>
+              <strong style="font-size:13px;">Đang phối (8 ngăn đồ):</strong>
               <button type="button" class="btn btn-sm btn-soft" data-reset-wardrobe style="min-height:28px;padding:2px 10px;font-size:12px;">Mặc nguyên bản</button>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
               ${(['hat', 'outfit', 'glasses', 'prop', 'shoes', 'bg', 'xe', 'nha'] as WardrobeSlot[])
                 .map((slot) => {
                   const activeId = displayedWardrobe[slot];
