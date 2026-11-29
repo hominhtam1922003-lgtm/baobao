@@ -744,7 +744,7 @@ html.reduced-motion *::after {
   transition-duration: 0.01ms !important;
 }
 
-/* ===== Thiết kế lại: Bản đồ hành trình 36 ngày + Bao 3D tương tác (chunky game) ===== */
+/* ===== Bản đồ hành trình 36 ngày + Bao tương tác ===== */
 
 /* Bao 3D photo (tương tác: nảy + đổi biểu cảm + thoại) */
 .bao-photo {
@@ -780,11 +780,25 @@ html.reduced-motion *::after {
 }
 
 .bao-photo-btn {
+  position: relative;
+  isolation: isolate;
   border: none;
-  background: transparent;
-  padding: 0;
-  border-radius: 24px;
+  background: linear-gradient(145deg, #fffdf8, #fff0d9 58%, #ffe3e8);
+  padding: 7px;
+  border-radius: 28px;
   cursor: pointer;
+  overflow: hidden;
+  touch-action: pan-y;
+  box-shadow: 0 5px 0 rgba(61, 54, 84, 0.07), 0 16px 26px -14px rgba(61, 54, 84, 0.28);
+  transition: transform 180ms var(--ease-bounce), box-shadow 180ms ease;
+}
+
+.bao-photo-btn:hover,
+.bao-photo-btn:focus-visible {
+  transform: translateY(-3px) rotate(-1deg);
+  box-shadow: 0 7px 0 rgba(61, 54, 84, 0.06), 0 20px 30px -14px rgba(61, 54, 84, 0.3);
+  outline: 3px solid rgba(255, 107, 129, 0.25);
+  outline-offset: 3px;
 }
 
 .bao-photo-img {
@@ -792,11 +806,10 @@ html.reduced-motion *::after {
   height: auto;
   aspect-ratio: 4 / 5;
   object-fit: cover;
-  object-position: center 28%;
-  border-radius: 24px;
-  border: 2.5px solid var(--border-path);
+  object-position: center 30%;
+  border-radius: 21px;
+  border: 1px solid rgba(255, 255, 255, 0.88);
   background: #FBF3E2;
-  box-shadow: 0 5px 0 rgba(61, 54, 84, 0.06), 0 16px 26px -14px rgba(61, 54, 84, 0.28);
 }
 
 .bao-photo-btn.is-bouncing .bao-photo-img {
@@ -814,6 +827,46 @@ html.reduced-motion *::after {
   font-size: 12.5px;
   font-weight: 800;
   color: var(--comm-lip);
+  text-align: center;
+}
+
+.bao-photo-actions {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+
+.bao-photo-action {
+  border: 1.5px solid var(--border-path);
+  border-radius: 999px;
+  padding: 6px 11px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(61, 54, 84, 0.06);
+  transition: transform 150ms ease, background 150ms ease;
+}
+
+.bao-photo-action:hover,
+.bao-photo-action:focus-visible {
+  background: var(--comm-soft);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.bao-photo.is-dancing .bao-photo-btn {
+  animation: baoPhotoDance 1.5s var(--ease-bounce);
+}
+
+@keyframes baoPhotoDance {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  18% { transform: translateY(-7px) rotate(-5deg); }
+  38% { transform: translateY(0) rotate(5deg); }
+  58% { transform: translateY(-6px) rotate(-4deg); }
+  78% { transform: translateY(0) rotate(3deg); }
 }
 
 /* ===== HERO trang chủ: 3 vùng (Bao lớn | nội dung | điểm đến tiếp theo) ===== */

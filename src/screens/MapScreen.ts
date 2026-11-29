@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
-import { renderBao3D, wireBao3D } from '../components/Bao3D';
+import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -267,11 +267,11 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       : 'Ngày ôn tập củng cố kiến thức';
 
   body.innerHTML = `
-    <!-- Hero: Bao 3D tương tác + tiến độ hành trình + điểm đến tiếp theo -->
+    <!-- Hero: Bao tương tác + tiến độ hành trình + điểm đến tiếp theo -->
     <section class="clay-card journey-hero">
       <div class="hero-grid">
         <div class="hero-bao" data-map-bao>
-          ${renderBao3D({ size: 192 })}
+          ${renderBaoPhoto({ size: 160 })}
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
@@ -367,11 +367,11 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     </style>
   `;
 
-  // Ảnh cảnh và linh thú đều đăng ký disposer để dọn listener/WebGL khi đổi route.
+  // Ảnh cảnh và Bao đều đăng ký disposer để dọn listener khi đổi route.
   const disposers: Array<() => void> = [wireSceneArt(body)];
   const baoScope = body.querySelector('[data-map-bao]');
   if (baoScope) {
-    disposers.push(wireBao3D(baoScope, {
+    disposers.push(wireBaoPhoto(baoScope, {
       reducedMotion: settings.reducedMotion,
       onTap: () => {
         audioService.playSfx('pop');
