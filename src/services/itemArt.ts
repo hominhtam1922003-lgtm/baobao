@@ -36,6 +36,10 @@ export const ITEM_ART: Record<string, string> = {
   'lantern-street': 'items/art-lantern-street.webp',
   'pyjama-set': 'bao/set-pyjama.webp',
   'sport-set': 'bao/set-thethao.webp',
+  'crown': 'items/art-crown.webp',
+  'bamboo-hat': 'items/art-bamboo-hat.webp',
+  'qipao-set': 'bao/set-qipao.webp',
+  'hanfu-set': 'bao/set-hanfu.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
