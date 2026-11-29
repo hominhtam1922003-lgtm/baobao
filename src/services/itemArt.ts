@@ -40,6 +40,10 @@ export const ITEM_ART: Record<string, string> = {
   'bamboo-hat': 'items/art-bamboo-hat.webp',
   'qipao-set': 'bao/set-qipao.webp',
   'hanfu-set': 'bao/set-hanfu.webp',
+  'starry-night': 'items/art-starry-night.webp',
+  'west-lake-bg': 'items/art-west-lake-bg.webp',
+  'great-wall-bg': 'items/art-great-wall-bg.webp',
+  'forbidden-city-bg': 'items/art-forbidden-city-bg.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {

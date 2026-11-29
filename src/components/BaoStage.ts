@@ -70,6 +70,11 @@ export function renderBaoStage(
   const height = opts?.height ?? 240;
   const { backdrop, main, applied } = baoStageLayers(wardrobe, opts?.focusId);
   const mainSrc = main === 'bao/bao-goc.webp' && opts?.moodSrc ? opts.moodSrc : main;
+  const focusNoArt =
+    opts?.focusId && !itemArtFor(opts.focusId) ? getShopItem(opts.focusId)?.nameVi : undefined;
+  const ribbon = focusNoArt
+    ? `<div style="position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(255,251,243,.95);border:1.5px dashed var(--review);color:var(--ink);border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;white-space:nowrap;">Đang thử: ${escapeHtml(focusNoArt)} · ảnh đang vẽ</div>`
+    : '';
   const chips =
     opts?.chips === false || applied.length === 0
       ? ''
@@ -85,6 +90,7 @@ export function renderBaoStage(
       : 'linear-gradient(160deg,#FFF3D6 0%,#D9F6EF 100%)'
   };display:flex;align-items:flex-end;justify-content:center;">
     <img src="${base}${mainSrc}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />
+    ${ribbon}
     ${chips}
   </div>`;
 }
