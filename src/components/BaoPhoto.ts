@@ -1,37 +1,47 @@
 import { escapeHtml } from '../utils/html';
-import { renderBaoSvg, type BaoMood } from './BaoMascot';
+
+const base = import.meta.env.BASE_URL;
 
 interface BaoFrame {
-  mood: BaoMood;
+  img: string;
   line: string;
 }
 
 /**
- * Bộ khung hình Bao 2D khi người học chạm hoặc vuốt: các biểu cảm của con
- * Bao 2D gốc (vẫy tay, cười, nghĩ...) kèm câu thoại khớp đúng biểu cảm.
+ * Bộ khung hình Bao đất nặn khi người học chạm hoặc vuốt: ảnh chính (Set Tết
+ * vẫy tay, chắp tay chào) rồi các biểu cảm đất nặn đã có trong ứng dụng.
+ * Câu thoại chỉ nói đúng điều ảnh thật thể hiện.
  */
 const FRAMES: BaoFrame[] = [
-  { mood: 'wave', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
-  { mood: 'happy', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
-  { mood: 'celebrate', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
-  { mood: 'love', line: 'Cổ vũ bạn nè — cố lên, bạn làm được!' },
-  { mood: 'happy', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
-  { mood: 'think', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
-  { mood: 'think', line: 'Bài khó một chút thôi, mình cùng gỡ từng bước nhé.' },
-  { mood: 'happy', line: 'Buồn ngủ rồi à? Nghỉ một chút, mai mình học tiếp nhé!' },
+  { img: 'bao/bao-tet.webp', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
+  { img: 'bao/bao-chao.webp', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
+  { img: 'bao/face-laugh.webp', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
+  { img: 'bao/face-wink.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
+  { img: 'bao/face-happy.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
+  { img: 'bao/face-surprised.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
 ];
 
+let preloaded = false;
+function preloadFrames(): void {
+  if (preloaded) return;
+  preloaded = true;
+  for (const frame of FRAMES) {
+    const img = new Image();
+    img.src = `${base}${frame.img}`;
+  }
+}
+
 /**
- * Bao tương tác bản 2D gốc: chạm hoặc vuốt để đổi biểu cảm; nút nhảy dùng
- * chuyển động CSS trên chính hình Bao 2D, không dùng ảnh chụp/model khối.
+ * Bao tương tác dùng bộ ảnh Bao đất nặn: chạm hoặc vuốt để đổi biểu cảm;
+ * nút nhảy dùng ảnh thật và chuyển động CSS, không dựng model khối.
  */
 export function renderBaoPhoto(opts: { size?: number } = {}): string {
   const size = opts.size ?? 150;
   return `
-    <div class="bao-photo" data-bao-photo-wrap data-bao-size="${size}" style="width:${size + 56}px;max-width:100%;">
+    <div class="bao-photo" data-bao-photo-wrap style="width:${size + 56}px;max-width:100%;">
       <div class="bao-photo-bubble" data-bao-line>${escapeHtml(FRAMES[0].line)}</div>
       <button type="button" class="bao-photo-btn" data-bao-photo aria-label="Chạm vào Bao để chơi cùng">
-        <span class="bao-photo-img" data-bao-img style="width:${size}px;height:${size}px;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;">${renderBaoSvg({ size, mood: FRAMES[0].mood })}</span>
+        <img class="bao-photo-img" data-bao-img src="${base}${FRAMES[0].img}" alt="Bao gấu trúc đang vẫy tay" draggable="false" style="width:${size}px;" />
       </button>
       <div class="bao-photo-actions" aria-label="Chơi cùng Bao">
         <button type="button" class="bao-photo-action" data-bao-photo-action="pet">♡ Vuốt ve</button>
@@ -48,10 +58,10 @@ export function wireBaoPhoto(
 ): () => void {
   const btn = scope.querySelector<HTMLButtonElement>('[data-bao-photo]');
   if (!btn) return () => undefined;
-  const imgHost = scope.querySelector<HTMLElement>('[data-bao-img]');
+  preloadFrames();
+  const img = scope.querySelector('[data-bao-img]') as HTMLImageElement | null;
   const line = scope.querySelector<HTMLElement>('[data-bao-line]');
   const host = scope.querySelector<HTMLElement>('[data-bao-photo-wrap]');
-  const size = Number(host?.dataset.baoSize ?? 150) || 150;
   const actionButtons = Array.from(scope.querySelectorAll<HTMLButtonElement>('[data-bao-photo-action]'));
   let idx = 0;
   let pointerStart: { id: number; x: number } | null = null;
@@ -61,8 +71,9 @@ export function wireBaoPhoto(
   const setFrame = (next: number, bounce = true): void => {
     idx = (next + FRAMES.length) % FRAMES.length;
     const frame = FRAMES[idx];
-    if (imgHost) {
-      imgHost.innerHTML = renderBaoSvg({ size, mood: frame.mood, label: `Bao gấu trúc — ${frame.line}` });
+    if (img) {
+      img.src = `${base}${frame.img}`;
+      img.alt = `Bao gấu trúc — ${frame.line}`;
     }
     if (line) line.textContent = frame.line;
     if (bounce && !opts.reducedMotion) {

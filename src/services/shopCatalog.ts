@@ -199,6 +199,22 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'lau-dai', slot: 'nha', nameVi: 'Lâu đài mây hồng', nameZh: '城堡', pinyin: 'chéng bǎo',
     descVi: 'Lâu đài hồng trong mơ với tháp vàng lấp lánh trên mây!', price: 2400, rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
+  {
+    id: 'thuyen-rong', slot: 'xe', nameVi: 'Thuyền rồng lễ hội', nameZh: '龙舟', pinyin: 'lóng zhōu',
+    descVi: 'Bao chèo thuyền rồng đỏ vàng, trống hội rộn ràng!', price: 680, rarity: 'de-thuong', tagColor: 'var(--read)',
+  },
+  {
+    id: 'khinh-khi-cau', slot: 'xe', nameVi: 'Khinh khí cầu sọc đỏ', nameZh: '热气球', pinyin: 'rè qì qiú',
+    descVi: 'Bay lên ngắm cả hành trình từ trên cao cùng Bao!', price: 920, rarity: 'le-hoi', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'tu-hop-vien', slot: 'nha', nameVi: 'Tứ hợp viện Bắc Kinh', nameZh: '四合院', pinyin: 'sì hé yuàn',
+    descVi: 'Sân trong bốn mặt nhà ngói xám, cổng đỏ truyền thống!', price: 880, rarity: 'le-hoi', tagColor: 'var(--write)',
+  },
+  {
+    id: 'leu-mong-co', slot: 'nha', nameVi: 'Lều Mông Cổ thảo nguyên', nameZh: '蒙古包', pinyin: 'méng gǔ bāo',
+    descVi: 'Lều tròn trắng trên cỏ xanh như ở Hô Hòa Hạo Đặc!', price: 520, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
   // MO RONG 29 MON (head/face/set/hand/shoes/bg)
   {
     id: 'panda-earmuffs', slot: 'hat', nameVi: 'Bịt tai gấu trúc bông', nameZh: '熊猫耳罩', pinyin: 'xióng māo ěr zhào',

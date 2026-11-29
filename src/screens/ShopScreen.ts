@@ -27,11 +27,34 @@ type FilterTab = 'all' | WardrobeSlot | 'owned';
 
 
 /**
- * Ảnh minh hoạ 3D cho từng món đồ, cắt từ các bảng đồ đã duyệt
- * (public/items/*, public/bao/set-*) và ảnh Bao nguyên con cho đồ bộ.
- * Ánh xạ theo món gần nhất về mặt hình ảnh; món chưa có ảnh khớp
- * giữ nguyên hình xem trước SVG như cũ.
+ * Ảnh Bao đất nặn đang mặc/dùng từng món — chỉ map những món đã có ảnh
+ * đất nặn đúng chuẩn (một con Bao duy nhất trong toàn app). Món chưa có
+ * ảnh khớp thì thẻ dùng ảnh Bao đất nặn mặc định, không dùng con khác.
  */
+const base = import.meta.env.BASE_URL;
+
+const ITEM_ART: Record<string, string> = {
+  'tang-suit': 'bao/bao-tet.webp',
+  'mint-sweater': 'bao/set-muadong.webp',
+  'school-uniform': 'bao/set-hocsinh.webp',
+  'star-glasses': 'items/art-star-glasses.webp',
+  'bamboo-shoot': 'items/art-bamboo-shoot.webp',
+  'boba-tea': 'items/art-boba-tea.webp',
+  'lantern-pin': 'items/art-lantern-pin.webp',
+  'red-sneakers': 'items/art-red-sneakers.webp',
+  'xe-dap': 'items/art-xe-dap.webp',
+  'xe-may': 'items/art-xe-may.webp',
+  'xe-hoi': 'items/art-xe-hoi.webp',
+  'xe-lua': 'items/art-xe-lua.webp',
+  'thuyen-rong': 'items/art-thuyen-rong.webp',
+  'khinh-khi-cau': 'items/art-khinh-khi-cau.webp',
+  'nha-tre': 'items/art-nha-tre.webp',
+  'nha-co': 'items/art-nha-co.webp',
+  'biet-thu': 'items/art-biet-thu.webp',
+  'lau-dai': 'items/art-lau-dai.webp',
+  'tu-hop-vien': 'items/art-tu-hop-vien.webp',
+  'leu-mong-co': 'items/art-leu-mong-co.webp',
+};
 
 const BAO_QUOTES = [
   { zh: '加油！今天一起学中文吧！', py: 'Jiā yóu! Jīn tiān yì qǐ xué Zhōng wén ba!', vi: 'Cố lên! Hôm nay cùng học tiếng Trung nhé!' },
@@ -220,7 +243,11 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                            </div>
 
                            <div class="shop-item-preview">
-                             ${renderBaoSvg({ mood: 'happy', size: 104, wardrobe: previewMiniWardrobe })}
+                             ${
+                               ITEM_ART[item.id]
+                                 ? `<img class="shop-item-art" src="${base}${ITEM_ART[item.id]}" alt="${escapeHtml(item.nameVi)}" loading="lazy" />`
+                                 : renderBaoSvg({ mood: 'happy', size: 104, wardrobe: previewMiniWardrobe })
+                             }
                            </div>
 
                            <div style="text-align:center;width:100%;">
