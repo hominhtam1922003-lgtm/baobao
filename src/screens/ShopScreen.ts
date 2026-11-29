@@ -25,7 +25,6 @@ import { escapeHtml } from '../utils/html';
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
 
-const base = import.meta.env.BASE_URL;
 
 /**
  * Ảnh minh hoạ 3D cho từng món đồ, cắt từ các bảng đồ đã duyệt
@@ -33,32 +32,6 @@ const base = import.meta.env.BASE_URL;
  * Ánh xạ theo món gần nhất về mặt hình ảnh; món chưa có ảnh khớp
  * giữ nguyên hình xem trước SVG như cũ.
  */
-const ITEM_ART: Record<string, string> = {
-  'bamboo-hat': 'items/mu-3.webp', // nón rơm viền nơ
-  'tea-beret': 'items/mu-2.webp', // mũ len hồng
-  'explorer-cap': 'items/mu-1.webp', // mũ lưỡi trai đỏ
-  'red-scarf': 'items/pk-1.webp', // khăn len đào
-  'peach-hoodie': 'items/khoac-1.webp', // hoodie đào
-  'mint-sweater': 'bao/set-muadong.webp', // bộ mùa đông: áo len mint + khăn đào
-  'school-uniform': 'bao/set-hocsinh.webp', // bộ học sinh
-  'tang-suit': 'bao/bao-tet.webp', // Set Tết đỏ thêu vàng
-  'bamboo-cape': 'bao/set-kungfu.webp', // bộ kungfu (bộ truyền thống gần nhất)
-  'cool-shades': 'items/le-1.webp', // kính râm đen
-  'heart-blush': 'items/pk-4.webp', // kính trái tim hồng
-  'orange-backpack': 'items/pk-2.webp', // túi đeo chéo mint
-  'music-notes': 'items/le-4.webp', // tai nghe mint
-  'star-glasses': 'items/art-star-glasses.webp', // Bao đeo kính sao xanh
-  'bamboo-shoot': 'items/art-bamboo-shoot.webp', // Bao ôm cành tre non
-  'boba-tea': 'items/art-boba-tea.webp', // Bao hút trà sữa
-  'lantern-pin': 'items/art-lantern-pin.webp', // Bao cầm đèn lồng đỏ
-  'xe-dap': 'items/art-xe-dap.webp', // Bao đạp xe giỏ tre
-  'xe-may': 'items/art-xe-may.webp', // Bao cưỡi xe máy đỏ
-  'nha-tre': 'items/art-nha-tre.webp', // Bao bên nhà tre
-  'nha-co': 'items/art-nha-co.webp', // Bao trước nhà cổ mái ngói
-  'red-sneakers': 'items/art-red-sneakers.webp', // giày thể thao đỏ
-  'pyjama-set': 'bao/set-pyjama.webp', // bộ pyjama
-  'sport-set': 'bao/set-thethao.webp', // bộ thể thao
-};
 
 const BAO_QUOTES = [
   { zh: '加油！今天一起学中文吧！', py: 'Jiā yóu! Jīn tiān yì qǐ xué Zhōng wén ba!', vi: 'Cố lên! Hôm nay cùng học tiếng Trung nhé!' },
@@ -238,7 +211,6 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                        const canAfford = coins >= item.price;
                        const rarity = RARITY_LABELS[item.rarity];
                        const previewMiniWardrobe: BaoWardrobe = { ...DEFAULT_WARDROBE, [item.slot]: item.id };
-                       const art = ITEM_ART[item.id];
 
                        return `
                          <article class="clay-card shop-item-card ${isEquipped ? 'is-equipped' : ''}">
@@ -248,11 +220,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                            </div>
 
                            <div class="shop-item-preview">
-                             ${
-                               art
-                                 ? `<img class="shop-item-art" src="${base}${art}" alt="${escapeHtml(item.nameVi)}" loading="lazy" />`
-                                 : renderBaoSvg({ mood: 'happy', size: 104, wardrobe: previewMiniWardrobe })
-                             }
+                             ${renderBaoSvg({ mood: 'happy', size: 104, wardrobe: previewMiniWardrobe })}
                            </div>
 
                            <div style="text-align:center;width:100%;">

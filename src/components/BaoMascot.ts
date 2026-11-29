@@ -276,6 +276,89 @@ function renderProp(prop: string): string {
   return '';
 }
 
+
+function renderHouse(nha: string): string {
+  if (nha === 'nha-tre') {
+    return `<g>
+      <path d="M14 44 L80 16 L146 44 L134 44 L80 24 L26 44 Z" fill="#F2A65A" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="24" y="44" width="112" height="98" rx="6" fill="#DFF5E1" stroke="#3D3654" stroke-width="3"/>
+      <path d="M44 44v98M64 44v98M96 44v98M116 44v98" stroke="#1FC8A9" stroke-width="4"/>
+    </g>`;
+  }
+  if (nha === 'nha-co') {
+    return `<g>
+      <path d="M12 56 Q80 30 148 56 L136 66 Q80 46 24 66 Z" fill="#9AA3B2" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="24" y="62" width="112" height="80" rx="5" fill="#FFF6E8" stroke="#3D3654" stroke-width="3"/>
+      <circle cx="36" cy="76" r="7" fill="#FF6B81" stroke="#3D3654" stroke-width="2.4"/>
+      <circle cx="124" cy="76" r="7" fill="#FF6B81" stroke="#3D3654" stroke-width="2.4"/>
+    </g>`;
+  }
+  if (nha === 'biet-thu') {
+    return `<g>
+      <path d="M18 52 L80 24 L142 52 Z" fill="#E2725B" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="28" y="52" width="104" height="90" rx="5" fill="#FFF1D6" stroke="#3D3654" stroke-width="3"/>
+      <path d="M28 96h104" stroke="#3D3654" stroke-width="2.6"/>
+      <rect x="36" y="62" width="16" height="16" rx="3" fill="#BDEBFF" stroke="#3D3654" stroke-width="2.2"/>
+      <rect x="108" y="62" width="16" height="16" rx="3" fill="#BDEBFF" stroke="#3D3654" stroke-width="2.2"/>
+    </g>`;
+  }
+  if (nha === 'lau-dai') {
+    return `<g>
+      <rect x="58" y="34" width="44" height="108" rx="5" fill="#FFD9E4" stroke="#3D3654" stroke-width="3"/>
+      <rect x="22" y="58" width="26" height="84" rx="5" fill="#FFD9E4" stroke="#3D3654" stroke-width="3"/>
+      <rect x="112" y="58" width="26" height="84" rx="5" fill="#FFD9E4" stroke="#3D3654" stroke-width="3"/>
+      <path d="M54 36 L80 8 L106 36 Z" fill="#FFC531" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M18 60 L35 38 L52 60 Z" fill="#FFC531" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M108 60 L125 38 L142 60 Z" fill="#FFC531" stroke="#3D3654" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M80 8v-6M80 2l10 3-10 3" stroke="#FF6B81" stroke-width="2.4" fill="#FF6B81"/>
+    </g>`;
+  }
+  return '';
+}
+
+function renderVehicle(xe: string): string {
+  if (xe === 'xe-dap') {
+    return `<g fill="none" stroke="#3D3654" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="48" cy="134" r="12" fill="#FFFFFF"/>
+      <circle cx="112" cy="134" r="12" fill="#FFFFFF"/>
+      <path d="M48 134 L74 106 L112 134 M74 106 L106 106 M106 106 L112 134" stroke="#1FC8A9" stroke-width="4"/>
+      <path d="M68 102h13M104 100l6 6" stroke-width="3.4"/>
+      <path d="M112 106 l10 -3 l-1 9 l-11 1 Z" fill="#F2C879" stroke-width="2.4"/>
+      <path d="M118 100 q3 -6 8 -5 M121 101 q6 -4 9 -1" stroke="#1FC8A9" stroke-width="2.4"/>
+    </g>`;
+  }
+  if (xe === 'xe-may') {
+    return `<g stroke="#3D3654" stroke-width="3" stroke-linejoin="round">
+      <path d="M38 140 v-26 q0 -10 12 -12 l6 14 q10 4 22 4 h20 q14 0 16 12 l2 8 Z" fill="#FF6B81"/>
+      <rect x="58" y="102" width="34" height="11" rx="5.5" fill="#3D3654"/>
+      <circle cx="47" cy="140" r="9" fill="#3D3654"/><circle cx="47" cy="140" r="3.6" fill="#FFFBF3"/>
+      <circle cx="115" cy="140" r="9" fill="#3D3654"/><circle cx="115" cy="140" r="3.6" fill="#FFFBF3"/>
+      <circle cx="46" cy="112" r="5" fill="#FFE9A8"/>
+    </g>`;
+  }
+  if (xe === 'xe-hoi') {
+    return `<g stroke="#3D3654" stroke-width="3" stroke-linejoin="round">
+      <path d="M50 112 q4 -18 24 -18 h14 q16 0 22 18 Z" fill="#FFC531"/>
+      <rect x="46" y="98" width="15" height="12" rx="3" fill="#BDEBFF" stroke-width="2.2"/>
+      <rect x="99" y="98" width="15" height="12" rx="3" fill="#BDEBFF" stroke-width="2.2"/>
+      <rect x="24" y="112" width="112" height="24" rx="10" fill="#FFC531"/>
+      <circle cx="48" cy="138" r="9" fill="#3D3654"/><circle cx="48" cy="138" r="3.6" fill="#FFFBF3"/>
+      <circle cx="112" cy="138" r="9" fill="#3D3654"/><circle cx="112" cy="138" r="3.6" fill="#FFFBF3"/>
+      <circle cx="30" cy="122" r="3.4" fill="#FFE9A8" stroke-width="2"/>
+    </g>`;
+  }
+  if (xe === 'xe-lua') {
+    return `<g stroke="#3D3654" stroke-width="3" stroke-linejoin="round">
+      <rect x="36" y="82" width="13" height="20" rx="3" fill="#FF6B81"/>
+      <rect x="28" y="102" width="104" height="32" rx="9" fill="#1FC8A9"/>
+      <rect x="98" y="88" width="24" height="20" rx="4" fill="#BDEBFF" stroke-width="2.4"/>
+      <circle cx="40" cy="118" r="6" fill="#FFE9A8" stroke-width="2.2"/>
+      <circle cx="50" cy="140" r="8" fill="#3D3654"/><circle cx="80" cy="140" r="8" fill="#3D3654"/><circle cx="110" cy="140" r="8" fill="#3D3654"/>
+    </g>`;
+  }
+  return '';
+}
+
 export function renderBaoSvg(opts: BaoOptions = {}): string {
   const mood = opts.mood ?? 'happy';
   const size = opts.size ?? 96;
@@ -329,6 +412,7 @@ export function renderBaoSvg(opts: BaoOptions = {}): string {
 
   return `<svg class="bao-mascot ${opts.interactive ? 'is-interactive' : ''}" width="${size}" height="${size}" viewBox="0 0 160 160" fill="none" role="img" aria-label="${aria}">
     ${renderBackground(w.bg)}
+    ${renderHouse(w.nha)}
     <!-- Soft ground shadow -->
     <ellipse cx="80" cy="145" rx="38" ry="7" fill="rgba(61,54,84,0.08)"/>
     <!-- Chubby Panda Body -->
@@ -343,6 +427,7 @@ export function renderBaoSvg(opts: BaoOptions = {}): string {
     <ellipse cx="101" cy="138" rx="13" ry="9" fill="#3D3654"/>
     <ellipse cx="59" cy="139" rx="5.5" ry="3.8" fill="#FFE3E8"/>
     <ellipse cx="101" cy="139" rx="5.5" ry="3.8" fill="#FFE3E8"/>
+    ${renderVehicle(w.xe)}
     <!-- Panda Ears -->
     <circle cx="49" cy="36" r="14" fill="#3D3654"/>
     <circle cx="49" cy="36" r="6" fill="#FFE3E8" opacity="0.45"/>
