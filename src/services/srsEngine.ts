@@ -204,6 +204,7 @@ export function createDefaultProgress(now = new Date()): ProgressRecord {
     xp: 0,
     coins: 20,
     totalCoinsEarned: 20,
+    redeemedCodes: [],
     dailyXp: 0,
     dailyXpDate: todayIsoDate(now),
     streak: 0,
@@ -424,6 +425,42 @@ export async function buyShopItem(
   };
   await db.put('progress', next);
   return { ok: true, progress: next };
+}
+
+/** Gift codes learners can redeem on the Profile screen. Keys are stored normalized
+ * (trimmed, lowercase); add new codes here — each code works once per profile. */
+export const GIFT_CODES: Record<string, number> = {
+  learnforever: 1000,
+};
+
+export function normalizeGiftCode(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export async function redeemGiftCode(
+  rawCode: string
+): Promise<{ ok: boolean; error?: string; amount?: number; progress: ProgressRecord }> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const code = normalizeGiftCode(rawCode);
+  const amount = GIFT_CODES[code];
+  if (!code || typeof amount !== 'number') {
+    return { ok: false, error: 'Mã chưa đúng, kiểm tra lại nhé.', progress: cur };
+  }
+  const redeemed = cur.redeemedCodes ?? [];
+  if (redeemed.includes(code)) {
+    return { ok: false, error: 'Mã này bạn đã dùng rồi.', progress: cur };
+  }
+  const balance = getCoins(cur);
+  const next: ProgressRecord = {
+    ...cur,
+    coins: balance + amount,
+    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + amount,
+    redeemedCodes: [...redeemed, code],
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return { ok: true, amount, progress: next };
 }
 
 export async function equipWardrobeItem(slot: WardrobeSlot, itemId: string): Promise<ProgressRecord> {

@@ -16,6 +16,7 @@ import {
   evaluateUnlockedAccessories,
   getCoins,
   markMilestoneCelebrated,
+  redeemGiftCode,
   saveSettings,
   todayIsoDate,
   useStreakFreeze,
@@ -273,6 +274,17 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             <button type="button" class="btn btn-sm btn-soft" data-open-credits>Về ứng dụng & Giấy phép dữ liệu</button>
           </div>
         </section>
+
+        <!-- 7. Mã quà tặng -->
+        <section class="clay-card" style="padding:22px;">
+          <h2 style="margin:0 0 12px;font-size:19px;">🎁 Mã quà tặng</h2>
+          <p style="margin:0 0 12px;font-size:14px;color:var(--ink-muted);">Có mã quà từ bạn bè hay thầy cô? Nhập vào đây để nhận Xu Tre mua đồ cho Bao nhé. Mỗi mã dùng được 1 lần thôi.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" data-gift-code placeholder="Nhập mã quà…" aria-label="Mã quà tặng" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+            <button type="button" class="btn btn-review" data-redeem-code>Nhận quà</button>
+          </div>
+          <div data-gift-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>
+        </section>
       </div>
     `;
 
@@ -342,6 +354,36 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       settings = await saveSettings({ reducedMotion: !settings.reducedMotion });
       applySettingsToDocument(settings);
       render();
+    });
+
+    const redeemFromInput = async () => {
+      const input = body.querySelector<HTMLInputElement>('[data-gift-code]');
+      const msg = body.querySelector('[data-gift-msg]') as HTMLElement | null;
+      if (!input) return;
+      const res = await redeemGiftCode(input.value);
+      if (res.ok) {
+        progress = res.progress;
+        audioService.playSfx('ok');
+        render();
+        if (!settings.reducedMotion) {
+          confetti({ particleCount: 60, spread: 75, origin: { y: 0.7 } });
+        }
+        const msgAfter = root.querySelector('[data-gift-msg]') as HTMLElement | null;
+        if (msgAfter) {
+          msgAfter.style.color = 'var(--read-lip)';
+          msgAfter.textContent = `🎉 Nhận được ${res.amount} Xu Tre! Vào Tiệm sắm đồ cho Bao thôi nào.`;
+        }
+      } else if (msg) {
+        msg.style.color = 'var(--comm-lip)';
+        msg.textContent = res.error ?? 'Mã chưa đúng, kiểm tra lại nhé.';
+      }
+    };
+    body.querySelector('[data-redeem-code]')?.addEventListener('click', redeemFromInput);
+    body.querySelector<HTMLInputElement>('[data-gift-code]')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void redeemFromInput();
+      }
     });
 
     body.querySelector('[data-export-json]')?.addEventListener('click', async () => {

@@ -54,6 +54,7 @@ export interface ProgressRecord {
   xp: number;
   coins?: number;
   totalCoinsEarned?: number;
+  redeemedCodes?: string[];
   dailyXp?: number;
   dailyXpDate?: string;
   dailyGoalClaimedDate?: string;

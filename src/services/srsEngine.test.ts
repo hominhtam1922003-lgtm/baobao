@@ -11,6 +11,8 @@ import {
   evaluateBadges,
   recordStudyActivity,
   buyShopItem,
+  redeemGiftCode,
+  ensureProgress,
   equipWardrobeItem,
   getCoins,
   type SrsCardRecord,
@@ -184,5 +186,32 @@ describe('srsEngine seam', () => {
     const unequipped = await equipWardrobeItem('hat', 'none');
     expect(resolveWardrobe(unequipped).hat).toBe('none');
     expect(resolveWardrobe(unequipped).prop).toBe('boba-tea');
+  });
+
+  it('redeems the learnforever gift code once for 1000 Xu Tre and rejects repeats and wrong codes', async () => {
+    await resetDbForTests();
+
+    // Wrong code adds nothing (fresh profile starts with 20 welcome coins)
+    const wrong = await redeemGiftCode('ma-sai-123');
+    expect(wrong.ok).toBe(false);
+    expect(getCoins(wrong.progress)).toBe(20);
+
+    // Code matching ignores case and surrounding spaces
+    const first = await redeemGiftCode('  LearnForever ');
+    expect(first.ok).toBe(true);
+    expect(first.amount).toBe(1000);
+    expect(getCoins(first.progress)).toBe(1020);
+    expect(first.progress.totalCoinsEarned).toBe(1020);
+
+    // Second use of the same code is rejected and adds nothing
+    const second = await redeemGiftCode('learnforever');
+    expect(second.ok).toBe(false);
+    expect(second.error).toBe('Mã này bạn đã dùng rồi.');
+    expect(getCoins(second.progress)).toBe(1020);
+
+    // The used-code flag is persisted in the progress record
+    const stored = await ensureProgress();
+    expect(stored.redeemedCodes).toEqual(['learnforever']);
+    expect(getCoins(stored)).toBe(1020);
   });
 });
