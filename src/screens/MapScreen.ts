@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
-import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
+import { renderBao3D, wireBao3D } from '../components/Bao3D';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -271,7 +271,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     <section class="clay-card journey-hero">
       <div class="hero-grid">
         <div class="hero-bao" data-map-bao>
-          ${renderBaoPhoto({ size: 192 })}
+          ${renderBao3D({ size: 192 })}
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
@@ -310,6 +310,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       </div>
       <div class="journey-map">
         <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 36 ngày của Bao" />
+        <div class="journey-pop-backdrop" aria-hidden="true"></div>
         ${nodes.map(pinHtml).join('')}
         <div class="journey-legend" aria-hidden="true">
           <span><i class="dot" style="background:var(--read);"></i>Đã xong <b class="legend-badge is-done-badge">✓</b></span>
@@ -366,9 +367,11 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     </style>
   `;
 
+  // Ảnh cảnh và linh thú đều đăng ký disposer để dọn listener/WebGL khi đổi route.
+  const disposers: Array<() => void> = [wireSceneArt(body)];
   const baoScope = body.querySelector('[data-map-bao]');
   if (baoScope) {
-    wireBaoPhoto(baoScope, {
+    disposers.push(wireBao3D(baoScope, {
       reducedMotion: settings.reducedMotion,
       onTap: () => {
         audioService.playSfx('pop');
@@ -376,15 +379,12 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
           confetti({ particleCount: 14, spread: 45, origin: { x: 0.25, y: 0.25 } });
         }
       },
-    });
+    }));
   }
 
   body.querySelector('[data-journey-start]')?.addEventListener('click', () => {
     requestPersistentStorage();
   });
-
-  // Ảnh cảnh: điểm chưa có file thì tự lộ placeholder (không crop bản đồ)
-  const disposers: Array<() => void> = [wireSceneArt(body)];
 
   // Popup thông tin ghim: hover do CSS lo; chạm/bấm thì bật-tắt trạng thái mở
   const pinWraps = Array.from(body.querySelectorAll<HTMLElement>('[data-pin-wrap]'));
@@ -411,6 +411,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     if (mobilePopQuery.matches) {
       pop.style.left = '';
       pop.style.top = '';
+      pop.style.transformOrigin = '';
       return;
     }
     const mapRect = mapEl.getBoundingClientRect();
@@ -425,11 +426,16 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     const maxLeft = Math.max(POP_MARGIN, mapRect.width - POP_MARGIN - popW);
     const leftInMap = Math.min(Math.max(pinCx - popW / 2, POP_MARGIN), maxLeft);
     // Dọc: trên ghim trước; không đủ thì dưới ghim; không đủ nữa thì clamp.
+    // transform-origin hướng về phía ghim để hiệu ứng scale mở popup
+    // "mọc" từ ghim: popup nằm trên ghim → origin ở đáy; dưới ghim → ở đỉnh.
     let topInMap = pinTop - POP_GAP - popH;
+    let originY = '100%';
     if (topInMap < POP_MARGIN) {
       const maxTop = Math.max(POP_MARGIN, mapRect.height - POP_MARGIN - popH);
       topInMap = Math.min(Math.max(pinBottom + POP_GAP, POP_MARGIN), maxTop);
+      originY = '0%';
     }
+    pop.style.transformOrigin = `50% ${originY}`;
     // Đổi từ toạ độ khung bản đồ sang toạ độ cục bộ của wrap (gốc là hộp
     // viền của wrap — transform của wrap là tịnh tiến thuần nên cộng trừ 1:1).
     pop.style.left = `${Math.round(leftInMap - (wrapRect.left - mapRect.left))}px`;
