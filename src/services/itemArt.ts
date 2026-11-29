@@ -44,6 +44,10 @@ export const ITEM_ART: Record<string, string> = {
   'west-lake-bg': 'items/art-west-lake-bg.webp',
   'great-wall-bg': 'items/art-great-wall-bg.webp',
   'forbidden-city-bg': 'items/art-forbidden-city-bg.webp',
+  'dragon-dance-set': 'bao/set-dragon-dance.webp',
+  'tea-beret': 'items/art-tea-beret.webp',
+  'explorer-cap': 'items/art-explorer-cap.webp',
+  'grad-cap': 'items/art-grad-cap.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
