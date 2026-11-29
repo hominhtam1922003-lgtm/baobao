@@ -7,7 +7,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Sáng đầu tiên tới lớp tiếng Trung ở phố cổ, Bao hơi hồi hộp nhưng sẵn sàng chào cô Vương và cô bạn bàn bên tên Linh!",
+    "storyContextVi": "Sáng đầu tiên của hành trình tại Quảng Châu, dưới chân tháp Canton bên bờ sông Châu Giang, Bao hơi hồi hộp nhưng sẵn sàng chào cô Vương và cô bạn đồng hành tên Linh!",
     "bridgeFromPrevVi": "Bắt đầu từ con số 0: chỉ cần 8 cụm từ vàng này, bạn đã có thể mở lời lịch sự với bất kỳ ai ở Trung Quốc!",
     "bridgeToNextVi": "Sau khi chào hỏi xong, ở Bài 2 Bao sẽ giới thiệu tên và quốc tịch Việt Nam với Linh!",
     "recapWordIds": [],
@@ -812,7 +812,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Sau khi chào hỏi ở Bài 1, giờ ra chơi Bao quay sang hỏi tên cô bạn bàn bên và hào hứng giới thiệu mình đến từ Việt Nam!",
+    "storyContextVi": "Tới Thâm Quyến — thành phố công nghệ trẻ trung dưới chân tháp Ping An — trong giờ nghỉ, Bao quay sang hỏi tên cô bạn đồng hành và hào hứng giới thiệu mình đến từ Việt Nam!",
     "bridgeFromPrevVi": "Ở Bài 1 bạn đã biết 「你好」「谢谢」「再见」 — giờ hãy nối tiếp bằng cách hỏi tên và giới thiệu bản thân thật tự nhiên!",
     "bridgeToNextVi": "Biết tên nhau rồi, sang Bài 3 Bao và Linh sẽ học đếm số, hỏi tuổi và hẹn mừng sinh nhật!",
     "recapWordIds": [
@@ -1605,7 +1605,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Quen thân sau Bài 2, Bao hỏi tuổi Tiểu Linh thì bất ngờ biết tuần sau chính là sinh nhật của bạn ấy!",
+    "storyContextVi": "Ngồi thuyền trên sông Li giữa những dãy núi đá vôi của Quế Lâm, Bao vừa đếm tiền mua vé vừa hỏi tuổi Linh — bất ngờ biết tuần sau chính là sinh nhật của bạn ấy!",
     "bridgeFromPrevVi": "Đã biết tên và quốc tịch ở Bài 2 — nay học thêm cách hỏi tuổi, ngày tháng và chúc sinh nhật nhé!",
     "bridgeToNextVi": "Để chuẩn bị tiệc sinh nhật cho Linh, sang Bài 4 Bao sẽ kể về gia đình và giới thiệu bạn thân Tiểu Minh!",
     "recapWordIds": [
@@ -2388,7 +2388,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Khi xem ảnh sinh nhật (Bài 3), Bao hào hứng giới thiệu gia đình 4 người của mình và cậu bạn thân Tiểu Minh cho Linh biết!",
+    "storyContextVi": "Dạo phố Tây ở Dương Sóc dưới bóng núi Moon Hill, Bao mở điện thoại khoe ảnh gia đình 4 người của mình và cậu bạn thân Tiểu Minh cho Linh xem!",
     "bridgeFromPrevVi": "Ở Bài 3 bạn đã biết đếm số và nói tuổi — hôm nay ghép vào để nói 'Nhà mình có mấy người' và kể về từng thành viên nhé!",
     "bridgeToNextVi": "Kể xong về Tiểu Minh, sang Bài 5 Bao sẽ học cách xem giờ và hẹn cả nhóm gặp nhau!",
     "recapWordIds": [
@@ -3178,7 +3178,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Muốn rủ cả Linh lẫn cậu bạn thân Tiểu Minh (Bài 4) đi chơi sau giờ học, Bao cần biết hỏi giờ và chốt lịch hẹn chính xác!",
+    "storyContextVi": "Tới Côn Minh — thành phố mùa xuân rực sắc hoa phượng tím — Bao muốn rủ Linh và Tiểu Minh chiều nay dạo hồ Điền Trì, nên cần biết hỏi giờ và chốt lịch hẹn thật chính xác!",
     "bridgeFromPrevVi": "Đã quen Linh và Tiểu Minh ở Bài 4 — giờ cùng học cách hỏi giờ và hẹn gặp nhau lúc 3 giờ chiều nhé!",
     "bridgeToNextVi": "Chốt lịch hẹn xong rồi! Sang Bài 6 cả nhóm kéo nhau tới quán trà sữa phố cổ gọi món ngon!",
     "recapWordIds": [
@@ -3962,9 +3962,9 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Đúng 4 giờ chiều như đã hẹn (Bài 5), Bao, Linh và Tiểu Minh ghé quán trà sữa nổi tiếng ở phố cổ để thưởng thức đồ uống!",
+    "storyContextVi": "Đúng 4 giờ chiều như đã hẹn (Bài 5), Bao, Linh và Tiểu Minh ghé quán trà nổi tiếng ở Đại Lý cổ trấn, dưới chân dãy Thương Sơn và bên hồ Nhĩ Hải, để gọi trà sữa và cà phê!",
     "bridgeFromPrevVi": "Đã hẹn đúng giờ ở Bài 5 — giờ bước vào quán, tự tin gọi một ly trà sữa ít đường và một ly cà phê nóng nhé!",
-    "bridgeToNextVi": "Uống trà sữa no nê rồi, sang Bài 7 Bao sẽ sang khu chợ kế bên hỏi giá và mua quà lưu niệm!",
+    "bridgeToNextVi": "Uống trà sữa no nê rồi, sang Bài 7 cả nhóm tới chợ đêm Lệ Giang hỏi giá và mua quà lưu niệm!",
     "recapWordIds": [
       "w-067",
       "w-033",
@@ -4753,9 +4753,9 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Rời quán trà sữa (Bài 6), Bao ghé khu chợ nhỏ kế bên để mua chiếc móc khóa gấu trúc làm quà sinh nhật cho Tiểu Linh!",
+    "storyContextVi": "Tới Lệ Giang, Bao dạo chợ đêm trong cổ trấn rực đèn lồng dưới chân núi tuyết Ngọc Long để mua chiếc móc khóa gấu trúc làm quà sinh nhật cho Tiểu Linh!",
     "bridgeFromPrevVi": "Ở Bài 6 bạn đã gọi 「买单」(tính tiền) — giờ học cách hỏi giá 「多少钱」, chê đắt và trả giá thật khéo nhé!",
-    "bridgeToNextVi": "Mua quà xong rồi! Sang Bài 8 Bao sẽ hỏi đường ra ga tàu điện ngầm để mang quà về nhà!",
+    "bridgeToNextVi": "Mua quà xong rồi! Sang Bài 8, tới Thành Đô, Bao sẽ hỏi đường đi thăm gấu trúc để không bị lạc giữa thành phố!",
     "recapWordIds": [
       "w-117",
       "w-106",
@@ -5542,7 +5542,7 @@
     "type": "giao-tiep",
     "xp": 30,
     "coinReward": 40,
-    "storyContextVi": "Tay xách quà vừa mua ở chợ (Bài 7), trời đã tối nên Bao hỏi người qua đường lối ra ga tàu điện ngầm gần nhất để về nhà!",
+    "storyContextVi": "Tay xách quà vừa mua ở chợ đêm Lệ Giang (Bài 7), tới Thành Đô — quê hương gấu trúc — Bao hỏi người dân địa phương lối tới khu bảo tồn gấu trúc và ga tàu điện ngầm gần nhất!",
     "bridgeFromPrevVi": "Xong màn mua sắm cực vui ở Bài 7 — bài cuối Chặng 1 này sẽ giúp bạn tự tin hỏi đường và đi tàu điện ngầm ở Trung Quốc!",
     "bridgeToNextVi": "Chúc mừng sắp xong Chặng 1! Hãy đọc Chương 1 truyện dài kỳ và làm Kiểm tra Chặng 1 để bước vào Chặng 2 — Đời sống nhé!",
     "recapWordIds": [

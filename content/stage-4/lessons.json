@@ -7,7 +7,7 @@
     "type": "giao-tiep",
     "xp": 45,
     "coinReward": 55,
-    "storyContextVi": "Bước vào Chặng 4! Bao tham gia buổi thảo luận của câu lạc bộ văn hóa để lên ý tưởng cho Hội chợ Mùa Thu sắp tới, học cách nêu quan điểm và phản hồi thật khéo léo!",
+    "storyContextVi": "Bước vào Chặng 4! Bên bờ sông Hoàng Hà ở Ngân Xuyên, gần lăng Tây Hạ Vương, nhóm bạn ngồi thảo luận để lên ý tưởng cho Hội chợ Mùa Thu ở điểm cuối hành trình — Bao học cách nêu quan điểm và phản hồi thật khéo léo!",
     "bridgeFromPrevVi": "Đã chinh phục Chặng 3! Bắt đầu Chặng 4 bằng kỹ năng giao tiếp nâng cao: bày tỏ quan điểm (我认为 / 在我看来), đồng thuận và góp ý nhẹ nhàng!",
     "bridgeToNextVi": "Sau buổi thảo luận sôi nổi, sang Bài 26 Bao và Linh cùng chia sẻ ước mơ và kế hoạch tương lai!",
     "recapWordIds": [
@@ -797,7 +797,7 @@
     "type": "giao-tiep",
     "xp": 45,
     "coinReward": 55,
-    "storyContextVi": "Sau buổi họp câu lạc bộ (Bài 25), Bao và Linh ngồi ở quán trà chia sẻ ước mơ lớn: Bao muốn làm cầu nối văn hóa Việt-Trung, còn Linh mơ ước thiết kế ứng dụng giáo dục!",
+    "storyContextVi": "Sau buổi thảo luận sôi nổi (Bài 25), Bao và Linh ngồi bên cầu Trung Sơn ở Lan Châu, ăn mì bò nóng hổi và chia sẻ ước mơ lớn: Bao muốn làm cầu nối văn hóa Việt–Trung, còn Linh mơ ước thiết kế ứng dụng giáo dục!",
     "bridgeFromPrevVi": "Nối tiếp mạch thảo luận ở Bài 25 — hôm nay học cách nói về ước mơ (梦想), mục tiêu (目标) và cấu trúc lập luận cực mạnh 「只要…就…」(chỉ cần… thì…)!",
     "bridgeToNextVi": "Để hiện thực hóa ước mơ làm app giáo dục của Linh, sang Bài 27 hai bạn cùng tìm hiểu Công nghệ & AI trong đời sống!",
     "recapWordIds": [
@@ -1588,9 +1588,9 @@
     "type": "giao-tiep",
     "xp": 45,
     "coinReward": 55,
-    "storyContextVi": "Từ ước mơ làm app giáo dục (Bài 26), Linh và Bao cùng khám phá cách công nghệ và trí tuệ nhân tạo (AI) giúp việc học ngoại ngữ hiệu quả và thú vị hơn mỗi ngày!",
+    "storyContextVi": "Từ ước mơ làm app giáo dục (Bài 26), tới Tây Ninh — cửa ngõ lên cao nguyên và hồ Thanh Hải — Linh và Bao cùng khám phá cách công nghệ và trí tuệ nhân tạo (AI) giúp việc học ngoại ngữ hiệu quả và thú vị hơn mỗi ngày!",
     "bridgeFromPrevVi": "Nối tiếp Bài 15 (điện thoại & internet) và Bài 26 (ước mơ) — hôm nay làm chủ bộ từ vựng công nghệ & AI hiện đại cực thực dụng!",
-    "bridgeToNextVi": "Sắp tới đích rồi! Bài 28 cuối cùng sẽ trang bị kỹ năng xử lý tình huống khó, nhờ giúp đỡ và xin lỗi chân thành ngay tại Hội chợ Mùa Thu!",
+    "bridgeToNextVi": "Sắp tới đích rồi! Bài 28 cuối cùng sẽ trang bị kỹ năng xử lý tình huống khó, nhờ giúp đỡ và xin lỗi chân thành ngay tại Lhasa!",
     "recapWordIds": [
       "w2-c023",
       "w2-045",
@@ -2378,7 +2378,7 @@
     "type": "giao-tiep",
     "xp": 45,
     "coinReward": 55,
-    "storyContextVi": "Đích cuối hành trình! Tại Hội chợ Mùa Thu sôi động, một vị khách bất ngờ làm rơi ví và gặp trục trặc thiết bị — Bao giữ bình tĩnh, khéo léo nhờ hỗ trợ và xử lý trọn vẹn!",
+    "storyContextVi": "Đích cuối hành trình! Dưới chân cung điện Potala ở Lhasa, một vị khách hành hương bất ngờ làm rơi ví và gặp trục trặc thiết bị — Bao giữ bình tĩnh, khéo léo nhờ hỗ trợ và xử lý trọn vẹn!",
     "bridgeFromPrevVi": "Bài cuối cùng trong lộ trình 28 chủ đề! Sau tất cả kỹ năng từ Bài 1 đến Bài 27, giờ bạn sẽ làm chủ cách nhờ giúp đỡ lịch sự, xử lý tình huống khẩn cấp và xin lỗi chân thành!",
     "bridgeToNextVi": "Chúc mừng bạn đã đi hết 28 chủ đề cùng BaoBao! Hãy đọc Chương 4 truyện dài kỳ và chinh phục Kiểm tra Chặng 4 để nhận danh hiệu Cao thủ!",
     "recapWordIds": [

@@ -7,7 +7,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Bắt đầu Chặng 2! Đã quen đường tàu điện ngầm (Bài 8), sáng thứ Bảy Bao hẹn Linh và Tiểu Minh ra công viên kể về sở thích cuối tuần!",
+    "storyContextVi": "Bắt đầu Chặng 2! Sáng thứ Bảy, giữa những cột đá sa thạch dựng đứng đẹp như núi bay ở Trương Gia Giới, Bao hẹn Linh và Tiểu Minh leo núi, chụp ảnh và kể cho nhau nghe về sở thích cuối tuần!",
     "bridgeFromPrevVi": "Xong Chặng 1 sinh tồn rồi! Giờ bạn sẽ mở rộng câu nói dài hơn để kể sở thích và thói quen cuối tuần.",
     "bridgeToNextVi": "Muốn hẹn đi công viên cuối tuần thì phải xem trời nắng hay mưa — sang Bài 10 học Thời tiết & 4 mùa nhé!",
     "recapWordIds": [
@@ -798,7 +798,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Sáng thứ Bảy chuẩn bị ra công viên (Bài 9), Bao mở cửa sổ xem trời có mưa hay gió lớn không và trò chuyện với Linh về 4 mùa!",
+    "storyContextVi": "Chuẩn bị ra ngắm Hoàng Hạc Lâu và hoa anh đào ở Vũ Hán (Bài 9), Bao mở cửa sổ xem trời hôm nay có mưa hay gió lớn không và trò chuyện với Linh về 4 mùa!",
     "bridgeFromPrevVi": "Đã hẹn đi công viên ở Bài 9 — giờ học cách hỏi thời tiết, so sánh hôm nay với hôm qua và nói về mùa mình yêu thích!",
     "bridgeToNextVi": "Hết cuối tuần vui vẻ, sang Bài 11 thứ Hai Bao quay lại lớp học chuẩn bị cho bài kiểm tra!",
     "recapWordIds": [
@@ -1586,7 +1586,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Hết cuối tuần trời mát (Bài 10), thứ Hai Bao trở lại lớp học cô Vương để ôn tập chuẩn bị cho bài kiểm tra đầu tiên!",
+    "storyContextVi": "Hết cuối tuần trời mát (Bài 10), thứ Hai Bao tới một trường đại học ở Trường Sa, gần đảo Quất Tử, để tham gia lớp học trao đổi và chuẩn bị cho bài kiểm tra đầu tiên!",
     "bridgeFromPrevVi": "Nghỉ cuối tuần nạp năng lượng xong rồi — hôm nay cùng Bao học các câu hỏi bài, ôn thi cực thực tế trong lớp học!",
     "bridgeToNextVi": "Thi tốt ở trường xong, sang Bài 12 Bao thử đi thực tập bán thời gian và làm quen các anh chị đồng nghiệp!",
     "recapWordIds": [
@@ -2376,7 +2376,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Đạt điểm cao kỳ thi (Bài 11), Bao xin vào thực tập bán thời gian tại công ty sách văn hóa và làm quen với các anh chị đồng nghiệp dễ mến!",
+    "storyContextVi": "Đạt điểm cao kỳ thi (Bài 11), tới Tây An Bao xin vào thực tập bán thời gian tại công ty sách văn hóa gần tường thành cổ — vùng đất của đội quân đất nung — và làm quen với các anh chị đồng nghiệp dễ mến!",
     "bridgeFromPrevVi": "Học tốt trong phòng học (Bài 11) giúp Bao tự tin bước ra môi trường công sở — học ngay từ vựng công việc và bổ ngữ 「做完」(làm xong)!",
     "bridgeToNextVi": "Tuần đầu đi làm hơi bận rộn lại gặp mưa (Bài 10), sang Bài 13 Bao bị cảm nhẹ và cần đi khám bác sĩ!",
     "recapWordIds": [
@@ -3165,9 +3165,9 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Vì tuần đầu đi làm khá bận (Bài 12) lại dầm mưa nhẹ (Bài 10), sáng nay Bao hơi đau đầu và sốt — Linh đưa Bao đi khám bác sĩ ngay!",
+    "storyContextVi": "Vì tuần đầu đi làm khá bận (Bài 12) lại dầm mưa nhẹ (Bài 10), sáng nay ở Hàng Châu Bao hơi đau đầu và sốt — Linh đưa Bao đi khám bác sĩ ngay để còn kịp dạo Tây Hồ!",
     "bridgeFromPrevVi": "Biết chăm sóc sức khỏe khi ở nước ngoài cực kỳ quan trọng! Hôm nay học cách miêu tả chỗ đau, mua thuốc và nhắc nhau uống nước ấm.",
-    "bridgeToNextVi": "Nghỉ ngơi khỏe lại rồi, sang Bài 14 Bao quyết định tìm thuê một căn phòng mới rộng rãi, có điều hòa ấm áp gần công ty!",
+    "bridgeToNextVi": "Nghỉ ngơi khỏe lại rồi, sang Bài 14 Bao quyết định tìm thuê một căn phòng mới rộng rãi, có điều hòa ấm áp ở Tô Châu!",
     "recapWordIds": [
       "w2-c013",
       "w2-c006",
@@ -3956,7 +3956,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Khỏe hẳn sau trận cảm (Bài 13), Bao quyết định thuê căn phòng mới sạch sẽ, có điều hòa và gần ga tàu điện ngầm hơn!",
+    "storyContextVi": "Khỏe hẳn sau trận cảm (Bài 13), Bao quyết định thuê căn phòng mới sạch sẽ, có điều hòa, nhìn ra kênh đào và gần những khu vườn cổ thanh bình ở Tô Châu!",
     "bridgeFromPrevVi": "Đã học cách nói vị trí trái/phải ở Bài 8 — hôm nay mở rộng thêm 「里面」(bên trong), 「外面」(bên ngoài) và hỏi tiện nghi khi đi thuê phòng!",
     "bridgeToNextVi": "Thuê được phòng xinh rồi! Sang Bài 15 Bao sẽ lắp Wi-Fi và chụp ảnh căn phòng mới gửi khoe bố mẹ & bạn bè!",
     "recapWordIds": [
@@ -4747,7 +4747,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Dọn vào căn phòng mới ở tầng 4 (Bài 14), Bao kết nối Wi-Fi siêu nhanh để chụp ảnh phòng gửi cho bố mẹ và nhắn tin khoe Linh!",
+    "storyContextVi": "Dọn vào căn phòng mới ở Thượng Hải (Bài 14), Bao kết nối Wi-Fi siêu nhanh, ngắm tháp Đông Phương Minh Châu ngoài cửa sổ để chụp ảnh phòng gửi cho bố mẹ và nhắn tin khoe Linh!",
     "bridgeFromPrevVi": "Đã dọn vào phòng mới (Bài 14) — nay học cách dùng điện thoại, gửi tin nhắn, chia sẻ ảnh và hỏi mật khẩu Wi-Fi cực tiện!",
     "bridgeToNextVi": "Có Wi-Fi nhanh rồi, sang Bài 16 Bao mở app mua sắm online đặt đồ trang trí phòng và nhận gói hàng từ anh shipper!",
     "recapWordIds": [
@@ -5535,7 +5535,7 @@
     "type": "giao-tiep",
     "xp": 35,
     "coinReward": 45,
-    "storyContextVi": "Đã có Wi-Fi siêu nhanh (Bài 15), Bao lên app đặt chiếc đèn bàn và thảm xinh cho phòng mới rồi háo hức xuống sảnh nhận hàng từ anh shipper!",
+    "storyContextVi": "Đã có Wi-Fi siêu nhanh (Bài 15), ở Nam Kinh Bao lên app đặt chiếc đèn bàn và thảm xinh cho phòng mới rồi háo hức xuống sảnh nhận hàng từ anh shipper, dưới hàng cây ngô đồng rợp bóng!",
     "bridgeFromPrevVi": "Kết nối hoàn hảo từ Bài 14 (phòng mới) và Bài 15 (lên mạng) — bài cuối Chặng 2 này dạy bạn tự tin đặt hàng online và nhận bưu kiện!",
     "bridgeToNextVi": "Chúc mừng hoàn thành Chặng 2! Đừng quên đọc Chương 2 truyện dài kỳ và vượt qua Kiểm tra Chặng 2 để bước sang Chặng 3 — Xã hội & giải trí!",
     "recapWordIds": [

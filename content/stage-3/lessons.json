@@ -7,7 +7,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Bước vào Chặng 3! Vừa dọn vào khu trọ mới (Bài 14–16), Bao gặp hàng xóm đối diện tên Tiểu An rất nhiệt tình và nhanh chóng kết bạn!",
+    "storyContextVi": "Bước vào Chặng 3! Tới Thanh Đảo, bên cầu Trạm Kiều gió biển mát rượi, Bao làm quen với Tiểu An — bạn mới ở homestay ven biển rất nhiệt tình — và cả hai nhanh chóng kết bạn!",
     "bridgeFromPrevVi": "Đã ổn định chỗ ở và mua sắm online ở Chặng 2 — nay mở rộng vòng bạn bè, học cách trò chuyện tự nhiên và giữ liên lạc thân thiết!",
     "bridgeToNextVi": "Kết bạn xong với Tiểu An, sang Bài 18 cả nhóm sẽ lên kế hoạch đi chơi cuối tuần thật hoành tráng!",
     "recapWordIds": [
@@ -795,7 +795,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Có thêm bạn mới Tiểu An (Bài 17), Bao rủ cả Linh và Tiểu Minh lập nhóm chat lên kế hoạch đi chơi cuối tuần và hẹn nhau đúng giờ!",
+    "storyContextVi": "Có thêm bạn mới Tiểu An (Bài 17), Bao rủ cả Linh và Tiểu Minh lập nhóm chat lên kế hoạch cuối tuần dạo một vòng hồ Đại Minh ở Tế Nam và hẹn nhau đúng giờ!",
     "bridgeFromPrevVi": "Đã mời bạn ở Bài 17 — hôm nay học cách nói 'dự định làm gì' (打算), 'quyết định' (决定) và nhắc nhau không đi muộn (别迟到)!",
     "bridgeToNextVi": "Chốt lịch xong! Điểm dừng đầu tiên cuối tuần này là rạp chiếu phim & quán nhạc — sang Bài 19 ngay nào!",
     "recapWordIds": [
@@ -1586,7 +1586,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Đúng hẹn chiều thứ Bảy (Bài 18), Bao, Linh, Tiểu Minh và Tiểu An tới rạp xem bộ phim Trung Quốc siêu hot rồi bàn tán rôm rả về nhạc phim!",
+    "storyContextVi": "Đúng hẹn chiều thứ Bảy (Bài 18), Bao, Linh, Tiểu Minh và Tiểu An tới Thiên Tân xem bộ phim Trung Quốc siêu hot, rồi bàn tán rôm rả về nhạc phim dưới vòng quay Thiên Tân Nhãn bên sông Hải Hà!",
     "bridgeFromPrevVi": "Đã tới rạp đúng giờ theo kế hoạch Bài 18 — nay học ngữ pháp 「过」(đã từng) để kể về những bộ phim và bài hát bạn yêu thích!",
     "bridgeToNextVi": "Thứ Bảy xem phim đã mắt rồi, sáng Chủ nhật sang Bài 20 cả nhóm đi nhà thi đấu cổ vũ trận bóng rổ kịch tính!",
     "recapWordIds": [
@@ -2376,7 +2376,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Sáng Chủ nhật, cả nhóm kéo nhau tới nhà thi đấu cổ vũ cho đội bóng rổ của Tiểu Minh và hò reo 「加油！」(Cố lên!) cực sung!",
+    "storyContextVi": "Sáng Chủ nhật, cả nhóm kéo nhau tới nhà thi đấu ở Bắc Kinh — thành phố từng đăng cai cả Olympic mùa hè lẫn mùa đông — cổ vũ cho đội bóng rổ của Tiểu Minh và hò reo 「加油！」(Cố lên!) cực sung!",
     "bridgeFromPrevVi": "Từ sở thích vận động (Bài 9) và khen '精彩' (Bài 19) — hôm nay học trọn bộ từ vựng thi đấu thể thao và cổ vũ đồng đội!",
     "bridgeToNextVi": "Trận bóng thắng giòn giã! Để ăn mừng, sang Bài 21 cả nhóm lên kế hoạch đi du lịch thành phố cổ!",
     "recapWordIds": [
@@ -3166,7 +3166,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Đúng lời hứa sau trận bóng (Bài 20), Bao, Linh, Tiểu Minh và Tiểu An xếp hành lý, mua vé và bắt chuyến tàu sớm đi du lịch thành phố cổ!",
+    "storyContextVi": "Đúng lời hứa sau trận bóng (Bài 20), Bao, Linh, Tiểu Minh và Tiểu An xếp hành lý, đặt khách sạn, mua vé và bắt chuyến tàu sớm đi Thẩm Dương thăm Cố Cung của triều Thanh!",
     "bridgeFromPrevVi": "Nối tiếp tinh thần phấn khởi từ Bài 20 — hôm nay học từ vựng du lịch thiết thực: hành lý, khách sạn, vé máy bay/tàu, bản đồ và an toàn!",
     "bridgeToNextVi": "Chuyến du lịch lần này trùng đúng dịp lễ hội đèn lồng náo nhiệt — sang Bài 22 khám phá Lễ tết & phong tục nhé!",
     "recapWordIds": [
@@ -3956,7 +3956,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Đúng tối đến thành phố cổ (Bài 21), phố phường treo đầy đèn lồng đỏ rực mừng lễ hội truyền thống! Bao và nhóm bạn hào hứng dạo phố và chọn quà!",
+    "storyContextVi": "Tới Đại Liên đúng dịp lễ hội truyền thống, quảng trường Tinh Hải ven biển treo đầy đèn lồng đỏ rực! Bao và nhóm bạn hào hứng dạo phố hội và chọn quà!",
     "bridgeFromPrevVi": "Đã tới thành phố cổ ở Bài 21 — giờ cùng Bao hòa mình vào lễ hội đèn lồng rực rỡ, học cách tặng quà và nói về nét đẹp văn hóa!",
     "bridgeToNextVi": "Sau đêm hội rực rỡ, sang Bài 23 cả nhóm ngồi lại trò chuyện chia sẻ cảm xúc và khen ngợi tính cách đáng quý của nhau!",
     "recapWordIds": [
@@ -4743,7 +4743,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Trở về khách sạn sau đêm lễ hội đèn lồng (Bài 22), bốn người bạn ngồi uống trà kể cảm xúc thật và khen ngợi những nét tính cách đáng quý của nhau!",
+    "storyContextVi": "Sau lễ hội băng đăng ở Cáp Nhĩ Tân, bốn người bạn trở về khách sạn, ôm cốc trà nóng giữa trời tuyết trắng và kể cho nhau nghe cảm xúc thật, khen ngợi những nét tính cách đáng quý của nhau!",
     "bridgeFromPrevVi": "Trải qua bao kỷ niệm từ Bài 17–22, hôm nay hãy học cách diễn đạt cảm xúc tinh tế (lo lắng, hồi hộp, tự tin) và miêu tả tính cách nhé!",
     "bridgeToNextVi": "Còn một chuyện bất ngờ siêu vui trên chuyến tàu về — sang Bài 24 học cách kể lại câu chuyện đã qua!",
     "recapWordIds": [
@@ -5533,7 +5533,7 @@
     "type": "giao-tiep",
     "xp": 40,
     "coinReward": 50,
-    "storyContextVi": "Trên chuyến tàu về sau kỳ nghỉ (Bài 21–23), Tiểu Minh đột nhiên phát hiện quên túi quà ở ga! Nhờ bình tĩnh, cả nhóm đã giải quyết gọn gàng — thành kỷ niệm khó quên!",
+    "storyContextVi": "Ngồi trong lều du mục trên thảo nguyên xanh ở Hô Hòa Hạo Đặc, Bao kể lại chuyện đã qua: trên chuyến tàu sau đêm hội (Bài 22–23), Tiểu Minh từng phát hiện quên túi quà ở ga! Nhờ bình tĩnh, cả nhóm đã giải quyết gọn gàng — thành kỷ niệm khó quên!",
     "bridgeFromPrevVi": "Bài cuối Chặng 3! Ghép mọi thứ đã học để thuật lại trọn vẹn một câu chuyện có mở đầu, cao trào bất ngờ (突然) và kết cục vui (解决)!",
     "bridgeToNextVi": "Chúc mừng chinh phục Chặng 3! Hãy đọc Chương 3 truyện dài kỳ và làm Kiểm tra Chặng 3 để bước vào Chặng 4 — Tự tin giao tiếp!",
     "recapWordIds": [
