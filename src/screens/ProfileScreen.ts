@@ -1,6 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
+import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import type { ProgressRecord } from '../services/db';
@@ -136,9 +137,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="padding:12px 14px;border-radius:16px;background:linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <div style="font-weight:800;font-size:14px;">🛍️ Tiệm Thời Trang Bao (${ownedCount}/${SHOP_CATALOG.length} món)</div>
-              <div style="font-size:12px;color:var(--ink-muted);">Phối 5 ngăn: Mũ · Áo · Kính · Phụ kiện · Khung nền</div>
+              <div style="font-size:12px;color:var(--ink-muted);">Phối 8 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền</div>
             </div>
             <a href="#/shop" class="btn btn-sm btn-comm">Mở Tiệm →</a>
+          </div>
+          <div style="margin-bottom:12px;">
+            <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">🏡 Sân của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
+            ${renderBaoStage(wardrobe, { height: 230 })}
           </div>
           <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">Đồ mở khóa theo mốc XP (${unlockedSet.size + 1}/${BAO_ACCESSORIES.length}):</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">

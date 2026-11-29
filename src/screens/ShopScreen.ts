@@ -1,11 +1,11 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoSvg, type BaoMood } from '../components/BaoMascot';
+import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
 import {
-  DEFAULT_WARDROBE,
   getOwnedItemIds,
   RARITY_LABELS,
   resolveWardrobe,
@@ -22,43 +22,13 @@ import {
   resetWardrobe,
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
+import { ITEM_ART } from '../services/itemArt';
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
 
 
-/**
- * Ảnh Bao đất nặn đang mặc/dùng từng món — chỉ map những món đã có ảnh
- * đất nặn đúng chuẩn (một con Bao duy nhất trong toàn app). Món chưa có
- * ảnh khớp thì thẻ dùng ảnh Bao đất nặn mặc định, không dùng con khác.
- */
 const base = import.meta.env.BASE_URL;
 
-const ITEM_ART: Record<string, string> = {
-  'tang-suit': 'bao/bao-tet.webp',
-  'mint-sweater': 'bao/set-muadong.webp',
-  'school-uniform': 'bao/set-hocsinh.webp',
-  'star-glasses': 'items/art-star-glasses.webp',
-  'bamboo-shoot': 'items/art-bamboo-shoot.webp',
-  'boba-tea': 'items/art-boba-tea.webp',
-  'lantern-pin': 'items/art-lantern-pin.webp',
-  'red-sneakers': 'items/art-red-sneakers.webp',
-  'xe-dap': 'items/art-xe-dap.webp',
-  'xe-may': 'items/art-xe-may.webp',
-  'xe-hoi': 'items/art-xe-hoi.webp',
-  'xe-lua': 'items/art-xe-lua.webp',
-  'thuyen-rong': 'items/art-thuyen-rong.webp',
-  'khinh-khi-cau': 'items/art-khinh-khi-cau.webp',
-  'nha-tre': 'items/art-nha-tre.webp',
-  'nha-co': 'items/art-nha-co.webp',
-  'biet-thu': 'items/art-biet-thu.webp',
-  'lau-dai': 'items/art-lau-dai.webp',
-  'tu-hop-vien': 'items/art-tu-hop-vien.webp',
-  'leu-mong-co': 'items/art-leu-mong-co.webp',
-  'chef-hat': 'bao/set-daubep.webp',
-  'kungfu-set': 'bao/set-kungfu.webp',
-  'sakura-bow': 'items/art-sakura-bow.webp',
-  'bunny-ears': 'items/art-bunny-ears.webp',
-};
 
 const BAO_QUOTES = [
   { zh: '加油！今天一起学中文吧！', py: 'Jiā yóu! Jīn tiān yì qǐ xué Zhōng wén ba!', vi: 'Cố lên! Hôm nay cùng học tiếng Trung nhé!' },
@@ -158,8 +128,8 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
             <div style="font-size:13px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(quote.vi)}</div>
           </div>
 
-          <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Vuốt ve gấu trúc Bao">
-            ${renderBaoSvg({ mood: previewMood, size: 210, wardrobe: displayedWardrobe, interactive: true })}
+          <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Vuốt ve gấu trúc Bao" style="width:100%;">
+            ${renderBaoStage(displayedWardrobe, { height: 250 })}
             <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
           </button>
 
@@ -237,7 +207,6 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                        const isPreviewing = previewWardrobe[item.slot] === item.id;
                        const canAfford = coins >= item.price;
                        const rarity = RARITY_LABELS[item.rarity];
-                       const previewMiniWardrobe: BaoWardrobe = { ...DEFAULT_WARDROBE, [item.slot]: item.id };
 
                        return `
                          <article class="clay-card shop-item-card ${isEquipped ? 'is-equipped' : ''}">
@@ -250,7 +219,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                              ${
                                ITEM_ART[item.id]
                                  ? `<img class="shop-item-art" src="${base}${ITEM_ART[item.id]}" alt="${escapeHtml(item.nameVi)}" loading="lazy" />`
-                                 : renderBaoSvg({ mood: 'happy', size: 104, wardrobe: previewMiniWardrobe })
+                                 : `<div style="width:104px;height:104px;border-radius:18px;background:linear-gradient(150deg,#FFF6D6,#D9F6EF);border:1.5px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;"><span style="font-size:42px;line-height:1;">${SLOT_LABELS[item.slot].emoji}</span><span style="font-size:10px;font-weight:700;color:var(--ink-muted);">Ảnh đang vẽ</span></div>`
                              }
                            </div>
 

@@ -1,6 +1,8 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
+import { baoStageLayers } from '../components/BaoStage';
+import { resolveWardrobe } from '../services/shopCatalog';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -263,11 +265,16 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       ? `Chủ đề ${current.topic?.id ?? ''}: ${escapeHtml(current.topic?.title ?? '')}`
       : 'Ngày ôn tập củng cố kiến thức';
 
+  const stageBackdrop = (() => {
+    const layers = baoStageLayers(resolveWardrobe(progress));
+    return layers.backdrop ? `${import.meta.env.BASE_URL}${layers.backdrop}` : '';
+  })();
+
   body.innerHTML = `
     <!-- Hero: Bao tương tác + tiến độ hành trình + điểm đến tiếp theo -->
     <section class="clay-card journey-hero">
       <div class="hero-grid">
-        <div class="hero-bao" data-map-bao>
+        <div class="hero-bao" data-map-bao ${stageBackdrop ? `style="background:center/cover no-repeat url('${stageBackdrop}');border-radius:20px;"` : ''}>
           ${renderBaoPhoto({ size: 160 })}
         </div>
         <div class="hero-main">
