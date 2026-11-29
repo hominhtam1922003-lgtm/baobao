@@ -1,6 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
+import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { showWordPopover, closeWordPopover } from '../components/WordPopover';
 import { audioService } from '../services/audioPlayer';
@@ -170,8 +171,10 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
             <span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu Tre</span>
           </div>
 
-          <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:16px;">
-            ${renderBaoSvg({ mood: 'wave', size: 108, wardrobe })}
+          <div style="display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:16px;">
+            <div data-lesson-bao>
+              ${renderBaoPhoto({ size: 118 })}
+            </div>
             <div style="flex:1;min-width:240px;">
               <h1 style="margin:0 0 6px;font-size:26px;font-weight:800;">${escapeHtml(lesson.title)}</h1>
               ${lesson.storyContextVi ? `<p style="margin:0;font-size:15px;">${escapeHtml(lesson.storyContextVi)}</p>` : ''}
@@ -209,6 +212,13 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         audioService.playSfx('pop');
         advance();
       });
+      const lessonBaoScope = shell.body.querySelector('[data-lesson-bao]');
+      if (lessonBaoScope) {
+        wireBaoPhoto(lessonBaoScope, {
+          reducedMotion: settings.reducedMotion,
+          onTap: () => audioService.playSfx('pop'),
+        });
+      }
       setKeyHandler((e) => {
         if (e.key === 'Enter') {
           e.preventDefault();

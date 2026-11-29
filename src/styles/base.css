@@ -714,3 +714,227 @@ html.reduced-motion *::after {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* ===== Thiết kế lại 28/11: Bản đồ hành trình 36 ngày + Bao 3D tương tác ===== */
+
+/* Bao 3D photo (tương tác: nảy + đổi biểu cảm + thoại) */
+.bao-photo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.bao-photo-bubble {
+  width: 100%;
+  background: var(--comm-chat-bg);
+  border: 2px solid var(--comm);
+  border-radius: 16px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  position: relative;
+}
+
+.bao-photo-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  transform: translateX(-50%);
+  border: 9px solid transparent;
+  border-top-color: var(--comm);
+  border-bottom: 0;
+}
+
+.bao-photo-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  border-radius: 24px;
+  cursor: pointer;
+}
+
+.bao-photo-img {
+  display: block;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  object-position: center 28%;
+  border-radius: 24px;
+  border: 2px solid var(--border);
+  background: #FBF3E2;
+  box-shadow: var(--shadow-clay);
+}
+
+.bao-photo-btn.is-bouncing .bao-photo-img {
+  animation: baoPhotoBounce 0.45s var(--ease-bounce);
+}
+
+@keyframes baoPhotoBounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.93) translateY(4px); }
+  70% { transform: scale(1.05) translateY(-6px); }
+  100% { transform: scale(1); }
+}
+
+.bao-photo-hint {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--comm-lip);
+}
+
+/* Bản đồ hành trình + ghim ngày */
+.journey-map-card {
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.journey-map {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  background: #F7EBD9;
+}
+
+.journey-map > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.journey-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 31px;
+  height: 31px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2.5px solid var(--border-path);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  box-shadow: 0 2px 0 rgba(61, 54, 84, 0.18);
+  transition: transform var(--t-fast) var(--ease-bounce);
+  z-index: 1;
+}
+
+.journey-pin:hover {
+  transform: translate(-50%, -50%) scale(1.22);
+  z-index: 3;
+}
+
+.journey-pin.is-review {
+  background: var(--review-soft);
+  border-color: var(--review-lip);
+}
+
+.journey-pin.is-done {
+  background: var(--read);
+  border-color: var(--read-lip);
+  color: #fff;
+}
+
+.journey-pin.is-current {
+  background: var(--comm);
+  border-color: #fff;
+  color: #fff;
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+  z-index: 2;
+  animation: baoBounce 1.8s ease-in-out infinite;
+}
+
+/* Danh sách ngày theo chặng */
+.journey-leg {
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+
+.journey-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  text-decoration: none;
+  color: var(--ink);
+  border: 1.5px solid transparent;
+  transition: background var(--t-fast) ease, border-color var(--t-fast) ease;
+}
+
+.journey-row:hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.journey-row.is-current {
+  background: var(--comm-soft);
+  border-color: var(--comm);
+}
+
+.journey-day-badge {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  background: var(--surface);
+  border: 2px solid var(--border-path);
+}
+
+.journey-day-badge.is-done {
+  background: var(--read);
+  border-color: var(--read-lip);
+  color: #fff;
+}
+
+.journey-day-badge.is-current {
+  background: var(--comm);
+  border-color: var(--comm-lip);
+  color: #fff;
+}
+
+/* Màn giới thiệu địa điểm */
+.day-hero-media {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  height: 300px;
+  background-color: #F7EBD9;
+  background-repeat: no-repeat;
+}
+
+.day-hero-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .day-hero-media { height: 210px; }
+  .journey-pin { width: 26px; height: 26px; font-size: 11px; }
+  .journey-pin.is-current { width: 32px; height: 32px; font-size: 12.5px; }
+}
+
+/* Ảnh đồ 3D trong ô Tiệm */
+.shop-item-art {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 18px;
+  display: block;
+}

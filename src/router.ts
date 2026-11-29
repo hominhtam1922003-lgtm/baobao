@@ -1,5 +1,6 @@
 import { renderDesignScreen } from './screens/DesignScreen';
 import { renderDialogueScreen } from './screens/DialogueScreen';
+import { renderJourneyDayScreen } from './screens/JourneyDayScreen';
 import { renderListeningScreen } from './screens/ListeningScreen';
 import { renderMapScreen } from './screens/MapScreen';
 import { applySettingsToDocument, renderProfileScreen } from './screens/ProfileScreen';
@@ -30,6 +31,8 @@ export async function startRouter(root: HTMLElement): Promise<void> {
     try {
       if (parts.length === 0) {
         currentCleanup = await renderMapScreen(root);
+      } else if (parts[0] === 'day' && parts[1]) {
+        currentCleanup = await renderJourneyDayScreen(root, Number(parts[1]));
       } else if (parts[0] === 'lesson' && parts[1]) {
         currentCleanup = await renderVocabLessonScreen(root, parts[1]);
       } else if (parts[0] === 'dialogue' && parts[1]) {
