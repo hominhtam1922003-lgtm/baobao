@@ -1,5 +1,6 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
+import { renderBao3D, wireBao3D } from '../components/Bao3D';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
@@ -20,6 +21,7 @@ import {
   loadStageBundle,
 } from '../services/contentLoader';
 import { precacheStageAssets, requestPersistentStorage } from '../services/pwa';
+import { resolveWardrobe } from '../services/shopCatalog';
 import {
   ensureProgress,
   ensureSettings,
@@ -60,6 +62,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
 
   const completedSet = new Set(progress.completedLessons);
   const coins = getCoins(progress);
+  const wardrobe = resolveWardrobe(progress);
 
   const nodes = buildJourney(curriculum);
   const doneTopicIds = completedTopicIds(curriculum, completedSet);
@@ -268,7 +271,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     <section class="clay-card journey-hero">
       <div class="hero-grid">
         <div class="hero-bao" data-map-bao>
-          ${renderBaoPhoto({ size: 160 })}
+          ${renderBao3D({ size: 160, wardrobe })}
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
@@ -368,8 +371,9 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   const disposers: Array<() => void> = [wireSceneArt(body)];
   const baoScope = body.querySelector('[data-map-bao]');
   if (baoScope) {
-    disposers.push(wireBaoPhoto(baoScope, {
+    disposers.push(wireBao3D(baoScope, {
       reducedMotion: settings.reducedMotion,
+      wardrobe,
       onTap: () => {
         audioService.playSfx('pop');
         if (!settings.reducedMotion) {

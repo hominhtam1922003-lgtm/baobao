@@ -1867,3 +1867,60 @@ html.reduced-motion *::after {
   border-radius: 18px;
   display: block;
 }
+
+/* Bao 3D thật (three.js): lớp 3D chỉ hiện khi GLB nạp thành công,
+   lớp ảnh renderBaoPhoto bên dưới là fallback bền vững */
+.bao-3d-host {
+  position: relative;
+}
+
+.bao-3d-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 24px;
+  border: 2.5px solid var(--border-path);
+  background: radial-gradient(120% 90% at 50% 0%, #FFFDF6 0%, #FBF3E2 62%, #F6E7C8 100%);
+  box-shadow: 0 5px 0 rgba(61, 54, 84, 0.06), 0 16px 26px -14px rgba(61, 54, 84, 0.28);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.bao-3d-stage:active {
+  cursor: grabbing;
+}
+
+.bao-3d-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.bao-3d-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bao-3d-fx-item {
+  position: absolute;
+  bottom: 16%;
+  font-size: 20px;
+  line-height: 1;
+  opacity: 0;
+  animation: bao3dFloat 1.15s ease-out forwards;
+}
+
+@keyframes bao3dFloat {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translateY(-96px) translateX(var(--fx-drift, 0px)) scale(1.15); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bao-3d-fx-item {
+    animation: none;
+    opacity: 0;
+  }
+}

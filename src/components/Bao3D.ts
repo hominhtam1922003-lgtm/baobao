@@ -1,194 +1,508 @@
-import { renderBaoSvg } from './BaoMascot';
+import { renderBaoPhoto, wireBaoPhoto } from './BaoPhoto';
+import { escapeHtml } from '../utils/html';
+import type { BaoWardrobe } from '../services/db';
 
-const THREE_URL = 'https://esm.sh/three@0.180.0';
-const GLTF_URL = 'https://esm.sh/three@0.180.0/examples/jsm/loaders/GLTFLoader.js?deps=three@0.180.0';
-let threePromise: Promise<any> | null = null;
-let styleReady = false;
-const STYLE = [
-  '.bao-3d-wrap{display:flex;flex-direction:column;align-items:center;gap:7px;width:232px;max-width:100%;}',
-  '.bao-3d-stage{position:relative;width:232px;height:246px;overflow:hidden;border:2px solid var(--border-path);border-radius:24px;background:radial-gradient(circle at 50% 36%,rgba(255,255,255,.84),rgba(255,247,220,.7) 58%,rgba(216,247,238,.56));box-shadow:0 5px 0 rgba(61,54,84,.06),0 18px 28px -16px rgba(61,54,84,.3);touch-action:none;}',
-  '.bao-3d-stage:before{content:"";position:absolute;inset:10px;border:1px dashed rgba(31,200,169,.22);border-radius:19px;pointer-events:none;}',
-  '.bao-3d-canvas{position:relative;z-index:2;display:block;width:100%;height:100%;cursor:grab;outline:none;}',
-  '.bao-3d-canvas.is-dragging{cursor:grabbing;}',
-  '.bao-3d-fallback{position:absolute;z-index:1;inset:0;display:grid;place-items:center;transition:opacity .2s;}',
-  '.bao-3d-fallback.is-hidden{opacity:0;pointer-events:none;}',
-  '.bao-3d-fallback svg{width:180px;height:180px;}',
-  '.bao-3d-line{max-width:232px;color:var(--ink);font-size:13px;font-weight:800;line-height:1.35;text-align:center;}',
-  '.bao-3d-hint{color:var(--comm-lip);font-size:11px;font-weight:800;}',
-  '.bao-3d-actions{display:flex;gap:6px;}',
-  '.bao-3d-action{border:1.5px solid var(--border-path);border-radius:999px;padding:5px 10px;background:rgba(255,255,255,.82);color:var(--ink);font:inherit;font-size:11px;font-weight:800;cursor:pointer;box-shadow:0 2px 0 rgba(61,54,84,.06);transition:transform .15s,background .15s;}',
-  '.bao-3d-action:hover,.bao-3d-action:focus-visible{background:var(--comm-soft);transform:translateY(-2px);outline:none;}',
-  '@media (max-width:640px){.bao-3d-wrap{width:100%;}.bao-3d-stage{width:min(232px,100%);height:230px;}.bao-3d-line{font-size:12px;}}',
-].join('');
 const base = import.meta.env.BASE_URL;
 
-function ensureStyles(): void {
-  if (styleReady || typeof document === 'undefined') return;
-  styleReady = true;
-  const style = document.createElement('style');
-  style.dataset.bao3dStyles = 'true';
-  style.textContent = STYLE;
-  document.head.appendChild(style);
+/* =====================================================================
+ * ÁNH XẠ TỦ ĐỒ → MÔ HÌNH 3D (cấu trúc mở cho catalog mở rộng)
+ *
+ * Tủ đồ chia 6 mục, nhưng CHỈ mục (1) đổi mô hình 3D:
+ *
+ * (1) ĐỒ BỘ (slot `outfit` của BaoWardrobe, cộng với nơ anh đào ở slot
+ *     `hat`): mỗi bộ là MỘT file GLB riêng — tra bảng OUTFIT_MODELS bên
+ *     dưới qua outfitSetKeyForWardrobe(). Thêm bộ mới = sinh GLB, bỏ vào
+ *     public/models/, thêm 1 dòng vào bảng + 1 nhánh vào hàm tra.
+ *
+ * (2)–(6) ĐỒ LẺ — KHÔNG đổi GLB, mô hình giữ nguyên bộ đang mặc:
+ *     (2) head  ← slot `hat`     (nơ, vương miện, mũ…)
+ *     (3) face  ← slot `glasses` (kính, má hồng…)
+ *     (4) hand  ← slot `prop`    (quạt, đèn lồng, trà sữa…)
+ *     (5) shoes ← slot `shoes`   (MỤC MỚI — schema BaoWardrobe hiện CHƯA
+ *         có slot này; cần bổ sung ở db.ts + shopCatalog trong đợt riêng,
+ *         đợt này chỉ khai báo sẵn ở ACCESSORY_SLOTS, chưa đụng schema)
+ *     (6) bg    ← slot `bg`      (nền sau lưng Bao)
+ *     Các mục này hiển thị bằng ẢNH MÓN + ẢNH BAO-ĐANG-MẶC trong Tiệm/Tủ
+ *     đồ (đường ảnh hiện có: ITEM_ART ở ShopScreen, public/items/* và
+ *     public/bao/set-*), trạng thái đang đeo lưu theo từng slot trong
+ *     BaoWardrobe (mỗi slot đeo tối đa 1 món).
+ * ===================================================================== */
+
+/** Khóa bộ đồ có GLB riêng. */
+export type BaoOutfitSetKey =
+  | 'tet'
+  | 'sakura'
+  | 'hocsinh'
+  | 'muadong'
+  | 'kungfu'
+  | 'pyjama'
+  | 'thethao'
+  | 'daubep';
+
+/** (1) ĐỒ BỘ → file GLB trong public/models/. */
+export const OUTFIT_MODELS: Record<BaoOutfitSetKey, string> = {
+  tet: 'models/bao-tet.glb',
+  sakura: 'models/bao-sakura.glb',
+  hocsinh: 'models/bao-hocsinh.glb',
+  muadong: 'models/bao-muadong.glb',
+  kungfu: 'models/bao-kungfu.glb',
+  pyjama: 'models/bao-pyjama.glb',
+  thethao: 'models/bao-thethao.glb',
+  daubep: 'models/bao-daubep.glb',
+};
+
+/** Bộ mặc định khi file GLB của bộ đang chọn chưa được sinh. */
+export const FALLBACK_OUTFIT_SET: BaoOutfitSetKey = 'sakura';
+
+/**
+ * (2)–(6) ĐỒ LẺ: chỉ để tra cứu/hiển thị, KHÔNG nạp GLB.
+ * `wardrobeSlot` là khóa trong BaoWardrobe ('shoes' chưa tồn tại trong
+ * schema hiện tại — khai báo trước để catalog mở rộng dùng ngay).
+ */
+export const ACCESSORY_SLOTS = [
+  { key: 'head', wardrobeSlot: 'hat', labelVi: 'Đồ đội đầu' },
+  { key: 'face', wardrobeSlot: 'glasses', labelVi: 'Kính & mặt' },
+  { key: 'hand', wardrobeSlot: 'prop', labelVi: 'Phụ kiện tay' },
+  { key: 'shoes', wardrobeSlot: 'shoes', labelVi: 'Giày' },
+  { key: 'bg', wardrobeSlot: 'bg', labelVi: 'Nền' },
+] as const;
+
+export type BaoAccessorySlotKey = (typeof ACCESSORY_SLOTS)[number]['key'];
+
+/**
+ * Tra bộ đồ (đồ bộ) từ tủ đồ hiện tại:
+ * - Đeo nơ anh đào (hat = 'sakura-bow') → bộ 'sakura' (áo Tết + nơ).
+ * - Áo 'tang-suit' (Đường trang/Set Tết) → 'tet'; 'school-uniform' →
+ *   'hocsinh'; 'mint-sweater' → 'muadong'; 'bamboo-cape' → 'kungfu'
+ *   (khớp ảnh bộ ITEM_ART ở ShopScreen).
+ * - Chưa mặc gì / món chưa có bộ GLB → 'tet' (bộ nền), và tầng nạp mô
+ *   hình tự rơi tiếp về FALLBACK_OUTFIT_SET nếu file chưa tồn tại.
+ * Các bộ pyjama/thethao/daubep đã có khóa sẵn trong OUTFIT_MODELS nhưng
+ * catalog hiện chưa có món nào trỏ tới (chưa gắn món ở Tiệm) — khi gắn
+ * món chỉ cần thêm nhánh tra ở đây.
+ */
+export function outfitSetKeyForWardrobe(wardrobe?: Partial<BaoWardrobe> | null): BaoOutfitSetKey {
+  if (!wardrobe) return 'tet';
+  if (wardrobe.hat === 'sakura-bow') return 'sakura';
+  switch (wardrobe.outfit) {
+    case 'tang-suit':
+      return 'tet';
+    case 'school-uniform':
+      return 'hocsinh';
+    case 'mint-sweater':
+      return 'muadong';
+    case 'bamboo-cape':
+      return 'kungfu';
+    default:
+      return 'tet';
+  }
 }
 
-function loadThree(): Promise<any> {
-  if (!threePromise) threePromise = Promise.all([
-    import(/* @vite-ignore */ THREE_URL),
-    import(/* @vite-ignore */ GLTF_URL),
-  ]).then(([THREE, loader]) => ({ THREE, GLTFLoader: loader.GLTFLoader }));
-  return threePromise;
+/** Câu thoại khi chạm Bao 3D: tiếng Việt thân thiện + chút tiếng Trung cho bé. */
+const TAP_LINES: string[] = [
+  'Chào bạn! Mình là Bao 3D nè!',
+  'Học tiếng Trung cùng Bao nhé — 你好 (nǐ hǎo)!',
+  'Bạn giỏi lắm! Cố lên nào — 加油 (jiā yóu)!',
+  'Chạm nữa đi, Bao thích lắm!',
+  'Hôm nay mình đi tới đâu tiếp theo nhỉ?',
+  'Gấu trúc tiếng Trung là 熊猫 (xióng māo) đó!',
+  'Học xong mình ăn bánh bao nhé!',
+  'Kéo nhẹ để xoay Bao, chạm để Bao nhảy nè!',
+];
+
+const GREETING_LINE = 'Chào bạn! Bao 3D tới rồi nè — kéo để xoay, chạm để chơi cùng Bao!';
+
+/**
+ * Khung Bao 3D cho hero: lớp ảnh renderBaoPhoto hiển thị ngay (đồng thời
+ * là fallback bền vững), lớp 3D ẩn nằm chồng lên và chỉ hiện khi GLB nạp
+ * thành công. WebGL lỗi/thiếu → giữ nguyên lớp ảnh, trang không vỡ.
+ */
+export function renderBao3D(opts: { size?: number; wardrobe?: Partial<BaoWardrobe> | null } = {}): string {
+  const size = opts.size ?? 160;
+  const stageH = Math.round(size * 1.25);
+  return `
+    <div class="bao-3d-host" data-bao3d-host>
+      <div data-bao3d-photo>${renderBaoPhoto({ size })}</div>
+      <div class="bao-3d-layer" data-bao3d-layer hidden>
+        <div class="bao-photo" style="width:${size + 56}px;max-width:100%;">
+          <div class="bao-photo-bubble" data-bao3d-line>${escapeHtml(GREETING_LINE)}</div>
+          <div class="bao-3d-stage" data-bao3d-stage style="height:${stageH}px;" role="img" aria-label="Bao gấu trúc 3D — kéo để xoay, chạm để chơi cùng Bao">
+            <div class="bao-3d-fx" data-bao3d-fx aria-hidden="true"></div>
+          </div>
+          <div class="bao-photo-actions" aria-label="Chơi cùng Bao">
+            <button type="button" class="bao-photo-action" data-bao3d-action="pet">♡ Vuốt ve</button>
+            <button type="button" class="bao-photo-action" data-bao3d-action="dance">♬ Nhảy nào</button>
+          </div>
+          <div class="bao-photo-hint">Kéo để xoay Bao · chạm để Bao nhảy ✨</div>
+        </div>
+      </div>
+    </div>
+  `;
 }
 
-function decodeBase64(value: string): ArrayBuffer {
-  const binary = atob(value.trim());
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  return bytes.buffer;
-}
+/**
+ * Gắn hành vi cho Bao 3D. Trả disposer dọn sạch (listener, RAF, WebGL)
+ * đúng chuẩn wireBaoPhoto. Lớp ảnh được wire ngay từ đầu; khi GLB nạp
+ * xong mới tháo wire ảnh, ẩn lớp ảnh và bật lớp 3D.
+ */
+export function wireBao3D(
+  scope: ParentNode,
+  opts: { reducedMotion?: boolean; onTap?: () => void; wardrobe?: Partial<BaoWardrobe> | null } = {},
+): () => void {
+  const host = scope.querySelector<HTMLElement>('[data-bao3d-host]');
+  if (!host) return () => undefined;
+  const photoHost = host.querySelector<HTMLElement>('[data-bao3d-photo]');
+  const layer = host.querySelector<HTMLElement>('[data-bao3d-layer]');
+  const stage = host.querySelector<HTMLElement>('[data-bao3d-stage]');
+  if (!photoHost || !layer || !stage) return () => undefined;
 
-function base64Image(value: string): string {
-  return 'data:image/png;base64,' + value.trim();
-}
-
-async function readAsset(path: string): Promise<string> {
-  const response = await fetch(base + path);
-  if (!response.ok) throw new Error('Không tải được asset Bao');
-  return response.text();
-}
-
-export function renderBao3D(opts: { size?: number } = {}): string {
-  ensureStyles();
-  const size = opts.size ?? 192;
-  return '<div class="bao-3d-wrap" data-bao-3d style="width:' + Math.min(252, size + 40) + 'px">' +
-    '<div class="bao-3d-stage" style="height:' + Math.min(260, size + 54) + 'px">' +
-    '<canvas class="bao-3d-canvas" data-bao-3d-canvas aria-label="Mô hình gấu trúc Bao 3D — kéo để xoay"></canvas>' +
-    '<div class="bao-3d-fallback" data-bao-3d-fallback>' + renderBaoSvg({ mood: 'happy', size: Math.min(size, 190), interactive: true, label: 'Gấu trúc Bao' }) + '</div></div>' +
-    '<div class="bao-3d-line" data-bao-3d-line>Chào bạn! Kéo mình để xoay nhé ✨</div>' +
-    '<div class="bao-3d-actions" aria-label="Tương tác với Bao">' +
-    '<button type="button" class="bao-3d-action" data-bao-3d-action="tap">♡ Vuốt ve</button>' +
-    '<button type="button" class="bao-3d-action" data-bao-3d-action="dance">♬ Nhảy nào</button>' +
-    '</div><div class="bao-3d-hint">Kéo để xoay · chạm để tương tác</div></div>';
-}
-
-async function loadPanda(THREE: any, GLTFLoader: any, modelText: string, textureText: string): Promise<any> {
-  const manager = new THREE.LoadingManager();
-  manager.setURLModifier((url: string) => url.toLowerCase().includes('colormap') ? base64Image(textureText) : url);
-  const loader = new GLTFLoader(manager);
-  return new Promise((resolve, reject) => {
-    loader.parse(decodeBase64(modelText), '', (gltf: any) => resolve(gltf.scene), reject);
+  const disposers: Array<() => void> = [];
+  let photoDisposer: (() => void) | null = wireBaoPhoto(host, {
+    reducedMotion: opts.reducedMotion,
+    onTap: opts.onTap,
   });
-}
+  disposers.push(() => {
+    photoDisposer?.();
+    photoDisposer = null;
+  });
 
-export function wireBao3D(scope: ParentNode, opts: { reducedMotion?: boolean; onTap?: () => void } = {}): () => void {
-  const host = scope.querySelector<HTMLElement>('[data-bao-3d]');
-  const canvas = scope.querySelector<HTMLCanvasElement>('[data-bao-3d-canvas]');
-  const fallback = scope.querySelector<HTMLElement>('[data-bao-3d-fallback]');
-  const line = scope.querySelector<HTMLElement>('[data-bao-3d-line]');
-  if (!host || !canvas) return () => undefined;
   let disposed = false;
-  let renderer: any = null;
-  let resizeObserver: ResizeObserver | null = null;
-  let frame = 0;
-  let cleanScene: (() => void) | null = null;
-  let danceUntil = 0;
-  let tapUntil = 0;
-  const say = (text: string): void => { if (line) line.textContent = text; opts.onTap?.(); };
-  const onAction = (event: Event): void => {
-    const action = (event.currentTarget as HTMLElement).dataset.bao3dAction;
-    if (action === 'dance') { danceUntil = performance.now() + 1700; say('Bao đang nhảy cùng bạn ♬'); }
-    else { tapUntil = performance.now() + 900; say('Bao rất vui khi được bạn vuốt ve ♡'); }
-  };
-  const buttons = Array.from(scope.querySelectorAll<HTMLElement>('[data-bao-3d-action]'));
-  buttons.forEach((button) => button.addEventListener('click', onAction));
+  const motionOff =
+    Boolean(opts.reducedMotion) ||
+    (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
-  void Promise.all([loadThree(), readAsset('bao/animal-panda.glb.b64'), readAsset('bao/animal-panda-colormap.png.b64')]).then(async ([lib, modelText, textureText]) => {
-    if (disposed) return;
+  const setKey = outfitSetKeyForWardrobe(opts.wardrobe);
+  const trySets: BaoOutfitSetKey[] =
+    setKey === FALLBACK_OUTFIT_SET ? [setKey] : [setKey, FALLBACK_OUTFIT_SET];
+
+  void initBao3D({ host, photoHost, layer, stage }, trySets, motionOff, opts, () => disposed).then(
+    (cleanup) => {
+      if (!cleanup) return;
+      if (disposed) {
+        cleanup();
+        return;
+      }
+      // 3D sẵn sàng: tháo wire ảnh rồi mới ẩn để tránh listener mồ côi.
+      photoDisposer?.();
+      photoDisposer = null;
+      photoHost.hidden = true;
+      layer.hidden = false;
+      disposers.push(cleanup);
+    },
+  );
+
+  return () => {
+    disposed = true;
+    disposers.forEach((d) => d());
+  };
+}
+
+interface Bao3DHosts {
+  host: HTMLElement;
+  photoHost: HTMLElement;
+  layer: HTMLElement;
+  stage: HTMLElement;
+}
+
+/**
+ * Nạp three.js (nạp động để bundle chính nhẹ và lỗi nạp thư viện cũng
+ * rơi về ảnh) + GLB theo thứ tự ưu tiên. Thành công → trả hàm dọn dẹp;
+ * mọi lỗi (không WebGL, mất mạng, file chưa sinh, GLB hỏng) → null để
+ * giữ lớp ảnh.
+ */
+async function initBao3D(
+  hosts: Bao3DHosts,
+  trySets: BaoOutfitSetKey[],
+  motionOff: boolean,
+  opts: { onTap?: () => void },
+  isDisposed: () => boolean,
+): Promise<(() => void) | null> {
+  let THREE: typeof import('three');
+  let GLTFLoaderCtor: typeof import('three/addons/loaders/GLTFLoader.js').GLTFLoader;
+  try {
+    THREE = await import('three');
+    ({ GLTFLoader: GLTFLoaderCtor } = await import('three/addons/loaders/GLTFLoader.js'));
+  } catch {
+    return null;
+  }
+  if (isDisposed()) return null;
+
+  const { stage } = hosts;
+  let renderer: import('three').WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  } catch {
+    return null;
+  }
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+
+  scene.add(new THREE.HemisphereLight(0xfff6e8, 0xd8c9a8, 1.15));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.7);
+  keyLight.position.set(2.5, 4, 3);
+  scene.add(keyLight);
+  const fillLight = new THREE.DirectionalLight(0xcfe8ff, 0.55);
+  fillLight.position.set(-3, 1.5, -2);
+  scene.add(fillLight);
+
+  const pivot = new THREE.Group(); // xoay ngang/dọc theo tay người học
+  const hopGroup = new THREE.Group(); // nảy lên khi được chạm
+  pivot.add(hopGroup);
+  scene.add(pivot);
+
+  const loader = new GLTFLoaderCtor();
+  let model: import('three').Object3D | null = null;
+  for (const setKey of trySets) {
     try {
-      const THREE = lib.THREE;
-      const scene = new THREE.Scene();
-      const stage = canvas.parentElement;
-      if (!stage) return;
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.12;
-      renderer.shadowMap.enabled = true;
-      scene.add(new THREE.HemisphereLight(0xfff8ed, 0x72847b, 2.35));
-      const key = new THREE.DirectionalLight(0xfff0d9, 3.1);
-      key.position.set(-3, 5, 5);
-      key.castShadow = true;
-      scene.add(key);
-      const fill = new THREE.DirectionalLight(0xb8e2d8, 1.75);
-      fill.position.set(4, 2, 3);
-      scene.add(fill);
-      const root = new THREE.Group();
-      const panda = await loadPanda(THREE, lib.GLTFLoader, modelText, textureText);
-      panda.traverse((node: any) => { if (node.isMesh) { node.castShadow = true; node.receiveShadow = true; } });
-      const box = new THREE.Box3().setFromObject(panda);
-      const modelSize = box.getSize(new THREE.Vector3());
-      const modelCenter = box.getCenter(new THREE.Vector3());
-      const scale = 3.35 / Math.max(modelSize.x, modelSize.y, modelSize.z);
-      panda.scale.setScalar(scale);
-      panda.position.set(-modelCenter.x * scale, -modelCenter.y * scale - 0.18, -modelCenter.z * scale);
-      root.add(panda);
-      scene.add(root);
-      const ground = new THREE.Mesh(new THREE.CircleGeometry(1.3, 48), new THREE.MeshBasicMaterial({ color: 0x71614f, transparent: true, opacity: 0.14 }));
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = -1.78;
-      ground.scale.set(1.5, 0.55, 1);
-      scene.add(ground);
-      const aura = new THREE.Mesh(new THREE.TorusGeometry(1.55, 0.012, 8, 96), new THREE.MeshBasicMaterial({ color: 0x1fc8a9, transparent: true, opacity: 0.18 }));
-      aura.position.set(0, 0.05, -1.2);
-      aura.rotation.x = Math.PI / 2;
-      scene.add(aura);
-      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-      camera.position.set(0, 0.05, 8.1);
-      camera.lookAt(0, 0.05, 0);
-      const resize = (): void => { const width = stage.clientWidth; const height = stage.clientHeight; if (!width || !height) return; renderer.setSize(width, height, false); camera.aspect = width / height; camera.updateProjectionMatrix(); };
-      resizeObserver = new ResizeObserver(resize);
-      resizeObserver.observe(stage);
-      resize();
-      fallback?.classList.add('is-hidden');
-      let targetY = 0;
-      let targetX = 0;
-      let dragging = false;
-      let moved = false;
-      let lastX = 0;
-      let lastY = 0;
-      const clock = new THREE.Clock();
-      const start = performance.now();
-      const down = (event: PointerEvent): void => { dragging = true; moved = false; lastX = event.clientX; lastY = event.clientY; canvas.classList.add('is-dragging'); canvas.setPointerCapture(event.pointerId); };
-      const move = (event: PointerEvent): void => { if (!dragging) return; const dx = event.clientX - lastX; const dy = event.clientY - lastY; if (Math.abs(dx) + Math.abs(dy) > 3) moved = true; targetY += dx * 0.009; targetX = Math.max(-0.2, Math.min(0.2, targetX + dy * 0.0025)); lastX = event.clientX; lastY = event.clientY; };
-      const up = (): void => { if (dragging && !moved) { tapUntil = performance.now() + 900; say('Bao rất vui khi được bạn vuốt ve ♡'); } dragging = false; canvas.classList.remove('is-dragging'); };
-      canvas.addEventListener('pointerdown', down);
-      canvas.addEventListener('pointermove', move);
-      canvas.addEventListener('pointerup', up);
-      canvas.addEventListener('pointercancel', up);
-      const animate = (): void => {
-        if (disposed) return;
-        frame = window.requestAnimationFrame(animate);
-        const dt = Math.min(clock.getDelta(), 0.05);
-        const time = (performance.now() - start) / 1000;
-        const dancing = performance.now() < danceUntil;
-        const tapping = performance.now() < tapUntil;
-        const idle = opts.reducedMotion ? 0 : Math.sin(time * 1.8) * 0.035;
-        root.rotation.y += (targetY - root.rotation.y) * Math.min(1, dt * 5);
-        root.rotation.x += (targetX - root.rotation.x) * Math.min(1, dt * 5);
-        root.position.y = idle + (dancing ? Math.abs(Math.sin(time * 9)) * 0.11 : 0) + (tapping ? Math.sin(time * 18) * 0.055 : 0);
-        root.rotation.z = dancing ? Math.sin(time * 9) * 0.07 : tapping ? Math.sin(time * 17) * 0.04 : 0;
-        aura.rotation.z += dt * 0.18;
-        renderer.render(scene, camera);
-      };
-      animate();
-      cleanScene = () => { canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); resizeObserver?.disconnect(); renderer?.dispose(); };
+      const gltf = await loader.loadAsync(`${base}${OUTFIT_MODELS[setKey]}`);
+      model = gltf.scene;
+      break;
     } catch {
-      fallback?.classList.remove('is-hidden');
-      if (line) line.textContent = 'Bao vẫn luôn ở đây — chạm vào mình nhé ♡';
+      model = null; // thử bộ dự phòng tiếp theo
     }
-  }).catch(() => {
-    fallback?.classList.remove('is-hidden');
-    if (line) line.textContent = 'Bao vẫn luôn ở đây — chạm vào mình nhé ♡';
+  }
+  if (!model || isDisposed()) {
+    renderer.dispose();
+    if (model) disposeObject3D(model);
+    return null;
+  }
+
+  // Canh khung: chân chạm đất (y=0), tâm ngang về 0, camera vừa toàn thân.
+  const box = new THREE.Box3().setFromObject(model);
+  const sizeV = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  model.position.x -= center.x;
+  model.position.z -= center.z;
+  model.position.y -= box.min.y;
+  hopGroup.add(model);
+  const modelH = Math.max(sizeV.y, 0.001);
+  const modelW = Math.max(sizeV.x, 0.001);
+
+  stage.appendChild(renderer.domElement);
+
+  const line = hosts.layer.querySelector<HTMLElement>('[data-bao3d-line]');
+  const fxLayer = hosts.layer.querySelector<HTMLElement>('[data-bao3d-fx]');
+  const actionButtons = Array.from(
+    hosts.layer.querySelectorAll<HTMLButtonElement>('[data-bao3d-action]'),
+  );
+
+  let raf = 0;
+  let running = false;
+  let inView = true;
+  let lastTs = 0;
+  let idleTime = 0;
+  let targetRotY = 0;
+  let targetRotX = 0;
+  let bounceT = 1; // >= 1 nghĩa là không nảy
+  let danceUntil = 0;
+  let lineIdx = 0;
+
+  const fitCamera = () => {
+    const w = stage.clientWidth || 1;
+    const h = stage.clientHeight || 1;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const fitH = modelH * 1.1;
+    const fitW = (modelW * 1.15) / camera.aspect;
+    const fit = Math.max(fitH, fitW);
+    const dist = fit / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    camera.position.set(0, modelH * 0.52, dist);
+    camera.lookAt(0, modelH * 0.48, 0);
+    camera.updateProjectionMatrix();
+  };
+  fitCamera();
+
+  const renderFrame = (ts: number) => {
+    if (!running) return;
+    raf = requestAnimationFrame(renderFrame);
+    const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+    lastTs = ts;
+    idleTime += dt;
+
+    // Tự xoay nhẹ kiểu đung đưa khi không ai chạm (tắt khi giảm chuyển động).
+    let sway = 0;
+    if (!motionOff && idleTime > 2.5) {
+      sway = Math.sin(ts / 1600) * 0.32;
+    }
+    // Nhảy: xoay một vòng trong ~0,9 giây.
+    let spin = 0;
+    if (performance.now() < danceUntil) {
+      spin = dt * (Math.PI * 2 / 0.9);
+      targetRotY += spin;
+    }
+    pivot.rotation.y += (targetRotY + sway - pivot.rotation.y) * Math.min(1, dt * 10);
+    pivot.rotation.x += (targetRotX - pivot.rotation.x) * Math.min(1, dt * 10);
+
+    // Nảy lên khi được chạm.
+    if (bounceT < 1) {
+      bounceT = Math.min(1, bounceT + dt / 0.55);
+      const hop = Math.sin(Math.PI * bounceT) * modelH * 0.13;
+      hopGroup.position.y = hop;
+      const pulse = 1 + Math.sin(Math.PI * bounceT) * 0.045;
+      hopGroup.scale.set(pulse, 1 / Math.sqrt(pulse), pulse);
+    } else {
+      hopGroup.position.y = 0;
+      hopGroup.scale.set(1, 1, 1);
+    }
+
+    renderer.render(scene, camera);
+  };
+  const startLoop = () => {
+    if (running || isDisposed()) return;
+    running = true;
+    lastTs = 0;
+    raf = requestAnimationFrame(renderFrame);
+  };
+  const stopLoop = () => {
+    running = false;
+    cancelAnimationFrame(raf);
+  };
+
+  // Chỉ dựng hình khi Bao đang trong khung nhìn + tab đang hiện.
+  const syncLoop = () => {
+    if (inView && !document.hidden) startLoop();
+    else stopLoop();
+  };
+  const observer = new IntersectionObserver(
+    (entries) => {
+      inView = entries.some((e) => e.isIntersecting);
+      syncLoop();
+    },
+    { threshold: 0.05 },
+  );
+  observer.observe(stage);
+  const onVisibility = () => syncLoop();
+  document.addEventListener('visibilitychange', onVisibility);
+  const resizeObserver = new ResizeObserver(() => fitCamera());
+  resizeObserver.observe(stage);
+
+  const spawnFx = (kind: 'heart' | 'star') => {
+    if (motionOff || !fxLayer) return;
+    const glyphs = kind === 'heart' ? ['💗', '💖', '💗'] : ['⭐', '✨', '⭐'];
+    for (let i = 0; i < 5; i++) {
+      const el = document.createElement('span');
+      el.className = 'bao-3d-fx-item';
+      el.textContent = glyphs[i % glyphs.length];
+      el.style.left = `${18 + Math.random() * 60}%`;
+      el.style.setProperty('--fx-drift', `${Math.round((Math.random() - 0.5) * 56)}px`);
+      el.style.animationDelay = `${Math.round(Math.random() * 160)}ms`;
+      fxLayer.appendChild(el);
+      window.setTimeout(() => el.remove(), 1500);
+    }
+  };
+
+  const react = (kind: 'heart' | 'star') => {
+    if (line) {
+      line.textContent = TAP_LINES[lineIdx % TAP_LINES.length];
+      lineIdx += 1;
+    }
+    if (!motionOff) {
+      bounceT = 0;
+      spawnFx(kind);
+    }
+    opts.onTap?.();
+  };
+
+  // Kéo để xoay, chạm nhanh để Bao phản ứng.
+  let drag: { id: number; startX: number; startY: number; startRotY: number; startRotX: number; moved: boolean; downAt: number } | null = null;
+  const onPointerDown = (event: PointerEvent) => {
+    if (!event.isPrimary) return;
+    drag = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      startRotY: targetRotY,
+      startRotX: targetRotX,
+      moved: false,
+      downAt: performance.now(),
+    };
+    stage.setPointerCapture(event.pointerId);
+    idleTime = 0;
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) + Math.abs(dy) > 7) drag.moved = true;
+    if (!drag.moved) return;
+    targetRotY = drag.startRotY + dx * 0.012;
+    targetRotX = THREE.MathUtils.clamp(drag.startRotX + dy * 0.005, -0.12, 0.38);
+    idleTime = 0;
+  };
+  const endDrag = (event: PointerEvent, cancelled: boolean) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const wasTap = !cancelled && !drag.moved && performance.now() - drag.downAt < 500;
+    drag = null;
+    idleTime = 0;
+    if (wasTap) react('heart');
+  };
+  const onPointerUp = (event: PointerEvent) => endDrag(event, false);
+  const onPointerCancel = (event: PointerEvent) => endDrag(event, true);
+  stage.addEventListener('pointerdown', onPointerDown);
+  stage.addEventListener('pointermove', onPointerMove);
+  stage.addEventListener('pointerup', onPointerUp);
+  stage.addEventListener('pointercancel', onPointerCancel);
+
+  const onActionClick = (event: Event) => {
+    const action = (event.currentTarget as HTMLElement).dataset.bao3dAction;
+    idleTime = 0;
+    if (action === 'dance') {
+      if (line) line.textContent = 'Bao đang nhảy cùng bạn ♬';
+      if (!motionOff) {
+        bounceT = 0;
+        danceUntil = performance.now() + 900;
+        spawnFx('star');
+      }
+      opts.onTap?.();
+      return;
+    }
+    react('heart');
+  };
+  actionButtons.forEach((b) => b.addEventListener('click', onActionClick));
+
+  syncLoop();
+
+  return () => {
+    stopLoop();
+    observer.disconnect();
+    resizeObserver.disconnect();
+    document.removeEventListener('visibilitychange', onVisibility);
+    stage.removeEventListener('pointerdown', onPointerDown);
+    stage.removeEventListener('pointermove', onPointerMove);
+    stage.removeEventListener('pointerup', onPointerUp);
+    stage.removeEventListener('pointercancel', onPointerCancel);
+    actionButtons.forEach((b) => b.removeEventListener('click', onActionClick));
+    disposeObject3D(scene);
+    renderer.dispose();
+    renderer.domElement.remove();
+  };
+}
+
+function disposeObject3D(root: import('three').Object3D): void {
+  root.traverse((obj) => {
+    const mesh = obj as import('three').Mesh;
+    if (mesh.geometry) mesh.geometry.dispose();
+    const material = mesh.material as import('three').Material | import('three').Material[] | undefined;
+    if (Array.isArray(material)) {
+      material.forEach((m) => disposeMaterial(m));
+    } else if (material) {
+      disposeMaterial(material);
+    }
   });
-  return () => { disposed = true; window.cancelAnimationFrame(frame); cleanScene?.(); buttons.forEach((button) => button.removeEventListener('click', onAction)); };
+}
+
+function disposeMaterial(material: import('three').Material): void {
+  const record = material as unknown as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    const value = record[key];
+    if (value && typeof value === 'object' && 'isTexture' in value) {
+      (value as import('three').Texture).dispose();
+    }
+  }
+  material.dispose();
 }

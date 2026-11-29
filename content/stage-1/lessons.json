@@ -1,5 +1,524 @@
 [
   {
+    "id": "t0-nen-tang",
+    "stage": 1,
+    "topicId": 1,
+    "title": "Nền tảng: chữ Hán đầu tiên & số đếm",
+    "type": "giao-tiep",
+    "xp": 30,
+    "coinReward": 40,
+    "storyContextVi": "Trước khi vào lớp học đầu tiên ở Quảng Châu (Bài 1), Bao làm quen với những viên gạch đầu tiên của tiếng Trung: các đại từ, trợ từ hỏi 吗, cặp phủ định 不/没有 và dãy số từ một đến mười — toàn là từ sẽ gặp lại trong mọi bài sau.",
+    "bridgeFromPrevVi": "Bài mở màn của hành trình: học xong bài nền tảng này, mọi câu trong Bài 1 sẽ đọc được ngay.",
+    "bridgeToNextVi": "Đã có nền tảng rồi — vào Bài 1 để chào hỏi, cảm ơn và tạm biệt như người bản xứ nhé!",
+    "recapWordIds": [],
+    "grammarSpotlight": {
+      "title": "Nền tảng: khẳng định, phủ định và câu hỏi 「吗」",
+      "formula": "Chủ ngữ + 是/很 + … | Câu + 吗？ | 不/没有 + động từ",
+      "explainVi": "Ba viên gạch của mọi câu tiếng Trung: 是 (là), trợ từ phủ định 不/没有 (không) và trợ từ hỏi 吗 đặt ở cuối câu. 很 đứng trước tính từ: 我很好. Số đếm 一 đến 十 cùng lượng từ 个、两 sẽ dùng xuyên suốt cả hành trình.",
+      "vsVietnameseVi": "Tiếng Việt hỏi bằng từ 'không' ở cuối câu — tiếng Trung dùng 吗: 你好吗？",
+      "commonMistakeVi": "Phủ định một tính từ thì dùng 不 ngay trước nó: 不好 (không tốt), 不是 (không phải).",
+      "examples": [
+        {
+          "hanzi": "我很好，你好吗？",
+          "pinyin": "wǒ hěn hǎo, nǐ hǎo ma?",
+          "vi": "Tôi rất khoẻ, bạn có khoẻ không?",
+          "audio": "audio/teacher-15abdfb94bc7.mp3"
+        },
+        {
+          "hanzi": "我是Bao，很高兴！",
+          "pinyin": "wǒ shì Bao, hěn gāo xìng!",
+          "vi": "Mình là Bao, rất vui!",
+          "audio": "audio/teacher-875ffc9af4fc.mp3"
+        }
+      ]
+    },
+    "cultureTipVi": "Người Trung Quốc hỏi thăm nhau bằng 「你好吗？」 và đáp 「我很好！」 — đúng hai câu bạn vừa học. Với người lớn tuổi hoặc thầy cô, dùng 您 thay cho 你 để tỏ lòng kính trọng.",
+    "newWords": [
+      "w-010",
+      "w-009",
+      "w-011",
+      "w-202",
+      "w-180",
+      "w-061",
+      "w-014",
+      "w-015",
+      "w-161",
+      "w-091",
+      "w-019",
+      "w-020",
+      "w-075",
+      "w-085",
+      "w-073",
+      "w-027",
+      "w-016",
+      "w-055",
+      "w-023",
+      "w-042",
+      "w-026",
+      "w-047",
+      "w-007",
+      "w-225",
+      "w-247",
+      "w-090",
+      "w-098",
+      "w-095",
+      "w-109",
+      "w-092",
+      "w-093",
+      "w-094",
+      "w-205",
+      "w-213",
+      "w-232",
+      "w-268",
+      "w-265",
+      "w-284",
+      "w-041"
+    ],
+    "patterns": [
+      {
+        "id": "p-t0-1",
+        "frame": "你好___？",
+        "pinyin": "nǐ hǎo ___?",
+        "meaningVi": "Bạn có khoẻ ___?",
+        "exampleHanzi": "你好吗？",
+        "examplePinyin": "nǐ hǎo ma?",
+        "exampleVi": "Bạn có khoẻ không?",
+        "slots": {
+          "promptVi": "Thêm trợ từ để biến lời chào thành câu hỏi thăm:",
+          "choices": [
+            {
+              "hanzi": "吗",
+              "pinyin": "ma",
+              "vi": "không (trợ từ hỏi)"
+            },
+            {
+              "hanzi": "的",
+              "pinyin": "de",
+              "vi": "của"
+            },
+            {
+              "hanzi": "个",
+              "pinyin": "gè",
+              "vi": "cái/người (lượng từ)"
+            }
+          ],
+          "answerHanzi": "吗"
+        },
+        "audio": "audio/teacher-c83039affce7.mp3"
+      },
+      {
+        "id": "p-t0-2",
+        "frame": "我很___。",
+        "pinyin": "wǒ hěn ___.",
+        "meaningVi": "Mình rất ___.",
+        "exampleHanzi": "我很高兴。",
+        "examplePinyin": "wǒ hěn gāo xìng.",
+        "exampleVi": "Mình rất vui.",
+        "slots": {
+          "promptVi": "Hoàn thành câu 'Mình rất ___':",
+          "choices": [
+            {
+              "hanzi": "高兴",
+              "pinyin": "gāo xìng",
+              "vi": "vui"
+            },
+            {
+              "hanzi": "早上",
+              "pinyin": "zǎo shang",
+              "vi": "buổi sáng"
+            },
+            {
+              "hanzi": "请坐",
+              "pinyin": "qǐng zuò",
+              "vi": "mời ngồi"
+            }
+          ],
+          "answerHanzi": "高兴"
+        },
+        "audio": "audio/teacher-c70a11dc2b39.mp3"
+      },
+      {
+        "id": "p-t0-3",
+        "frame": "___，请坐！",
+        "pinyin": "____, qǐng zuò!",
+        "meaningVi": "___ , mời ngồi!",
+        "exampleHanzi": "请，请坐！",
+        "examplePinyin": "qǐng, qǐng zuò!",
+        "exampleVi": "Mời, mời ngồi ạ!",
+        "slots": {
+          "promptVi": "Mời khách ngồi một cách lịch sự:",
+          "choices": [
+            {
+              "hanzi": "请",
+              "pinyin": "qǐng",
+              "vi": "mời/xin mời"
+            },
+            {
+              "hanzi": "吗",
+              "pinyin": "ma",
+              "vi": "không (trợ từ hỏi)"
+            },
+            {
+              "hanzi": "十",
+              "pinyin": "shí",
+              "vi": "mười"
+            }
+          ],
+          "answerHanzi": "请"
+        },
+        "audio": "audio/teacher-7460d3159931.mp3"
+      }
+    ],
+    "dialogue": [
+      {
+        "speaker": "Cô giáo",
+        "voiceRole": "formal",
+        "hanzi": "大家，早上好！",
+        "pinyin": "dà jiā, zǎo shang hǎo!",
+        "vi": "Chào buổi sáng cả lớp!",
+        "mode": "npc",
+        "audio": "audio/formal-43ac73a818dc.mp3"
+      },
+      {
+        "speaker": "Bao",
+        "voiceRole": "male",
+        "hanzi": "早上好！",
+        "pinyin": "zǎo shang hǎo!",
+        "vi": "Chào buổi sáng ạ!",
+        "mode": "npc",
+        "audio": "audio/male-5f75550a9a1c.mp3"
+      },
+      {
+        "speaker": "Cô giáo",
+        "voiceRole": "formal",
+        "hanzi": "你好吗？",
+        "pinyin": "nǐ hǎo ma?",
+        "vi": "Em có khoẻ không?",
+        "mode": "npc",
+        "audio": "audio/formal-876fccb1a857.mp3"
+      },
+      {
+        "speaker": "Bao",
+        "voiceRole": "male",
+        "hanzi": "我很好！",
+        "pinyin": "wǒ hěn hǎo!",
+        "vi": "Em rất khoẻ ạ!",
+        "mode": "choice",
+        "goalLabel": "Đáp lại lời hỏi thăm",
+        "choices": [
+          {
+            "hanzi": "我很好！",
+            "pinyin": "wǒ hěn hǎo!",
+            "vi": "Mình rất khoẻ!",
+            "correct": true
+          },
+          {
+            "hanzi": "我不好。",
+            "pinyin": "wǒ bù hǎo.",
+            "vi": "Mình không khoẻ.",
+            "correct": false
+          },
+          {
+            "hanzi": "我是Bao。",
+            "pinyin": "wǒ shì Bao.",
+            "vi": "Mình là Bao.",
+            "correct": false
+          }
+        ],
+        "audio": "audio/male-03b460c765aa.mp3"
+      },
+      {
+        "speaker": "Bao",
+        "voiceRole": "male",
+        "hanzi": "我是Bao，我很高兴！",
+        "pinyin": "wǒ shì Bao, wǒ hěn gāo xìng!",
+        "vi": "Mình là Bao, mình rất vui!",
+        "mode": "tiles",
+        "goalLabel": "Tự giới thiệu ngắn",
+        "tilePrompt": [
+          "我是",
+          "我",
+          "很高兴",
+          "Bao"
+        ],
+        "audio": "audio/male-3f4a1d871118.mp3"
+      },
+      {
+        "speaker": "Linh",
+        "voiceRole": "female",
+        "hanzi": "请问，你是Bao吗？",
+        "pinyin": "qǐng wèn, nǐ shì Bao ma?",
+        "vi": "Xin hỏi, bạn là Bao phải không?",
+        "mode": "npc",
+        "audio": "audio/female-afec710fcf30.mp3"
+      },
+      {
+        "speaker": "Bao",
+        "voiceRole": "male",
+        "hanzi": "是，我是Bao！",
+        "pinyin": "shì, wǒ shì Bao!",
+        "vi": "Đúng, mình là Bao!",
+        "mode": "choice",
+        "goalLabel": "Trả lời câu hỏi Có/Không",
+        "choices": [
+          {
+            "hanzi": "是，我是Bao！",
+            "pinyin": "shì, wǒ shì Bao!",
+            "vi": "Đúng, mình là Bao!",
+            "correct": true
+          },
+          {
+            "hanzi": "不是，我是Linh。",
+            "pinyin": "bú shì, wǒ shì Linh.",
+            "vi": "Không phải, mình là Linh.",
+            "correct": false
+          },
+          {
+            "hanzi": "我很好！",
+            "pinyin": "wǒ hěn hǎo!",
+            "vi": "Mình rất khoẻ!",
+            "correct": false
+          }
+        ],
+        "audio": "audio/male-88b77ecded13.mp3"
+      }
+    ],
+    "exercises": [
+      {
+        "id": "ex-t0-1",
+        "kind": "meaning-choice",
+        "promptVi": "「你好」 có nghĩa là gì?",
+        "hanziPrompt": "你好",
+        "pinyinPrompt": "nǐ hǎo",
+        "options": [
+          {
+            "label": "Xin chào",
+            "value": "Xin chào"
+          },
+          {
+            "label": "Tạm biệt",
+            "value": "Tạm biệt"
+          },
+          {
+            "label": "Cảm ơn",
+            "value": "Cảm ơn"
+          },
+          {
+            "label": "Xin lỗi",
+            "value": "Xin lỗi"
+          }
+        ],
+        "answer": "Xin chào"
+      },
+      {
+        "id": "ex-t0-2",
+        "kind": "hanzi-choice",
+        "promptVi": "Nghe và chọn chữ Hán có nghĩa 'ngài (cách gọi kính trọng)'",
+        "audioText": "您",
+        "options": [
+          {
+            "label": "您",
+            "value": "您"
+          },
+          {
+            "label": "你",
+            "value": "你"
+          },
+          {
+            "label": "他",
+            "value": "他"
+          },
+          {
+            "label": "我",
+            "value": "我"
+          }
+        ],
+        "answer": "您",
+        "audio": "audio/teacher-d675eae4f101.mp3"
+      },
+      {
+        "id": "ex-t0-3",
+        "kind": "match-pairs",
+        "promptVi": "Ghép 4 cặp đại từ và trợ từ:",
+        "pairs": [
+          {
+            "hanzi": "你",
+            "pinyin": "nǐ",
+            "vi": "Bạn"
+          },
+          {
+            "hanzi": "我",
+            "pinyin": "wǒ",
+            "vi": "Tôi/mình"
+          },
+          {
+            "hanzi": "很",
+            "pinyin": "hěn",
+            "vi": "Rất"
+          },
+          {
+            "hanzi": "吗",
+            "pinyin": "ma",
+            "vi": "Không (trợ từ hỏi)"
+          }
+        ],
+        "answer": "matched"
+      },
+      {
+        "id": "ex-t0-4",
+        "kind": "fill-blank",
+        "promptVi": "Điền trợ từ hỏi: 「你好___？」",
+        "hanziPrompt": "你好___？",
+        "pinyinPrompt": "nǐ hǎo ___?",
+        "options": [
+          {
+            "label": "吗",
+            "value": "吗"
+          },
+          {
+            "label": "的",
+            "value": "的"
+          },
+          {
+            "label": "个",
+            "value": "个"
+          },
+          {
+            "label": "十",
+            "value": "十"
+          }
+        ],
+        "answer": "吗"
+      },
+      {
+        "id": "ex-t0-5",
+        "kind": "sentence-tiles",
+        "promptVi": "Ghép câu: 'Tôi rất khoẻ'",
+        "tiles": [
+          "我",
+          "很好"
+        ],
+        "answer": "我很好",
+        "explainVi": "Tôi （我） + rất khoẻ （很好)."
+      },
+      {
+        "id": "ex-t0-6",
+        "kind": "meaning-choice",
+        "promptVi": "Câu 「大家早上好！」 nghĩa là gì?",
+        "hanziPrompt": "大家早上好！",
+        "pinyinPrompt": "dà jiā zǎo shang hǎo!",
+        "options": [
+          {
+            "label": "Chào buổi sáng mọi người!",
+            "value": "Chào buổi sáng mọi người!"
+          },
+          {
+            "label": "Tạm biệt mọi người!",
+            "value": "Tạm biệt mọi người!"
+          },
+          {
+            "label": "Cảm ơn mọi người!",
+            "value": "Cảm ơn mọi người!"
+          },
+          {
+            "label": "Mọi người có khoẻ không?",
+            "value": "Mọi người có khoẻ không?"
+          }
+        ],
+        "answer": "Chào buổi sáng mọi người!"
+      }
+    ],
+    "roleplay": [
+      {
+        "npcHanzi": "你好！你好吗？",
+        "npcPinyin": "nǐ hǎo! nǐ hǎo ma?",
+        "npcVi": "Chào bạn! Bạn có khoẻ không?",
+        "promptVi": "Chào lại và trả lời mình rất khoẻ:",
+        "options": [
+          {
+            "hanzi": "你好！我很好！",
+            "pinyin": "nǐ hǎo! wǒ hěn hǎo!",
+            "vi": "Chào bạn! Mình rất khoẻ!",
+            "correct": true
+          },
+          {
+            "hanzi": "你好！我不好。",
+            "pinyin": "nǐ hǎo! wǒ bù hǎo.",
+            "vi": "Chào bạn! Mình không khoẻ.",
+            "correct": false
+          },
+          {
+            "hanzi": "我是Bao。",
+            "pinyin": "wǒ shì Bao.",
+            "vi": "Mình là Bao.",
+            "correct": false
+          }
+        ],
+        "expectedHanzi": "你好！我很好！",
+        "npcAudio": "audio/female-06141a02c496.mp3",
+        "replyAudio": "audio/male-7bb36eed13a0.mp3"
+      },
+      {
+        "npcHanzi": "请问，你是Bao吗？",
+        "npcPinyin": "qǐng wèn, nǐ shì Bao ma?",
+        "npcVi": "Xin hỏi, bạn là Bao phải không?",
+        "promptVi": "Trả lời đúng sự thật:",
+        "options": [
+          {
+            "hanzi": "是，我是Bao！",
+            "pinyin": "shì, wǒ shì Bao!",
+            "vi": "Đúng, mình là Bao!",
+            "correct": true
+          },
+          {
+            "hanzi": "不是，我是Linh。",
+            "pinyin": "bú shì, wǒ shì Linh.",
+            "vi": "Không phải, mình là Linh.",
+            "correct": false
+          },
+          {
+            "hanzi": "我很高兴！",
+            "pinyin": "wǒ hěn gāo xìng!",
+            "vi": "Mình rất vui!",
+            "correct": false
+          }
+        ],
+        "expectedHanzi": "是，我是Bao！",
+        "npcAudio": "audio/female-afec710fcf30.mp3",
+        "replyAudio": "audio/male-88b77ecded13.mp3"
+      },
+      {
+        "npcHanzi": "大家，早上好！请坐！",
+        "npcPinyin": "dà jiā, zǎo shang hǎo! qǐng zuò!",
+        "npcVi": "Chào cả lớp buổi sáng! Mời ngồi!",
+        "promptVi": "Đáp lại lời chào buổi sáng của cô:",
+        "options": [
+          {
+            "hanzi": "早上好！",
+            "pinyin": "zǎo shang hǎo!",
+            "vi": "Chào buổi sáng ạ!",
+            "correct": true
+          },
+          {
+            "hanzi": "你好吗？",
+            "pinyin": "nǐ hǎo ma?",
+            "vi": "Bạn có khoẻ không?",
+            "correct": false
+          },
+          {
+            "hanzi": "我很好！",
+            "pinyin": "wǒ hěn hǎo!",
+            "vi": "Mình rất khoẻ!",
+            "correct": false
+          }
+        ],
+        "expectedHanzi": "早上好！",
+        "npcAudio": "audio/female-514bf16726fa.mp3",
+        "replyAudio": "audio/male-5f75550a9a1c.mp3"
+      }
+    ]
+  },
+  {
     "id": "t1-giao-tiep",
     "stage": 1,
     "topicId": 1,
@@ -205,29 +724,29 @@
       {
         "speaker": "Cô Vương",
         "voiceRole": "formal",
-        "hanzi": "同学们，早上好！",
-        "pinyin": "tóng xué men, zǎo shang hǎo!",
-        "vi": "Chào buổi sáng các em!",
+        "hanzi": "大家，早上好！",
+        "pinyin": "dà jiā, zǎo shang hǎo!",
+        "vi": "Chào buổi sáng cả lớp!",
         "mode": "npc",
-        "audio": "audio/formal-4a94b3396be2.mp3"
+        "audio": "audio/formal-43ac73a818dc.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "老师好！对不起，我来晚了。",
-        "pinyin": "lǎo shī hǎo! duì bu qǐ, wǒ lái wǎn le.",
-        "vi": "Em chào cô ạ! Xin lỗi, em đến muộn ạ.",
+        "hanzi": "老师，早上好！",
+        "pinyin": "lǎo shī, zǎo shang hǎo!",
+        "vi": "Em chào cô buổi sáng ạ!",
         "mode": "npc",
-        "audio": "audio/male-7862a98e133e.mp3"
+        "audio": "audio/male-9a186d0feb43.mp3"
       },
       {
         "speaker": "Cô Vương",
         "voiceRole": "formal",
-        "hanzi": "没关系，下课了，明天见！",
-        "pinyin": "méi guān xi, xià kè le, míng tiān jiàn!",
-        "vi": "Không sao đâu, hết giờ rồi, hẹn gặp ngày mai nhé!",
+        "hanzi": "好，请坐。",
+        "pinyin": "hǎo, qǐng zuò.",
+        "vi": "Được, em ngồi xuống đi.",
         "mode": "npc",
-        "audio": "audio/formal-7fba097c605f.mp3"
+        "audio": "audio/formal-f0023e7a753f.mp3"
       },
       {
         "speaker": "Bao",
@@ -235,15 +754,29 @@
         "hanzi": "老师再见！",
         "pinyin": "lǎo shī zài jiàn!",
         "vi": "Em chào cô tạm biệt ạ!",
-        "mode": "pinyin",
-        "goalLabel": "Chào tạm biệt",
-        "acceptedPinyin": [
-          "laoshi zaijian",
-          "laoshizaijian",
-          "lǎo shī zài jiàn",
-          "老师再见"
-        ],
-        "audio": "audio/male-d57ca225ed0b.mp3"
+        "mode": "choice",
+        "goalLabel": "Chào tạm biệt cô",
+        "audio": "audio/male-d57ca225ed0b.mp3",
+        "choices": [
+          {
+            "hanzi": "老师再见！",
+            "pinyin": "lǎo shī zài jiàn!",
+            "vi": "Em chào tạm biệt cô ạ!",
+            "correct": true
+          },
+          {
+            "hanzi": "老师，早上好！",
+            "pinyin": "lǎo shī, zǎo shang hǎo!",
+            "vi": "Em chào cô buổi sáng ạ!",
+            "correct": false
+          },
+          {
+            "hanzi": "老师，谢谢！",
+            "pinyin": "lǎo shī, xiè xie!",
+            "vi": "Em cảm ơn cô ạ!",
+            "correct": false
+          }
+        ]
       }
     ],
     "exercises": [
@@ -426,15 +959,15 @@
         "replyAudio": "audio/male-bfcc162595e2.mp3"
       },
       {
-        "npcHanzi": "对不起，我来晚了！",
-        "npcPinyin": "duì bu qǐ, wǒ lái wǎn le!",
-        "npcVi": "Xin lỗi, mình đến muộn rồi!",
-        "promptVi": "An ủi bạn rằng không sao đâu:",
+        "npcHanzi": "对不起！",
+        "npcPinyin": "duì bu qǐ!",
+        "npcVi": "Em xin lỗi cô!",
+        "promptVi": "Bạn học xin lỗi vì đến muộn — đáp lại tha thứ và mời bạn ngồi:",
         "options": [
           {
-            "hanzi": "没关系，请坐吧！",
-            "pinyin": "méi guān xi, qǐng zuò ba!",
-            "vi": "Không sao đâu, mời ngồi nhé!",
+            "hanzi": "没关系，请坐！",
+            "pinyin": "méi guān xi, qǐng zuò!",
+            "vi": "Không sao, em ngồi đi!",
             "correct": true
           },
           {
@@ -450,14 +983,14 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "没关系，请坐吧！",
-        "npcAudio": "audio/female-2096f3fd5cce.mp3",
-        "replyAudio": "audio/male-4f8c3407ea6d.mp3"
+        "expectedHanzi": "没关系，请坐！",
+        "npcAudio": "audio/female-545612fb448d.mp3",
+        "replyAudio": "audio/male-728d0aaa1765.mp3"
       },
       {
-        "npcHanzi": "下课了，明天见！",
-        "npcPinyin": "xià kè le, míng tiān jiàn!",
-        "npcVi": "Hết giờ rồi, hẹn gặp ngày mai nhé!",
+        "npcHanzi": "大家，再见！",
+        "npcPinyin": "dà jiā, zài jiàn!",
+        "npcVi": "Tạm biệt cả lớp nhé!",
         "promptVi": "Cảm ơn cô và chào tạm biệt:",
         "options": [
           {
@@ -480,7 +1013,7 @@
           }
         ],
         "expectedHanzi": "谢谢老师，再见！",
-        "npcAudio": "audio/female-d41419f1c140.mp3",
+        "npcAudio": "audio/female-8b8897369f92.mp3",
         "replyAudio": "audio/male-4f0dc3139609.mp3"
       }
     ]
@@ -865,9 +1398,9 @@
           "promptVi": "Điền tên để nói 'Mình tên là Tiểu Linh':",
           "choices": [
             {
-              "hanzi": "小玲",
-              "pinyin": "Xiǎo Líng",
-              "vi": "Tiểu Linh"
+              "hanzi": "Bao",
+              "pinyin": "Bao",
+              "vi": "Bao (tên riêng)"
             },
             {
               "hanzi": "认识",
@@ -880,7 +1413,7 @@
               "vi": "tên"
             }
           ],
-          "answerHanzi": "小玲"
+          "answerHanzi": "Bao"
         },
         "audio": "audio/teacher-8eb6f7e911b7.mp3"
       },
@@ -960,16 +1493,16 @@
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "你好！我叫Bao，你呢？",
-        "pinyin": "nǐ hǎo! wǒ jiào Bao, nǐ ne?",
-        "vi": "Xin chào! Mình tên là Bao, còn bạn?",
+        "hanzi": "你好！我叫Bao。",
+        "pinyin": "nǐ hǎo! wǒ jiào Bao.",
+        "vi": "Xin chào! Mình tên là Bao.",
         "mode": "choice",
         "goalLabel": "Giới thiệu tên",
         "choices": [
           {
-            "hanzi": "你好！我叫Bao，你呢？",
-            "pinyin": "nǐ hǎo! wǒ jiào Bao, nǐ ne?",
-            "vi": "Xin chào! Mình tên là Bao, còn bạn?",
+            "hanzi": "你好！我叫Bao。",
+            "pinyin": "nǐ hǎo! wǒ jiào Bao.",
+            "vi": "Xin chào! Mình tên là Bao.",
             "correct": true
           },
           {
@@ -985,33 +1518,32 @@
             "correct": false
           }
         ],
-        "audio": "audio/male-1ae12537ea55.mp3"
+        "audio": "audio/male-f48e2b5c8022.mp3"
       },
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "我叫小玲。很高兴认识你！",
-        "pinyin": "wǒ jiào Xiǎo Líng. hěn gāo xìng rèn shi nǐ!",
-        "vi": "Mình tên là Tiểu Linh. Rất vui được quen bạn!",
+        "hanzi": "我叫Linh。很高兴认识你！",
+        "pinyin": "wǒ jiào Linh. hěn gāo xìng rèn shi nǐ!",
+        "vi": "Mình tên là Linh. Rất vui được gặp bạn!",
         "mode": "npc",
-        "audio": "audio/female-a25ef3985aa8.mp3"
+        "audio": "audio/female-9e00fc1c5d5f.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "我也很高兴认识你！",
-        "pinyin": "wǒ yě hěn gāo xìng rèn shi nǐ!",
-        "vi": "Mình cũng rất vui được quen bạn!",
+        "hanzi": "我很高兴认识你！",
+        "pinyin": "wǒ hěn gāo xìng rèn shi nǐ!",
+        "vi": "Mình rất vui được gặp bạn!",
         "mode": "tiles",
         "goalLabel": "Đáp lại lời làm quen",
         "tilePrompt": [
-          "我也",
-          "很",
-          "高兴",
+          "我",
+          "很高兴",
           "认识",
           "你"
         ],
-        "audio": "audio/male-b77b3ec82ed7.mp3"
+        "audio": "audio/male-24748570998a.mp3"
       },
       {
         "speaker": "Linh",
@@ -1028,15 +1560,29 @@
         "hanzi": "不是，我是越南人。",
         "pinyin": "bú shì, wǒ shì Yuè nán rén.",
         "vi": "Không phải, mình là người Việt Nam.",
-        "mode": "pinyin",
-        "goalLabel": "Nói quốc tịch",
-        "acceptedPinyin": [
-          "bushi woshi yuenanren",
-          "bushiwoshiyuenanren",
-          "bú shì wǒ shì yuè nán rén",
-          "不是，我是越南人"
-        ],
-        "audio": "audio/male-8ac64a926db5.mp3"
+        "mode": "choice",
+        "goalLabel": "Trả lời mình là người nước nào",
+        "audio": "audio/male-8ac64a926db5.mp3",
+        "choices": [
+          {
+            "hanzi": "不是，我是越南人。",
+            "pinyin": "bú shì, wǒ shì yuè nán rén.",
+            "vi": "Không phải, mình là người Việt Nam.",
+            "correct": true
+          },
+          {
+            "hanzi": "是，我是中国人。",
+            "pinyin": "shì, wǒ shì zhōng guó rén.",
+            "vi": "Đúng, mình là người Trung Quốc.",
+            "correct": false
+          },
+          {
+            "hanzi": "我是越南同学。",
+            "pinyin": "wǒ shì yuè nán tóng xué.",
+            "vi": "Mình là học sinh Việt Nam.",
+            "correct": false
+          }
+        ]
       }
     ],
     "exercises": [
@@ -1163,28 +1709,28 @@
       {
         "id": "ex-t2-6",
         "kind": "meaning-choice",
-        "promptVi": "Câu 「王老师是中国人，她是我的老师。」 nghĩa là gì?",
-        "hanziPrompt": "王老师是中国人，她是我的老师。",
-        "pinyinPrompt": "Wáng lǎo shī shì Zhōng guó rén, tā shì wǒ de lǎo shī.",
+        "promptVi": "Đọc câu: 「老师好！我是越南同学。」 và chọn nghĩa đúng:",
+        "hanziPrompt": "老师好！我是越南同学。",
+        "pinyinPrompt": "lǎo shī hǎo! wǒ shì yuè nán tóng xué.",
         "options": [
           {
-            "label": "Cô Vương là người Trung Quốc, cô ấy là giáo viên của mình.",
-            "value": "Cô Vương là người Trung Quốc, cô ấy là giáo viên của mình."
+            "label": "Chào thầy/cô! Em là học sinh Việt Nam.",
+            "value": "Chào thầy/cô! Em là học sinh Việt Nam."
           },
           {
-            "label": "Cô Vương là bạn học người Việt Nam của mình.",
-            "value": "Cô Vương là bạn học người Việt Nam của mình."
+            "label": "Thầy/cô là người Việt Nam.",
+            "value": "Thầy/cô là người Việt Nam."
           },
           {
-            "label": "Mình không quen biết cô Vương.",
-            "value": "Mình không quen biết cô Vương."
+            "label": "Em không phải là học sinh.",
+            "value": "Em không phải là học sinh."
           },
           {
-            "label": "Cô Vương tên là Tiểu Linh.",
-            "value": "Cô Vương tên là Tiểu Linh."
+            "label": "Chào bạn học người Việt Nam.",
+            "value": "Chào bạn học người Việt Nam."
           }
         ],
-        "answer": "Cô Vương là người Trung Quốc, cô ấy là giáo viên của mình."
+        "answer": "Chào thầy/cô! Em là học sinh Việt Nam."
       }
     ],
     "roleplay": [
@@ -1207,9 +1753,9 @@
             "correct": false
           },
           {
-            "hanzi": "明天见！",
-            "pinyin": "míng tiān jiàn!",
-            "vi": "Hẹn gặp ngày mai!",
+            "hanzi": "再见！",
+            "pinyin": "zài jiàn!",
+            "vi": "Tạm biệt!",
             "correct": false
           }
         ],
@@ -1218,15 +1764,15 @@
         "replyAudio": "audio/male-f48e2b5c8022.mp3"
       },
       {
-        "npcHanzi": "你是哪国人？",
-        "npcPinyin": "nǐ shì nǎ guó rén?",
-        "npcVi": "Bạn là người nước nào?",
+        "npcHanzi": "你是中国人吗？",
+        "npcPinyin": "nǐ shì zhōng guó rén ma?",
+        "npcVi": "Bạn là người Trung Quốc phải không?",
         "promptVi": "Trả lời mình là người Việt Nam:",
         "options": [
           {
-            "hanzi": "我是越南人。",
-            "pinyin": "wǒ shì Yuè nán rén.",
-            "vi": "Mình là người Việt Nam.",
+            "hanzi": "不是，我是越南人。",
+            "pinyin": "bú shì, wǒ shì yuè nán rén.",
+            "vi": "Không phải, mình là người Việt Nam.",
             "correct": true
           },
           {
@@ -1242,20 +1788,20 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "我是越南人。",
-        "npcAudio": "audio/female-10a50f7b110f.mp3",
-        "replyAudio": "audio/male-4f0b9054499b.mp3"
+        "expectedHanzi": "不是，我是越南人。",
+        "npcAudio": "audio/female-91f64c247506.mp3",
+        "replyAudio": "audio/male-8ac64a926db5.mp3"
       },
       {
-        "npcHanzi": "很高兴认识你，新同学！",
-        "npcPinyin": "hěn gāo xìng rèn shi nǐ, xīn tóng xué!",
-        "npcVi": "Rất vui được quen bạn, bạn học mới!",
+        "npcHanzi": "你好！很高兴认识你！",
+        "npcPinyin": "nǐ hǎo! hěn gāo xìng rèn shi nǐ!",
+        "npcVi": "Chào bạn! Rất vui được gặp bạn!",
         "promptVi": "Đáp lại niềm nở rằng mình cũng rất vui:",
         "options": [
           {
-            "hanzi": "我也很高兴认识你！",
-            "pinyin": "wǒ yě hěn gāo xìng rèn shi nǐ!",
-            "vi": "Mình cũng rất vui được quen bạn!",
+            "hanzi": "我很高兴认识你！",
+            "pinyin": "wǒ hěn gāo xìng rèn shi nǐ!",
+            "vi": "Mình rất vui được gặp bạn!",
             "correct": true
           },
           {
@@ -1271,9 +1817,9 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "我也很高兴认识你！",
-        "npcAudio": "audio/female-e576c395807c.mp3",
-        "replyAudio": "audio/male-b77b3ec82ed7.mp3"
+        "expectedHanzi": "我很高兴认识你！",
+        "npcAudio": "audio/female-be504ff854ed.mp3",
+        "replyAudio": "audio/male-24748570998a.mp3"
       }
     ]
   },
@@ -1615,16 +2161,16 @@
     ],
     "grammarSpotlight": {
       "title": "Thứ tự ngày tháng (Năm → Tháng → Ngày) & Hỏi tuổi",
-      "formula": "___年 ___月 ___号  |  你今年多大？ / 你几岁？",
-      "explainVi": "Khi nói ngày tháng, luôn đặt đơn vị lớn trước, nhỏ sau (ngược với tiếng Việt). Khi hỏi tuổi: 几岁 (jǐ suì) thường hỏi trẻ nhỏ, còn 多大 (duō dà) lịch sự dùng cho bạn bè/thanh niên.",
+      "formula": "___月___号 | 你今年几岁？",
+      "explainVi": "Ngày tháng nói ngược với tiếng Việt: THÁNG trước, NGÀY sau — 5月9号 là 'ngày 9 tháng 5'. Hỏi tuổi dùng mẫu 你今年几岁？ (năm nay mấy tuổi), đáp bằng số + 岁.",
       "vsVietnameseVi": "Tiếng Việt nói 'ngày 18 tháng 5', tiếng Trung đảo ngược thành '5月18号' (tháng 5 ngày 18).",
       "commonMistakeVi": "Nhầm 18号5月 theo kiểu Việt — phải luôn đặt 月 (tháng) trước 号 (ngày)!",
       "examples": [
         {
-          "hanzi": "今天是五月十八号。",
-          "pinyin": "jīn tiān shì wǔ yuè shí bā hào.",
-          "vi": "Hôm nay là ngày 18 tháng 5.",
-          "audio": "audio/teacher-53b78ecfb912.mp3"
+          "hanzi": "五月十八号是我的生日。",
+          "pinyin": "wǔ yuè shí bā hào shì wǒ de shēng rì.",
+          "vi": "Ngày 18 tháng 5 là sinh nhật của mình.",
+          "audio": "audio/teacher-f07a9c17058c.mp3"
         },
         {
           "hanzi": "我今年二十岁。",
@@ -1679,14 +2225,14 @@
       },
       {
         "id": "p-t3-2",
-        "frame": "今天是几___几号？",
-        "pinyin": "jīn tiān shì jǐ ___ jǐ hào?",
-        "meaningVi": "Hôm nay là ngày mấy tháng mấy?",
-        "exampleHanzi": "今天是几月几号？",
-        "examplePinyin": "jīn tiān shì jǐ yuè jǐ hào?",
-        "exampleVi": "Hôm nay là ngày mấy tháng mấy?",
+        "frame": "请问，几___几号？",
+        "pinyin": "qǐng wèn, jǐ ___ jǐ hào?",
+        "meaningVi": "Cho hỏi, ngày ___ ngày mấy?",
+        "exampleHanzi": "请问，几月几号？",
+        "examplePinyin": "qǐng wèn, jǐ yuè jǐ hào?",
+        "exampleVi": "Cho hỏi, hôm nay là ngày mấy tháng mấy?",
         "slots": {
-          "promptVi": "Điền đơn vị đứng trước 号 (ngày):",
+          "promptVi": "Điền đơn vị 'tháng':",
           "choices": [
             {
               "hanzi": "月",
@@ -1706,18 +2252,18 @@
           ],
           "answerHanzi": "月"
         },
-        "audio": "audio/teacher-7e69bf6a6036.mp3"
+        "audio": "audio/teacher-fd4dc300b415.mp3"
       },
       {
         "id": "p-t3-3",
-        "frame": "祝你___快乐！",
-        "pinyin": "zhù nǐ ___ kuài lè!",
-        "meaningVi": "Chúc bạn ___ vui vẻ!",
-        "exampleHanzi": "祝你生日快乐！",
-        "examplePinyin": "zhù nǐ shēng rì kuài lè!",
-        "exampleVi": "Chúc bạn sinh nhật vui vẻ!",
+        "frame": "___快乐！",
+        "pinyin": "___ kuài lè!",
+        "meaningVi": "Chúc ___ vui vẻ!",
+        "exampleHanzi": "生日快乐！",
+        "examplePinyin": "shēng rì kuài lè!",
+        "exampleVi": "Chúc mừng sinh nhật!",
         "slots": {
-          "promptVi": "Chọn từ để chúc Tiểu Linh sinh nhật vui vẻ:",
+          "promptVi": "Hoàn thành lời chúc sinh nhật:",
           "choices": [
             {
               "hanzi": "生日",
@@ -1737,27 +2283,27 @@
           ],
           "answerHanzi": "生日"
         },
-        "audio": "audio/teacher-e11a8c063b35.mp3"
+        "audio": "audio/teacher-fa3510f87f35.mp3"
       }
     ],
     "dialogue": [
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "小玲，今天几月几号？",
-        "pinyin": "Xiǎo Líng, jīn tiān jǐ yuè jǐ hào?",
-        "vi": "Tiểu Linh ơi, hôm nay ngày mấy tháng mấy thế?",
+        "hanzi": "请问，几月几号？",
+        "pinyin": "qǐng wèn, jǐ yuè jǐ hào?",
+        "vi": "Cho mình hỏi, hôm nay là ngày mấy tháng mấy?",
         "mode": "npc",
-        "audio": "audio/male-9b0a5e0b9148.mp3"
+        "audio": "audio/male-e93b683a63c1.mp3"
       },
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "今天是五月九号。",
-        "pinyin": "jīn tiān shì wǔ yuè jiǔ hào.",
-        "vi": "Hôm nay là ngày 9 tháng 5.",
+        "hanzi": "五月九号。",
+        "pinyin": "wǔ yuè jiǔ hào.",
+        "vi": "Ngày 9 tháng 5.",
         "mode": "npc",
-        "audio": "audio/female-dd0d29b3a862.mp3"
+        "audio": "audio/female-808b6705c039.mp3"
       },
       {
         "speaker": "Bao",
@@ -1792,35 +2338,34 @@
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "明天五月十号是我的生日！我今年二十岁了。",
-        "pinyin": "míng tiān wǔ yuè shí hào shì wǒ de shēng rì! wǒ jīn nián èr shí suì le.",
-        "vi": "Ngày mai 10 tháng 5 là sinh nhật mình! Năm nay mình 20 tuổi rồi.",
+        "hanzi": "五月十号是我的生日！我今年二十岁。",
+        "pinyin": "wǔ yuè shí hào shì wǒ de shēng rì! wǒ jīn nián èr shí suì.",
+        "vi": "Ngày 10 tháng 5 là sinh nhật mình! Năm nay mình 20 tuổi.",
         "mode": "npc",
-        "audio": "audio/female-01433f8f9718.mp3"
+        "audio": "audio/female-73cb966d03eb.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "祝你生日快乐！",
-        "pinyin": "zhù nǐ shēng rì kuài lè!",
-        "vi": "Chúc bạn sinh nhật vui vẻ!",
+        "hanzi": "生日快乐！",
+        "pinyin": "shēng rì kuài lè!",
+        "vi": "Chúc mừng sinh nhật!",
         "mode": "tiles",
         "goalLabel": "Chúc mừng sinh nhật",
         "tilePrompt": [
-          "祝你",
           "生日",
           "快乐"
         ],
-        "audio": "audio/male-e01f4ca95149.mp3"
+        "audio": "audio/male-3540fb64bca9.mp3"
       },
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "谢谢你，Bao！明天一起玩吧！",
-        "pinyin": "xiè xie nǐ, Bao! míng tiān yì qǐ wán ba!",
-        "vi": "Cảm ơn Bao nhé! Mai đi chơi cùng nhau nào!",
+        "hanzi": "谢谢你，Bao！我很高兴！",
+        "pinyin": "xiè xie nǐ, Bao! wǒ hěn gāo xìng!",
+        "vi": "Cảm ơn bạn, Bao! Mình vui lắm!",
         "mode": "npc",
-        "audio": "audio/female-9040e9e835dd.mp3"
+        "audio": "audio/female-f2a424a0a1b4.mp3"
       }
     ],
     "exercises": [
@@ -1934,21 +2479,23 @@
       {
         "id": "ex-t3-5",
         "kind": "sentence-tiles",
-        "promptVi": "Ghép câu: 'Hôm nay là sinh nhật của mình.'",
+        "promptVi": "Ghép câu: 'Ngày 10 tháng 5 là sinh nhật mình.'",
         "tiles": [
-          "生日",
+          "十号",
+          "是",
+          "五月",
           "我的",
-          "今天",
-          "是"
+          "生日"
         ],
-        "answer": "今天是我的生日"
+        "answer": "五月十号是我的生日",
+        "explainVi": "Tháng + ngày + 是 + 我的生日."
       },
       {
         "id": "ex-t3-6",
         "kind": "meaning-choice",
-        "promptVi": "Câu 「祝你生日快乐！」 dùng khi nào?",
-        "hanziPrompt": "祝你生日快乐！",
-        "pinyinPrompt": "zhù nǐ shēng rì kuài lè!",
+        "promptVi": "Câu 「生日快乐！」 dùng khi nào?",
+        "hanziPrompt": "生日快乐！",
+        "pinyinPrompt": "shēng rì kuài lè!",
         "options": [
           {
             "label": "Chúc mừng sinh nhật bạn",
@@ -1972,15 +2519,15 @@
     ],
     "roleplay": [
       {
-        "npcHanzi": "今天几月几号？",
-        "npcPinyin": "jīn tiān jǐ yuè jǐ hào?",
-        "npcVi": "Hôm nay ngày mấy tháng mấy?",
+        "npcHanzi": "请问，几月几号？",
+        "npcPinyin": "qǐng wèn, jǐ yuè jǐ hào?",
+        "npcVi": "Cho hỏi, hôm nay ngày mấy tháng mấy?",
         "promptVi": "Trả lời hôm nay là ngày 10 tháng 5:",
         "options": [
           {
-            "hanzi": "今天是五月十号。",
-            "pinyin": "jīn tiān shì wǔ yuè shí hào.",
-            "vi": "Hôm nay là ngày 10 tháng 5.",
+            "hanzi": "五月十号。",
+            "pinyin": "wǔ yuè shí hào.",
+            "vi": "Ngày 10 tháng 5.",
             "correct": true
           },
           {
@@ -1996,20 +2543,20 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "今天是五月十号。",
-        "npcAudio": "audio/female-c4cac55b083f.mp3",
-        "replyAudio": "audio/male-50d789e6f4ae.mp3"
+        "expectedHanzi": "五月十号。",
+        "npcAudio": "audio/female-ae1bfb830142.mp3",
+        "replyAudio": "audio/male-8c3eb29146d4.mp3"
       },
       {
-        "npcHanzi": "今天是我的生日！",
-        "npcPinyin": "jīn tiān shì wǒ de shēng rì!",
-        "npcVi": "Hôm nay là sinh nhật mình!",
+        "npcHanzi": "五月十号是我的生日！",
+        "npcPinyin": "wǔ yuè shí hào shì wǒ de shēng rì!",
+        "npcVi": "Ngày 10 tháng 5 là sinh nhật mình!",
         "promptVi": "Gửi lời chúc mừng sinh nhật vui vẻ:",
         "options": [
           {
-            "hanzi": "祝你生日快乐！",
-            "pinyin": "zhù nǐ shēng rì kuài lè!",
-            "vi": "Chúc bạn sinh nhật vui vẻ!",
+            "hanzi": "生日快乐！",
+            "pinyin": "shēng rì kuài lè!",
+            "vi": "Chúc mừng sinh nhật!",
             "correct": true
           },
           {
@@ -2025,14 +2572,14 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "祝你生日快乐！",
-        "npcAudio": "audio/female-c749c4b4c8d9.mp3",
-        "replyAudio": "audio/male-e01f4ca95149.mp3"
+        "expectedHanzi": "生日快乐！",
+        "npcAudio": "audio/female-96021937ad30.mp3",
+        "replyAudio": "audio/male-3540fb64bca9.mp3"
       },
       {
-        "npcHanzi": "你今年多大？",
-        "npcPinyin": "nǐ jīn nián duō dà?",
-        "npcVi": "Năm nay bạn bao nhiêu tuổi?",
+        "npcHanzi": "你今年几岁？",
+        "npcPinyin": "nǐ jīn nián jǐ suì?",
+        "npcVi": "Năm nay bạn mấy tuổi?",
         "promptVi": "Trả lời năm nay mình 20 tuổi:",
         "options": [
           {
@@ -2055,7 +2602,7 @@
           }
         ],
         "expectedHanzi": "我今年二十岁。",
-        "npcAudio": "audio/female-4c116db60113.mp3",
+        "npcAudio": "audio/female-6d0e6ce44850.mp3",
         "replyAudio": "audio/male-5f09be5a6073.mp3"
       }
     ]
@@ -2397,23 +2944,23 @@
       "w-148"
     ],
     "grammarSpotlight": {
-      "title": "Sở hữu 「的」 & Câu tồn tại 「我家有…口人」",
-      "formula": "我家有 + Số + 口人  |  Chủ sở hữu + 的 + Người/Vật",
-      "explainVi": "Dùng 有 (yǒu = có) để nói số người trong nhà. Với người thân ruột thịt (爸爸, 妈妈, 哥哥), người Trung Quốc thường lược bỏ 的 cho thân mật: 我爸爸, 我家.",
-      "vsVietnameseVi": "Khác tiếng Việt: tiếng Việt nói 'mẹ của tôi' (Mẹ + Tôi), tiếng Trung đặt 'Tôi' lên trước: 我(的)妈妈!",
-      "commonMistakeVi": "Quên lượng từ 口 hoặc 个: phải nói 四口人 / 两个朋友, không nói 四人 / 二朋友 (và nhớ dùng 两 chứ không dùng 二 trước lượng từ!).",
+      "title": "Đếm người trong nhà 「有 + Số + 个人」",
+      "formula": "我家有 + [Số] + 个人 | 他是我的 + [Người thân]",
+      "explainVi": "Đếm người bằng lượng từ 个: một người nói 一个人, hai người nói 两个人 — số 'hai' đứng trước lượng từ thì dùng 两, không dùng 二.",
+      "vsVietnameseVi": "Tiếng Việt nói 'nhà mình có 4 người' — tiếng Trung: 我家有四个人。",
+      "commonMistakeVi": "Quên lượng từ 个: không nói 我家有四人， phải nói 我家有四个人。",
       "examples": [
         {
-          "hanzi": "我家有四口人。",
-          "pinyin": "wǒ jiā yǒu sì kǒu rén.",
-          "vi": "Nhà mình có 4 người.",
-          "audio": "audio/teacher-f316e44f79c5.mp3"
+          "hanzi": "我家有四个人。",
+          "pinyin": "wǒ jiā yǒu sì gè rén.",
+          "vi": "Nhà mình có bốn người.",
+          "audio": "audio/teacher-acd40ea3eb77.mp3"
         },
         {
-          "hanzi": "小明是我的好朋友。",
-          "pinyin": "Xiǎo Míng shì wǒ de hǎo péng you.",
-          "vi": "Tiểu Minh là bạn thân của mình.",
-          "audio": "audio/teacher-23846f4d040e.mp3"
+          "hanzi": "他是我的好朋友。",
+          "pinyin": "tā shì wǒ de hǎo péng you.",
+          "vi": "Anh ấy là bạn thân của mình.",
+          "audio": "audio/teacher-2b95f5b2d6fd.mp3"
         }
       ]
     },
@@ -2431,11 +2978,11 @@
     "patterns": [
       {
         "id": "p-t4-1",
-        "frame": "我家有___口人。",
-        "pinyin": "wǒ jiā yǒu ___ kǒu rén.",
+        "frame": "我家有___个人。",
+        "pinyin": "wǒ jiā yǒu ___ gè rén.",
         "meaningVi": "Nhà mình có ___ người.",
-        "exampleHanzi": "我家有四口人。",
-        "examplePinyin": "wǒ jiā yǒu sì kǒu rén.",
+        "exampleHanzi": "我家有四个人。",
+        "examplePinyin": "wǒ jiā yǒu sì gè rén.",
         "exampleVi": "Nhà mình có 4 người.",
         "slots": {
           "promptVi": "Điền từ chỉ số lượng để nói 'Nhà mình có 4 người':",
@@ -2458,7 +3005,7 @@
           ],
           "answerHanzi": "四"
         },
-        "audio": "audio/teacher-f316e44f79c5.mp3"
+        "audio": "audio/teacher-acd40ea3eb77.mp3"
       },
       {
         "id": "p-t4-2",
@@ -2493,12 +3040,12 @@
       },
       {
         "id": "p-t4-3",
-        "frame": "这是我的好___。",
-        "pinyin": "zhè shì wǒ de hǎo ___.",
+        "frame": "他是我的好___。",
+        "pinyin": "tā shì wǒ de hǎo ___.",
         "meaningVi": "Đây là ___ tốt của mình.",
-        "exampleHanzi": "这是我的好朋友。",
-        "examplePinyin": "zhè shì wǒ de hǎo péng you.",
-        "exampleVi": "Đây là bạn thân của mình.",
+        "exampleHanzi": "他是我的好朋友。",
+        "examplePinyin": "tā shì wǒ de hǎo péng you.",
+        "exampleVi": "Anh ấy là bạn tốt của mình.",
         "slots": {
           "promptVi": "Giới thiệu Tiểu Minh là bạn thân của Bao:",
           "choices": [
@@ -2520,32 +3067,32 @@
           ],
           "answerHanzi": "朋友"
         },
-        "audio": "audio/teacher-d9ef4b52845b.mp3"
+        "audio": "audio/teacher-2b95f5b2d6fd.mp3"
       }
     ],
     "dialogue": [
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "Bao，你家有几口人？",
-        "pinyin": "Bao, nǐ jiā yǒu jǐ kǒu rén?",
-        "vi": "Bao ơi, nhà bạn có mấy người?",
+        "hanzi": "Bao，你家有几个人？",
+        "pinyin": "Bao, nǐ jiā yǒu jǐ gè rén?",
+        "vi": "Bao, nhà bạn có mấy người?",
         "mode": "npc",
-        "audio": "audio/female-90e908efa2e1.mp3"
+        "audio": "audio/female-853315af919c.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "我家有四口人：爸爸、妈妈、姐姐和我。",
-        "pinyin": "wǒ jiā yǒu sì kǒu rén: bà ba, mā ma, jiě jie hé wǒ.",
-        "vi": "Nhà mình có 4 người: bố, mẹ, chị gái và mình.",
+        "hanzi": "我家有四个人：爸爸、妈妈、姐姐、我。",
+        "pinyin": "wǒ jiā yǒu sì gè rén: bà ba, mā ma, jiě jie, wǒ.",
+        "vi": "Nhà mình có bốn người: bố, mẹ, chị gái và mình.",
         "mode": "choice",
         "goalLabel": "Kể thành viên gia đình",
         "choices": [
           {
-            "hanzi": "我家有四口人：爸爸、妈妈、姐姐和我。",
-            "pinyin": "wǒ jiā yǒu sì kǒu rén: bà ba, mā ma, jiě jie hé wǒ.",
-            "vi": "Nhà mình có 4 người: bố, mẹ, chị gái và mình.",
+            "hanzi": "我家有四个人：爸爸、妈妈、姐姐、我。",
+            "pinyin": "wǒ jiā yǒu sì gè rén: bà ba, mā ma, jiě jie, wǒ.",
+            "vi": "Nhà mình có bốn người: bố, mẹ, chị gái và mình.",
             "correct": true
           },
           {
@@ -2561,7 +3108,7 @@
             "correct": false
           }
         ],
-        "audio": "audio/male-0e1ee8301439.mp3"
+        "audio": "audio/male-afc617468118.mp3"
       },
       {
         "speaker": "Linh",
@@ -2590,27 +3137,41 @@
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "照片里这个男生是谁？",
-        "pinyin": "zhào piàn lǐ zhè gè nán shēng shì shéi?",
-        "vi": "Bạn nam trong ảnh này là ai thế?",
+        "hanzi": "他是你的同学吗？",
+        "pinyin": "tā shì nǐ de tóng xué ma?",
+        "vi": "Anh ấy là bạn học của bạn à?",
         "mode": "npc",
-        "audio": "audio/female-4b51e159c3c9.mp3"
+        "audio": "audio/female-d31d3b8a5c5d.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "他叫小明，是我的好朋友！",
-        "pinyin": "tā jiào Xiǎo Míng, shì wǒ de hǎo péng you!",
-        "vi": "Cậu ấy tên Tiểu Minh, là bạn thân của mình!",
-        "mode": "pinyin",
-        "goalLabel": "Giới thiệu bạn thân",
-        "acceptedPinyin": [
-          "ta jiao xiaoming shi wode hao pengyou",
-          "tajiaoxiaomingshiwodehaopengyou",
-          "他叫小明，是我的好朋友",
-          "他是我的好朋友"
-        ],
-        "audio": "audio/male-515deab6b1da.mp3"
+        "hanzi": "他是我的好朋友！",
+        "pinyin": "tā shì wǒ de hǎo péng you!",
+        "vi": "Anh ấy là bạn thân của mình!",
+        "mode": "choice",
+        "goalLabel": "Giới thiệu người trong ảnh",
+        "audio": "audio/male-28bd48c0eebf.mp3",
+        "choices": [
+          {
+            "hanzi": "他是我的好朋友！",
+            "pinyin": "tā shì wǒ de hǎo péng you!",
+            "vi": "Anh ấy là bạn thân của mình!",
+            "correct": true
+          },
+          {
+            "hanzi": "他是我的哥哥。",
+            "pinyin": "tā shì wǒ de gē ge.",
+            "vi": "Anh ấy là anh trai mình.",
+            "correct": false
+          },
+          {
+            "hanzi": "他不是我的同学。",
+            "pinyin": "tā bú shì wǒ de tóng xué.",
+            "vi": "Anh ấy không phải bạn học của mình.",
+            "correct": false
+          }
+        ]
       }
     ],
     "exercises": [
@@ -2724,21 +3285,22 @@
       {
         "id": "ex-t4-5",
         "kind": "sentence-tiles",
-        "promptVi": "Ghép câu: 'Tiểu Minh là bạn thân của mình.'",
+        "promptVi": "Ghép câu: 'Anh ấy là bạn thân của mình.'",
         "tiles": [
+          "是",
+          "他",
           "好朋友",
-          "小明",
-          "我的",
-          "是"
+          "我的"
         ],
-        "answer": "小明是我的好朋友"
+        "answer": "他是我的好朋友",
+        "explainVi": "他 + 是 + 我的 + 好朋友."
       },
       {
         "id": "ex-t4-6",
         "kind": "meaning-choice",
-        "promptVi": "Câu 「我家有四口人，我爱我的家。」 nghĩa là gì?",
-        "hanziPrompt": "我家有四口人，我爱我的家。",
-        "pinyinPrompt": "wǒ jiā yǒu sì kǒu rén, wǒ ài wǒ de jiā.",
+        "promptVi": "Câu 「我家有四个人，我爱我的家。」 nghĩa là gì?",
+        "hanziPrompt": "我家有四个人，我爱我的家。",
+        "pinyinPrompt": "wǒ jiā yǒu sì gè rén, wǒ ài wǒ de jiā.",
         "options": [
           {
             "label": "Nhà mình có 4 người, mình yêu gia đình mình.",
@@ -2762,13 +3324,13 @@
     ],
     "roleplay": [
       {
-        "npcHanzi": "你家有几口人？",
-        "npcPinyin": "nǐ jiā yǒu jǐ kǒu rén?",
+        "npcHanzi": "你家有几个人？",
+        "npcPinyin": "nǐ jiā yǒu jǐ gè rén?",
         "npcVi": "Nhà bạn có mấy người?",
         "promptVi": "Trả lời nhà mình có 4 người:",
         "options": [
           {
-            "hanzi": "我家有四口人。",
+            "hanzi": "我家有四个人。",
             "pinyin": "wǒ jiā yǒu sì kǒu rén.",
             "vi": "Nhà mình có 4 người.",
             "correct": true
@@ -2786,9 +3348,9 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "我家有四口人。",
-        "npcAudio": "audio/female-19fe492f0083.mp3",
-        "replyAudio": "audio/male-292aaaf1c297.mp3"
+        "expectedHanzi": "我家有四个人。",
+        "npcAudio": "audio/female-0c82aaad49de.mp3",
+        "replyAudio": "audio/male-38037b7c01f5.mp3"
       },
       {
         "npcHanzi": "你有姐姐吗？",
@@ -2809,8 +3371,8 @@
             "correct": false
           },
           {
-            "hanzi": "祝你生日快乐！",
-            "pinyin": "zhù nǐ shēng rì kuài lè!",
+            "hanzi": "生日快乐！",
+            "pinyin": "shēng rì kuài lè!",
             "vi": "Chúc mừng sinh nhật!",
             "correct": false
           }
@@ -2820,21 +3382,21 @@
         "replyAudio": "audio/male-462eef2b897a.mp3"
       },
       {
-        "npcHanzi": "小明是你的同学吗？",
-        "npcPinyin": "Xiǎo Míng shì nǐ de tóng xué ma?",
-        "npcVi": "Tiểu Minh là bạn học của bạn à?",
+        "npcHanzi": "他是你的同学吗？",
+        "npcPinyin": "tā shì nǐ de tóng xué ma?",
+        "npcVi": "Anh ấy là bạn học của bạn à?",
         "promptVi": "Đáp cậu ấy là bạn thân của mình:",
         "options": [
           {
-            "hanzi": "对，他是我的好朋友！",
-            "pinyin": "duì, tā shì wǒ de hǎo péng you!",
-            "vi": "Đúng rồi, cậu ấy là bạn thân của mình!",
+            "hanzi": "他是我的好朋友！",
+            "pinyin": "tā shì wǒ de hǎo péng you!",
+            "vi": "Anh ấy là bạn thân của mình!",
             "correct": true
           },
           {
-            "hanzi": "我没有时间。",
-            "pinyin": "wǒ méi yǒu shí jiān.",
-            "vi": "Mình không có thời gian.",
+            "hanzi": "我没有哥哥。",
+            "pinyin": "wǒ méi yǒu gē ge.",
+            "vi": "Mình không có anh trai.",
             "correct": false
           },
           {
@@ -2844,9 +3406,9 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "对，他是我的好朋友！",
-        "npcAudio": "audio/female-59a152205110.mp3",
-        "replyAudio": "audio/male-11aa3d27edb5.mp3"
+        "expectedHanzi": "他是我的好朋友！",
+        "npcAudio": "audio/female-d31d3b8a5c5d.mp3",
+        "replyAudio": "audio/male-28bd48c0eebf.mp3"
       }
     ]
   },
@@ -3188,10 +3750,10 @@
     ],
     "grammarSpotlight": {
       "title": "Vị trí thời gian trong câu & Cách nói giờ",
-      "formula": "Chủ ngữ + [Thời gian] + Động từ  |  ___点 ___分 (___ giờ ___ phút)",
-      "explainVi": "Giờ dùng 点 (diǎn), phút dùng 分 (fēn), rưỡi dùng 半 (bàn). Lưu ý 2 giờ luôn nói 两点 (liǎng diǎn), không nói 二点!",
-      "vsVietnameseVi": "Tiếng Việt đặt thời gian cuối câu ('Tôi đi lúc 3 giờ'), còn tiếng Trung đặt TRƯỚC động từ ('我三点去').",
-      "commonMistakeVi": "Nói 二点 thay vì 两点, hoặc để 明天/三点 ra cuối câu!",
+      "formula": "现在 + [Số] + 点（+ 半 / + [Số] 分钟） | 我们 + [Thời gian] + 见",
+      "explainVi": "Giờ nói bằng số + 点: 3 giờ là 三点, 3 giờ rưỡi là 三点半, thêm phút thì nói số + 分钟 (cụm 'phút' học ở bài này). Hẹn gặp ai thì chốt giờ rồi thêm 见: 我们三点见.",
+      "vsVietnameseVi": "Tiếng Việt nói '3 giờ gặp nhau nhé' — tiếng Trung chốt bằng 见 ở cuối câu: 我们三点见.",
+      "commonMistakeVi": "Đừng quên 点 khi nói giờ, và nhớ 半 nghĩa là 'rưỡi' (30 phút) — đừng dùng thay cho 分钟.",
       "examples": [
         {
           "hanzi": "现在下午三点半。",
@@ -3317,11 +3879,11 @@
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "小玲，现在几点了？",
-        "pinyin": "Xiǎo Líng, xiàn zài jǐ diǎn le?",
-        "vi": "Tiểu Linh ơi, bây giờ mấy giờ rồi?",
+        "hanzi": "现在几点？",
+        "pinyin": "xiàn zài jǐ diǎn?",
+        "vi": "Bây giờ là mấy giờ?",
         "mode": "npc",
-        "audio": "audio/male-506c77fb5925.mp3"
+        "audio": "audio/male-3df259b2409e.mp3"
       },
       {
         "speaker": "Linh",
@@ -3348,8 +3910,8 @@
             "correct": true
           },
           {
-            "hanzi": "你家有几口人？",
-            "pinyin": "nǐ jiā yǒu jǐ kǒu rén?",
+            "hanzi": "你家有几个人？",
+            "pinyin": "nǐ jiā yǒu jǐ gè rén?",
             "vi": "Nhà bạn có mấy người?",
             "correct": false
           },
@@ -3365,11 +3927,11 @@
       {
         "speaker": "Linh",
         "voiceRole": "female",
-        "hanzi": "有啊！小明也一起去吗？",
-        "pinyin": "yǒu a! Xiǎo Míng yě yì qǐ qù ma?",
-        "vi": "Có chứ! Tiểu Minh cũng đi cùng à?",
+        "hanzi": "有时间！我们四点见，好吗？",
+        "pinyin": "yǒu shí jiān! wǒ men sì diǎn jiàn, hǎo ma?",
+        "vi": "Có thời gian! Bốn giờ chúng mình gặp nhau, được không?",
         "mode": "npc",
-        "audio": "audio/female-8e6916aa06a6.mp3"
+        "audio": "audio/female-11b222093284.mp3"
       },
       {
         "speaker": "Bao",
@@ -3481,17 +4043,17 @@
       {
         "id": "ex-t5-4",
         "kind": "fill-blank",
-        "promptVi": "Điền từ đúng: 「请等我五___！」 (Đợi mình 5 phút nhé!)",
-        "hanziPrompt": "请等我五___！",
-        "pinyinPrompt": "qǐng děng wǒ wǔ ___!",
+        "promptVi": "Điền giờ: 「我们下午三___见！」",
+        "hanziPrompt": "我们下午三___见！",
+        "pinyinPrompt": "wǒ men xià wǔ sān ___ jiàn!",
         "options": [
-          {
-            "label": "分钟",
-            "value": "分钟"
-          },
           {
             "label": "点",
             "value": "点"
+          },
+          {
+            "label": "分钟",
+            "value": "分钟"
           },
           {
             "label": "岁",
@@ -3502,7 +4064,7 @@
             "value": "号"
           }
         ],
-        "answer": "分钟"
+        "answer": "点"
       },
       {
         "id": "ex-t5-5",
@@ -3546,9 +4108,9 @@
     ],
     "roleplay": [
       {
-        "npcHanzi": "请问，现在几点了？",
-        "npcPinyin": "qǐng wèn, xiàn zài jǐ diǎn le?",
-        "npcVi": "Xin hỏi, bây giờ mấy giờ rồi?",
+        "npcHanzi": "请问，现在几点？",
+        "npcPinyin": "qǐng wèn, xiàn zài jǐ diǎn?",
+        "npcVi": "Xin hỏi, bây giờ là mấy giờ?",
         "promptVi": "Trả lời bây giờ là 3 giờ chiều:",
         "options": [
           {
@@ -3571,7 +4133,7 @@
           }
         ],
         "expectedHanzi": "现在下午三点。",
-        "npcAudio": "audio/female-22bf14cc6745.mp3",
+        "npcAudio": "audio/female-2d1d369b6361.mp3",
         "replyAudio": "audio/male-17e14b24c9fd.mp3"
       },
       {
@@ -3604,20 +4166,20 @@
         "replyAudio": "audio/male-164ab97eaa69.mp3"
       },
       {
-        "npcHanzi": "我已经到了，你在哪儿？",
-        "npcPinyin": "wǒ yǐ jīng dào le, nǐ zài nǎr?",
-        "npcVi": "Mình tới rồi, bạn ở đâu thế?",
+        "npcHanzi": "你现在有时间吗？",
+        "npcPinyin": "nǐ xiàn zài yǒu shí jiān ma?",
+        "npcVi": "Bây giờ bạn có thời gian không?",
         "promptVi": "Nhờ bạn đợi mình 5 phút:",
         "options": [
           {
-            "hanzi": "对不起，请等我五分钟！",
-            "pinyin": "duì bu qǐ, qǐng děng wǒ wǔ fēn zhōng!",
-            "vi": "Xin lỗi, đợi mình 5 phút nhé!",
+            "hanzi": "对不起，我没有时间。",
+            "pinyin": "duì bu qǐ, wǒ méi yǒu shí jiān.",
+            "vi": "Xin lỗi, mình không có thời gian.",
             "correct": true
           },
           {
-            "hanzi": "祝你生日快乐！",
-            "pinyin": "zhù nǐ shēng rì kuài lè!",
+            "hanzi": "生日快乐！",
+            "pinyin": "shēng rì kuài lè!",
             "vi": "Chúc mừng sinh nhật!",
             "correct": false
           },
@@ -3628,9 +4190,9 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "对不起，请等我五分钟！",
-        "npcAudio": "audio/female-1415bd101880.mp3",
-        "replyAudio": "audio/male-a399534f9509.mp3"
+        "expectedHanzi": "对不起，我没有时间。",
+        "npcAudio": "audio/female-e288d3eb5e63.mp3",
+        "replyAudio": "audio/male-d91076e28b2d.mp3"
       }
     ]
   },
@@ -3984,10 +4546,10 @@
           "audio": "audio/teacher-b4a77c1a1f1e.mp3"
         },
         {
-          "hanzi": "请问，你们想喝什么？",
-          "pinyin": "qǐng wèn, nǐ men xiǎng hē shén me?",
-          "vi": "Xin hỏi các bạn muốn uống gì ạ?",
-          "audio": "audio/teacher-fb8edffbb0d6.mp3"
+          "hanzi": "请问，你们要喝什么？",
+          "pinyin": "qǐng wèn, nǐ men yào hē shén me?",
+          "vi": "Xin hỏi, các bạn muốn uống gì?",
+          "audio": "audio/teacher-d2129a7012e1.mp3"
         }
       ]
     },
@@ -4036,11 +4598,11 @@
       },
       {
         "id": "p-t6-2",
-        "frame": "请给我两___热咖啡。",
-        "pinyin": "qǐng gěi wǒ liǎng ___ rè kā fēi.",
+        "frame": "我要两___热咖啡。",
+        "pinyin": "wǒ yào liǎng ___ rè kā fēi.",
         "meaningVi": "Cho mình hai ___ cà phê nóng.",
-        "exampleHanzi": "请给我两杯热咖啡。",
-        "examplePinyin": "qǐng gěi wǒ liǎng bēi rè kā fēi.",
+        "exampleHanzi": "我要两杯热咖啡。",
+        "examplePinyin": "wǒ yào liǎng bēi rè kā fēi.",
         "exampleVi": "Cho mình hai ly cà phê nóng.",
         "slots": {
           "promptVi": "Chọn lượng từ đúng cho đồ uống:",
@@ -4056,25 +4618,25 @@
               "vi": "tuổi"
             },
             {
-              "hanzi": "口",
-              "pinyin": "kǒu",
-              "vi": "miệng (người trong nhà)"
+              "hanzi": "个",
+              "pinyin": "gè",
+              "vi": "cái (lượng từ chung)"
             }
           ],
           "answerHanzi": "杯"
         },
-        "audio": "audio/teacher-a2ffcb84873d.mp3"
+        "audio": "audio/teacher-fc585f9b9185.mp3"
       },
       {
         "id": "p-t6-3",
-        "frame": "这杯奶茶要___，谢谢！",
-        "pinyin": "zhè bēi nǎi chá yào ___, xiè xie!",
-        "meaningVi": "Ly trà sữa này lấy ___, cảm ơn!",
-        "exampleHanzi": "这杯奶茶要少糖，谢谢！",
-        "examplePinyin": "zhè bēi nǎi chá yào shǎo táng, xiè xie!",
-        "exampleVi": "Ly trà sữa này lấy ít đường, cảm ơn!",
+        "frame": "奶茶要___，谢谢！",
+        "pinyin": "nǎi chá yào ___, xiè xie!",
+        "meaningVi": "Trà sữa cho ___ nhé, cảm ơn!",
+        "exampleHanzi": "奶茶要少糖，谢谢！",
+        "examplePinyin": "nǎi chá yào shǎo táng, xiè xie!",
+        "exampleVi": "Trà sữa cho ít đường nhé, cảm ơn!",
         "slots": {
-          "promptVi": "Yêu cầu pha ít đường:",
+          "promptVi": "Chọn yêu cầu về độ ngọt cho trà sữa:",
           "choices": [
             {
               "hanzi": "少糖",
@@ -4087,25 +4649,25 @@
               "vi": "tính tiền"
             },
             {
-              "hanzi": "吃饭",
-              "pinyin": "chī fàn",
-              "vi": "ăn cơm"
+              "hanzi": "咖啡",
+              "pinyin": "kā fēi",
+              "vi": "cà phê"
             }
           ],
           "answerHanzi": "少糖"
         },
-        "audio": "audio/teacher-1590e858b7b2.mp3"
+        "audio": "audio/teacher-6b5de4b3a0f8.mp3"
       }
     ],
     "dialogue": [
       {
         "speaker": "Nhân viên",
         "voiceRole": "female",
-        "hanzi": "欢迎光临！请问想喝点什么？",
-        "pinyin": "huān yíng guāng lín! qǐng wèn xiǎng hē diǎn shén me?",
-        "vi": "Chào mừng quý khách! Xin hỏi bạn muốn uống gì ạ?",
+        "hanzi": "你好！请问要喝什么？",
+        "pinyin": "nǐ hǎo! qǐng wèn yào hē shén me?",
+        "vi": "Xin chào! Bạn muốn uống gì ạ?",
         "mode": "npc",
-        "audio": "audio/female-2f1ece6654d1.mp3"
+        "audio": "audio/female-267837161ca9.mp3"
       },
       {
         "speaker": "Bao",
@@ -4149,27 +4711,27 @@
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "她要一杯冰咖啡。",
-        "pinyin": "tā yào yì bēi bīng kā fēi.",
-        "vi": "Bạn ấy lấy một ly cà phê đá.",
+        "hanzi": "我要一杯冰咖啡。",
+        "pinyin": "wǒ yào yì bēi bīng kā fēi.",
+        "vi": "Cho mình một ly cà phê đá.",
         "mode": "tiles",
         "goalLabel": "Gọi thêm cho Linh",
         "tilePrompt": [
-          "她要",
+          "我要",
           "一杯",
           "冰",
           "咖啡"
         ],
-        "audio": "audio/male-d2a1f74b9638.mp3"
+        "audio": "audio/male-1762f2560384.mp3"
       },
       {
         "speaker": "Nhân viên",
         "voiceRole": "female",
-        "hanzi": "好的，请稍等五分钟！",
-        "pinyin": "hǎo de, qǐng shāo děng wǔ fēn zhōng!",
-        "vi": "Vâng, xin đợi 5 phút ạ!",
+        "hanzi": "好的！五分钟，好吗？",
+        "pinyin": "hǎo de! wǔ fēn zhōng, hǎo ma?",
+        "vi": "Được ạ! Năm phút nhé, được không?",
         "mode": "npc",
-        "audio": "audio/female-ade334df8b96.mp3"
+        "audio": "audio/female-8d0d39a304f8.mp3"
       },
       {
         "speaker": "Bao",
@@ -4177,16 +4739,29 @@
         "hanzi": "谢谢，现在买单！",
         "pinyin": "xiè xie, xiàn zài mǎi dān!",
         "vi": "Cảm ơn, giờ mình tính tiền nhé!",
-        "mode": "pinyin",
+        "mode": "choice",
         "goalLabel": "Gọi tính tiền",
-        "acceptedPinyin": [
-          "xiexie xianzai maidan",
-          "maidan",
-          "mǎi dān",
-          "谢谢，现在买单",
-          "买单"
-        ],
-        "audio": "audio/male-f329344e5dd2.mp3"
+        "audio": "audio/male-f329344e5dd2.mp3",
+        "choices": [
+          {
+            "hanzi": "谢谢，现在买单！",
+            "pinyin": "xiè xie, xiàn zài mǎi dān!",
+            "vi": "Cảm ơn, tính tiền giúp mình nhé!",
+            "correct": true
+          },
+          {
+            "hanzi": "现在几点？",
+            "pinyin": "xiàn zài jǐ diǎn?",
+            "vi": "Bây giờ mấy giờ rồi?",
+            "correct": false
+          },
+          {
+            "hanzi": "我很好，谢谢！",
+            "pinyin": "wǒ hěn hǎo, xiè xie!",
+            "vi": "Mình rất khoẻ, cảm ơn!",
+            "correct": false
+          }
+        ]
       }
     ],
     "exercises": [
@@ -4235,8 +4810,8 @@
             "value": "买单"
           },
           {
-            "label": "热茶",
-            "value": "热茶"
+            "label": "热奶茶",
+            "value": "热奶茶"
           }
         ],
         "answer": "奶茶",
@@ -4273,9 +4848,9 @@
       {
         "id": "ex-t6-4",
         "kind": "fill-blank",
-        "promptVi": "Điền lượng từ: 「我想喝两___热奶茶。」",
-        "hanziPrompt": "我想喝两___热奶茶。",
-        "pinyinPrompt": "wǒ xiǎng hē liǎng ___ rè nǎi chá.",
+        "promptVi": "Điền lượng từ: 「我要两___热奶茶。」",
+        "hanziPrompt": "我要两___热奶茶。",
+        "pinyinPrompt": "wǒ yào liǎng ___ rè nǎi chá.",
         "options": [
           {
             "label": "杯",
@@ -4286,8 +4861,8 @@
             "value": "点"
           },
           {
-            "label": "口",
-            "value": "口"
+            "label": "岁",
+            "value": "岁"
           },
           {
             "label": "个",
@@ -4337,9 +4912,9 @@
     ],
     "roleplay": [
       {
-        "npcHanzi": "你好，请问想喝什么？",
-        "npcPinyin": "nǐ hǎo, qǐng wèn xiǎng hē shén me?",
-        "npcVi": "Xin chào, bạn muốn uống gì ạ?",
+        "npcHanzi": "你好！请问要喝什么？",
+        "npcPinyin": "nǐ hǎo! qǐng wèn yào hē shén me?",
+        "npcVi": "Xin chào! Bạn muốn uống gì?",
         "promptVi": "Gọi một ly trà sữa ít đường:",
         "options": [
           {
@@ -4362,13 +4937,13 @@
           }
         ],
         "expectedHanzi": "我要一杯奶茶，少糖。",
-        "npcAudio": "audio/female-eab863233add.mp3",
+        "npcAudio": "audio/female-267837161ca9.mp3",
         "replyAudio": "audio/male-830e6163fbbb.mp3"
       },
       {
-        "npcHanzi": "要热的还是冰的？",
-        "npcPinyin": "yào rè de hái shi bīng de?",
-        "npcVi": "Bạn lấy nóng hay đá ạ?",
+        "npcHanzi": "请问，要热的吗？",
+        "npcPinyin": "qǐng wèn, yào rè de ma?",
+        "npcVi": "Cho hỏi, bạn muốn đồ nóng phải không?",
         "promptVi": "Chọn loại nóng và cảm ơn:",
         "options": [
           {
@@ -4384,32 +4959,32 @@
             "correct": false
           },
           {
-            "hanzi": "四口人。",
-            "pinyin": "sì kǒu rén.",
-            "vi": "4 người.",
+            "hanzi": "四个人。",
+            "pinyin": "sì gè rén.",
+            "vi": "Bốn người.",
             "correct": false
           }
         ],
         "expectedHanzi": "要热的，谢谢！",
-        "npcAudio": "audio/female-b4bc43eec403.mp3",
+        "npcAudio": "audio/female-535444aa0c90.mp3",
         "replyAudio": "audio/male-0975b5ad2cad.mp3"
       },
       {
-        "npcHanzi": "请问还需要别的吗？",
-        "npcPinyin": "qǐng wèn hái xū yào bié de ma?",
-        "npcVi": "Xin hỏi bạn có cần thêm gì nữa không?",
+        "npcHanzi": "请问，要买单吗？",
+        "npcPinyin": "qǐng wèn, yào mǎi dān ma?",
+        "npcVi": "Cho hỏi, bạn muốn tính tiền phải không?",
         "promptVi": "Nói không cần và gọi tính tiền:",
         "options": [
           {
-            "hanzi": "不用了，谢谢，买单！",
-            "pinyin": "bú yòng le, xiè xie, mǎi dān!",
-            "vi": "Không cần nữa, cảm ơn, tính tiền nhé!",
+            "hanzi": "不要，谢谢！买单！",
+            "pinyin": "bú yào, xiè xie! mǎi dān!",
+            "vi": "Không cần nữa, cảm ơn! Tính tiền giúp mình!",
             "correct": true
           },
           {
-            "hanzi": "祝你生日快乐！",
-            "pinyin": "zhù nǐ shēng rì kuài lè!",
-            "vi": "Chúc sinh nhật vui vẻ!",
+            "hanzi": "生日快乐！",
+            "pinyin": "shēng rì kuài lè!",
+            "vi": "Chúc mừng sinh nhật!",
             "correct": false
           },
           {
@@ -4419,9 +4994,9 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "不用了，谢谢，买单！",
-        "npcAudio": "audio/female-6ecd9adfabc3.mp3",
-        "replyAudio": "audio/male-ebc700f17d7b.mp3"
+        "expectedHanzi": "不要，谢谢！买单！",
+        "npcAudio": "audio/female-97b5552ac968.mp3",
+        "replyAudio": "audio/male-d3260f914271.mp3"
       }
     ]
   },
@@ -4775,10 +5350,10 @@
           "audio": "audio/teacher-ffc220ed0836.mp3"
         },
         {
-          "hanzi": "三十块太贵了，便宜一点儿吧！",
-          "pinyin": "sān shí kuài tài guì le, pián yi yì diǎnr ba!",
-          "vi": "30 tệ đắt quá, rẻ hơn một chút đi ạ!",
-          "audio": "audio/teacher-23f797b8e598.mp3"
+          "hanzi": "三十块太贵了！二十块，好吗？",
+          "pinyin": "sān shí kuài tài guì le! èr shí kuài, hǎo ma?",
+          "vi": "30 tệ đắt quá! 20 tệ, được không ạ?",
+          "audio": "audio/teacher-4b002fc6fe83.mp3"
         }
       ]
     },
@@ -4827,14 +5402,14 @@
       },
       {
         "id": "p-t7-2",
-        "frame": "太___了，便宜一点儿吧！",
-        "pinyin": "tài ___ le, pián yi yì diǎnr ba!",
-        "meaningVi": "___ quá rồi, rẻ hơn một chút đi ạ!",
-        "exampleHanzi": "太贵了，便宜一点儿吧！",
-        "examplePinyin": "tài guì le, pián yi yì diǎnr ba!",
-        "exampleVi": "Đắt quá rồi, rẻ hơn chút đi ạ!",
+        "frame": "太___了！",
+        "pinyin": "tài ___ le!",
+        "meaningVi": "___ quá rồi!",
+        "exampleHanzi": "太贵了！",
+        "examplePinyin": "tài guì le!",
+        "exampleVi": "Đắt quá rồi!",
         "slots": {
-          "promptVi": "Chọn tính từ để chê đắt khi mặc cả:",
+          "promptVi": "Hoàn thành câu cảm thán 'Đắt quá!':",
           "choices": [
             {
               "hanzi": "贵",
@@ -4854,63 +5429,63 @@
           ],
           "answerHanzi": "贵"
         },
-        "audio": "audio/teacher-de14102f3c40.mp3"
+        "audio": "audio/teacher-81c1bf925c1c.mp3"
       },
       {
         "id": "p-t7-3",
-        "frame": "这个杯子二十___。",
-        "pinyin": "zhè gè bēi zi èr shí ___.",
-        "meaningVi": "Chiếc cốc này 20 tệ.",
-        "exampleHanzi": "这个杯子二十块。",
-        "examplePinyin": "zhè gè bēi zi èr shí kuài.",
-        "exampleVi": "Chiếc cốc này 20 tệ.",
+        "frame": "这个___块。",
+        "pinyin": "zhè gè ___ kuài.",
+        "meaningVi": "Cái này ___ tệ.",
+        "exampleHanzi": "这个五十块。",
+        "examplePinyin": "zhè gè wǔ shí kuài.",
+        "exampleVi": "Cái này 50 tệ.",
         "slots": {
-          "promptVi": "Chọn đơn vị tiền tệ trong văn nói:",
+          "promptVi": "Điền đơn vị tiền tệ:",
           "choices": [
             {
               "hanzi": "块",
               "pinyin": "kuài",
-              "vi": "tệ / đồng"
+              "vi": "tệ (đơn vị tiền)"
             },
             {
               "hanzi": "杯",
               "pinyin": "bēi",
-              "vi": "ly / cốc"
+              "vi": "ly/cốc (lượng từ)"
             },
             {
               "hanzi": "点",
               "pinyin": "diǎn",
-              "vi": "giờ"
+              "vi": "giờ (điểm)"
             }
           ],
           "answerHanzi": "块"
         },
-        "audio": "audio/teacher-3f26f5ffc16f.mp3"
+        "audio": "audio/teacher-8e37d437802b.mp3"
       }
     ],
     "dialogue": [
       {
         "speaker": "Chủ tiệm",
         "voiceRole": "female",
-        "hanzi": "你好！你想买什么东西？",
-        "pinyin": "nǐ hǎo! nǐ xiǎng mǎi shén me dōng xi?",
-        "vi": "Xin chào! Bạn muốn mua đồ gì thế?",
+        "hanzi": "你好！你要买什么东西？",
+        "pinyin": "nǐ hǎo! nǐ yào mǎi shén me dōng xi?",
+        "vi": "Chào bạn! Bạn muốn mua gì?",
         "mode": "npc",
-        "audio": "audio/female-0b24618dfdac.mp3"
+        "audio": "audio/female-9dd3ea63c1be.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "请问，这个杯子多少钱？",
-        "pinyin": "qǐng wèn, zhè gè bēi zi duō shao qián?",
-        "vi": "Xin hỏi, chiếc cốc này bao nhiêu tiền ạ?",
+        "hanzi": "请问，这个多少钱？",
+        "pinyin": "qǐng wèn, zhè gè duō shao qián?",
+        "vi": "Cho mình hỏi, cái này bao nhiêu tiền?",
         "mode": "choice",
         "goalLabel": "Hỏi giá món đồ",
         "choices": [
           {
-            "hanzi": "请问，这个杯子多少钱？",
-            "pinyin": "qǐng wèn, zhè gè bēi zi duō shao qián?",
-            "vi": "Xin hỏi, chiếc cốc này bao nhiêu tiền ạ?",
+            "hanzi": "请问，这个多少钱？",
+            "pinyin": "qǐng wèn, zhè gè duō shao qián?",
+            "vi": "Cho mình hỏi, cái này bao nhiêu tiền?",
             "correct": true
           },
           {
@@ -4926,41 +5501,55 @@
             "correct": false
           }
         ],
-        "audio": "audio/male-2c3d8948219f.mp3"
+        "audio": "audio/male-f4ed9ba2e196.mp3"
       },
       {
         "speaker": "Chủ tiệm",
         "voiceRole": "female",
-        "hanzi": "这个杯子四十块钱。",
-        "pinyin": "zhè gè bēi zi sì shí kuài qián.",
-        "vi": "Chiếc cốc này 40 tệ.",
+        "hanzi": "这个四十块。",
+        "pinyin": "zhè gè sì shí kuài.",
+        "vi": "Cái này 40 tệ.",
         "mode": "npc",
-        "audio": "audio/female-3d56cfc17794.mp3"
+        "audio": "audio/female-24529ac3a810.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "太贵了，便宜一点儿吧！",
-        "pinyin": "tài guì le, pián yi yì diǎnr ba!",
-        "vi": "Đắt quá rồi, rẻ hơn một chút đi ạ!",
-        "mode": "tiles",
+        "hanzi": "太贵了！三十块，好吗？",
+        "pinyin": "tài guì le! sān shí kuài, hǎo ma?",
+        "vi": "Đắt quá! 30 tệ, được không ạ?",
+        "mode": "choice",
         "goalLabel": "Mặc cả nhẹ nhàng",
-        "tilePrompt": [
-          "太贵了",
-          "便宜",
-          "一点儿",
-          "吧"
-        ],
-        "audio": "audio/male-8c63fb24cb33.mp3"
+        "audio": "audio/male-b5908722b59c.mp3",
+        "choices": [
+          {
+            "hanzi": "太贵了！三十块，好吗？",
+            "pinyin": "tài guì le! sān shí kuài, hǎo ma?",
+            "vi": "Đắt quá! 30 tệ, được không ạ?",
+            "correct": true
+          },
+          {
+            "hanzi": "太贵了！五十块，好吗？",
+            "pinyin": "tài guì le! wǔ shí kuài, hǎo ma?",
+            "vi": "Đắt quá! 50 tệ, được không ạ?",
+            "correct": false
+          },
+          {
+            "hanzi": "好，我买这个！",
+            "pinyin": "hǎo, wǒ mǎi zhè gè!",
+            "vi": "Được, mình mua cái này!",
+            "correct": false
+          }
+        ]
       },
       {
         "speaker": "Chủ tiệm",
         "voiceRole": "female",
-        "hanzi": "好吧，给你三十块！",
-        "pinyin": "hǎo ba, gěi nǐ sān shí kuài!",
-        "vi": "Được thôi, để bạn 30 tệ nhé!",
+        "hanzi": "好！三十块！",
+        "pinyin": "hǎo! sān shí kuài!",
+        "vi": "Được! 30 tệ nhé!",
         "mode": "npc",
-        "audio": "audio/female-457e951344e7.mp3"
+        "audio": "audio/female-89c4bc8a0d2b.mp3"
       },
       {
         "speaker": "Bao",
@@ -4968,16 +5557,29 @@
         "hanzi": "好的，我买这个！谢谢！",
         "pinyin": "hǎo de, wǒ mǎi zhè gè! xiè xie!",
         "vi": "Vâng, mình mua cái này! Cảm ơn ạ!",
-        "mode": "pinyin",
-        "goalLabel": "Chốt mua hàng",
-        "acceptedPinyin": [
-          "haode womai zhege xiexie",
-          "womaizhege",
-          "wǒ mǎi zhè gè",
-          "我买这个",
-          "好的，我买这个！谢谢！"
-        ],
-        "audio": "audio/male-124d41c141bf.mp3"
+        "mode": "choice",
+        "goalLabel": "Chốt mua và cảm ơn",
+        "audio": "audio/male-124d41c141bf.mp3",
+        "choices": [
+          {
+            "hanzi": "好的，我买这个！谢谢！",
+            "pinyin": "hǎo de, wǒ mǎi zhè gè! xiè xie!",
+            "vi": "Được, mình mua cái này! Cảm ơn!",
+            "correct": true
+          },
+          {
+            "hanzi": "我不买这个。",
+            "pinyin": "wǒ bù mǎi zhè gè.",
+            "vi": "Mình không mua cái này.",
+            "correct": false
+          },
+          {
+            "hanzi": "这个太贵了！",
+            "pinyin": "zhè gè tài guì le!",
+            "vi": "Cái này đắt quá!",
+            "correct": false
+          }
+        ]
       }
     ],
     "exercises": [
@@ -5073,8 +5675,8 @@
             "value": "多少"
           },
           {
-            "label": "怎么",
-            "value": "怎么"
+            "label": "几",
+            "value": "几"
           },
           {
             "label": "什么",
@@ -5101,13 +5703,13 @@
       {
         "id": "ex-t7-6",
         "kind": "meaning-choice",
-        "promptVi": "Câu 「这里的东西不贵，很便宜。」 nghĩa là gì?",
-        "hanziPrompt": "这里的东西不贵，很便宜。",
-        "pinyinPrompt": "zhè lǐ de dōng xi bú guì, hěn pián yi.",
+        "promptVi": "Câu 「这个东西不贵，很便宜。」 nghĩa là gì?",
+        "hanziPrompt": "这个东西不贵，很便宜。",
+        "pinyinPrompt": "zhè gè dōng xi bú guì, hěn pián yi.",
         "options": [
           {
-            "label": "Đồ ở đây không đắt, rất rẻ.",
-            "value": "Đồ ở đây không đắt, rất rẻ."
+            "label": "Cái này không đắt, rất rẻ.",
+            "value": "Cái này không đắt, rất rẻ."
           },
           {
             "label": "Đồ ở đây rất đắt, không rẻ chút nào.",
@@ -5122,14 +5724,14 @@
             "value": "Mình muốn mua hai chiếc cốc."
           }
         ],
-        "answer": "Đồ ở đây không đắt, rất rẻ."
+        "answer": "Cái này không đắt, rất rẻ."
       }
     ],
     "roleplay": [
       {
-        "npcHanzi": "你好，请问想看点什么？",
-        "npcPinyin": "nǐ hǎo, qǐng wèn xiǎng kàn diǎn shén me?",
-        "npcVi": "Xin chào, bạn muốn xem gì ạ?",
+        "npcHanzi": "你好！请问要买什么？",
+        "npcPinyin": "nǐ hǎo! qǐng wèn yào mǎi shén me?",
+        "npcVi": "Chào bạn! Bạn muốn mua gì?",
         "promptVi": "Chỉ chiếc cốc xinh và hỏi giá tiền:",
         "options": [
           {
@@ -5145,26 +5747,26 @@
             "correct": false
           },
           {
-            "hanzi": "我要两杯茶。",
-            "pinyin": "wǒ yào liǎng bēi chá.",
-            "vi": "Cho mình hai ly trà.",
+            "hanzi": "我要两杯奶茶。",
+            "pinyin": "wǒ yào liǎng bēi nǎi chá.",
+            "vi": "Cho mình hai ly trà sữa.",
             "correct": false
           }
         ],
         "expectedHanzi": "请问，这个多少钱？",
-        "npcAudio": "audio/female-e0a741ffa2c5.mp3",
+        "npcAudio": "audio/female-4ed03323dd61.mp3",
         "replyAudio": "audio/male-f4ed9ba2e196.mp3"
       },
       {
-        "npcHanzi": "这个五十块钱。",
-        "npcPinyin": "zhè gè wǔ shí kuài qián.",
+        "npcHanzi": "这个五十块。",
+        "npcPinyin": "zhè gè wǔ shí kuài.",
         "npcVi": "Cái này 50 tệ.",
         "promptVi": "Chê đắt và xin bớt chút:",
         "options": [
           {
-            "hanzi": "太贵了，便宜一点儿吧！",
-            "pinyin": "tài guì le, pián yi yì diǎnr ba!",
-            "vi": "Đắt quá rồi, rẻ hơn một chút đi ạ!",
+            "hanzi": "太贵了！三十块，好吗？",
+            "pinyin": "tài guì le! sān shí kuài, hǎo ma?",
+            "vi": "Đắt quá! 30 tệ được không ạ?",
             "correct": true
           },
           {
@@ -5180,14 +5782,14 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "太贵了，便宜一点儿吧！",
-        "npcAudio": "audio/female-d2ad493f5061.mp3",
-        "replyAudio": "audio/male-8c63fb24cb33.mp3"
+        "expectedHanzi": "太贵了！三十块，好吗？",
+        "npcAudio": "audio/female-6fd02101d28f.mp3",
+        "replyAudio": "audio/male-b5908722b59c.mp3"
       },
       {
-        "npcHanzi": "好，三十五块给你！",
-        "npcPinyin": "hǎo, sān shí wǔ kuài gěi nǐ!",
-        "npcVi": "Được rồi, để bạn 35 tệ nhé!",
+        "npcHanzi": "好，三十五块！",
+        "npcPinyin": "hǎo, sān shí wǔ kuài!",
+        "npcVi": "Được, 35 tệ nhé!",
         "promptVi": "Đồng ý mua và cảm ơn:",
         "options": [
           {
@@ -5197,9 +5799,9 @@
             "correct": true
           },
           {
-            "hanzi": "对不起，我来晚了。",
-            "pinyin": "duì bu qǐ, wǒ lái wǎn le.",
-            "vi": "Xin lỗi mình đến muộn.",
+            "hanzi": "对不起，我没有时间。",
+            "pinyin": "duì bu qǐ, wǒ méi yǒu shí jiān.",
+            "vi": "Xin lỗi, mình không có thời gian.",
             "correct": false
           },
           {
@@ -5210,7 +5812,7 @@
           }
         ],
         "expectedHanzi": "好的，我买这个，谢谢！",
-        "npcAudio": "audio/female-ca132a0ea58c.mp3",
+        "npcAudio": "audio/female-1853489205e7.mp3",
         "replyAudio": "audio/male-bc0ba9df2d0c.mp3"
       }
     ]
@@ -5552,22 +6154,22 @@
     ],
     "grammarSpotlight": {
       "title": "Hỏi đường 「去 + Địa điểm + 怎么走？」 & Chỉ hướng",
-      "formula": "请问，去 + [Địa điểm] + 怎么走？  |  往左/右走 (đi về bên trái/phải)",
-      "explainVi": "怎么 (zěn me = thế nào) đặt trước động từ 走 (đi) tạo thành 'đi thế nào?'. Vị trí dùng 在: 地铁站在右边 (Ga tàu điện ngầm ở bên phải).",
-      "vsVietnameseVi": "Đặt địa điểm ngay sau 去 rồi mới tới 怎么走 (VD: 去地铁站怎么走？).",
+      "formula": "请问，去 + [Địa điểm] + 怎么走？ | [Địa điểm] + 在 + 左边/右边",
+      "explainVi": "怎么 (zěn me = thế nào) đặt trước động từ 走 (đi) tạo thành 'đi thế nào?'. Nói vị trí dùng 在: 地铁在右边 (Tàu điện ngầm ở bên phải).",
+      "vsVietnameseVi": "Đặt địa điểm ngay sau 去 rồi mới tới 怎么走 (VD: 去车站怎么走？).",
       "commonMistakeVi": "Nói 去车站走 (thiếu 怎么) hoặc quên 怎么 trước 走!",
       "examples": [
         {
-          "hanzi": "请问，去地铁站怎么走？",
-          "pinyin": "qǐng wèn, qù dì tiě zhàn zěn me zǒu?",
-          "vi": "Xin hỏi, đi ra ga tàu điện ngầm đi đường nào ạ?",
-          "audio": "audio/teacher-14d047a9ffbb.mp3"
+          "hanzi": "请问，去车站怎么走？",
+          "pinyin": "qǐng wèn, qù chē zhàn zěn me zǒu?",
+          "vi": "Xin hỏi, đi đến nhà ga đi đường nào ạ?",
+          "audio": "audio/teacher-fb68112d16a6.mp3"
         },
         {
-          "hanzi": "往前走，车站就在左边。",
-          "pinyin": "wǎng qián zǒu, chē zhàn jiù zài zuǒ bian.",
-          "vi": "Đi thẳng về trước, nhà ga ở ngay bên trái.",
-          "audio": "audio/teacher-2535ec9bd41d.mp3"
+          "hanzi": "地铁在右边，不远。",
+          "pinyin": "dì tiě zài yòu bian, bù yuǎn.",
+          "vi": "Tàu điện ngầm ở bên phải, không xa.",
+          "audio": "audio/teacher-37d124f77036.mp3"
         }
       ]
     },
@@ -5588,9 +6190,9 @@
         "frame": "请问，去___怎么走？",
         "pinyin": "qǐng wèn, qù ___ zěn me zǒu?",
         "meaningVi": "Xin hỏi, đi đến ___ đi thế nào ạ?",
-        "exampleHanzi": "请问，去地铁站怎么走？",
-        "examplePinyin": "qǐng wèn, qù dì tiě zhàn zěn me zǒu?",
-        "exampleVi": "Xin hỏi, đi ra ga tàu điện ngầm đi đường nào ạ?",
+        "exampleHanzi": "请问，去车站怎么走？",
+        "examplePinyin": "qǐng wèn, qù chē zhàn zěn me zǒu?",
+        "exampleVi": "Xin hỏi, đi đến nhà ga đi đường nào ạ?",
         "slots": {
           "promptVi": "Điền địa điểm để hỏi đường ra nhà ga:",
           "choices": [
@@ -5612,18 +6214,18 @@
           ],
           "answerHanzi": "车站"
         },
-        "audio": "audio/teacher-14d047a9ffbb.mp3"
+        "audio": "audio/teacher-fb68112d16a6.mp3"
       },
       {
         "id": "p-t8-2",
-        "frame": "地铁站在___。",
-        "pinyin": "dì tiě zhàn zài ___.",
-        "meaningVi": "Ga tàu điện ngầm ở ___.",
-        "exampleHanzi": "地铁站在右边。",
-        "examplePinyin": "dì tiě zhàn zài yòu bian.",
-        "exampleVi": "Ga tàu điện ngầm ở bên phải.",
+        "frame": "地铁在___。",
+        "pinyin": "dì tiě zài ___.",
+        "meaningVi": "Tàu điện ngầm ở ___.",
+        "exampleHanzi": "地铁在右边。",
+        "examplePinyin": "dì tiě zài yòu bian.",
+        "exampleVi": "Tàu điện ngầm ở bên phải.",
         "slots": {
-          "promptVi": "Chỉ rằng ga tàu ở bên trái:",
+          "promptVi": "Chỉ rằng tàu điện ngầm ở bên trái:",
           "choices": [
             {
               "hanzi": "左边",
@@ -5643,16 +6245,16 @@
           ],
           "answerHanzi": "左边"
         },
-        "audio": "audio/teacher-2f1c6fa5d83e.mp3"
+        "audio": "audio/teacher-7503c2a12b90.mp3"
       },
       {
         "id": "p-t8-3",
-        "frame": "车站离这里___吗？",
-        "pinyin": "chē zhàn lí zhè lǐ ___ ma?",
-        "meaningVi": "Nhà ga cách đây có ___ không?",
-        "exampleHanzi": "车站离这里远吗？",
-        "examplePinyin": "chē zhàn lí zhè lǐ yuǎn ma?",
-        "exampleVi": "Nhà ga cách đây có xa không?",
+        "frame": "车站___吗？",
+        "pinyin": "chē zhàn ___ ma?",
+        "meaningVi": "Nhà ga có ___ không?",
+        "exampleHanzi": "车站远吗？",
+        "examplePinyin": "chē zhàn yuǎn ma?",
+        "exampleVi": "Nhà ga có xa không?",
         "slots": {
           "promptVi": "Hỏi xem nhà ga cách đây có xa không:",
           "choices": [
@@ -5674,41 +6276,41 @@
           ],
           "answerHanzi": "远"
         },
-        "audio": "audio/teacher-bd96c2777404.mp3"
+        "audio": "audio/teacher-4eae9fc89feb.mp3"
       }
     ],
     "dialogue": [
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "你好！请问，去地铁站怎么走？",
-        "pinyin": "nǐ hǎo! qǐng wèn, qù dì tiě zhàn zěn me zǒu?",
-        "vi": "Xin chào! Xin hỏi, đi ra ga tàu điện ngầm đi đường nào ạ?",
+        "hanzi": "你好！请问，去车站怎么走？",
+        "pinyin": "nǐ hǎo! qǐng wèn, qù chē zhàn zěn me zǒu?",
+        "vi": "Xin chào! Xin hỏi, đi đến nhà ga đi đường nào ạ?",
         "mode": "npc",
-        "audio": "audio/male-2a5217957a05.mp3"
+        "audio": "audio/male-f2f75953d321.mp3"
       },
       {
         "speaker": "Bác bán hàng",
         "voiceRole": "formal",
-        "hanzi": "一直往前走，然后在左边。",
-        "pinyin": "yì zhí wǎng qián zǒu, rán hòu zài zuǒ bian.",
-        "vi": "Đi thẳng về phía trước, rồi ở bên trái nhé.",
+        "hanzi": "在左边。走五分钟！",
+        "pinyin": "zài zuǒ bian. zǒu wǔ fēn zhōng!",
+        "vi": "Ở bên trái. Đi bộ 5 phút là tới!",
         "mode": "npc",
-        "audio": "audio/formal-2315dce8ce7a.mp3"
+        "audio": "audio/formal-2e6ec407faa7.mp3"
       },
       {
         "speaker": "Bao",
         "voiceRole": "male",
-        "hanzi": "离这里远吗？",
-        "pinyin": "lí zhè lǐ yuǎn ma?",
-        "vi": "Cách đây có xa không ạ?",
+        "hanzi": "车站远吗？",
+        "pinyin": "chē zhàn yuǎn ma?",
+        "vi": "Nhà ga có xa không ạ?",
         "mode": "choice",
         "goalLabel": "Hỏi khoảng cách",
         "choices": [
           {
-            "hanzi": "离这里远吗？",
-            "pinyin": "lí zhè lǐ yuǎn ma?",
-            "vi": "Cách đây có xa không ạ?",
+            "hanzi": "车站远吗？",
+            "pinyin": "chē zhàn yuǎn ma?",
+            "vi": "Nhà ga có xa không ạ?",
             "correct": true
           },
           {
@@ -5724,16 +6326,16 @@
             "correct": false
           }
         ],
-        "audio": "audio/male-8a9a1df5555c.mp3"
+        "audio": "audio/male-22cc8e6380eb.mp3"
       },
       {
         "speaker": "Bác bán hàng",
         "voiceRole": "formal",
-        "hanzi": "不远！走路五分钟就到了。",
-        "pinyin": "bù yuǎn! zǒu lù wǔ fēn zhōng jiù dào le.",
-        "vi": "Không xa đâu! Đi bộ 5 phút là tới rồi.",
+        "hanzi": "不远！走五分钟！",
+        "pinyin": "bù yuǎn! zǒu wǔ fēn zhōng!",
+        "vi": "Không xa đâu! Đi bộ 5 phút là tới!",
         "mode": "npc",
-        "audio": "audio/formal-35b6efde2445.mp3"
+        "audio": "audio/formal-fd712e48e1f0.mp3"
       },
       {
         "speaker": "Bao",
@@ -5753,24 +6355,24 @@
       {
         "speaker": "Bác bán hàng",
         "voiceRole": "formal",
-        "hanzi": "不客气，慢走！",
-        "pinyin": "bú kè qi, màn zǒu!",
-        "vi": "Không có gì, đi cẩn thận nhé!",
+        "hanzi": "不客气，再见！",
+        "pinyin": "bú kè qi, zài jiàn!",
+        "vi": "Không có gì, tạm biệt nhé!",
         "mode": "npc",
-        "audio": "audio/formal-f1a8dae1eeb2.mp3"
+        "audio": "audio/formal-e7a9cf513865.mp3"
       }
     ],
     "exercises": [
       {
         "id": "ex-t8-1",
         "kind": "meaning-choice",
-        "promptVi": "「地铁站」 có nghĩa là gì?",
-        "hanziPrompt": "地铁站",
-        "pinyinPrompt": "dì tiě zhàn",
+        "promptVi": "「地铁」 có nghĩa là gì?",
+        "hanziPrompt": "地铁",
+        "pinyinPrompt": "dì tiě",
         "options": [
           {
-            "label": "Ga tàu điện ngầm",
-            "value": "Ga tàu điện ngầm"
+            "label": "Tàu điện ngầm",
+            "value": "Tàu điện ngầm"
           },
           {
             "label": "Quán trà sữa",
@@ -5785,7 +6387,7 @@
             "value": "Cửa hàng quà tặng"
           }
         ],
-        "answer": "Ga tàu điện ngầm"
+        "answer": "Tàu điện ngầm"
       },
       {
         "id": "ex-t8-2",
@@ -5882,9 +6484,9 @@
       {
         "id": "ex-t8-6",
         "kind": "meaning-choice",
-        "promptVi": "Câu 「不远，走路五分钟就到了。」 nghĩa là gì?",
-        "hanziPrompt": "不远，走路五分钟就到了。",
-        "pinyinPrompt": "bù yuǎn, zǒu lù wǔ fēn zhōng jiù dào le.",
+        "promptVi": "Câu 「不远，走五分钟！」 nghĩa là gì?",
+        "hanziPrompt": "不远，走五分钟！",
+        "pinyinPrompt": "bù yuǎn, zǒu wǔ fēn zhōng!",
         "options": [
           {
             "label": "Không xa đâu, đi bộ 5 phút là tới rồi.",
@@ -5908,21 +6510,21 @@
     ],
     "roleplay": [
       {
-        "npcHanzi": "你好，请问需要帮忙吗？",
-        "npcPinyin": "nǐ hǎo, qǐng wèn xū yào bāng máng ma?",
-        "npcVi": "Xin chào, bạn có cần giúp gì không?",
+        "npcHanzi": "你好！",
+        "npcPinyin": "nǐ hǎo!",
+        "npcVi": "Xin chào!",
         "promptVi": "Hỏi đường ra ga tàu điện ngầm:",
         "options": [
           {
-            "hanzi": "请问，去地铁站怎么走？",
-            "pinyin": "qǐng wèn, qù dì tiě zhàn zěn me zǒu?",
-            "vi": "Xin hỏi, đi ra ga tàu điện ngầm đi đường nào ạ?",
+            "hanzi": "请问，去车站怎么走？",
+            "pinyin": "qǐng wèn, qù chē zhàn zěn me zǒu?",
+            "vi": "Xin hỏi, đi đến nhà ga đi đường nào ạ?",
             "correct": true
           },
           {
-            "hanzi": "地铁站多少钱？",
-            "pinyin": "dì tiě zhàn duō shao qián?",
-            "vi": "Ga tàu điện ngầm bao nhiêu tiền?",
+            "hanzi": "车站多少钱？",
+            "pinyin": "chē zhàn duō shao qián?",
+            "vi": "Nhà ga bao nhiêu tiền?",
             "correct": false
           },
           {
@@ -5932,20 +6534,20 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "请问，去地铁站怎么走？",
-        "npcAudio": "audio/female-d5fed2e65ea5.mp3",
-        "replyAudio": "audio/male-97eee56ae2d5.mp3"
+        "expectedHanzi": "请问，去车站怎么走？",
+        "npcAudio": "audio/female-51f444adff7f.mp3",
+        "replyAudio": "audio/male-0f7104bad80b.mp3"
       },
       {
-        "npcHanzi": "往前走，地铁站就在右边！",
-        "npcPinyin": "wǎng qián zǒu, dì tiě zhàn jiù zài yòu bian!",
-        "npcVi": "Đi thẳng về trước, ga tàu ở ngay bên phải!",
+        "npcHanzi": "地铁在右边！",
+        "npcPinyin": "dì tiě zài yòu bian!",
+        "npcVi": "Tàu điện ngầm ở bên phải!",
         "promptVi": "Hỏi xem cách đây có xa không:",
         "options": [
           {
-            "hanzi": "离这里远吗？",
-            "pinyin": "lí zhè lǐ yuǎn ma?",
-            "vi": "Cách đây có xa không ạ?",
+            "hanzi": "车站远吗？",
+            "pinyin": "chē zhàn yuǎn ma?",
+            "vi": "Nhà ga có xa không ạ?",
             "correct": true
           },
           {
@@ -5961,13 +6563,13 @@
             "correct": false
           }
         ],
-        "expectedHanzi": "离这里远吗？",
-        "npcAudio": "audio/female-101eb1a68374.mp3",
-        "replyAudio": "audio/male-8a9a1df5555c.mp3"
+        "expectedHanzi": "车站远吗？",
+        "npcAudio": "audio/female-7fcb89009465.mp3",
+        "replyAudio": "audio/male-22cc8e6380eb.mp3"
       },
       {
-        "npcHanzi": "不远，走三分钟就到！",
-        "npcPinyin": "bù yuǎn, zǒu sān fēn zhōng jiù dào!",
+        "npcHanzi": "不远！走三分钟！",
+        "npcPinyin": "bù yuǎn! zǒu sān fēn zhōng!",
         "npcVi": "Không xa đâu, đi bộ 3 phút là tới!",
         "promptVi": "Cảm ơn và chào tạm biệt:",
         "options": [
@@ -5991,7 +6593,7 @@
           }
         ],
         "expectedHanzi": "太好了，谢谢您，再见！",
-        "npcAudio": "audio/female-822ddcbf16fa.mp3",
+        "npcAudio": "audio/female-d443a038f97b.mp3",
         "replyAudio": "audio/male-1060ba3c86d8.mp3"
       }
     ]
