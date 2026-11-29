@@ -265,17 +265,22 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       ? `Chủ đề ${current.topic?.id ?? ''}: ${escapeHtml(current.topic?.title ?? '')}`
       : 'Ngày ôn tập củng cố kiến thức';
 
-  const stageBackdrop = (() => {
+  const heroScene = (() => {
     const layers = baoStageLayers(resolveWardrobe(progress));
-    return layers.backdrop ? `${import.meta.env.BASE_URL}${layers.backdrop}` : '';
+    const hasScene = layers.applied.some((a) => a.slot === 'nha' || a.slot === 'xe' || a.slot === 'bg');
+    return hasScene ? `${import.meta.env.BASE_URL}${layers.main}` : '';
   })();
 
   body.innerHTML = `
     <!-- Hero: Bao tương tác + tiến độ hành trình + điểm đến tiếp theo -->
     <section class="clay-card journey-hero">
       <div class="hero-grid">
-        <div class="hero-bao" data-map-bao ${stageBackdrop ? `style="background:center/cover no-repeat url('${stageBackdrop}');border-radius:20px;"` : ''}>
-          ${renderBaoPhoto({ size: 160 })}
+        <div class="hero-bao" data-map-bao>
+          ${
+            heroScene
+              ? `<img src="${heroScene}" alt="Bao trong cảnh đang dùng" style="width:100%;max-width:230px;height:160px;object-fit:cover;border-radius:20px;border:2px solid var(--border);" />`
+              : renderBaoPhoto({ size: 160 })
+          }
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>

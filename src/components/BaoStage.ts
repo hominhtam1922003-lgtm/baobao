@@ -12,7 +12,7 @@ export interface BaoStageLayers {
   applied: { id: string; name: string; slot: WardrobeSlot }[];
 }
 
-const SLOT_PRIORITY: WardrobeSlot[] = ['outfit', 'xe', 'hat', 'glasses', 'prop', 'shoes', 'nha', 'bg'];
+const SLOT_PRIORITY: WardrobeSlot[] = ['nha', 'xe', 'bg', 'outfit', 'hat', 'glasses', 'prop', 'shoes'];
 const SCENE_SLOTS: WardrobeSlot[] = ['xe', 'nha', 'bg'];
 
 export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStageLayers {
@@ -46,15 +46,11 @@ export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStag
     }
   }
   if (!main) main = 'bao/bao-goc.webp';
-  const mainIsScene = mainSlot !== undefined && SCENE_SLOTS.includes(mainSlot);
-  let backdrop: string | undefined;
-  if (!mainIsScene) {
-    const nha = wardrobe.nha && wardrobe.nha !== 'none' ? wardrobe.nha : undefined;
-    const bg = wardrobe.bg && wardrobe.bg !== 'none' ? wardrobe.bg : undefined;
-    backdrop = (nha ? itemArtFor(nha) : undefined) ?? (bg ? itemArtFor(bg) : undefined);
-    if (backdrop === main) backdrop = undefined;
-  }
-  return { backdrop, main, applied };
+  void mainSlot;
+  // Không dùng ảnh cảnh làm phông sau một ảnh Bao khác: mỗi ảnh cảnh đã có Bao
+  // ở trong đó, chồng lên sẽ thành hai Bao. Sân khấu chỉ có MỘT ảnh chính:
+  // có nhà/xe/nền thì Bao "vào" cảnh đó, chưa có cảnh thì hiện bộ đồ đang mặc.
+  return { backdrop: undefined, main, applied };
 }
 
 /**
