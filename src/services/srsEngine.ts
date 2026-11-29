@@ -431,6 +431,7 @@ export async function buyShopItem(
  * (trimmed, lowercase); add new codes here — each code works once per profile. */
 export const GIFT_CODES: Record<string, number> = {
   learnforever: 1000,
+  daybyday: 500,
 };
 
 export function normalizeGiftCode(raw: string): string {

@@ -47,6 +47,17 @@ const ITEM_ART: Record<string, string> = {
   'heart-blush': 'items/pk-4.webp', // kính trái tim hồng
   'orange-backpack': 'items/pk-2.webp', // túi đeo chéo mint
   'music-notes': 'items/le-4.webp', // tai nghe mint
+  'star-glasses': 'items/art-star-glasses.webp', // Bao đeo kính sao xanh
+  'bamboo-shoot': 'items/art-bamboo-shoot.webp', // Bao ôm cành tre non
+  'boba-tea': 'items/art-boba-tea.webp', // Bao hút trà sữa
+  'lantern-pin': 'items/art-lantern-pin.webp', // Bao cầm đèn lồng đỏ
+  'xe-dap': 'items/art-xe-dap.webp', // Bao đạp xe giỏ tre
+  'xe-may': 'items/art-xe-may.webp', // Bao cưỡi xe máy đỏ
+  'nha-tre': 'items/art-nha-tre.webp', // Bao bên nhà tre
+  'nha-co': 'items/art-nha-co.webp', // Bao trước nhà cổ mái ngói
+  'red-sneakers': 'items/art-red-sneakers.webp', // giày thể thao đỏ
+  'pyjama-set': 'bao/set-pyjama.webp', // bộ pyjama
+  'sport-set': 'bao/set-thethao.webp', // bộ thể thao
 };
 
 const BAO_QUOTES = [
@@ -108,7 +119,10 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       { id: 'outfit', label: `${SLOT_LABELS.outfit.emoji} ${SLOT_LABELS.outfit.label}` },
       { id: 'glasses', label: `${SLOT_LABELS.glasses.emoji} ${SLOT_LABELS.glasses.label}` },
       { id: 'prop', label: `${SLOT_LABELS.prop.emoji} ${SLOT_LABELS.prop.label}` },
+      { id: 'shoes', label: `${SLOT_LABELS.shoes.emoji} ${SLOT_LABELS.shoes.label}` },
       { id: 'bg', label: `${SLOT_LABELS.bg.emoji} ${SLOT_LABELS.bg.label}` },
+      { id: 'xe', label: `${SLOT_LABELS.xe.emoji} ${SLOT_LABELS.xe.label}` },
+      { id: 'nha', label: `${SLOT_LABELS.nha.emoji} ${SLOT_LABELS.nha.label}` },
       { id: 'owned', label: `🎒 Tủ đồ (${owned.size})` },
     ];
 
@@ -173,7 +187,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
               <button type="button" class="btn btn-sm btn-soft" data-reset-wardrobe style="min-height:28px;padding:2px 10px;font-size:12px;">Mặc nguyên bản</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;">
-              ${(['hat', 'outfit', 'glasses', 'prop', 'bg'] as WardrobeSlot[])
+              ${(['hat', 'outfit', 'glasses', 'prop', 'shoes', 'bg', 'xe', 'nha'] as WardrobeSlot[])
                 .map((slot) => {
                   const activeId = displayedWardrobe[slot];
                   const activeItem = SHOP_CATALOG.find((x) => x.id === activeId);

@@ -165,14 +165,14 @@ describe('srsEngine seam', () => {
     // Starts with 20 welcome coins + 45 lesson coins + 40 daily goal bonus (40 XP meets 10m*4 goal) = 105
     expect(getCoins(afterLesson)).toBe(105);
 
-    const buyHat = await buyShopItem('bamboo-hat'); // 30 coins
+    const buyHat = await buyShopItem('bamboo-hat'); // 35 coins
     expect(buyHat.ok).toBe(true);
-    expect(getCoins(buyHat.progress)).toBe(75);
+    expect(getCoins(buyHat.progress)).toBe(70);
     expect(resolveWardrobe(buyHat.progress).hat).toBe('bamboo-hat');
 
-    const buyBoba = await buyShopItem('boba-tea'); // 55 coins
+    const buyBoba = await buyShopItem('boba-tea'); // 65 coins
     expect(buyBoba.ok).toBe(true);
-    expect(getCoins(buyBoba.progress)).toBe(20);
+    expect(getCoins(buyBoba.progress)).toBe(5);
     // Both hat AND prop are equipped simultaneously!
     const w = resolveWardrobe(buyBoba.progress);
     expect(w.hat).toBe('bamboo-hat');
@@ -213,5 +213,16 @@ describe('srsEngine seam', () => {
     const stored = await ensureProgress();
     expect(stored.redeemedCodes).toEqual(['learnforever']);
     expect(getCoins(stored)).toBe(1020);
+  });
+
+  it('redeems the daybyday gift code once for 500 Xu Tre', async () => {
+    await resetDbForTests();
+    const first = await redeemGiftCode('DayByDay');
+    expect(first.ok).toBe(true);
+    expect(first.amount).toBe(500);
+    expect(getCoins(first.progress)).toBe(520);
+    const second = await redeemGiftCode('daybyday');
+    expect(second.ok).toBe(false);
+    expect(getCoins(second.progress)).toBe(520);
   });
 });

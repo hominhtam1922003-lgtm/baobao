@@ -20,6 +20,9 @@ export const SLOT_LABELS: Record<WardrobeSlot, { label: string; emoji: string }>
   glasses: { label: 'Kính & Mặt', emoji: '✨' },
   prop: { label: 'Phụ kiện', emoji: '🎁' },
   bg: { label: 'Khung nền', emoji: '🌸' },
+  xe: { label: 'Xe cộ', emoji: '🚗' },
+  nha: { label: 'Nhà cửa', emoji: '🏠' },
+  shoes: { label: 'Giày dép', emoji: '👟' },
 };
 
 export const RARITY_LABELS: Record<ItemRarity, { label: string; bg: string; border: string }> = {
@@ -35,129 +38,283 @@ export const DEFAULT_WARDROBE: BaoWardrobe = {
   glasses: 'none',
   prop: 'none',
   bg: 'none',
+  xe: 'none',
+  nha: 'none',
+  shoes: 'none',
 };
 
 export const SHOP_CATALOG: ShopItem[] = [
   // HATS (8)
   {
     id: 'bamboo-hat', slot: 'hat', nameVi: 'Nón lá tre vàng', nameZh: '竹笠', pinyin: 'zhú lì',
-    descVi: 'Chiếc nón lá đan tre xinh xắn cho chuyến du hành đầu tiên!', price: 30, rarity: 'co-ban', tagColor: 'var(--review)',
+    descVi: 'Chiếc nón lá đan tre xinh xắn cho chuyến du hành đầu tiên!', price: 35, rarity: 'co-ban', tagColor: 'var(--review)',
   },
   {
     id: 'sakura-bow', slot: 'hat', nameVi: 'Nơ hoa anh đào', nameZh: '樱花结', pinyin: 'yīng huā jié',
-    descVi: 'Chiếc nơ hồng pastel kèm cánh hoa đào cực dễ thương!', price: 45, rarity: 'co-ban', tagColor: 'var(--comm)',
+    descVi: 'Chiếc nơ hồng pastel kèm cánh hoa đào cực dễ thương!', price: 55, rarity: 'co-ban', tagColor: 'var(--comm)',
   },
   {
     id: 'tea-beret', slot: 'hat', nameVi: 'Mũ beret trà xanh', nameZh: '抹茶帽', pinyin: 'mǒ chá mào',
-    descVi: 'Phong cách nghệ sĩ phố cổ, hợp ngồi quán trà đọc truyện.', price: 65, rarity: 'de-thuong', tagColor: 'var(--read)',
+    descVi: 'Phong cách nghệ sĩ phố cổ, hợp ngồi quán trà đọc truyện.', price: 80, rarity: 'de-thuong', tagColor: 'var(--read)',
   },
   {
     id: 'bunny-ears', slot: 'hat', nameVi: 'Tai thỏ bông mềm', nameZh: '兔耳朵', pinyin: 'tù ěr duo',
-    descVi: 'Cài tai thỏ hồng mềm mại làm Bao đáng yêu gấp bội!', price: 85, rarity: 'de-thuong', tagColor: 'var(--comm)',
+    descVi: 'Cài tai thỏ hồng mềm mại làm Bao đáng yêu gấp bội!', price: 100, rarity: 'de-thuong', tagColor: 'var(--comm)',
   },
   {
     id: 'chef-hat', slot: 'hat', nameVi: 'Mũ đầu bếp Dimsum', nameZh: '厨师帽', pinyin: 'chú shī mào',
-    descVi: 'Hóa thân siêu đầu bếp làm bánh bao và trà sữa!', price: 100, rarity: 'de-thuong', tagColor: 'var(--write)',
+    descVi: 'Hóa thân siêu đầu bếp làm bánh bao và trà sữa!', price: 120, rarity: 'de-thuong', tagColor: 'var(--write)',
   },
   {
     id: 'explorer-cap', slot: 'hat', nameVi: 'Mũ thám hiểm cam', nameZh: '探险帽', pinyin: 'tàn xiǎn mào',
-    descVi: 'Sẵn sàng chinh phục mọi thành phố cổ trên bản đồ!', price: 120, rarity: 'le-hoi', tagColor: 'var(--write)',
+    descVi: 'Sẵn sàng chinh phục mọi thành phố cổ trên bản đồ!', price: 145, rarity: 'le-hoi', tagColor: 'var(--write)',
   },
   {
     id: 'grad-cap', slot: 'hat', nameVi: 'Mũ cử nhân thông thái', nameZh: '学士帽', pinyin: 'xué shì mào',
-    descVi: 'Dành tặng học bá tiếng Trung chăm chỉ ôn tập mỗi ngày!', price: 150, rarity: 'le-hoi', tagColor: 'var(--listen)',
+    descVi: 'Dành tặng học bá tiếng Trung chăm chỉ ôn tập mỗi ngày!', price: 180, rarity: 'le-hoi', tagColor: 'var(--listen)',
   },
   {
     id: 'crown', slot: 'hat', nameVi: 'Vương miện hoàng kim', nameZh: '皇冠', pinyin: 'huáng guān',
-    descVi: 'Biểu tượng lấp lánh của bậc thầy giao tiếp tiếng Trung!', price: 240, rarity: 'huyen-thoai', tagColor: 'var(--review)',
+    descVi: 'Biểu tượng lấp lánh của bậc thầy giao tiếp tiếng Trung!', price: 290, rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
 
   // OUTFITS (6)
   {
     id: 'red-scarf', slot: 'outfit', nameVi: 'Khăn choàng đào ấm', nameZh: '红围巾', pinyin: 'hóng wéi jīn',
-    descVi: 'Chiếc khăn len mềm mại giữ ấm những ngày gió thu!', price: 35, rarity: 'co-ban', tagColor: 'var(--comm)',
+    descVi: 'Chiếc khăn len mềm mại giữ ấm những ngày gió thu!', price: 40, rarity: 'co-ban', tagColor: 'var(--comm)',
   },
   {
     id: 'peach-hoodie', slot: 'outfit', nameVi: 'Áo hoodie đào pastel', nameZh: '卫衣', pinyin: 'wèi yī',
-    descVi: 'Áo hoodie hồng đào năng động có túi trước siêu cute!', price: 80, rarity: 'de-thuong', tagColor: 'var(--comm)',
+    descVi: 'Áo hoodie hồng đào năng động có túi trước siêu cute!', price: 95, rarity: 'de-thuong', tagColor: 'var(--comm)',
   },
   {
     id: 'mint-sweater', slot: 'outfit', nameVi: 'Áo len lá tre mint', nameZh: '毛衣', pinyin: 'máo yī',
-    descVi: 'Áo len xanh mint dịu mắt thêu chiếc lá tre may mắn.', price: 95, rarity: 'de-thuong', tagColor: 'var(--read)',
+    descVi: 'Áo len xanh mint dịu mắt thêu chiếc lá tre may mắn.', price: 115, rarity: 'de-thuong', tagColor: 'var(--read)',
   },
   {
     id: 'school-uniform', slot: 'outfit', nameVi: 'Đồng phục lớp học', nameZh: '校服', pinyin: 'xiào fú',
-    descVi: 'Áo cổ thủy thủ cài nơ đỏ chuẩn bạn học cùng bàn của Linh!', price: 125, rarity: 'le-hoi', tagColor: 'var(--vocab)',
+    descVi: 'Áo cổ thủy thủ cài nơ đỏ chuẩn bạn học cùng bàn của Linh!', price: 150, rarity: 'le-hoi', tagColor: 'var(--vocab)',
   },
   {
     id: 'tang-suit', slot: 'outfit', nameVi: 'Đường trang đỏ lễ hội', nameZh: '唐装', pinyin: 'táng zhuāng',
-    descVi: 'Trang phục truyền thống đỏ viền vàng rực rỡ dịp Trung Thu!', price: 180, rarity: 'le-hoi', tagColor: 'var(--comm)',
+    descVi: 'Trang phục truyền thống đỏ viền vàng rực rỡ dịp Trung Thu!', price: 215, rarity: 'le-hoi', tagColor: 'var(--comm)',
   },
   {
     id: 'bamboo-cape', slot: 'outfit', nameVi: 'Áo choàng siêu nhân tre', nameZh: '披风', pinyin: 'pī fēng',
-    descVi: 'Siêu anh hùng BaoBao bay khắp 4 chặng không sợ chữ Hán khó!', price: 220, rarity: 'huyen-thoai', tagColor: 'var(--write)',
+    descVi: 'Siêu anh hùng BaoBao bay khắp 4 chặng không sợ chữ Hán khó!', price: 265, rarity: 'huyen-thoai', tagColor: 'var(--write)',
   },
 
   // GLASSES & FACE (4)
   {
     id: 'heart-blush', slot: 'glasses', nameVi: 'Má hồng trái tim', nameZh: '爱心腮红', pinyin: 'ài xīn sāi hóng',
-    descVi: 'Hai trái tim hồng lấp lánh trên má mỗi khi trả lời đúng!', price: 40, rarity: 'co-ban', tagColor: 'var(--comm)',
+    descVi: 'Hai trái tim hồng lấp lánh trên má mỗi khi trả lời đúng!', price: 50, rarity: 'co-ban', tagColor: 'var(--comm)',
   },
   {
     id: 'round-scholar', slot: 'glasses', nameVi: 'Kính tròn học giả', nameZh: '圆眼镜', pinyin: 'yuán yǎn jìng',
-    descVi: 'Gọng vàng thanh lịch chuẩn mọt truyện phố cổ!', price: 70, rarity: 'de-thuong', tagColor: 'var(--review)',
+    descVi: 'Gọng vàng thanh lịch chuẩn mọt truyện phố cổ!', price: 85, rarity: 'de-thuong', tagColor: 'var(--review)',
   },
   {
     id: 'star-glasses', slot: 'glasses', nameVi: 'Kính ngôi sao xanh', nameZh: '星星眼镜', pinyin: 'xīng xing yǎn jìng',
-    descVi: 'Cặp kính ngôi sao tỏa sáng mỗi lần đạt Combo!', price: 95, rarity: 'le-hoi', tagColor: 'var(--vocab)',
+    descVi: 'Cặp kính ngôi sao tỏa sáng mỗi lần đạt Combo!', price: 115, rarity: 'le-hoi', tagColor: 'var(--vocab)',
   },
   {
     id: 'cool-shades', slot: 'glasses', nameVi: 'Kính râm siêu ngầu', nameZh: '墨镜', pinyin: 'mò jìng',
-    descVi: 'Gấu trúc cool ngầu tự tin dạo phố cổ ngày nắng!', price: 130, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+    descVi: 'Gấu trúc cool ngầu tự tin dạo phố cổ ngày nắng!', price: 155, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
   },
 
   // PROPS (6)
   {
     id: 'bamboo-shoot', slot: 'prop', nameVi: 'Cành tre non mũm mĩm', nameZh: '嫩竹叶', pinyin: 'nèn zhú yè',
-    descVi: 'Món ăn vặt yêu thích nhất của Bao trong giờ giải lao!', price: 25, rarity: 'co-ban', tagColor: 'var(--read)',
+    descVi: 'Món ăn vặt yêu thích nhất của Bao trong giờ giải lao!', price: 30, rarity: 'co-ban', tagColor: 'var(--read)',
   },
   {
     id: 'boba-tea', slot: 'prop', nameVi: 'Ly trà sữa ít đường', nameZh: '珍珠奶茶', pinyin: 'zhēn zhū nǎi chá',
-    descVi: 'Ly trà sữa trân châu 少糖少冰 nổi tiếng ở Bài 6!', price: 55, rarity: 'co-ban', tagColor: 'var(--write)',
+    descVi: 'Ly trà sữa trân châu 少糖少冰 nổi tiếng ở Bài 6!', price: 65, rarity: 'co-ban', tagColor: 'var(--write)',
   },
   {
     id: 'lantern-pin', slot: 'prop', nameVi: 'Đèn lồng đỏ lễ hội', nameZh: '红灯笼', pinyin: 'hóng dēng long',
-    descVi: 'Chiếc đèn lồng đỏ tỏa sáng lung linh trong đêm Trung Thu!', price: 85, rarity: 'le-hoi', tagColor: 'var(--comm)',
+    descVi: 'Chiếc đèn lồng đỏ tỏa sáng lung linh trong đêm Trung Thu!', price: 100, rarity: 'le-hoi', tagColor: 'var(--comm)',
   },
   {
     id: 'orange-backpack', slot: 'prop', nameVi: 'Ba lô du hành cam', nameZh: '小书包', pinyin: 'xiǎo shū bāo',
-    descVi: 'Đựng đầy sổ tay ngữ pháp và bản đồ du lịch!', price: 105, rarity: 'de-thuong', tagColor: 'var(--write)',
+    descVi: 'Đựng đầy sổ tay ngữ pháp và bản đồ du lịch!', price: 125, rarity: 'de-thuong', tagColor: 'var(--write)',
   },
   {
     id: 'paper-fan', slot: 'prop', nameVi: 'Quạt giấy thư pháp', nameZh: '折扇', pinyin: 'zhé shàn',
-    descVi: 'Chiếc quạt xếp vẽ hoa đào đậm chất văn hóa Trung Hoa!', price: 140, rarity: 'le-hoi', tagColor: 'var(--comm)',
+    descVi: 'Chiếc quạt xếp vẽ hoa đào đậm chất văn hóa Trung Hoa!', price: 170, rarity: 'le-hoi', tagColor: 'var(--comm)',
   },
   {
     id: 'music-notes', slot: 'prop', nameVi: 'Giai điệu bay bổng', nameZh: '音符', pinyin: 'yīn fú',
-    descVi: 'Những nốt nhạc màu tím bay quanh Bao khi luyện nghe!', price: 160, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+    descVi: 'Những nốt nhạc màu tím bay quanh Bao khi luyện nghe!', price: 190, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
   },
 
   // BACKGROUNDS (4)
   {
     id: 'bamboo-grove', slot: 'bg', nameVi: 'Vườn tre bình minh', nameZh: '竹林晨光', pinyin: 'zhú lín',
-    descVi: 'Nền xanh mát rợp bóng tre non tươi tắn mỗi sáng!', price: 60, rarity: 'co-ban', tagColor: 'var(--read)',
+    descVi: 'Nền xanh mát rợp bóng tre non tươi tắn mỗi sáng!', price: 70, rarity: 'co-ban', tagColor: 'var(--read)',
   },
   {
     id: 'boba-cafe', slot: 'bg', nameVi: 'Quán trà sữa pastel', nameZh: '奶茶小店', pinyin: 'nǎi chá diàn',
-    descVi: 'Tông kem đào ngọt ngào như góc quán quen của Bao!', price: 90, rarity: 'de-thuong', tagColor: 'var(--write)',
+    descVi: 'Tông kem đào ngọt ngào như góc quán quen của Bao!', price: 110, rarity: 'de-thuong', tagColor: 'var(--write)',
   },
   {
     id: 'lantern-street', slot: 'bg', nameVi: 'Phố cổ đèn lồng', nameZh: '灯笼古街', pinyin: 'gǔ jiē',
-    descVi: 'Ánh đèn lồng đỏ rực rỡ lễ hội cuối tuần!', price: 145, rarity: 'le-hoi', tagColor: 'var(--comm)',
+    descVi: 'Ánh đèn lồng đỏ rực rỡ lễ hội cuối tuần!', price: 175, rarity: 'le-hoi', tagColor: 'var(--comm)',
   },
   {
     id: 'starry-night', slot: 'bg', nameVi: 'Bầu trời ngàn sao', nameZh: '星光夜空', pinyin: 'xīng kōng',
-    descVi: 'Vầng trăng và những vì sao lấp lánh ước mơ tương lai!', price: 210, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+    descVi: 'Vầng trăng và những vì sao lấp lánh ước mơ tương lai!', price: 250, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+  },
+  // XE (4)
+  {
+    id: 'xe-dap', slot: 'xe', nameVi: 'Xe đạp tre xanh', nameZh: '自行车', pinyin: 'zì xíng chē',
+    descVi: 'Chiếc xe đạp mint chở giỏ tre, đạp quanh phố cổ mỗi sáng!', price: 180, rarity: 'co-ban', tagColor: 'var(--read)',
+  },
+  {
+    id: 'xe-may', slot: 'xe', nameVi: 'Xe máy đỏ dạo phố', nameZh: '摩托车', pinyin: 'mó tuō chē',
+    descVi: 'Chiếc xe máy đỏ bóng loáng, vi vu khắp các thành phố!', price: 390, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'xe-hoi', slot: 'xe', nameVi: 'Ô tô mui trần vàng', nameZh: '汽车', pinyin: 'qì chē',
+    descVi: 'Ô tô mui trần vàng nắng, lái đi ngắm hoa đào mùa xuân!', price: 780, rarity: 'le-hoi', tagColor: 'var(--write)',
+  },
+  {
+    id: 'xe-lua', slot: 'xe', nameVi: 'Tàu hỏa du hành', nameZh: '火车', pinyin: 'huǒ chē',
+    descVi: 'Chuyến tàu hỏa đưa Bao qua núi qua sông tới mọi miền!', price: 1080, rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+  },
+  // NHA (4)
+  {
+    id: 'nha-tre', slot: 'nha', nameVi: 'Nhà tre nhỏ xinh', nameZh: '竹屋', pinyin: 'zhú wū',
+    descVi: 'Căn nhà tre mộc mạc giữa vườn, sáng nghe chim hót!', price: 340, rarity: 'co-ban', tagColor: 'var(--read)',
+  },
+  {
+    id: 'nha-co', slot: 'nha', nameVi: 'Nhà cổ mái ngói', nameZh: '老房子', pinyin: 'lǎo fáng zi',
+    descVi: 'Ngôi nhà cổ mái ngói xám treo đèn lồng đỏ ấm cúng!', price: 620, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'biet-thu', slot: 'nha', nameVi: 'Biệt thự vườn đào', nameZh: '别墅', pinyin: 'bié shù',
+    descVi: 'Biệt thự hai tầng với vườn hoa đào nở rộ quanh năm!', price: 1440, rarity: 'le-hoi', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'lau-dai', slot: 'nha', nameVi: 'Lâu đài mây hồng', nameZh: '城堡', pinyin: 'chéng bǎo',
+    descVi: 'Lâu đài hồng trong mơ với tháp vàng lấp lánh trên mây!', price: 2400, rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  // MO RONG 29 MON (head/face/set/hand/shoes/bg)
+  {
+    id: 'panda-earmuffs', slot: 'hat', nameVi: 'Bịt tai gấu trúc bông', nameZh: '熊猫耳罩', pinyin: 'xióng māo ěr zhào',
+    descVi: 'Đôi bịt tai bông hình gấu trúc giữ ấm khi học bài mùa đông ở Cáp Nhĩ Tân!', price: 70, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'tiger-hat', slot: 'hat', nameVi: 'Mũ đầu hổ may mắn', nameZh: '虎头帽', pinyin: 'hǔ tóu mào',
+    descVi: 'Mũ hổ truyền thống của trẻ em Trung Hoa, đội vào là thêm dũng khí và may mắn!', price: 90, rarity: 'de-thuong', tagColor: 'var(--read)',
+  },
+  {
+    id: 'jade-hairpin', slot: 'hat', nameVi: 'Trâm ngọc bích cài tóc', nameZh: '玉簪', pinyin: 'yù zān',
+    descVi: 'Chiếc trâm ngọc xanh thanh nhã như tiểu thư phố cổ Tô Châu.', price: 110, rarity: 'de-thuong', tagColor: 'var(--write)',
+  },
+  {
+    id: 'winter-fur-hat', slot: 'hat', nameVi: 'Mũ lông ấm Đông Bắc', nameZh: '棉帽', pinyin: 'mián mào',
+    descVi: 'Mũ bông dày có vành che tai, chống rét xứ tuyết Đông Bắc.', price: 115, rarity: 'de-thuong', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'dragon-headband', slot: 'hat', nameVi: 'Băng đô rồng vàng', nameZh: '龙头带', pinyin: 'lóng tóu dài',
+    descVi: 'Băng đô đầu rồng vàng rực, sẵn sàng cho lễ hội đua thuyền rồng Đoan Ngọ!', price: 130, rarity: 'de-thuong', tagColor: 'var(--review)',
+  },
+  {
+    id: 'zhuangyuan-hat', slot: 'hat', nameVi: 'Mũ trạng nguyên đỏ', nameZh: '状元帽', pinyin: 'zhuàng yuán mào',
+    descVi: 'Chiếc mũ của người đỗ đầu khoa cử xưa — phần thưởng cho bạn học giỏi nhất chặng!', price: 190, rarity: 'le-hoi', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'plum-sticker', slot: 'glasses', nameVi: 'Hình dán hoa mai má', nameZh: '梅花贴', pinyin: 'méi huā tiē',
+    descVi: 'Bông hoa mai nhỏ xinh dán trên má, phong cách trang điểm cổ trang.', price: 40, rarity: 'co-ban', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'sleep-mask', slot: 'glasses', nameVi: 'Bịt mắt ngủ mây tre', nameZh: '眼罩', pinyin: 'yǎn zhào',
+    descVi: 'Bịt mắt lụa mềm cho Bao chợp mắt sau buổi học chăm chỉ.', price: 55, rarity: 'co-ban', tagColor: 'var(--read)',
+  },
+  {
+    id: 'opera-mask', slot: 'glasses', nameVi: 'Mặt nạ Kinh kịch', nameZh: '京剧脸谱', pinyin: 'jīng jù liǎn pǔ',
+    descVi: 'Mặt nạ脸谱 vẽ tay của nghệ thuật Kinh kịch Bắc Kinh — đeo vào là thành nghệ sĩ!', price: 180, rarity: 'le-hoi', tagColor: 'var(--write)',
+  },
+  {
+    id: 'pyjama-set', slot: 'outfit', nameVi: 'Bộ pyjama sao trăng', nameZh: '睡衣', pinyin: 'shuì yī',
+    descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ. (Ảnh bộ đã có sẵn trong app)', price: 110, rarity: 'de-thuong', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'sport-set', slot: 'outfit', nameVi: 'Bộ thể thao năng động', nameZh: '运动服', pinyin: 'yùn dòng fú',
+    descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời. (Ảnh bộ đã có sẵn trong app)', price: 130, rarity: 'de-thuong', tagColor: 'var(--review)',
+  },
+  {
+    id: 'qipao-set', slot: 'outfit', nameVi: 'Sườn xám hoa mai', nameZh: '旗袍', pinyin: 'qí páo',
+    descVi: 'Sườn xám cách tân thêu hoa mai, duyên dáng như cô nàng Thượng Hải xưa.', price: 205, rarity: 'le-hoi', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'hanfu-set', slot: 'outfit', nameVi: 'Hán phục lụa xanh', nameZh: '汉服', pinyin: 'hàn fú',
+    descVi: 'Hán phục tay rộng thướt tha — mặc khi dạo phố cổ Tây An, Lạc Dương.', price: 230, rarity: 'le-hoi', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'dragon-dance-set', slot: 'outfit', nameVi: 'Bộ múa rồng lễ hội', nameZh: '舞龙服', pinyin: 'wǔ lóng fú',
+    descVi: 'Trang phục múa rồng vảy vàng lấp lánh, chỉ dành cho đội trưởng lễ hội!', price: 275, rarity: 'huyen-thoai', tagColor: 'var(--read)',
+  },
+  {
+    id: 'tanghulu', slot: 'prop', nameVi: 'Xiên kẹo hồ lô', nameZh: '糖葫芦', pinyin: 'táng hú lu',
+    descVi: 'Xiên sơn tra bọc đường bóng loáng — món quà vặt huyền thoại của phố Bắc Kinh!', price: 50, rarity: 'co-ban', tagColor: 'var(--write)',
+  },
+  {
+    id: 'rattle-drum', slot: 'prop', nameVi: 'Trống lắc tay', nameZh: '拨浪鼓', pinyin: 'bō làng gǔ',
+    descVi: 'Chiếc trống lắc kêu lách cách của người bán hàng rong xưa, lắc là vui!', price: 60, rarity: 'co-ban', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'calligraphy-brush', slot: 'prop', nameVi: 'Bút lông thư pháp', nameZh: '毛笔', pinyin: 'máo bǐ',
+    descVi: 'Cây bút lông cán tre — cầm vào là muốn viết chữ Hán thật đẹp!', price: 80, rarity: 'de-thuong', tagColor: 'var(--review)',
+  },
+  {
+    id: 'paper-kite', slot: 'prop', nameVi: 'Diều giấy cá chép', nameZh: '风筝', pinyin: 'fēng zheng',
+    descVi: 'Con diều cá chép rực rỡ bay cao trong lễ hội diều Duy Phường.', price: 115, rarity: 'de-thuong', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'oil-paper-umbrella', slot: 'prop', nameVi: 'Ô giấy dầu hoa đào', nameZh: '油纸伞', pinyin: 'yóu zhǐ sǎn',
+    descVi: 'Chiếc ô giấy dầu vẽ hoa đào — che mưa nắng khi dạo Tây Hồ Hàng Châu.', price: 145, rarity: 'le-hoi', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'jade-flute', slot: 'prop', nameVi: 'Sáo ngọc ngang', nameZh: '笛子', pinyin: 'dí zi',
+    descVi: 'Cây sáo trúc gắn ngọc, thổi lên giai điệu cổ phong du dương.', price: 185, rarity: 'le-hoi', tagColor: 'var(--read)',
+  },
+  {
+    id: 'rattan-slippers', slot: 'shoes', nameVi: 'Dép mây tre mát', nameZh: '藤拖鞋', pinyin: 'téng tuō xié',
+    descVi: 'Đôi dép đan mây tre nhẹ tênh cho ngày hè dạo vườn tre.', price: 35, rarity: 'co-ban', tagColor: 'var(--write)',
+  },
+  {
+    id: 'rain-boots', slot: 'shoes', nameVi: 'Ủng mưa vàng vịt con', nameZh: '雨靴', pinyin: 'yǔ xuē',
+    descVi: 'Đôi ủng vàng hình vịt con — mưa Quế Lâm cũng hóa trò chơi!', price: 65, rarity: 'de-thuong', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'tiger-shoes', slot: 'shoes', nameVi: 'Giày đầu hổ trẻ thơ', nameZh: '虎头鞋', pinyin: 'hǔ tóu xié',
+    descVi: 'Đôi giày vải thêu mặt hổ mà trẻ em Trung Hoa mang để trừ tà, thêm khỏe mạnh.', price: 80, rarity: 'de-thuong', tagColor: 'var(--review)',
+  },
+  {
+    id: 'red-sneakers', slot: 'shoes', nameVi: 'Giày thể thao đỏ', nameZh: '红色运动鞋', pinyin: 'hóng sè yùn dòng xié',
+    descVi: 'Đôi giày thể thao đỏ rực — chạy khắp 36 địa điểm không biết mỏi!', price: 85, rarity: 'de-thuong', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'kungfu-cloth-shoes', slot: 'shoes', nameVi: 'Giày vải Kung Fu', nameZh: '布鞋', pinyin: 'bù xié',
+    descVi: 'Giày vải đen đế mềm chuẩn võ sư — đi kèm bộ Kung Fu là hết ý!', price: 90, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'embroidered-shoes', slot: 'shoes', nameVi: 'Giày thêu hoa sen', nameZh: '绣花鞋', pinyin: 'xiù huā xié',
+    descVi: 'Đôi giày lụa thêu hoa sen tinh xảo, hợp nhất với Hán phục và sườn xám.', price: 100, rarity: 'de-thuong', tagColor: 'var(--read)',
+  },
+  {
+    id: 'west-lake-bg', slot: 'bg', nameVi: 'Tây Hồ Hàng Châu', nameZh: '西湖', pinyin: 'xī hú',
+    descVi: 'Nền cảnh Tây Hồ với tháp Lôi Phong và cầu Đoạn — nơi Bao đến ở chặng Hàng Châu.', price: 155, rarity: 'le-hoi', tagColor: 'var(--write)',
+  },
+  {
+    id: 'great-wall-bg', slot: 'bg', nameVi: 'Vạn Lý Trường Thành', nameZh: '长城', pinyin: 'cháng chéng',
+    descVi: 'Nền tường thành uốn lượn trên núi xanh — đích đến tự hào của hành trình!', price: 215, rarity: 'le-hoi', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'forbidden-city-bg', slot: 'bg', nameVi: 'Tử Cấm Thành Bắc Kinh', nameZh: '故宫', pinyin: 'gù gōng',
+    descVi: 'Nền cung điện mái vàng tường đỏ uy nghi — khung cảnh về đích tại Bắc Kinh.', price: 240, rarity: 'le-hoi', tagColor: 'var(--review)',
   },
 ];
 
