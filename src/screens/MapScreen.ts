@@ -120,13 +120,6 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     const pinLabel = isCurrent
       ? `<span class="journey-pin-label">📍 ${escapeHtml(node.place.name)}</span>`
       : '';
-    // Popup tự lật hướng theo vị trí ghim để không tràn mép bản đồ.
-    const flip = [
-      node.place.x <= 24 ? 'pop-l' : node.place.x >= 74 ? 'pop-r' : '',
-      node.place.y <= 30 ? 'pop-below' : '',
-    ]
-      .filter(Boolean)
-      .join(' ');
     const topicLine =
       node.kind === 'topic'
         ? `Chủ đề ${node.topic?.id ?? ''}: ${escapeHtml(node.topic?.title ?? '')}`
@@ -137,10 +130,10 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         ? '<span class="chip journey-status is-current">▶ Đang tới</span>'
         : '<span class="chip journey-status">Chưa học</span>';
     return `
-      <div class="journey-pin-wrap ${flip}" style="left:${node.place.x}%;top:${node.place.y}%;" data-pin-wrap>
+      <div class="journey-pin-wrap" style="left:${node.place.x}%;top:${node.place.y}%;" data-pin-wrap>
         <button type="button" class="${cls}" data-pin-btn aria-haspopup="true" aria-expanded="false" aria-label="${escapeHtml(label)}">${pinLabel}${glyph}</button>
         <div class="journey-pop" role="dialog" aria-label="Thông tin ${escapeHtml(label)}">
-          <div class="journey-pop-media">${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh ${node.place.name}` })}</div>
+          <div class="journey-pop-media">${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh ${node.place.name}`, pop: true })}</div>
           <div class="journey-pop-body">
             <div class="journey-pop-title">Ngày ${node.day}/36 · ${escapeHtml(node.place.name)}</div>
             <div class="journey-pop-meta">${escapeHtml(node.legTitle)}<br />${topicLine}</div>
@@ -390,6 +383,68 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       w.querySelector('[data-pin-btn]')?.setAttribute('aria-expanded', 'false');
     });
   };
+
+  // Định vị popup: ĐO kích thước thật của popup và khung bản đồ rồi CLAMP vị
+  // trí (thay cơ chế lật hướng theo ngưỡng % cũ — không đo nên tràn/cắt ở mọi
+  // cỡ màn hình và mọi vị trí ghim). Popup luôn nằm trọn trong khung bản đồ
+  // với lề tối thiểu 8px: ưu tiên mở lên trên ghim, thiếu chỗ thì mở xuống
+  // dưới, vẫn thiếu thì clamp sát lề. Mobile (≤640px) dùng thẻ cố định giữa
+  // màn hình theo CSS nên gỡ inline để CSS lo.
+  const mapEl = body.querySelector<HTMLElement>('.journey-map');
+  const mobilePopQuery = window.matchMedia('(max-width: 640px)');
+  const POP_MARGIN = 8;
+  const POP_GAP = 12;
+  const positionPop = (wrap: HTMLElement) => {
+    const pop = wrap.querySelector<HTMLElement>('.journey-pop');
+    if (!pop || !mapEl) return;
+    if (mobilePopQuery.matches) {
+      pop.style.left = '';
+      pop.style.top = '';
+      return;
+    }
+    const mapRect = mapEl.getBoundingClientRect();
+    const wrapRect = wrap.getBoundingClientRect();
+    const popW = pop.offsetWidth;
+    const popH = pop.offsetHeight;
+    if (!popW || !popH || !mapRect.width || !mapRect.height) return;
+    const pinCx = wrapRect.left + wrapRect.width / 2 - mapRect.left;
+    const pinTop = wrapRect.top - mapRect.top;
+    const pinBottom = pinTop + wrapRect.height;
+    // Ngang: canh giữa theo tâm ghim, clamp vào [lề, bề rộng − lề − popup].
+    const maxLeft = Math.max(POP_MARGIN, mapRect.width - POP_MARGIN - popW);
+    const leftInMap = Math.min(Math.max(pinCx - popW / 2, POP_MARGIN), maxLeft);
+    // Dọc: trên ghim trước; không đủ thì dưới ghim; không đủ nữa thì clamp.
+    let topInMap = pinTop - POP_GAP - popH;
+    if (topInMap < POP_MARGIN) {
+      const maxTop = Math.max(POP_MARGIN, mapRect.height - POP_MARGIN - popH);
+      topInMap = Math.min(Math.max(pinBottom + POP_GAP, POP_MARGIN), maxTop);
+    }
+    // Đổi từ toạ độ khung bản đồ sang toạ độ cục bộ của wrap (gốc là hộp
+    // viền của wrap — transform của wrap là tịnh tiến thuần nên cộng trừ 1:1).
+    pop.style.left = `${Math.round(leftInMap - (wrapRect.left - mapRect.left))}px`;
+    pop.style.top = `${Math.round(topInMap - (wrapRect.top - mapRect.top))}px`;
+  };
+  const positionAllPops = () => pinWraps.forEach(positionPop);
+  pinWraps.forEach((wrap) => {
+    const onEnter = () => positionPop(wrap);
+    wrap.addEventListener('mouseenter', onEnter);
+    wrap.addEventListener('focusin', onEnter);
+    disposers.push(() => {
+      wrap.removeEventListener('mouseenter', onEnter);
+      wrap.removeEventListener('focusin', onEnter);
+    });
+  });
+  positionAllPops();
+  const mapImg = mapEl?.querySelector('img');
+  if (mapImg && !mapImg.complete) {
+    const onMapLoad = () => positionAllPops();
+    mapImg.addEventListener('load', onMapLoad);
+    disposers.push(() => mapImg.removeEventListener('load', onMapLoad));
+  }
+  const onWinResize = () => positionAllPops();
+  window.addEventListener('resize', onWinResize);
+  disposers.push(() => window.removeEventListener('resize', onWinResize));
+
   pinWraps.forEach((wrap) => {
     const btn = wrap.querySelector<HTMLButtonElement>('[data-pin-btn]');
     if (!btn) return;
@@ -397,6 +452,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       const willOpen = !wrap.classList.contains('is-open');
       closeAllPops();
       if (willOpen) {
+        positionPop(wrap);
         wrap.classList.add('is-open');
         btn.setAttribute('aria-expanded', 'true');
       }

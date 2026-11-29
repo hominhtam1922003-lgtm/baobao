@@ -1193,12 +1193,13 @@ html.reduced-motion *::after {
 }
 
 /* ===== Popup thông tin địa điểm (hover / chạm vào ghim) ===== */
+/* Vị trí do JS đo kích thước thật rồi clamp trong khung bản đồ
+   (positionPop ở MapScreen) — CSS chỉ lo hiện/ẩn + trượt nhẹ trục dọc. */
 .journey-pop {
   position: absolute;
-  bottom: calc(100% + 12px);
-  left: 50%;
-  transform: translate(-50%, 6px);
-  width: 232px;
+  left: 0;
+  top: 0;
+  width: 252px;
   background: var(--surface);
   border: 2.5px solid var(--border-path);
   border-radius: 18px;
@@ -1208,6 +1209,7 @@ html.reduced-motion *::after {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  transform: translateY(6px);
   transition: opacity var(--t-fast) ease, transform var(--t-fast) var(--ease-bounce), visibility 0s linear var(--t-fast);
   z-index: 31;
 }
@@ -1218,60 +1220,12 @@ html.reduced-motion *::after {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
-  transform: translate(-50%, 0);
+  transform: translateY(0);
   transition-delay: 0s;
 }
 
-/* Lật hướng ngang: ghim sát mép trái/phải thì neo popup theo mép đó */
-.journey-pin-wrap.pop-l .journey-pop {
-  left: -10px;
-  transform: translate(0, 6px);
-}
-
-.journey-pin-wrap.pop-r .journey-pop {
-  left: auto;
-  right: -10px;
-  transform: translate(0, 6px);
-}
-
-.journey-pin-wrap.pop-l:hover .journey-pop,
-.journey-pin-wrap.pop-l:focus-within .journey-pop,
-.journey-pin-wrap.pop-l.is-open .journey-pop,
-.journey-pin-wrap.pop-r:hover .journey-pop,
-.journey-pin-wrap.pop-r:focus-within .journey-pop,
-.journey-pin-wrap.pop-r.is-open .journey-pop {
-  transform: translate(0, 0);
-}
-
-/* Lật hướng dọc: ghim gần mép trên thì popup mở xuống dưới */
-.journey-pin-wrap.pop-below .journey-pop {
-  bottom: auto;
-  top: calc(100% + 12px);
-  transform: translate(-50%, -6px);
-}
-
-.journey-pin-wrap.pop-below:hover .journey-pop,
-.journey-pin-wrap.pop-below:focus-within .journey-pop,
-.journey-pin-wrap.pop-below.is-open .journey-pop {
-  transform: translate(-50%, 0);
-}
-
-.journey-pin-wrap.pop-below.pop-l .journey-pop,
-.journey-pin-wrap.pop-below.pop-r .journey-pop {
-  transform: translate(0, -6px);
-}
-
-.journey-pin-wrap.pop-below.pop-l:hover .journey-pop,
-.journey-pin-wrap.pop-below.pop-l:focus-within .journey-pop,
-.journey-pin-wrap.pop-below.pop-l.is-open .journey-pop,
-.journey-pin-wrap.pop-below.pop-r:hover .journey-pop,
-.journey-pin-wrap.pop-below.pop-r:focus-within .journey-pop,
-.journey-pin-wrap.pop-below.pop-r.is-open .journey-pop {
-  transform: translate(0, 0);
-}
-
 .journey-pop-media {
-  height: 104px;
+  height: 86px;
   border-bottom: 2px solid var(--border-path);
 }
 
@@ -1309,16 +1263,34 @@ html.reduced-motion *::after {
   align-items: center;
   gap: 8px;
   margin-top: 10px;
+  /* An toàn cuối: chật quá thì nút tự xuống hàng thay vì bị cắt mất mũi tên */
+  flex-wrap: wrap;
 }
 
+/* Chip trạng thái + nút mở ngày phải CO ĐƯỢC (trước đây cả hai đều
+   flex-shrink:0 với tổng bề rộng tối thiểu ~248px > khung chứa 208px
+   nên tràn ở mọi popup, mũi tên bị overflow:hidden cắt mất). */
 .journey-pop .journey-status {
   display: inline-flex;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  padding: 5px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.journey-pop-cta {
-  margin-left: auto;
-  flex-shrink: 0;
+.journey-pop .journey-pop-cta {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-left: 0;
+  font-size: 13.5px;
+  padding-left: 10px;
+  padding-right: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: center;
 }
 
 .journey-pop-close {
@@ -1397,6 +1369,22 @@ html.reduced-motion *::after {
 
 .scene-art--mini .scene-art-name {
   display: none;
+}
+
+/* Biến thể popup: banner thấp cố định — placeholder xếp NGANG một hàng
+   (icon nhỏ + tên nơi) thay cho thẻ dọc cao trống ở màn ngày */
+.scene-art--pop .scene-art-ph {
+  flex-direction: row;
+  gap: 7px;
+  padding: 6px 10px;
+}
+
+.scene-art--pop .scene-art-pin {
+  font-size: 20px;
+}
+
+.scene-art--pop .scene-art-name {
+  font-size: 15px;
 }
 
 .scene-art--leg0 .scene-art-ph { background: linear-gradient(135deg, var(--comm-soft), var(--review-soft)); }
@@ -1679,8 +1667,8 @@ html.reduced-motion *::after {
   .journey-row-thumb { width: 50px; height: 50px; flex-basis: 50px; }
   .journey-status { display: none; }
   .journey-pop .journey-status { display: inline-flex; }
-  .journey-pop { width: min(232px, 72vw); }
-  .journey-pop-media { height: 88px; }
+  .journey-pop { width: min(252px, 72vw); }
+  .journey-pop-media { height: 86px; }
   /* Màn hình nhỏ: popup mở dạng thẻ giữa màn hình để không bị mép bản đồ cắt */
   .journey-pin-wrap.is-open .journey-pop {
     position: fixed;
@@ -1692,7 +1680,7 @@ html.reduced-motion *::after {
     transform: translate(-50%, -50%);
     z-index: 80;
   }
-  .journey-pin-wrap.is-open .journey-pop-media { height: 110px; }
+  .journey-pin-wrap.is-open .journey-pop-media { height: 86px; }
 }
 
 /* ===== Tiệm Bao: đồng bộ ngôn ngữ chunky ===== */

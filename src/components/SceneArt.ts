@@ -13,12 +13,13 @@ import { escapeHtml } from '../utils/html';
 export function sceneArtHtml(
   place: JourneyPlace,
   legIndex: number,
-  opts: { alt?: string; mini?: boolean } = {},
+  opts: { alt?: string; mini?: boolean; pop?: boolean } = {},
 ): string {
   const cls = [
     'scene-art',
     `scene-art--leg${legIndex % 8}`,
     opts.mini ? 'scene-art--mini' : '',
+    opts.pop ? 'scene-art--pop' : '',
   ]
     .filter(Boolean)
     .join(' ');
