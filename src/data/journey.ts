@@ -310,4 +310,4 @@ export function placeIntroShort(place: JourneyPlace): string {
   return first.length > 120 ? `${first.slice(0, 117).trimEnd()}…` : first;
 }
 
-export const MAP_IMAGE_URL = `${base}map/china-map.webp?v=3`;
+export const MAP_IMAGE_URL = `${base}map/china-map.webp?v=4`;
