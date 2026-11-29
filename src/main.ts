@@ -11,8 +11,10 @@ import './styles/tokens.css';
 import './styles/base.css';
 import { registerPwa } from './services/pwa';
 import { startRouter } from './router';
+import { initCloud } from './services/cloudSync';
 
 registerPwa();
+void initCloud();
 
 const app = document.getElementById('app');
 if (app) {

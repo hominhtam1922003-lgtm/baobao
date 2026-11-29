@@ -23,6 +23,15 @@ import {
   useStreakFreeze,
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
+import {
+  onSyncState,
+  registerWithEmail,
+  signInWithEmail,
+  signInWithGoogle,
+  signOutUser,
+  syncNow,
+  type SyncState,
+} from '../services/cloudSync';
 
 export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; reducedMotion: boolean; sfxEnabled: boolean }) {
   const html = document.documentElement;
@@ -36,6 +45,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let progress = await ensureProgress();
   let settings = await ensureSettings();
   let modalEl: HTMLElement | null = null;
+  let cloudUnsub: (() => void) | null = null;
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
@@ -240,6 +250,12 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           </div>
         </section>
 
+        <!-- 5b. Tài khoản & đám mây -->
+        <section class="clay-card" style="padding:22px;">
+          <h2 style="margin:0 0 12px;font-size:19px;">☁️ Tài khoản & Lưu trữ đám mây</h2>
+          <div data-cloud-box></div>
+        </section>
+
         <!-- 6. Cài đặt & Sao lưu -->
         <section class="clay-card" style="padding:22px;">
           <h2 style="margin:0 0 12px;font-size:19px;">Cài đặt & Dữ liệu</h2>
@@ -292,6 +308,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
       </div>
     `;
+
+    wireCloudBox(body);
 
     if (activeMilestone && !settings.reducedMotion) {
       confetti({ particleCount: 55, spread: 75, origin: { y: 0.65 } });
@@ -435,7 +453,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             <h2 style="margin:0;">Về BaoBao & Nguồn dữ liệu mở</h2>
             <button type="button" class="btn btn-sm btn-soft" data-cred-close>${iconSvg('close', 16)}</button>
           </div>
-          <p style="margin:0 0 12px;">Ứng dụng học tiếng Trung tĩnh, offline hoàn toàn, không tài khoản, không Hearts/Energy.</p>
+          <p style="margin:0 0 12px;">Ứng dụng học tiếng Trung, học offline hoàn toàn; đăng nhập là tuỳ chọn để đồng bộ tiến độ lên đám mây, không Hearts/Energy.</p>
           <ul style="padding-left:18px;margin:0;display:flex;flex-direction:column;gap:8px;font-size:14px;">
             <li><strong>CC-CEDICT:</strong> Dữ liệu từ điển tiếng Trung mở theo giấy phép <strong>CC BY-SA 4.0</strong>.</li>
             <li><strong>Tatoeba:</strong> Câu ví dụ ngữ liệu mở theo giấy phép <strong>CC BY 2.0 FR</strong> (chỉ dùng dữ liệu câu).</li>
@@ -457,6 +475,126 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     });
   };
 
+  const cloudErrVi = (e: unknown): string => {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password') || msg.includes('auth/user-not-found'))
+      return 'Email hoặc mật khẩu chưa đúng.';
+    if (msg.includes('auth/email-already-in-use')) return 'Email này đã có tài khoản — hãy bấm Đăng nhập.';
+    if (msg.includes('auth/weak-password')) return 'Mật khẩu cần ít nhất 6 ký tự.';
+    if (msg.includes('auth/invalid-email')) return 'Email chưa đúng định dạng.';
+    if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
+    if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
+    if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
+    return msg;
+  };
+
+  const cloudBoxHtml = (s: SyncState): string => {
+    if (s.kind === 'unconfigured')
+      return '<p style="margin:0;font-size:14px;color:var(--ink-muted);">Chế độ đám mây chưa được bật trên bản này. Dữ liệu hiện chỉ lưu trên máy này.</p>';
+    if (s.kind === 'loading')
+      return '<p style="margin:0;font-size:14px;color:var(--ink-muted);">Đang kiểm tra tài khoản…</p>';
+    if (s.kind === 'signed-out')
+      return `
+        <p style="margin:0 0 12px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ, Xu Tre và tủ đồ của Bao lên mây — đổi điện thoại hay xoá trình duyệt cũng không mất dữ liệu. Chưa đăng nhập thì dữ liệu chỉ nằm trên máy này thôi.</p>
+        <button type="button" class="btn btn-comm" data-cloud-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="email" data-cloud-email placeholder="Email" aria-label="Email" autocomplete="email" style="flex:1;min-width:170px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-cloud-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="flex:1;min-width:130px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button type="button" class="btn btn-review" data-cloud-login>Đăng nhập bằng email</button>
+          <button type="button" class="btn btn-soft" data-cloud-register>Đăng ký tài khoản mới</button>
+        </div>
+        <div data-cloud-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>`;
+    if (s.kind === 'syncing')
+      return `<p style="margin:0;font-size:14px;">☁️ Đang đồng bộ dữ liệu của <strong>${escapeHtml(s.user.email ?? '')}</strong>…</p>`;
+    if (s.kind === 'ready')
+      return `
+        <p style="margin:0 0 6px;font-size:14px;">✅ Đang đăng nhập: <strong>${escapeHtml(s.user.email ?? s.user.displayName ?? '')}</strong></p>
+        ${s.note ? `<p style="margin:0 0 6px;font-size:13px;color:var(--ink-muted);">${escapeHtml(s.note)}</p>` : ''}
+        ${s.lastSyncAt ? `<p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Đồng bộ gần nhất: ${escapeHtml(new Date(s.lastSyncAt).toLocaleString('vi-VN'))}</p>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-review" data-cloud-sync>Đồng bộ ngay</button>
+          <button type="button" class="btn btn-sm btn-soft" data-cloud-signout>Đăng xuất</button>
+        </div>
+        <div data-cloud-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>`;
+    return `
+      <p style="margin:0 0 10px;font-size:14px;color:var(--comm);">⚠️ Lỗi đồng bộ: ${escapeHtml(s.message)}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${s.user ? '<button type="button" class="btn btn-sm btn-review" data-cloud-sync>Thử đồng bộ lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-signout>Đăng xuất</button>' : '<button type="button" class="btn btn-sm btn-soft" data-cloud-reload>Tải lại trang</button>'}
+      </div>`;
+  };
+
+  const wireCloudBox = (body: HTMLElement) => {
+    const box = body.querySelector<HTMLElement>('[data-cloud-box]');
+    if (!box) return;
+    const paint = (s: SyncState) => {
+      if (!box.isConnected) return;
+      box.innerHTML = cloudBoxHtml(s);
+      const msg = () => box.querySelector('[data-cloud-msg]') as HTMLElement | null;
+      const fail = (e: unknown) => {
+        const m = msg();
+        if (m) m.textContent = cloudErrVi(e);
+      };
+      box.querySelector('[data-cloud-google]')?.addEventListener('click', async () => {
+        try {
+          await signInWithGoogle();
+        } catch (e) {
+          fail(e);
+        }
+      });
+      const creds = () => ({
+        email: (box.querySelector('[data-cloud-email]') as HTMLInputElement | null)?.value.trim() ?? '',
+        pass: (box.querySelector('[data-cloud-pass]') as HTMLInputElement | null)?.value ?? '',
+      });
+      box.querySelector('[data-cloud-login]')?.addEventListener('click', async () => {
+        const { email, pass } = creds();
+        try {
+          await signInWithEmail(email, pass);
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-register]')?.addEventListener('click', async () => {
+        const { email, pass } = creds();
+        try {
+          await registerWithEmail(email, pass);
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-sync]')?.addEventListener('click', async () => {
+        try {
+          await syncNow();
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-signout]')?.addEventListener('click', async () => {
+        try {
+          await signOutUser();
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-reload]')?.addEventListener('click', () => location.reload());
+    };
+    if (cloudUnsub) cloudUnsub();
+    cloudUnsub = onSyncState((s) => {
+      paint(s);
+      if (s.kind === 'ready' && s.note && s.note.startsWith('Đã tải dữ liệu từ mây')) {
+        void (async () => {
+          progress = await ensureProgress();
+          settings = await ensureSettings();
+          render();
+        })();
+      }
+    });
+  };
+
   render();
-  return () => closeModal();
+  return () => {
+    if (cloudUnsub) cloudUnsub();
+    closeModal();
+  };
 }
