@@ -46,7 +46,7 @@ function contentStaticPlugin(base: string): Plugin {
 
 export default defineConfig(({ command }) => {
   const isPreview = process.argv.includes('preview');
-  const base = command === 'build' || isPreview ? (process.env.VITE_BASE || '/baobao/') : '/';
+  const base = command === 'build' || isPreview ? (process.env.VITE_BASE || '/') : '/';
   return {
     base,
     plugins: [contentStaticPlugin(base)],
