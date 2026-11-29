@@ -5,127 +5,19 @@
     "topicId": 1,
     "title": "Ngày đầu ở lớp tiếng Trung",
     "mode": "fluent",
-    "knownPercent": 96,
+    "knownPercent": 89,
     "newWords": [
       "早上",
       "同学"
     ],
     "paragraphs": [
       {
-        "hanzi": "今天早上，我和朋友去学中文。老师说：「你们好！我叫王老师。」",
-        "vi": "Sáng nay, mình và bạn đi học tiếng Trung. Thầy/cô nói: 'Chào các em! Cô là cô Vương.'",
+        "hanzi": "早上好！我是Bao。老师好！",
+        "vi": "Chào buổi sáng! Mình là Bao. Em chào thầy/cô ạ!",
         "tokens": [
           {
-            "w": "今天",
-            "pinyin": "jīn tiān"
-          },
-          {
-            "w": "早上",
-            "pinyin": "zǎo shang",
-            "isNew": true
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "朋友",
-            "pinyin": "péng you"
-          },
-          {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "学",
-            "pinyin": "xué"
-          },
-          {
-            "w": "中文",
-            "pinyin": "zhōng wén"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "老师",
-            "pinyin": "lǎo shī"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "：「",
-            "pinyin": ""
-          },
-          {
-            "w": "你们",
-            "pinyin": "nǐ men"
-          },
-          {
-            "w": "好",
-            "pinyin": "hǎo"
-          },
-          {
-            "w": "！",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "叫",
-            "pinyin": "jiào"
-          },
-          {
-            "w": "王",
-            "pinyin": "Wáng"
-          },
-          {
-            "w": "老师",
-            "pinyin": "lǎo shī"
-          },
-          {
-            "w": "。」",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-5cc04dfad84c.mp3"
-      },
-      {
-        "hanzi": "我说：「老师好！我是越南人。」新同学说：「你好，请坐！」我说谢谢，同学说不客气。",
-        "vi": "Mình nói: 'Em chào cô ạ! Em là người Việt Nam.' Bạn học mới nói: 'Xin chào, mời ngồi!' Mình nói cảm ơn, bạn ấy đáp không có gì.",
-        "tokens": [
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "：「",
-            "pinyin": ""
-          },
-          {
-            "w": "老师",
-            "pinyin": "lǎo shī"
-          },
-          {
-            "w": "好",
-            "pinyin": "hǎo"
+            "w": "早上好",
+            "pinyin": "zǎo shang hǎo"
           },
           {
             "w": "！",
@@ -140,129 +32,118 @@
             "pinyin": "shì"
           },
           {
-            "w": "越南",
-            "pinyin": "Yuè nán"
-          },
-          {
-            "w": "人",
-            "pinyin": "rén"
-          },
-          {
-            "w": "。」",
+            "w": "Bao",
             "pinyin": ""
-          },
-          {
-            "w": "新",
-            "pinyin": "xīn"
-          },
-          {
-            "w": "同学",
-            "pinyin": "tóng xué",
-            "isNew": true
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "：「",
-            "pinyin": ""
-          },
-          {
-            "w": "你好",
-            "pinyin": "nǐ hǎo"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "请",
-            "pinyin": "qǐng"
-          },
-          {
-            "w": "坐",
-            "pinyin": "zuò"
-          },
-          {
-            "w": "！」",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "谢谢",
-            "pinyin": "xiè xie"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "同学",
-            "pinyin": "tóng xué",
-            "isNew": true
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "不客气",
-            "pinyin": "bú kè qi"
           },
           {
             "w": "。",
             "pinyin": ""
+          },
+          {
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "！",
+            "pinyin": ""
           }
         ],
-        "audio": "audio/story-322b24470caa.mp3"
+        "audio": "audio/story-048344220cc5.mp3"
       },
       {
-        "hanzi": "早上课后，我们都很开心。我说：「老师再见，同学明天见！」",
-        "vi": "Sau buổi học sáng, chúng mình đều rất vui. Mình nói: 'Em chào cô tạm biệt, các bạn hẹn mai gặp!'",
+        "hanzi": "同学是Linh。老师很好，Linh很好，大家很好。",
+        "vi": "Bạn học là Linh. Thầy/cô rất tốt, Linh rất tốt, mọi người đều rất tốt.",
         "tokens": [
           {
-            "w": "早上",
-            "pinyin": "zǎo shang",
+            "w": "同学",
+            "pinyin": "tóng xué",
             "isNew": true
           },
           {
-            "w": "课",
-            "pinyin": "kè"
+            "w": "是",
+            "pinyin": "shì"
           },
           {
-            "w": "后",
-            "pinyin": "hòu"
-          },
-          {
-            "w": "，",
+            "w": "Linh",
             "pinyin": ""
           },
           {
-            "w": "我们",
-            "pinyin": "wǒ men"
+            "w": "。",
+            "pinyin": ""
           },
           {
-            "w": "都",
-            "pinyin": "dōu"
+            "w": "老师",
+            "pinyin": "lǎo shī"
           },
           {
             "w": "很",
             "pinyin": "hěn"
           },
           {
-            "w": "开心",
-            "pinyin": "kāi xīn"
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "Linh",
+            "pinyin": ""
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "大家",
+            "pinyin": "dà jiā"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
           },
           {
             "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-c045481a1116.mp3"
+      },
+      {
+        "hanzi": "我很好，我太高兴了。老师再见，同学再见！",
+        "vi": "Mình khỏe, mình vui quá. Tạm biệt thầy/cô, tạm biệt bạn học!",
+        "tokens": [
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "，",
             "pinyin": ""
           },
           {
@@ -270,11 +151,19 @@
             "pinyin": "wǒ"
           },
           {
-            "w": "说",
-            "pinyin": "shuō"
+            "w": "太",
+            "pinyin": "tài"
           },
           {
-            "w": "：「",
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "了",
+            "pinyin": "le"
+          },
+          {
+            "w": "。",
             "pinyin": ""
           },
           {
@@ -295,63 +184,59 @@
             "isNew": true
           },
           {
-            "w": "明天",
-            "pinyin": "míng tiān"
+            "w": "再见",
+            "pinyin": "zài jiàn"
           },
           {
-            "w": "见",
-            "pinyin": "jiàn"
-          },
-          {
-            "w": "！」",
+            "w": "！",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-7fed400fd6e4.mp3"
+        "audio": "audio/story-e3047121e464.mp3"
       }
     ],
     "questions": [
       {
         "id": "rq1-1",
         "type": "mcq",
-        "q": "Nhân vật chính đi học tiếng Trung vào lúc nào?",
+        "q": "Nhân vật chính chào thầy/cô vào lúc nào?",
         "options": [
           "Buổi sáng",
           "Buổi tối",
           "Ngày mai"
         ],
         "answer": 0,
-        "explainVi": "Đoạn 1 ghi rõ 「今天早上」 (sáng nay)."
+        "explainVi": "Đoạn 1 ghi rõ 「早上好」 (chào buổi sáng)."
       },
       {
         "id": "rq1-2",
         "type": "tf",
-        "q": "Đúng hay Sai: Bạn học mới nói '不客气' khi nhân vật chính cảm ơn.",
+        "q": "Đúng hay Sai: Bạn học của Bao tên là Linh.",
         "options": [
           "Đúng",
           "Sai"
         ],
         "answer": 0,
-        "explainVi": "Đoạn 2: 「我说谢谢，同学说不客气。」"
+        "explainVi": "Đoạn 2: 「同学是Linh。」"
       },
       {
         "id": "rq1-3",
         "type": "detail",
-        "q": "Cuối buổi học, nhân vật chính hẹn gặp bạn học khi nào?",
+        "q": "Cuối buổi, Bao chào tạm biệt ai?",
         "options": [
-          "Ngày mai (明天见)",
-          "Buổi tối",
-          "Tuần sau"
+          "Thầy/cô và bạn học",
+          "Chỉ bạn học",
+          "Không ai"
         ],
         "answer": 0,
-        "explainVi": "Câu cuối bài: 「同学明天见！」"
+        "explainVi": "Câu cuối bài: 「老师再见，同学再见！」"
       }
     ],
-    "audioFull": "audio/story-7e750b2a8c07.mp3",
+    "audioFull": "audio/story-e73cd0a3b18a.mp3",
     "audioSentences": [
-      "audio/story-5cc04dfad84c.mp3",
-      "audio/story-322b24470caa.mp3",
-      "audio/story-7fed400fd6e4.mp3"
+      "audio/story-048344220cc5.mp3",
+      "audio/story-c045481a1116.mp3",
+      "audio/story-e3047121e464.mp3"
     ]
   },
   {
@@ -360,15 +245,15 @@
     "topicId": 2,
     "title": "介绍名字",
     "mode": "study",
-    "knownPercent": 92,
+    "knownPercent": 100,
     "newWords": [
       "同学",
       "名字"
     ],
     "paragraphs": [
       {
-        "hanzi": "我叫小明。我的名字是大明。王老师是我的老师。",
-        "vi": "Tôi tên là Tiểu Minh. Tên của tôi là Đại Minh. Thầy Vương là giáo viên của tôi.",
+        "hanzi": "我叫Bao。老师认识我，老师叫我的名字。",
+        "vi": "Mình tên là Bao. Thầy/cô biết mình, thầy/cô gọi tên mình.",
         "tokens": [
           {
             "w": "我",
@@ -379,12 +264,36 @@
             "pinyin": "jiào"
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "Bao",
+            "pinyin": ""
           },
           {
             "w": "。",
             "pinyin": ""
+          },
+          {
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "认识",
+            "pinyin": "rèn shi"
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "叫",
+            "pinyin": "jiào"
           },
           {
             "w": "我",
@@ -400,55 +309,19 @@
             "isNew": true
           },
           {
-            "w": "是",
-            "pinyin": "shì"
-          },
-          {
-            "w": "大",
-            "pinyin": "dà"
-          },
-          {
-            "w": "明",
-            "pinyin": "Míng"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
-          },
-          {
-            "w": "是",
-            "pinyin": "shì"
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "的",
-            "pinyin": "de"
-          },
-          {
-            "w": "老师",
-            "pinyin": "lǎo shī"
-          },
-          {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-87a17eb6b3b3.mp3"
+        "audio": "audio/story-e8bd8ed69c5c.mp3"
       },
       {
-        "hanzi": "小美是我的同学。她也是一个学生。我们是一个学校的学生。",
-        "vi": "Tiểu Mỹ là bạn học của tôi. Cô ấy cũng là một học sinh. Chúng tôi là học sinh của cùng một trường học.",
+        "hanzi": "Linh是我的同学。Linh是中国人，我是越南人。",
+        "vi": "Linh là bạn học của mình. Linh là người Trung Quốc, mình là người Việt Nam.",
         "tokens": [
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "是",
@@ -472,151 +345,135 @@
             "pinyin": ""
           },
           {
-            "w": "她",
-            "pinyin": "tā"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "是",
-            "pinyin": "shì"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "个",
-            "pinyin": "gè"
-          },
-          {
-            "w": "学生",
-            "pinyin": "xué sheng"
-          },
-          {
-            "w": "。",
+            "w": "Linh",
             "pinyin": ""
           },
           {
-            "w": "我们",
-            "pinyin": "wǒ men"
+            "w": "是",
+            "pinyin": "shì"
+          },
+          {
+            "w": "中国",
+            "pinyin": "Zhōng guó"
+          },
+          {
+            "w": "人",
+            "pinyin": "rén"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "是",
             "pinyin": "shì"
           },
           {
-            "w": "一",
-            "pinyin": "yī"
+            "w": "越南",
+            "pinyin": "Yuè nán"
           },
           {
-            "w": "个",
-            "pinyin": "gè"
-          },
-          {
-            "w": "学校",
-            "pinyin": "xué xiào"
-          },
-          {
-            "w": "的",
-            "pinyin": "de"
-          },
-          {
-            "w": "学生",
-            "pinyin": "xué sheng"
+            "w": "人",
+            "pinyin": "rén"
           },
           {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-4b3f201c0b3a.mp3"
+        "audio": "audio/story-229e8effa763.mp3"
       },
       {
-        "hanzi": "王老师认识小明。王老师也认识小美。王老师叫我们的名字。",
-        "vi": "Thầy Vương quen Tiểu Minh. Thầy Vương cũng quen Tiểu Mỹ. Thầy Vương gọi tên của chúng tôi.",
+        "hanzi": "老师认识Bao，老师认识Linh。大家认识我们。",
+        "vi": "Thầy/cô biết Bao, thầy/cô biết Linh. Mọi người biết chúng mình.",
         "tokens": [
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "老师",
+            "pinyin": "lǎo shī"
           },
           {
             "w": "认识",
             "pinyin": "rèn shi"
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "。",
+            "w": "Bao",
             "pinyin": ""
           },
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "老师",
+            "pinyin": "lǎo shī"
           },
           {
             "w": "认识",
             "pinyin": "rèn shi"
           },
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "大家",
+            "pinyin": "dà jiā"
           },
           {
-            "w": "叫",
-            "pinyin": "jiào"
+            "w": "认识",
+            "pinyin": "rèn shi"
           },
           {
-            "w": "我们",
-            "pinyin": "wǒ men"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "的",
-            "pinyin": "de"
+            "w": "们",
+            "pinyin": "men"
           },
           {
-            "w": "名字",
-            "pinyin": "míng zi",
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-8d9579b6c9ad.mp3"
+      },
+      {
+        "hanzi": "Bao是好同学，Linh是好同学。大家很高兴！",
+        "vi": "Bao là bạn học tốt, Linh là bạn học tốt. Mọi người rất vui!",
+        "tokens": [
+          {
+            "w": "Bao",
+            "pinyin": ""
+          },
+          {
+            "w": "是",
+            "pinyin": "shì"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "同学",
+            "pinyin": "tóng xué",
             "isNew": true
           },
           {
-            "w": "。",
+            "w": "，",
             "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-cb5206fcd16d.mp3"
-      },
-      {
-        "hanzi": "小明和小美是好同学。他们的名字很好听。大家认识小明和小美。",
-        "vi": "Tiểu Minh và Tiểu Mỹ là bạn học tốt. Tên của họ rất hay. Mọi người quen biết Tiểu Minh và Tiểu Mỹ.",
-        "tokens": [
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
           },
           {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "是",
@@ -636,120 +493,103 @@
             "pinyin": ""
           },
           {
-            "w": "他们",
-            "pinyin": "tā men"
-          },
-          {
-            "w": "的",
-            "pinyin": "de"
-          },
-          {
-            "w": "名字",
-            "pinyin": "míng zi",
-            "isNew": true
+            "w": "大家",
+            "pinyin": "dà jiā"
           },
           {
             "w": "很",
             "pinyin": "hěn"
           },
           {
-            "w": "好听",
-            "pinyin": "hǎo tīng"
+            "w": "高兴",
+            "pinyin": "gāo xìng"
           },
           {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "大家",
-            "pinyin": "dà jiā"
-          },
-          {
-            "w": "认识",
-            "pinyin": "rèn shi"
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "。",
+            "w": "！",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-96acac5458c4.mp3"
+        "audio": "audio/story-088818987ce3.mp3"
       }
     ],
     "questions": [
       {
         "id": "rq2-1",
         "type": "mcq",
-        "q": "谁是我的老师？",
+        "q": "谁是我的同学？",
         "options": [
-          "王老师",
-          "小明"
+          "Linh",
+          "王老师"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '王老师是我的老师。' (Thầy Vương là giáo viên của tôi.)"
+        "explainVi": "Bài đọc viết: 'Linh是我的同学。' (Linh là bạn học của tôi.)"
       },
       {
         "id": "rq2-2",
         "type": "tf",
-        "q": "小美是我的同学吗？",
+        "q": "Linh是中国人吗？",
         "options": [
           "对",
           "不对"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '小美是我的同学。' (Tiểu Mỹ là bạn học của tôi.)"
+        "explainVi": "Bài đọc viết: 'Linh是中国人。' (Linh là người Trung Quốc.)"
       },
       {
         "id": "rq2-3",
         "type": "detail",
-        "q": "小明叫什么名字？",
+        "q": "我的名字是什么？",
         "options": [
-          "大明",
-          "小美"
+          "Bao",
+          "Linh"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '我的名字是大明。' (Tên của tôi là Đại Minh, Tiểu Minh giới thiệu tên của mình.)"
+        "explainVi": "Bài đọc viết: '我叫Bao。' (Tôi tên là Bao.)"
       }
     ],
-    "audioFull": "audio/story-e43b35f4ccbd.mp3",
+    "audioFull": "audio/story-97e8fbfcdbce.mp3",
     "audioSentences": [
-      "audio/story-87a17eb6b3b3.mp3",
-      "audio/story-4b3f201c0b3a.mp3",
-      "audio/story-cb5206fcd16d.mp3",
-      "audio/story-96acac5458c4.mp3"
+      "audio/story-e8bd8ed69c5c.mp3",
+      "audio/story-229e8effa763.mp3",
+      "audio/story-8d9579b6c9ad.mp3",
+      "audio/story-088818987ce3.mp3"
     ]
   },
   {
     "id": "r-t3",
     "stage": 1,
     "topicId": 3,
-    "title": "小明和生日",
+    "title": "Sinh nhật của Bao",
     "mode": "fluent",
-    "knownPercent": 90,
+    "knownPercent": 100,
     "newWords": [
       "生日",
       "今年"
     ],
     "paragraphs": [
       {
-        "hanzi": "小明今年十岁。今天是小明的生日。王老师知道小明的生日。",
-        "vi": "Tiểu Minh năm nay mười tuổi. Hôm nay là sinh nhật của Tiểu Minh. Vương lão sư biết sinh nhật của Tiểu Minh.",
+        "hanzi": "我叫Bao，我今年十岁。一月一号是我的生日。",
+        "vi": "Mình tên là Bao, năm nay mình mười tuổi. Ngày một tháng một là sinh nhật của mình.",
         "tokens": [
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "叫",
+            "pinyin": "jiào"
+          },
+          {
+            "w": "Bao",
+            "pinyin": ""
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "今年",
@@ -769,41 +609,28 @@
             "pinyin": ""
           },
           {
-            "w": "今天",
-            "pinyin": "jīn tiān"
+            "w": "一",
+            "pinyin": "yī"
+          },
+          {
+            "w": "月",
+            "pinyin": "yuè"
+          },
+          {
+            "w": "一",
+            "pinyin": "yī"
+          },
+          {
+            "w": "号",
+            "pinyin": "hào"
           },
           {
             "w": "是",
             "pinyin": "shì"
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "的",
-            "pinyin": "de"
-          },
-          {
-            "w": "生日",
-            "pinyin": "shēng rì",
-            "isNew": true
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
-          },
-          {
-            "w": "知道",
-            "pinyin": "zhī dào"
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "的",
@@ -819,15 +646,15 @@
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-f53905b83660.mp3"
+        "audio": "audio/story-563b8eb2f339.mp3"
       },
       {
-        "hanzi": "王老师今年三十岁。小明很高兴。妈妈也知道小明今年十岁。",
-        "vi": "Vương lão sư năm nay ba mươi tuổi. Tiểu Minh rất vui. Mẹ cũng biết Tiểu Minh năm nay mười tuổi.",
+        "hanzi": "老师今年三十岁。我十岁，我们很高兴。",
+        "vi": "Thầy/cô năm nay ba mươi tuổi. Mình mười tuổi, chúng mình rất vui.",
         "tokens": [
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "老师",
+            "pinyin": "lǎo shī"
           },
           {
             "w": "今年",
@@ -851,41 +678,8 @@
             "pinyin": ""
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "高兴",
-            "pinyin": "gāo xìng"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "妈妈",
-            "pinyin": "mā ma"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "知道",
-            "pinyin": "zhī dào"
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "今年",
-            "pinyin": "jīn nián",
-            "isNew": true
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "十",
@@ -896,118 +690,16 @@
             "pinyin": "suì"
           },
           {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-863b28c158d5.mp3"
-      },
-      {
-        "hanzi": "妈妈买包子。小明吃包子。小美也来吃包子。",
-        "vi": "Mẹ mua bánh bao. Tiểu Minh ăn bánh bao. Tiểu Mỹ cũng đến ăn bánh bao.",
-        "tokens": [
-          {
-            "w": "妈妈",
-            "pinyin": "mā ma"
-          },
-          {
-            "w": "买",
-            "pinyin": "mǎi"
-          },
-          {
-            "w": "包子",
-            "pinyin": "bāo zi"
-          },
-          {
-            "w": "。",
+            "w": "，",
             "pinyin": ""
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "吃",
-            "pinyin": "chī"
-          },
-          {
-            "w": "包子",
-            "pinyin": "bāo zi"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "来",
-            "pinyin": "lái"
-          },
-          {
-            "w": "吃",
-            "pinyin": "chī"
-          },
-          {
-            "w": "包子",
-            "pinyin": "bāo zi"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-35e7a82124e4.mp3"
-      },
-      {
-        "hanzi": "今天真好。小明有朋友。大家都很高兴。",
-        "vi": "Hôm nay thật tốt. Tiểu Minh có bạn bè. Mọi người đều rất vui.",
-        "tokens": [
-          {
-            "w": "今天",
-            "pinyin": "jīn tiān"
-          },
-          {
-            "w": "真",
-            "pinyin": "zhēn"
-          },
-          {
-            "w": "好",
-            "pinyin": "hǎo"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "有",
-            "pinyin": "yǒu"
-          },
-          {
-            "w": "朋友",
-            "pinyin": "péng you"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "大家",
-            "pinyin": "dà jiā"
-          },
-          {
-            "w": "都",
-            "pinyin": "dōu"
+            "w": "们",
+            "pinyin": "men"
           },
           {
             "w": "很",
@@ -1022,230 +714,36 @@
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-ed49019979d6.mp3"
-      }
-    ],
-    "questions": [
-      {
-        "id": "rq3-1",
-        "type": "mcq",
-        "q": "小明今年几岁？",
-        "options": [
-          "九岁",
-          "十岁",
-          "三十岁"
-        ],
-        "answer": 1,
-        "explainVi": "Bài đọc viết: 小明今年十岁 (Tiểu Minh năm nay mười tuổi)."
+        "audio": "audio/story-c4bdc953689c.mp3"
       },
       {
-        "id": "rq3-2",
-        "type": "tf",
-        "q": "今天是小明的生日吗？",
-        "options": [
-          "是",
-          "不是"
-        ],
-        "answer": 0,
-        "explainVi": "Bài đọc viết: 今天是小明的生日 (Hôm nay là sinh nhật của Tiểu Minh)."
-      },
-      {
-        "id": "rq3-3",
-        "type": "detail",
-        "q": "谁买包子？",
-        "options": [
-          "妈妈",
-          "王老师",
-          "小美"
-        ],
-        "answer": 0,
-        "explainVi": "Bài đọc viết: 妈妈买包子 (Mẹ mua bánh bao)."
-      }
-    ],
-    "audioFull": "audio/story-ed0b8367ccb0.mp3",
-    "audioSentences": [
-      "audio/story-f53905b83660.mp3",
-      "audio/story-863b28c158d5.mp3",
-      "audio/story-35e7a82124e4.mp3",
-      "audio/story-ed49019979d6.mp3"
-    ]
-  },
-  {
-    "id": "r-t4",
-    "stage": 1,
-    "topicId": 4,
-    "title": "我的家人",
-    "mode": "study",
-    "knownPercent": 88,
-    "newWords": [
-      "哥哥",
-      "姐姐"
-    ],
-    "paragraphs": [
-      {
-        "hanzi": "我家有四口人。爸爸和妈妈在家。哥哥也在家。",
-        "vi": "Nhà tôi có bốn người. Bố và mẹ ở nhà. Anh trai cũng ở nhà.",
+        "hanzi": "Linh今年九岁。Linh是我的同学。我的生日，Linh很高兴。",
+        "vi": "Linh năm nay chín tuổi. Linh là bạn học của mình. Sinh nhật của mình, Linh rất vui.",
         "tokens": [
           {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "家",
-            "pinyin": "jiā"
-          },
-          {
-            "w": "有",
-            "pinyin": "yǒu"
-          },
-          {
-            "w": "四",
-            "pinyin": "sì"
-          },
-          {
-            "w": "口",
-            "pinyin": "kǒu"
-          },
-          {
-            "w": "人",
-            "pinyin": "rén"
-          },
-          {
-            "w": "。",
+            "w": "Linh",
             "pinyin": ""
           },
           {
-            "w": "爸爸",
-            "pinyin": "bà ba"
-          },
-          {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "妈妈",
-            "pinyin": "mā ma"
-          },
-          {
-            "w": "在家",
-            "pinyin": "zài jiā"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "哥哥",
-            "pinyin": "gē ge",
+            "w": "今年",
+            "pinyin": "jīn nián",
             "isNew": true
           },
           {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "九",
+            "pinyin": "jiǔ"
           },
           {
-            "w": "在家",
-            "pinyin": "zài jiā"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-321f512f9123.mp3"
-      },
-      {
-        "hanzi": "哥哥是一个学生。姐姐也是一个学生。他们学习汉语。",
-        "vi": "Anh trai là một học sinh. Chị gái cũng là một học sinh. Họ học tiếng Trung.",
-        "tokens": [
-          {
-            "w": "哥哥",
-            "pinyin": "gē ge",
-            "isNew": true
-          },
-          {
-            "w": "是",
-            "pinyin": "shì"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "个",
-            "pinyin": "gè"
-          },
-          {
-            "w": "学生",
-            "pinyin": "xué sheng"
+            "w": "岁",
+            "pinyin": "suì"
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "姐姐",
-            "pinyin": "jiě jie",
-            "isNew": true
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "是",
-            "pinyin": "shì"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "个",
-            "pinyin": "gè"
-          },
-          {
-            "w": "学生",
-            "pinyin": "xué sheng"
-          },
-          {
-            "w": "。",
+            "w": "Linh",
             "pinyin": ""
-          },
-          {
-            "w": "他们",
-            "pinyin": "tā men"
-          },
-          {
-            "w": "学习",
-            "pinyin": "xué xí"
-          },
-          {
-            "w": "汉语",
-            "pinyin": "Hàn yǔ"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-0662f9216405.mp3"
-      },
-      {
-        "hanzi": "小明和小美是我的好朋友。他们认识我哥哥。他们也认识我姐姐。",
-        "vi": "Tiểu Minh và Tiểu Mỹ là bạn tốt của tôi. Họ quen anh trai tôi. Họ cũng quen chị gái tôi.",
-        "tokens": [
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
           },
           {
             "w": "是",
@@ -1260,8 +758,316 @@
             "pinyin": "de"
           },
           {
-            "w": "好",
-            "pinyin": "hǎo"
+            "w": "同学",
+            "pinyin": "tóng xué"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "的",
+            "pinyin": "de"
+          },
+          {
+            "w": "生日",
+            "pinyin": "shēng rì",
+            "isNew": true
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "Linh",
+            "pinyin": ""
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-2449c312085e.mp3"
+      },
+      {
+        "hanzi": "生日快乐！大家很快乐，我太高兴了！",
+        "vi": "Chúc mừng sinh nhật! Mọi người rất vui vẻ, mình vui quá!",
+        "tokens": [
+          {
+            "w": "生日",
+            "pinyin": "shēng rì",
+            "isNew": true
+          },
+          {
+            "w": "快乐",
+            "pinyin": "kuài lè"
+          },
+          {
+            "w": "！",
+            "pinyin": ""
+          },
+          {
+            "w": "大家",
+            "pinyin": "dà jiā"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "快乐",
+            "pinyin": "kuài lè"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "太",
+            "pinyin": "tài"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "了",
+            "pinyin": "le"
+          },
+          {
+            "w": "！",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-8a160b2437bd.mp3"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rq3-1",
+        "type": "mcq",
+        "q": "Bao今年几岁？",
+        "options": [
+          "九岁",
+          "十岁",
+          "三十岁"
+        ],
+        "answer": 1,
+        "explainVi": "Bài đọc viết: 我今年十岁 (Bao năm nay mười tuổi)."
+      },
+      {
+        "id": "rq3-2",
+        "type": "tf",
+        "q": "一月一号是Bao的生日吗？",
+        "options": [
+          "是",
+          "不是"
+        ],
+        "answer": 0,
+        "explainVi": "Bài đọc viết: 一月一号是我的生日 (Ngày 1 tháng 1 là sinh nhật của tôi)."
+      },
+      {
+        "id": "rq3-3",
+        "type": "detail",
+        "q": "谁今年九岁？",
+        "options": [
+          "Linh",
+          "老师",
+          "Bao"
+        ],
+        "answer": 0,
+        "explainVi": "Bài đọc viết: Linh今年九岁 (Linh năm nay chín tuổi)."
+      }
+    ],
+    "audioFull": "audio/story-060d77bf15ab.mp3",
+    "audioSentences": [
+      "audio/story-563b8eb2f339.mp3",
+      "audio/story-c4bdc953689c.mp3",
+      "audio/story-2449c312085e.mp3",
+      "audio/story-8a160b2437bd.mp3"
+    ]
+  },
+  {
+    "id": "r-t4",
+    "stage": 1,
+    "topicId": 4,
+    "title": "我的家人",
+    "mode": "study",
+    "knownPercent": 100,
+    "newWords": [
+      "哥哥",
+      "姐姐"
+    ],
+    "paragraphs": [
+      {
+        "hanzi": "我家有五个人。爸爸、妈妈、哥哥、姐姐、我。",
+        "vi": "Nhà mình có năm người: bố, mẹ, anh trai, chị gái và mình.",
+        "tokens": [
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "家",
+            "pinyin": "jiā"
+          },
+          {
+            "w": "有",
+            "pinyin": "yǒu"
+          },
+          {
+            "w": "五",
+            "pinyin": "wǔ"
+          },
+          {
+            "w": "个",
+            "pinyin": "gè"
+          },
+          {
+            "w": "人",
+            "pinyin": "rén"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "爸爸",
+            "pinyin": "bà ba"
+          },
+          {
+            "w": "、",
+            "pinyin": ""
+          },
+          {
+            "w": "妈妈",
+            "pinyin": "mā ma"
+          },
+          {
+            "w": "、",
+            "pinyin": ""
+          },
+          {
+            "w": "哥哥",
+            "pinyin": "gē ge",
+            "isNew": true
+          },
+          {
+            "w": "、",
+            "pinyin": ""
+          },
+          {
+            "w": "姐姐",
+            "pinyin": "jiě jie",
+            "isNew": true
+          },
+          {
+            "w": "、",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-fe0a1a1ad312.mp3"
+      },
+      {
+        "hanzi": "哥哥今年二十岁。姐姐今年十八岁。",
+        "vi": "Anh trai năm nay hai mươi tuổi. Chị gái năm nay mười tám tuổi.",
+        "tokens": [
+          {
+            "w": "哥哥",
+            "pinyin": "gē ge",
+            "isNew": true
+          },
+          {
+            "w": "今年",
+            "pinyin": "jīn nián"
+          },
+          {
+            "w": "二",
+            "pinyin": "èr"
+          },
+          {
+            "w": "十",
+            "pinyin": "shí"
+          },
+          {
+            "w": "岁",
+            "pinyin": "suì"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "姐姐",
+            "pinyin": "jiě jie",
+            "isNew": true
+          },
+          {
+            "w": "今年",
+            "pinyin": "jīn nián"
+          },
+          {
+            "w": "十",
+            "pinyin": "shí"
+          },
+          {
+            "w": "八",
+            "pinyin": "bā"
+          },
+          {
+            "w": "岁",
+            "pinyin": "suì"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-a059c5e43867.mp3"
+      },
+      {
+        "hanzi": "Linh是我的朋友。Linh认识我哥哥，Linh认识我姐姐。",
+        "vi": "Linh là bạn của mình. Linh biết anh trai mình, Linh biết chị gái mình.",
+        "tokens": [
+          {
+            "w": "Linh",
+            "pinyin": ""
+          },
+          {
+            "w": "是",
+            "pinyin": "shì"
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "的",
+            "pinyin": "de"
           },
           {
             "w": "朋友",
@@ -1272,8 +1078,8 @@
             "pinyin": ""
           },
           {
-            "w": "他们",
-            "pinyin": "tā men"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "认识",
@@ -1289,16 +1095,12 @@
             "isNew": true
           },
           {
-            "w": "。",
+            "w": "，",
             "pinyin": ""
           },
           {
-            "w": "他们",
-            "pinyin": "tā men"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "认识",
@@ -1318,133 +1120,142 @@
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-aaa21811de43.mp3"
+        "audio": "audio/story-d5489d6bd54d.mp3"
       },
       {
-        "hanzi": "哥哥喜欢看书。姐姐喜欢喝茶。我们在家里喝茶看书。",
-        "vi": "Anh trai thích đọc sách. Chị gái thích uống trà. Chúng tôi ở nhà uống trà đọc sách.",
+        "hanzi": "爸爸爱妈妈，妈妈爱我们。我们爱我们的家，大家很高兴！",
+        "vi": "Bố yêu mẹ, mẹ yêu chúng mình. Chúng mình yêu gia đình mình, mọi người rất vui!",
         "tokens": [
           {
-            "w": "哥哥",
-            "pinyin": "gē ge",
-            "isNew": true
+            "w": "爸爸",
+            "pinyin": "bà ba"
           },
           {
-            "w": "喜欢",
-            "pinyin": "xǐ huan"
+            "w": "爱",
+            "pinyin": "ài"
           },
           {
-            "w": "看",
-            "pinyin": "kàn"
+            "w": "妈妈",
+            "pinyin": "mā ma"
           },
           {
-            "w": "书",
-            "pinyin": "shū"
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "妈妈",
+            "pinyin": "mā ma"
+          },
+          {
+            "w": "爱",
+            "pinyin": "ài"
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "们",
+            "pinyin": "men"
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "姐姐",
-            "pinyin": "jiě jie",
-            "isNew": true
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "喜欢",
-            "pinyin": "xǐ huan"
+            "w": "们",
+            "pinyin": "men"
           },
           {
-            "w": "喝",
-            "pinyin": "hè"
+            "w": "爱",
+            "pinyin": "ài"
           },
           {
-            "w": "茶",
-            "pinyin": "chá"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "。",
+            "w": "们",
+            "pinyin": "men"
+          },
+          {
+            "w": "的",
+            "pinyin": "de"
+          },
+          {
+            "w": "家",
+            "pinyin": "jiā"
+          },
+          {
+            "w": "，",
             "pinyin": ""
           },
           {
-            "w": "我们",
-            "pinyin": "wǒ men"
+            "w": "大家",
+            "pinyin": "dà jiā"
           },
           {
-            "w": "在家",
-            "pinyin": "zài jiā"
+            "w": "很",
+            "pinyin": "hěn"
           },
           {
-            "w": "里",
-            "pinyin": "lǐ"
+            "w": "高兴",
+            "pinyin": "gāo xìng"
           },
           {
-            "w": "喝",
-            "pinyin": "hè"
-          },
-          {
-            "w": "茶",
-            "pinyin": "chá"
-          },
-          {
-            "w": "看",
-            "pinyin": "kàn"
-          },
-          {
-            "w": "书",
-            "pinyin": "shū"
-          },
-          {
-            "w": "。",
+            "w": "！",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-ae7fb09fffa6.mp3"
+        "audio": "audio/story-a1d9653df0cc.mp3"
       }
     ],
     "questions": [
       {
         "id": "rq4-1",
         "type": "mcq",
-        "q": "我家有几口人？",
+        "q": "我家有几个人？",
         "options": [
-          "三口人",
-          "四口人",
-          "五口人"
+          "三个人",
+          "五个人",
+          "四个人"
         ],
         "answer": 1,
-        "explainVi": "Bài đọc viết: '我家有四口人。' (Nhà tôi có bốn người.)"
+        "explainVi": "Bài đọc viết: '我家有五个人。' (Nhà tôi có năm người.)"
       },
       {
         "id": "rq4-2",
         "type": "tf",
-        "q": "哥哥和姐姐是学生吗？",
+        "q": "Linh认识我哥哥吗？",
         "options": [
           "对",
           "不对"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '哥哥是一个学生。姐姐也是一个学生。' (Anh trai là một học sinh. Chị gái cũng là một học sinh.)"
+        "explainVi": "Bài đọc viết: 'Linh认识我哥哥，Linh认识我姐姐。' (Linh biết anh và chị của tôi.)"
       },
       {
         "id": "rq4-3",
         "type": "detail",
-        "q": "姐姐喜欢做什么？",
+        "q": "姐姐今年几岁？",
         "options": [
-          "喜欢看书",
-          "喜欢喝茶",
-          "喜欢吃饭"
+          "二十岁",
+          "十八岁"
         ],
         "answer": 1,
-        "explainVi": "Bài đọc viết: '姐姐喜欢喝茶。' (Chị gái thích uống trà.)"
+        "explainVi": "Bài đọc viết: '姐姐今年十八岁。' (Chị gái năm nay mười tám tuổi.)"
       }
     ],
-    "audioFull": "audio/story-94d897f7841d.mp3",
+    "audioFull": "audio/story-04b531e71a8f.mp3",
     "audioSentences": [
-      "audio/story-321f512f9123.mp3",
-      "audio/story-0662f9216405.mp3",
-      "audio/story-aaa21811de43.mp3",
-      "audio/story-ae7fb09fffa6.mp3"
+      "audio/story-fe0a1a1ad312.mp3",
+      "audio/story-a059c5e43867.mp3",
+      "audio/story-d5489d6bd54d.mp3",
+      "audio/story-a1d9653df0cc.mp3"
     ]
   },
   {
@@ -1453,369 +1264,349 @@
     "topicId": 5,
     "title": "时间与明天",
     "mode": "fluent",
-    "knownPercent": 93,
+    "knownPercent": 100,
     "newWords": [
       "明天",
       "分钟"
     ],
     "paragraphs": [
       {
-        "hanzi": "小明今天在家休息。明天小明去商店买东西。明天小明想吃苹果。",
-        "vi": "Tiểu Minh hôm nay ở nhà nghỉ ngơi. Ngày mai Tiểu Minh đi cửa hàng mua đồ. Ngày mai Tiểu Minh muốn ăn táo.",
+        "hanzi": "今天早上八点，我在家。爸爸在家，妈妈在家。",
+        "vi": "Sáng nay lúc tám giờ, mình ở nhà. Bố ở nhà, mẹ ở nhà.",
         "tokens": [
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
           {
             "w": "今天",
             "pinyin": "jīn tiān"
           },
           {
-            "w": "在家",
-            "pinyin": "zài jiā"
+            "w": "早上",
+            "pinyin": "zǎo shang"
           },
           {
-            "w": "休息",
-            "pinyin": "xiū xi"
+            "w": "八",
+            "pinyin": "bā"
           },
           {
-            "w": "。",
+            "w": "点",
+            "pinyin": "diǎn"
+          },
+          {
+            "w": "，",
             "pinyin": ""
           },
           {
-            "w": "明天",
-            "pinyin": "míng tiān",
-            "isNew": true
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "商店",
-            "pinyin": "shāng diàn"
-          },
-          {
-            "w": "买",
-            "pinyin": "mǎi"
-          },
-          {
-            "w": "东西",
-            "pinyin": "dōng xi"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "明天",
-            "pinyin": "míng tiān",
-            "isNew": true
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "想",
-            "pinyin": "xiǎng"
-          },
-          {
-            "w": "吃",
-            "pinyin": "chī"
-          },
-          {
-            "w": "苹果",
-            "pinyin": "píng guǒ"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-9381bac349ae.mp3"
-      },
-      {
-        "hanzi": "王老师在学校上班。王老师有一个手机。王老师在学校看书。",
-        "vi": "Vương lão sư ở trường đi làm. Vương lão sư có một chiếc điện thoại. Vương lão sư ở trường đọc sách.",
-        "tokens": [
-          {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "在",
             "pinyin": "zài"
           },
           {
-            "w": "学校",
-            "pinyin": "xué xiào"
-          },
-          {
-            "w": "上班",
-            "pinyin": "shàng bān"
+            "w": "家",
+            "pinyin": "jiā"
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "爸爸",
+            "pinyin": "bà ba"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
+          },
+          {
+            "w": "家",
+            "pinyin": "jiā"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "妈妈",
+            "pinyin": "mā ma"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
+          },
+          {
+            "w": "家",
+            "pinyin": "jiā"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-7b253ef4831e.mp3"
+      },
+      {
+        "hanzi": "现在是下午三点半。老师现在有时间，老师很好。",
+        "vi": "Bây giờ là ba giờ rưỡi chiều. Thầy/cô bây giờ có thời gian, thầy/cô rất tốt.",
+        "tokens": [
+          {
+            "w": "现在",
+            "pinyin": "xiàn zài"
+          },
+          {
+            "w": "是",
+            "pinyin": "shì"
+          },
+          {
+            "w": "下午",
+            "pinyin": "xià wǔ"
+          },
+          {
+            "w": "三",
+            "pinyin": "sān"
+          },
+          {
+            "w": "点",
+            "pinyin": "diǎn"
+          },
+          {
+            "w": "半",
+            "pinyin": "bàn"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "现在",
+            "pinyin": "xiàn zài"
           },
           {
             "w": "有",
             "pinyin": "yǒu"
           },
           {
-            "w": "一",
-            "pinyin": "yī"
+            "w": "时间",
+            "pinyin": "shí jiān"
           },
           {
-            "w": "个",
-            "pinyin": "gè"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "手机",
-            "pinyin": "shǒu jī"
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
           },
           {
             "w": "。",
             "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-d1eaf4725879.mp3"
+      },
+      {
+        "hanzi": "晚上七点，我在朋友家。朋友很高兴，我很高兴。",
+        "vi": "Tối lúc bảy giờ, mình ở nhà bạn. Bạn rất vui, mình rất vui.",
+        "tokens": [
+          {
+            "w": "晚上",
+            "pinyin": "wǎn shang"
           },
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
+            "w": "七",
+            "pinyin": "qī"
+          },
+          {
+            "w": "点",
+            "pinyin": "diǎn"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "在",
             "pinyin": "zài"
           },
           {
-            "w": "学校",
-            "pinyin": "xué xiào"
+            "w": "朋友",
+            "pinyin": "péng you"
           },
           {
-            "w": "看",
-            "pinyin": "kàn"
+            "w": "家",
+            "pinyin": "jiā"
           },
           {
-            "w": "书",
-            "pinyin": "shū"
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "朋友",
+            "pinyin": "péng you"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
           },
           {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-0cd0d8271e21.mp3"
+        "audio": "audio/story-81fa01984e62.mp3"
       },
       {
-        "hanzi": "小美喝了一杯水。小美买了一些苹果。小美吃了一个面包。",
-        "vi": "Tiểu Mỹ đã uống một cốc nước. Tiểu Mỹ đã mua một ít táo. Tiểu Mỹ đã ăn một cái bánh mỳ.",
+        "hanzi": "明天我有时间。明天晚上，我在朋友家，很高兴。",
+        "vi": "Ngày mai mình có thời gian. Tối mai, mình ở nhà bạn, rất vui.",
         "tokens": [
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "喝",
-            "pinyin": "hè"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "杯",
-            "pinyin": "bēi"
-          },
-          {
-            "w": "水",
-            "pinyin": "shuǐ"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "买",
-            "pinyin": "mǎi"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "一些",
-            "pinyin": "yī xiē"
-          },
-          {
-            "w": "苹果",
-            "pinyin": "píng guǒ"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "吃",
-            "pinyin": "chī"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "个",
-            "pinyin": "gè"
-          },
-          {
-            "w": "面包",
-            "pinyin": "miàn bāo"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-78ab059bcaaa.mp3"
-      },
-      {
-        "hanzi": "我们学习汉字。我们学习几分钟汉字。我们学习二十分钟。",
-        "vi": "Chúng ta học chữ Hán. Chúng ta học chữ Hán mấy phút. Chúng ta học hai mươi phút.",
-        "tokens": [
-          {
-            "w": "我们",
-            "pinyin": "wǒ men"
-          },
-          {
-            "w": "学习",
-            "pinyin": "xué xí"
-          },
-          {
-            "w": "汉字",
-            "pinyin": "hàn zì"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "我们",
-            "pinyin": "wǒ men"
-          },
-          {
-            "w": "学习",
-            "pinyin": "xué xí"
-          },
-          {
-            "w": "几",
-            "pinyin": "jǐ"
-          },
-          {
-            "w": "分钟",
-            "pinyin": "fēn zhōng",
+            "w": "明天",
+            "pinyin": "míng tiān",
             "isNew": true
           },
           {
-            "w": "汉字",
-            "pinyin": "hàn zì"
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "有",
+            "pinyin": "yǒu"
+          },
+          {
+            "w": "时间",
+            "pinyin": "shí jiān"
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "我们",
-            "pinyin": "wǒ men"
+            "w": "明天",
+            "pinyin": "míng tiān",
+            "isNew": true
           },
           {
-            "w": "学习",
-            "pinyin": "xué xí"
+            "w": "晚上",
+            "pinyin": "wǎn shang"
           },
           {
-            "w": "二",
-            "pinyin": "èr"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "十分",
-            "pinyin": "shí fēn"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "钟",
-            "pinyin": "Zhōng"
+            "w": "在",
+            "pinyin": "zài"
+          },
+          {
+            "w": "朋友",
+            "pinyin": "péng you"
+          },
+          {
+            "w": "家",
+            "pinyin": "jiā"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
           },
           {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-3777486cda91.mp3"
+        "audio": "audio/story-8a017b749666.mp3"
       }
     ],
     "questions": [
       {
         "id": "rq5-1",
         "type": "mcq",
-        "q": "谁明天去商店买东西？",
+        "q": "Buổi sáng hôm nay, Bao ở đâu?",
         "options": [
-          "小明",
-          "王老师"
+          "Ở nhà",
+          "Ở ga tàu",
+          "Ở quán trà sữa"
         ],
         "answer": 0,
-        "explainVi": "Theo bài đọc: '明天小明去商店买东西。'"
+        "explainVi": "Theo bài đọc: '今天早上八点，我在家。'"
       },
       {
         "id": "rq5-2",
         "type": "tf",
-        "q": "王老师有一个手机。",
+        "q": "现在是下午三点半。",
         "options": [
           "Đúng",
           "Sai"
         ],
         "answer": 0,
-        "explainVi": "Theo bài đọc: '王老师有一个手机。'"
+        "explainVi": "Theo bài đọc: '现在是下午三点半。'"
       },
       {
         "id": "rq5-3",
         "type": "detail",
-        "q": "我们学习几分钟汉字？",
+        "q": "晚上七点，Bao ở đâu?",
         "options": [
-          "二十分钟",
-          "三十分钟"
+          "Nhà bạn",
+          "Nhà mình"
         ],
         "answer": 0,
-        "explainVi": "Theo bài đọc: '我们学习二十分钟。'"
+        "explainVi": "Theo bài đọc: '晚上七点，我在朋友家。'"
       }
     ],
-    "audioFull": "audio/story-5e2bd98c71aa.mp3",
+    "audioFull": "audio/story-481d3c0d44c4.mp3",
     "audioSentences": [
-      "audio/story-9381bac349ae.mp3",
-      "audio/story-0cd0d8271e21.mp3",
-      "audio/story-78ab059bcaaa.mp3",
-      "audio/story-3777486cda91.mp3"
+      "audio/story-7b253ef4831e.mp3",
+      "audio/story-d1eaf4725879.mp3",
+      "audio/story-81fa01984e62.mp3",
+      "audio/story-8a017b749666.mp3"
     ]
   },
   {
@@ -1824,7 +1615,7 @@
     "topicId": 6,
     "title": "Buổi chiều ở quán trà sữa",
     "mode": "study",
-    "knownPercent": 90,
+    "knownPercent": 97,
     "newWords": [
       "奶茶",
       "少糖",
@@ -1833,8 +1624,8 @@
     ],
     "paragraphs": [
       {
-        "hanzi": "今天下午，我和好朋友去一家新店。这里有很多茶，还有冰咖啡和奶茶。",
-        "vi": "Chiều nay, mình và bạn thân đến một quán mới. Ở đây có rất nhiều loại trà, còn có cà phê đá và trà sữa.",
+        "hanzi": "今天下午，我要一杯奶茶。朋友要一杯冰咖啡。",
+        "vi": "Chiều nay, mình gọi một ly trà sữa. Bạn mình gọi một ly cà phê đá.",
         "tokens": [
           {
             "w": "今天",
@@ -1853,64 +1644,41 @@
             "pinyin": "wǒ"
           },
           {
-            "w": "和",
-            "pinyin": "hé"
+            "w": "要",
+            "pinyin": "yào"
           },
           {
-            "w": "好",
-            "pinyin": "hǎo"
+            "w": "一",
+            "pinyin": "yī"
           },
           {
-            "w": "朋友",
-            "pinyin": "péng you"
+            "w": "杯",
+            "pinyin": "bēi"
           },
           {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "一家",
-            "pinyin": "yì jiā"
-          },
-          {
-            "w": "新",
-            "pinyin": "xīn"
-          },
-          {
-            "w": "店",
-            "pinyin": "diàn"
+            "w": "奶茶",
+            "pinyin": "nǎi chá",
+            "isNew": true
           },
           {
             "w": "。",
             "pinyin": ""
           },
           {
-            "w": "这里",
-            "pinyin": "zhè lǐ"
+            "w": "朋友",
+            "pinyin": "péng you"
           },
           {
-            "w": "有",
-            "pinyin": "yǒu"
+            "w": "要",
+            "pinyin": "yào"
           },
           {
-            "w": "很",
-            "pinyin": "hěn"
+            "w": "一",
+            "pinyin": "yī"
           },
           {
-            "w": "多",
-            "pinyin": "duō"
-          },
-          {
-            "w": "茶",
-            "pinyin": "chá"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "还有",
-            "pinyin": "hái yǒu"
+            "w": "杯",
+            "pinyin": "bēi"
           },
           {
             "w": "冰",
@@ -1921,68 +1689,31 @@
             "pinyin": "kā fēi"
           },
           {
-            "w": "和",
-            "pinyin": "hé"
-          },
-          {
-            "w": "奶茶",
-            "pinyin": "nǎi chá",
-            "isNew": true
-          },
-          {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-4f8d2195b8ff.mp3"
+        "audio": "audio/story-6399a1747a67.mp3"
       },
       {
-        "hanzi": "服务员问我想喝什么。我想喝一杯热奶茶，少糖去冰。朋友要一杯冰咖啡，也少糖去冰。",
-        "vi": "Nhân viên phục vụ hỏi mình muốn uống gì. Mình muốn một ly trà sữa nóng, ít đường không đá. Bạn mình gọi một ly cà phê đá, cũng ít đường không đá.",
+        "hanzi": "我要一杯热奶茶，少糖去冰。朋友要一杯冰咖啡，少糖去冰。",
+        "vi": "Mình gọi một ly trà sữa nóng, ít đường không đá. Bạn mình gọi một ly cà phê đá, ít đường không đá.",
         "tokens": [
           {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
-          },
-          {
-            "w": "问",
-            "pinyin": "wèn"
-          },
-          {
             "w": "我",
             "pinyin": "wǒ"
           },
           {
-            "w": "想",
-            "pinyin": "xiǎng"
+            "w": "要",
+            "pinyin": "yào"
           },
           {
-            "w": "喝",
-            "pinyin": "hē"
+            "w": "一",
+            "pinyin": "yī"
           },
           {
-            "w": "什么",
-            "pinyin": "shén me"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "想",
-            "pinyin": "xiǎng"
-          },
-          {
-            "w": "喝",
-            "pinyin": "hē"
-          },
-          {
-            "w": "一杯",
-            "pinyin": "yì bēi"
+            "w": "杯",
+            "pinyin": "bēi"
           },
           {
             "w": "热",
@@ -2020,8 +1751,12 @@
             "pinyin": "yào"
           },
           {
-            "w": "一杯",
-            "pinyin": "yì bēi"
+            "w": "一",
+            "pinyin": "yī"
+          },
+          {
+            "w": "杯",
+            "pinyin": "bēi"
           },
           {
             "w": "冰",
@@ -2034,10 +1769,6 @@
           {
             "w": "，",
             "pinyin": ""
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
           },
           {
             "w": "少糖",
@@ -2054,36 +1785,12 @@
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-55b5b7f4fea6.mp3"
+        "audio": "audio/story-67ca40e20691.mp3"
       },
       {
-        "hanzi": "我们还点了小笼包。奶茶很好喝，小笼包也好吃！最后我说：「请买单！」服务员说一共四十块，谢谢再来，我先去买单了。",
-        "vi": "Chúng mình còn gọi tiểu long bao. Trà sữa rất ngon, tiểu long bao cũng ngon! Cuối cùng mình nói: 'Tính tiền ạ!' Nhân viên nói tổng cộng 40 tệ, cảm ơn lần sau ghé nhé, mình đi thanh toán trước đây.",
+        "hanzi": "奶茶很好喝，咖啡很好喝！我们很高兴。请买单，谢谢！",
+        "vi": "Trà sữa rất ngon, cà phê rất ngon! Chúng mình rất vui. Mời tính tiền, cảm ơn!",
         "tokens": [
-          {
-            "w": "我们",
-            "pinyin": "wǒ men"
-          },
-          {
-            "w": "还",
-            "pinyin": "hái"
-          },
-          {
-            "w": "点",
-            "pinyin": "diǎn"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "小笼包",
-            "pinyin": "xiǎo lóng bāo"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
           {
             "w": "奶茶",
             "pinyin": "nǎi chá",
@@ -2094,43 +1801,55 @@
             "pinyin": "hěn"
           },
           {
-            "w": "好喝",
-            "pinyin": "hǎo hē"
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "喝",
+            "pinyin": "hē"
           },
           {
             "w": "，",
             "pinyin": ""
           },
           {
-            "w": "小笼包",
-            "pinyin": "xiǎo lóng bāo"
+            "w": "咖啡",
+            "pinyin": "kā fēi"
           },
           {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "很",
+            "pinyin": "hěn"
           },
           {
-            "w": "好吃",
-            "pinyin": "hǎo chī"
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "喝",
+            "pinyin": "hē"
           },
           {
             "w": "！",
             "pinyin": ""
           },
           {
-            "w": "最后",
-            "pinyin": "zuì hòu"
-          },
-          {
             "w": "我",
             "pinyin": "wǒ"
           },
           {
-            "w": "说",
-            "pinyin": "shuō"
+            "w": "们",
+            "pinyin": "men"
           },
           {
-            "w": "：「",
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "。",
             "pinyin": ""
           },
           {
@@ -2143,30 +1862,6 @@
             "isNew": true
           },
           {
-            "w": "！」",
-            "pinyin": ""
-          },
-          {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "一共",
-            "pinyin": "yí gòng"
-          },
-          {
-            "w": "四十",
-            "pinyin": "sì shí"
-          },
-          {
-            "w": "块",
-            "pinyin": "kuài"
-          },
-          {
             "w": "，",
             "pinyin": ""
           },
@@ -2175,44 +1870,11 @@
             "pinyin": "xiè xie"
           },
           {
-            "w": "再",
-            "pinyin": "zài"
-          },
-          {
-            "w": "来",
-            "pinyin": "lái"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "先",
-            "pinyin": "xiān"
-          },
-          {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "买单",
-            "pinyin": "mǎi dān",
-            "isNew": true
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "。",
+            "w": "！",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-cbaae76b836e.mp3"
+        "audio": "audio/story-df0d1c429988.mp3"
       }
     ],
     "questions": [
@@ -2226,30 +1888,30 @@
           "Trà đá miễn phí"
         ],
         "answer": 0,
-        "explainVi": "Đoạn 2: 「我想喝一杯热奶茶，少糖去冰。」"
+        "explainVi": "Đoạn 2: 「我要一杯热奶茶，少糖去冰。」"
       },
       {
         "id": "rq6-2",
         "type": "mcq",
-        "q": "Ngoài đồ uống, hai bạn còn gọi thêm món ăn nào?",
+        "q": "Bạn của 'tôi' gọi đồ uống gì?",
         "options": [
-          "Tiểu long bao (小笼包)",
-          "Mì sợi (面条)",
-          "Bánh bao chay"
+          "Cà phê đá",
+          "Trà sữa nóng",
+          "Nước lọc"
         ],
         "answer": 0,
-        "explainVi": "Đoạn 3: 「我们还点了小笼包。」"
+        "explainVi": "Đoạn 1: 「朋友要一杯冰咖啡。」"
       },
       {
         "id": "rq6-3",
         "type": "tf",
-        "q": "Đúng hay Sai: Tổng hóa đơn là 40 tệ.",
+        "q": "Đúng hay Sai: Cuối bài, 'tôi' nói 请买单 (mời tính tiền).",
         "options": [
           "Đúng",
           "Sai"
         ],
         "answer": 0,
-        "explainVi": "Nhân viên nói 「一共四十块」."
+        "explainVi": "Đoạn 3: 「请买单，谢谢！」"
       },
       {
         "id": "rq6-4",
@@ -2264,11 +1926,11 @@
         "explainVi": "买单 (mǎi dān) = tính tiền / thanh toán."
       }
     ],
-    "audioFull": "audio/story-a36a7906c72b.mp3",
+    "audioFull": "audio/story-e5413212c01a.mp3",
     "audioSentences": [
-      "audio/story-4f8d2195b8ff.mp3",
-      "audio/story-55b5b7f4fea6.mp3",
-      "audio/story-cbaae76b836e.mp3"
+      "audio/story-6399a1747a67.mp3",
+      "audio/story-67ca40e20691.mp3",
+      "audio/story-df0d1c429988.mp3"
     ]
   },
   {
@@ -2277,174 +1939,19 @@
     "topicId": 7,
     "title": "买衣服",
     "mode": "fluent",
-    "knownPercent": 93,
+    "knownPercent": 100,
     "newWords": [
       "便宜",
       "多少"
     ],
     "paragraphs": [
       {
-        "hanzi": "小明去商店买衣服。他问服务员这件衣服多少钱？",
-        "vi": "Tiểu Minh đi cửa hàng mua quần áo. Cậu ấy hỏi nhân viên chiếc áo này bao nhiêu tiền?",
+        "hanzi": "我买东西。这个东西很贵。",
+        "vi": "Mình mua đồ. Món đồ này rất đắt.",
         "tokens": [
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "商店",
-            "pinyin": "shāng diàn"
-          },
-          {
-            "w": "买",
-            "pinyin": "mǎi"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "他",
-            "pinyin": "tā"
-          },
-          {
-            "w": "问",
-            "pinyin": "wèn"
-          },
-          {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
-          },
-          {
-            "w": "这",
-            "pinyin": "zhè"
-          },
-          {
-            "w": "件",
-            "pinyin": "jiàn"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "多少",
-            "pinyin": "duō shao",
-            "isNew": true
-          },
-          {
-            "w": "钱",
-            "pinyin": "qián"
-          },
-          {
-            "w": "？",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-2e3d14a83f94.mp3"
-      },
-      {
-        "hanzi": "服务员说这件衣服很好看。小明觉得这件衣服太贵了。",
-        "vi": "Nhân viên nói chiếc áo này rất đẹp. Tiểu Minh cảm thấy chiếc áo này quá đắt.",
-        "tokens": [
-          {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "这",
-            "pinyin": "zhè"
-          },
-          {
-            "w": "件",
-            "pinyin": "jiàn"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "好看",
-            "pinyin": "hǎo kàn"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "觉得",
-            "pinyin": "jué de"
-          },
-          {
-            "w": "这",
-            "pinyin": "zhè"
-          },
-          {
-            "w": "件",
-            "pinyin": "jiàn"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "太",
-            "pinyin": "tài"
-          },
-          {
-            "w": "贵",
-            "pinyin": "guì"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-97db9790fbc4.mp3"
-      },
-      {
-        "hanzi": "小美也来商店买东西。她问服务员那件衣服多少钱？",
-        "vi": "Tiểu Mỹ cũng đến cửa hàng mua đồ. Cô ấy hỏi nhân viên chiếc áo kia bao nhiêu tiền?",
-        "tokens": [
-          {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "来",
-            "pinyin": "lái"
-          },
-          {
-            "w": "商店",
-            "pinyin": "shāng diàn"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "买",
@@ -2459,28 +1966,47 @@
             "pinyin": ""
           },
           {
-            "w": "她",
-            "pinyin": "tā"
+            "w": "这个",
+            "pinyin": "zhè gè"
           },
           {
-            "w": "问",
-            "pinyin": "wèn"
+            "w": "东西",
+            "pinyin": "dōng xi"
           },
           {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
+            "w": "很",
+            "pinyin": "hěn"
           },
           {
-            "w": "那",
-            "pinyin": "nà"
+            "w": "贵",
+            "pinyin": "guì"
           },
           {
-            "w": "件",
-            "pinyin": "jiàn"
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-fcc0f639d4ed.mp3"
+      },
+      {
+        "hanzi": "请问，这个东西多少钱？九块钱。太贵了！",
+        "vi": "Xin hỏi, món đồ này bao nhiêu tiền? Chín tệ. Đắt quá!",
+        "tokens": [
+          {
+            "w": "请问",
+            "pinyin": "qǐng wèn"
           },
           {
-            "w": "衣服",
-            "pinyin": "yī fu"
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "这个",
+            "pinyin": "zhè gè"
+          },
+          {
+            "w": "东西",
+            "pinyin": "dōng xi"
           },
           {
             "w": "多少",
@@ -2494,25 +2020,53 @@
           {
             "w": "？",
             "pinyin": ""
+          },
+          {
+            "w": "九",
+            "pinyin": "jiǔ"
+          },
+          {
+            "w": "块",
+            "pinyin": "kuài"
+          },
+          {
+            "w": "钱",
+            "pinyin": "qián"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "太",
+            "pinyin": "tài"
+          },
+          {
+            "w": "贵",
+            "pinyin": "guì"
+          },
+          {
+            "w": "了",
+            "pinyin": "le"
+          },
+          {
+            "w": "！",
+            "pinyin": ""
           }
         ],
-        "audio": "audio/story-4aeda70e4be5.mp3"
+        "audio": "audio/story-dc46cc7a3d8b.mp3"
       },
       {
-        "hanzi": "那件衣服很便宜。小美买了一件漂亮的衣服真便宜。",
-        "vi": "Chiếc áo kia rất rẻ. Tiểu Mỹ mua một chiếc quần áo đẹp thật rẻ.",
+        "hanzi": "这个东西很便宜。三块钱，我买了。",
+        "vi": "Món đồ này rất rẻ. Ba tệ, mình mua rồi.",
         "tokens": [
           {
-            "w": "那",
-            "pinyin": "nà"
+            "w": "这个",
+            "pinyin": "zhè gè"
           },
           {
-            "w": "件",
-            "pinyin": "jiàn"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
+            "w": "东西",
+            "pinyin": "dōng xi"
           },
           {
             "w": "很",
@@ -2528,8 +2082,24 @@
             "pinyin": ""
           },
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "三",
+            "pinyin": "sān"
+          },
+          {
+            "w": "块",
+            "pinyin": "kuài"
+          },
+          {
+            "w": "钱",
+            "pinyin": "qián"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "买",
@@ -2540,28 +2110,67 @@
             "pinyin": "le"
           },
           {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-c46fe4d08dde.mp3"
+      },
+      {
+        "hanzi": "我买了两个东西。一个贵，一个便宜。我很高兴。",
+        "vi": "Mình mua hai món đồ. Một món đắt, một món rẻ. Mình rất vui.",
+        "tokens": [
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "买",
+            "pinyin": "mǎi"
+          },
+          {
+            "w": "了",
+            "pinyin": "le"
+          },
+          {
+            "w": "两",
+            "pinyin": "liǎng"
+          },
+          {
+            "w": "个",
+            "pinyin": "gè"
+          },
+          {
+            "w": "东西",
+            "pinyin": "dōng xi"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
             "w": "一",
             "pinyin": "yī"
           },
           {
-            "w": "件",
-            "pinyin": "jiàn"
+            "w": "个",
+            "pinyin": "gè"
           },
           {
-            "w": "漂亮",
-            "pinyin": "piào liang"
+            "w": "贵",
+            "pinyin": "guì"
           },
           {
-            "w": "的",
-            "pinyin": "de"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "衣服",
-            "pinyin": "yī fu"
+            "w": "一",
+            "pinyin": "yī"
           },
           {
-            "w": "真",
-            "pinyin": "zhēn"
+            "w": "个",
+            "pinyin": "gè"
           },
           {
             "w": "便宜",
@@ -2571,52 +2180,68 @@
           {
             "w": "。",
             "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
           }
         ],
-        "audio": "audio/story-3df5aea93394.mp3"
+        "audio": "audio/story-4bb0e5c82523.mp3"
       }
     ],
     "questions": [
       {
         "id": "rq7-1",
         "type": "mcq",
-        "q": "小明觉得那件衣服怎么样？",
+        "q": "九块钱的东西怎么样？",
         "options": [
           "太贵了",
           "很便宜"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '小明觉得这件衣服太贵了。' (Tiểu Minh cảm thấy chiếc áo này quá đắt.)"
+        "explainVi": "Bài đọc viết: '九块钱。太贵了！' (Chín tệ. Đắt quá!)"
       },
       {
         "id": "rq7-2",
         "type": "tf",
-        "q": "小美买了一件漂亮的衣服。",
+        "q": "三块钱的东西很便宜。",
         "options": [
           "Đúng",
           "Sai"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '小美买了一件漂亮的衣服真便宜。' (Tiểu Mỹ mua một chiếc quần áo đẹp thật rẻ.)"
+        "explainVi": "Bài đọc viết: '这个东西很便宜。三块钱，我买了。'"
       },
       {
         "id": "rq7-3",
         "type": "detail",
-        "q": "谁去商店买衣服？",
+        "q": "我买了几个东西？",
         "options": [
-          "小明和小美",
-          "王老师"
+          "两个",
+          "一个"
         ],
         "answer": 0,
-        "explainVi": "Bài đọc viết: '小明去商店买衣服。' và '小美也来商店买东西。' (Tiểu Minh đi cửa hàng mua quần áo. Tiểu Mỹ cũng đến cửa hàng mua đồ.)"
+        "explainVi": "Bài đọc viết: '我买了两个东西。' (Tôi mua hai món đồ.)"
       }
     ],
-    "audioFull": "audio/story-0f079b668918.mp3",
+    "audioFull": "audio/story-a92b326fe241.mp3",
     "audioSentences": [
-      "audio/story-2e3d14a83f94.mp3",
-      "audio/story-97db9790fbc4.mp3",
-      "audio/story-4aeda70e4be5.mp3",
-      "audio/story-3df5aea93394.mp3"
+      "audio/story-fcc0f639d4ed.mp3",
+      "audio/story-dc46cc7a3d8b.mp3",
+      "audio/story-c46fe4d08dde.mp3",
+      "audio/story-4bb0e5c82523.mp3"
     ]
   },
   {
@@ -2625,19 +2250,19 @@
     "topicId": 8,
     "title": "问路",
     "mode": "study",
-    "knownPercent": 85,
+    "knownPercent": 100,
     "newWords": [
       "左边",
       "车站"
     ],
     "paragraphs": [
       {
-        "hanzi": "小明去车站。车站左边是一个大商店。",
-        "vi": "Tiểu Minh đi đến bến xe. Bên trái bến xe là một cửa hàng lớn.",
+        "hanzi": "我去车站。车站很远，我走三十分钟。",
+        "vi": "Mình đi tới ga tàu. Ga tàu rất xa, mình đi bộ ba mươi phút.",
         "tokens": [
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "去",
@@ -2658,48 +2283,51 @@
             "isNew": true
           },
           {
-            "w": "左边",
-            "pinyin": "zuǒ bian",
-            "isNew": true
+            "w": "很",
+            "pinyin": "hěn"
           },
           {
-            "w": "是",
-            "pinyin": "shì"
+            "w": "远",
+            "pinyin": "yuǎn"
           },
           {
-            "w": "一",
-            "pinyin": "yī"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "个",
-            "pinyin": "gè"
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
-            "w": "大",
-            "pinyin": "dà"
+            "w": "走",
+            "pinyin": "zǒu"
           },
           {
-            "w": "商店",
-            "pinyin": "shāng diàn"
+            "w": "三",
+            "pinyin": "sān"
+          },
+          {
+            "w": "十",
+            "pinyin": "shí"
+          },
+          {
+            "w": "分钟",
+            "pinyin": "fēn zhōng"
           },
           {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-f171b50ddcb2.mp3"
+        "audio": "audio/story-c1d0fe08e990.mp3"
       },
       {
-        "hanzi": "小美也在车站。小美问小明车站左边有什么。",
-        "vi": "Tiểu Mỹ cũng ở bến xe. Tiểu Mỹ hỏi Tiểu Minh bên trái bến xe có gì.",
+        "hanzi": "Linh在车站。Linh怎么去地铁？地铁在车站左边。",
+        "vi": "Linh ở ga tàu. Linh đi tàu điện ngầm thế nào? Tàu điện ngầm ở bên trái ga tàu.",
         "tokens": [
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
             "w": "在",
@@ -2715,16 +2343,32 @@
             "pinyin": ""
           },
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "Linh",
+            "pinyin": ""
           },
           {
-            "w": "问",
-            "pinyin": "wèn"
+            "w": "怎么",
+            "pinyin": "zěn me"
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "去",
+            "pinyin": "qù"
+          },
+          {
+            "w": "地铁",
+            "pinyin": "dì tiě"
+          },
+          {
+            "w": "？",
+            "pinyin": ""
+          },
+          {
+            "w": "地铁",
+            "pinyin": "dì tiě"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
           },
           {
             "w": "车站",
@@ -2737,39 +2381,55 @@
             "isNew": true
           },
           {
-            "w": "有",
-            "pinyin": "yǒu"
-          },
-          {
-            "w": "什么",
-            "pinyin": "shén me"
-          },
-          {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-f5e3d7889602.mp3"
+        "audio": "audio/story-2e5bea933875.mp3"
       },
       {
-        "hanzi": "小明说大商店左边有很多衣服。衣服很好看也很便宜。",
-        "vi": "Tiểu Minh nói bên trái cửa hàng lớn có rất nhiều quần áo. Quần áo rất đẹp và cũng rất rẻ.",
+        "hanzi": "地铁不远。走十分钟，地铁在左边。",
+        "vi": "Tàu điện ngầm không xa. Đi bộ mười phút, tàu điện ngầm ở bên trái.",
         "tokens": [
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "地铁",
+            "pinyin": "dì tiě"
           },
           {
-            "w": "说",
-            "pinyin": "shuō"
+            "w": "不",
+            "pinyin": "bù"
           },
           {
-            "w": "大",
-            "pinyin": "dà"
+            "w": "远",
+            "pinyin": "yuǎn"
           },
           {
-            "w": "商店",
-            "pinyin": "shāng diàn"
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "走",
+            "pinyin": "zǒu"
+          },
+          {
+            "w": "十",
+            "pinyin": "shí"
+          },
+          {
+            "w": "分钟",
+            "pinyin": "fēn zhōng"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "地铁",
+            "pinyin": "dì tiě"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
           },
           {
             "w": "左边",
@@ -2777,71 +2437,191 @@
             "isNew": true
           },
           {
-            "w": "有",
-            "pinyin": "yǒu"
-          },
-          {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "多",
-            "pinyin": "duō"
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "衣服",
-            "pinyin": "yī fu"
-          },
-          {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "好看",
-            "pinyin": "hǎo kàn"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "便宜",
-            "pinyin": "pián yi"
-          },
-          {
             "w": "。",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-e071012a654a.mp3"
+        "audio": "audio/story-8f76a82e06f7.mp3"
       },
       {
-        "hanzi": "小美买了一个。王老师也来到车站。王老师买了一些水果。",
-        "vi": "Tiểu Mỹ mua một chiếc. Vương lão sư cũng đến bến xe. Vương lão sư mua một ít hoa quả.",
+        "hanzi": "下午，我们在车站。老师在车站买东西。大家很高兴。",
+        "vi": "Buổi chiều, chúng mình ở ga tàu. Thầy/cô mua đồ ở ga tàu. Mọi người rất vui.",
         "tokens": [
           {
-            "w": "小美",
-            "pinyin": "xiǎo měi"
+            "w": "下午",
+            "pinyin": "xià wǔ"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "们",
+            "pinyin": "men"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
+          },
+          {
+            "w": "车站",
+            "pinyin": "chē zhàn",
+            "isNew": true
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "老师",
+            "pinyin": "lǎo shī"
+          },
+          {
+            "w": "在",
+            "pinyin": "zài"
+          },
+          {
+            "w": "车站",
+            "pinyin": "chē zhàn",
+            "isNew": true
           },
           {
             "w": "买",
             "pinyin": "mǎi"
           },
           {
-            "w": "了",
-            "pinyin": "le"
+            "w": "东西",
+            "pinyin": "dōng xi"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "大家",
+            "pinyin": "dà jiā"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-c1815f1843f0.mp3"
+      }
+    ],
+    "questions": [
+      {
+        "id": "rq8-1",
+        "type": "mcq",
+        "q": "地铁在哪边？",
+        "options": [
+          "车站左边",
+          "车站右边"
+        ],
+        "answer": 0,
+        "explainVi": "Bài đọc viết: '地铁在车站左边。' (Tàu điện ngầm ở bên trái ga.)"
+      },
+      {
+        "id": "rq8-2",
+        "type": "tf",
+        "q": "车站很远，要走三十分钟。",
+        "options": [
+          "Đúng",
+          "Sai"
+        ],
+        "answer": 0,
+        "explainVi": "Bài đọc viết: '车站很远，我走三十分钟。'"
+      },
+      {
+        "id": "rq8-3",
+        "type": "detail",
+        "q": "谁在车站买东西？",
+        "options": [
+          "Linh",
+          "老师"
+        ],
+        "answer": 1,
+        "explainVi": "Bài đọc viết: '老师在车站买东西。' (Thầy/cô mua đồ ở ga.)"
+      }
+    ],
+    "audioFull": "audio/story-5f8447cdb741.mp3",
+    "audioSentences": [
+      "audio/story-c1d0fe08e990.mp3",
+      "audio/story-2e5bea933875.mp3",
+      "audio/story-8f76a82e06f7.mp3",
+      "audio/story-c1815f1843f0.mp3"
+    ]
+  },
+  {
+    "id": "story-c1",
+    "stage": 1,
+    "topicId": 100,
+    "title": "Chương 1: Ngày đầu Bao tới phố cổ",
+    "mode": "study",
+    "knownPercent": 100,
+    "isStoryChapter": true,
+    "chapterNumber": 1,
+    "cliffhangerVi": "Bao nhìn ly trà sữa trên bàn, chợt thấy một bóng người quen thuộc đang đi tới, đó là ai?",
+    "newWords": [
+      "你好",
+      "叫"
+    ],
+    "paragraphs": [
+      {
+        "hanzi": "今天早上，Bao去买东西。Bao请问一个人：『你好，你叫什么名字？』",
+        "vi": "Sáng nay, Bao đi mua đồ. Bao hỏi một người: 'Xin chào, bạn tên là gì?'",
+        "tokens": [
+          {
+            "w": "今天",
+            "pinyin": "jīn tiān"
+          },
+          {
+            "w": "早上",
+            "pinyin": "zǎo shang"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "Bao",
+            "pinyin": ""
+          },
+          {
+            "w": "去",
+            "pinyin": "qù"
+          },
+          {
+            "w": "买",
+            "pinyin": "mǎi"
+          },
+          {
+            "w": "东西",
+            "pinyin": "dōng xi"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "Bao",
+            "pinyin": ""
+          },
+          {
+            "w": "请问",
+            "pinyin": "qǐng wèn"
           },
           {
             "w": "一",
@@ -2852,174 +2632,15 @@
             "pinyin": "gè"
           },
           {
-            "w": "。",
+            "w": "人",
+            "pinyin": "rén"
+          },
+          {
+            "w": "：",
             "pinyin": ""
           },
           {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "来到",
-            "pinyin": "lái dào"
-          },
-          {
-            "w": "车站",
-            "pinyin": "chē zhàn",
-            "isNew": true
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "王老师",
-            "pinyin": "wáng lǎo shī"
-          },
-          {
-            "w": "买",
-            "pinyin": "mǎi"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "一些",
-            "pinyin": "yī xiē"
-          },
-          {
-            "w": "水果",
-            "pinyin": "shuǐ guǒ"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-341cda5278d3.mp3"
-      }
-    ],
-    "questions": [
-      {
-        "id": "rq8-1",
-        "type": "mcq",
-        "q": "车站左边是什么？",
-        "options": [
-          "一个大商店",
-          "一个医院"
-        ],
-        "answer": 0,
-        "explainVi": "Bài đọc viết: '车站左边是一个大商店。'"
-      },
-      {
-        "id": "rq8-2",
-        "type": "tf",
-        "q": "大商店左边有很多衣服，衣服很好看也很便宜。",
-        "options": [
-          "Đúng",
-          "Sai"
-        ],
-        "answer": 0,
-        "explainVi": "Bài đọc viết: '大商店左边有很多衣服。衣服很好看也很便宜。'"
-      },
-      {
-        "id": "rq8-3",
-        "type": "detail",
-        "q": "谁来到车站买了一些水果？",
-        "options": [
-          "小明",
-          "王老师"
-        ],
-        "answer": 1,
-        "explainVi": "Bài đọc viết: '王老师也来到车站。王老师买了一些水果。'"
-      }
-    ],
-    "audioFull": "audio/story-b8ab6ea39485.mp3",
-    "audioSentences": [
-      "audio/story-f171b50ddcb2.mp3",
-      "audio/story-f5e3d7889602.mp3",
-      "audio/story-e071012a654a.mp3",
-      "audio/story-341cda5278d3.mp3"
-    ]
-  },
-  {
-    "id": "story-c1",
-    "stage": 1,
-    "topicId": 100,
-    "title": "Chương 1: Ngày đầu Bao tới phố cổ",
-    "mode": "study",
-    "knownPercent": 90,
-    "isStoryChapter": true,
-    "chapterNumber": 1,
-    "cliffhangerVi": "Bao nhìn ly trà sữa trên bàn, chợt thấy một bóng người quen thuộc đang đi tới, đó là ai?",
-    "newWords": [
-      "你好",
-      "叫"
-    ],
-    "paragraphs": [
-      {
-        "hanzi": "今天天气好。Bao去商店。他看见一个人，问：“你好，你叫什么名字？”那个人说：“你好，我叫小明。”",
-        "vi": "Hôm nay thời tiết đẹp. Bao đi đến cửa hàng. Cậu thấy một người và hỏi: 'Chào bạn, bạn tên là gì?'. Người đó nói: 'Chào bạn, mình tên là Tiểu Minh'.",
-        "tokens": [
-          {
-            "w": "今天",
-            "pinyin": "jīn tiān"
-          },
-          {
-            "w": "天气",
-            "pinyin": "tiān qì"
-          },
-          {
-            "w": "好",
-            "pinyin": "hǎo"
-          },
-          {
-            "w": "。Bao",
-            "pinyin": ""
-          },
-          {
-            "w": "去",
-            "pinyin": "qù"
-          },
-          {
-            "w": "商店",
-            "pinyin": "shāng diàn"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "他",
-            "pinyin": "tā"
-          },
-          {
-            "w": "看见",
-            "pinyin": "kàn jiàn"
-          },
-          {
-            "w": "一",
-            "pinyin": "yī"
-          },
-          {
-            "w": "个人",
-            "pinyin": "gè rén"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "问",
-            "pinyin": "wèn"
-          },
-          {
-            "w": "：“",
+            "w": "『",
             "pinyin": ""
           },
           {
@@ -3049,72 +2670,22 @@
             "pinyin": "míng zi"
           },
           {
-            "w": "？”",
+            "w": "？",
             "pinyin": ""
           },
           {
-            "w": "那",
-            "pinyin": "nà"
-          },
-          {
-            "w": "个人",
-            "pinyin": "gè rén"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "：“",
-            "pinyin": ""
-          },
-          {
-            "w": "你好",
-            "pinyin": "nǐ hǎo",
-            "isNew": true
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
-          },
-          {
-            "w": "叫",
-            "pinyin": "jiào",
-            "isNew": true
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "。”",
+            "w": "』",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-6eb23eb7348c.mp3"
+        "audio": "audio/story-b3c1f51082f0.mp3"
       },
       {
-        "hanzi": "Bao也说：“你好，我叫Bao。”小明很高兴，也叫Bao去买奶茶。他们找一家商店，里面的东西很多。",
-        "vi": "Bao cũng nói: 'Chào bạn, mình tên là Bao'. Tiểu Minh rất vui, cũng gọi Bao đi mua trà sữa. Họ tìm một cửa hàng, đồ đạc bên trong rất nhiều.",
+        "hanzi": "『你好，我叫An！』Bao很高兴。『我叫Bao！我们去买奶茶，好吗？』",
+        "vi": "'Xin chào, mình tên là An!' Bao rất vui. 'Mình tên là Bao! Chúng mình đi mua trà sữa nhé?'",
         "tokens": [
           {
-            "w": "Bao",
-            "pinyin": ""
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "说",
-            "pinyin": "shuō"
-          },
-          {
-            "w": "：“",
+            "w": "『",
             "pinyin": ""
           },
           {
@@ -3136,12 +2707,20 @@
             "isNew": true
           },
           {
-            "w": "Bao。”",
+            "w": "An",
             "pinyin": ""
           },
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
+            "w": "！",
+            "pinyin": ""
+          },
+          {
+            "w": "』",
+            "pinyin": ""
+          },
+          {
+            "w": "Bao",
+            "pinyin": ""
           },
           {
             "w": "很",
@@ -3152,12 +2731,16 @@
             "pinyin": "gāo xìng"
           },
           {
-            "w": "，",
+            "w": "。",
             "pinyin": ""
           },
           {
-            "w": "也",
-            "pinyin": "yě"
+            "w": "『",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
           },
           {
             "w": "叫",
@@ -3167,6 +2750,18 @@
           {
             "w": "Bao",
             "pinyin": ""
+          },
+          {
+            "w": "！",
+            "pinyin": ""
+          },
+          {
+            "w": "我",
+            "pinyin": "wǒ"
+          },
+          {
+            "w": "们",
+            "pinyin": "men"
           },
           {
             "w": "去",
@@ -3181,89 +2776,35 @@
             "pinyin": "nǎi chá"
           },
           {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "他们",
-            "pinyin": "tā men"
-          },
-          {
-            "w": "找",
-            "pinyin": "zhǎo"
-          },
-          {
-            "w": "一家",
-            "pinyin": "yī jiā"
-          },
-          {
-            "w": "商店",
-            "pinyin": "shāng diàn"
-          },
-          {
             "w": "，",
             "pinyin": ""
           },
           {
-            "w": "里面",
-            "pinyin": "lǐ miàn"
+            "w": "好",
+            "pinyin": "hǎo"
           },
           {
-            "w": "的",
-            "pinyin": "de"
+            "w": "吗",
+            "pinyin": "ma"
           },
           {
-            "w": "东西",
-            "pinyin": "dōng xi"
+            "w": "？",
+            "pinyin": ""
           },
           {
-            "w": "很",
-            "pinyin": "hěn"
-          },
-          {
-            "w": "多",
-            "pinyin": "duō"
-          },
-          {
-            "w": "。",
+            "w": "』",
             "pinyin": ""
           }
         ],
-        "audio": "audio/story-be858ddb53f7.mp3"
+        "audio": "audio/story-874cbfdd10b1.mp3"
       },
       {
-        "hanzi": "小明叫服务员：“你好，我要两杯奶茶，少糖。”Bao也想喝奶茶。他看了看，觉得这里的奶茶真好。",
-        "vi": "Tiểu Minh gọi nhân viên phục vụ: 'Chào bạn, cho mình hai ly trà sữa, ít đường'. Bao cũng muốn uống trà sữa. Cậu xem qua, thấy trà sữa ở đây thật tốt.",
+        "hanzi": "An要两杯奶茶，少糖。Bao要一杯冰咖啡，少糖。",
+        "vi": "An gọi hai ly trà sữa, ít đường. Bao gọi một ly cà phê đá, ít đường.",
         "tokens": [
           {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "叫",
-            "pinyin": "jiào",
-            "isNew": true
-          },
-          {
-            "w": "服务员",
-            "pinyin": "fú wù yuán"
-          },
-          {
-            "w": "：“",
+            "w": "An",
             "pinyin": ""
-          },
-          {
-            "w": "你好",
-            "pinyin": "nǐ hǎo",
-            "isNew": true
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "我",
-            "pinyin": "wǒ"
           },
           {
             "w": "要",
@@ -3290,175 +2831,75 @@
             "pinyin": "shǎo táng"
           },
           {
-            "w": "。”Bao",
-            "pinyin": ""
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "想",
-            "pinyin": "xiǎng"
-          },
-          {
-            "w": "喝",
-            "pinyin": "hè"
-          },
-          {
-            "w": "奶茶",
-            "pinyin": "nǎi chá"
-          },
-          {
             "w": "。",
             "pinyin": ""
-          },
-          {
-            "w": "他",
-            "pinyin": "tā"
-          },
-          {
-            "w": "看",
-            "pinyin": "kàn"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "看",
-            "pinyin": "kàn"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "觉得",
-            "pinyin": "jué de"
-          },
-          {
-            "w": "这里",
-            "pinyin": "zhè lǐ"
-          },
-          {
-            "w": "的",
-            "pinyin": "de"
-          },
-          {
-            "w": "奶茶",
-            "pinyin": "nǎi chá"
-          },
-          {
-            "w": "真",
-            "pinyin": "zhēn"
-          },
-          {
-            "w": "好",
-            "pinyin": "hǎo"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          }
-        ],
-        "audio": "audio/story-c8e30a5b7b3f.mp3"
-      },
-      {
-        "hanzi": "大家坐下，喝了一点儿茶。Bao喜欢小明。小明也觉得Bao是好朋友。他们在这里休息，很高兴。",
-        "vi": "Mọi người ngồi xuống, uống một chút trà. Bao thích Tiểu Minh. Tiểu Minh cũng thấy Bao là người bạn tốt. Họ nghỉ ngơi ở đây, rất vui vẻ.",
-        "tokens": [
-          {
-            "w": "大家",
-            "pinyin": "dà jiā"
-          },
-          {
-            "w": "坐下",
-            "pinyin": "zuò xia"
-          },
-          {
-            "w": "，",
-            "pinyin": ""
-          },
-          {
-            "w": "喝",
-            "pinyin": "hè"
-          },
-          {
-            "w": "了",
-            "pinyin": "le"
-          },
-          {
-            "w": "一点儿",
-            "pinyin": "yī diǎn r"
-          },
-          {
-            "w": "茶",
-            "pinyin": "chá"
-          },
-          {
-            "w": "。Bao",
-            "pinyin": ""
-          },
-          {
-            "w": "喜欢",
-            "pinyin": "xǐ huan"
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "。",
-            "pinyin": ""
-          },
-          {
-            "w": "小明",
-            "pinyin": "xiǎo míng"
-          },
-          {
-            "w": "也",
-            "pinyin": "yě"
-          },
-          {
-            "w": "觉得",
-            "pinyin": "jué de"
           },
           {
             "w": "Bao",
             "pinyin": ""
           },
           {
-            "w": "是",
-            "pinyin": "shì"
+            "w": "要",
+            "pinyin": "yào"
           },
           {
-            "w": "好",
-            "pinyin": "hǎo"
+            "w": "一",
+            "pinyin": "yī"
           },
           {
-            "w": "朋友",
-            "pinyin": "péng you"
+            "w": "杯",
+            "pinyin": "bēi"
+          },
+          {
+            "w": "冰",
+            "pinyin": "bīng"
+          },
+          {
+            "w": "咖啡",
+            "pinyin": "kā fēi"
+          },
+          {
+            "w": "，",
+            "pinyin": ""
+          },
+          {
+            "w": "少糖",
+            "pinyin": "shǎo táng"
           },
           {
             "w": "。",
             "pinyin": ""
+          }
+        ],
+        "audio": "audio/story-8d48f346fc90.mp3"
+      },
+      {
+        "hanzi": "大家喝奶茶，喝咖啡，很高兴。An是Bao的好朋友。他们很高兴！",
+        "vi": "Mọi người uống trà sữa, uống cà phê, rất vui. An là bạn tốt của Bao. Họ rất vui!",
+        "tokens": [
+          {
+            "w": "大家",
+            "pinyin": "dà jiā"
           },
           {
-            "w": "他们",
-            "pinyin": "tā men"
+            "w": "喝",
+            "pinyin": "hē"
           },
           {
-            "w": "在",
-            "pinyin": "zài"
+            "w": "奶茶",
+            "pinyin": "nǎi chá"
           },
           {
-            "w": "这里",
-            "pinyin": "zhè lǐ"
+            "w": "，",
+            "pinyin": ""
           },
           {
-            "w": "休息",
-            "pinyin": "xiū xi"
+            "w": "喝",
+            "pinyin": "hē"
+          },
+          {
+            "w": "咖啡",
+            "pinyin": "kā fēi"
           },
           {
             "w": "，",
@@ -3475,66 +2916,114 @@
           {
             "w": "。",
             "pinyin": ""
+          },
+          {
+            "w": "An",
+            "pinyin": ""
+          },
+          {
+            "w": "是",
+            "pinyin": "shì"
+          },
+          {
+            "w": "Bao",
+            "pinyin": ""
+          },
+          {
+            "w": "的",
+            "pinyin": "de"
+          },
+          {
+            "w": "好",
+            "pinyin": "hǎo"
+          },
+          {
+            "w": "朋友",
+            "pinyin": "péng you"
+          },
+          {
+            "w": "。",
+            "pinyin": ""
+          },
+          {
+            "w": "他",
+            "pinyin": "tā"
+          },
+          {
+            "w": "们",
+            "pinyin": "men"
+          },
+          {
+            "w": "很",
+            "pinyin": "hěn"
+          },
+          {
+            "w": "高兴",
+            "pinyin": "gāo xìng"
+          },
+          {
+            "w": "！",
+            "pinyin": ""
           }
         ],
-        "audio": "audio/story-07cbcd848be7.mp3"
+        "audio": "audio/story-733773e5f7d8.mp3"
       }
     ],
     "questions": [
       {
         "id": "scq1-1",
         "type": "mcq",
-        "q": "Bao và Tiểu Minh mua gì?",
+        "q": "An gọi đồ uống gì?",
         "options": [
-          "咖啡",
           "奶茶",
-          "书"
+          "咖啡",
+          "水"
         ],
-        "answer": 1,
-        "explainVi": "Trong bài, Tiểu Minh gọi nhân viên phục vụ hai ly trà sữa (奶茶)."
+        "answer": 0,
+        "explainVi": "Trong bài: 「An要两杯奶茶，少糖。」 (An gọi hai ly trà sữa, ít đường.)"
       },
       {
         "id": "scq1-2",
         "type": "tf",
-        "q": "Bao và Tiểu Minh không biết tên nhau lúc mới gặp.",
+        "q": "Bao và An không biết tên nhau lúc mới gặp.",
         "options": [
           "对",
           "不对"
         ],
         "answer": 0,
-        "explainVi": "Đúng, vì lúc đầu Bao đã hỏi tên của người kia."
+        "explainVi": "Đúng, lúc đầu Bao đã hỏi tên người kia: 『你叫什么名字？』"
       },
       {
         "id": "scq1-3",
         "type": "detail",
-        "q": "Tiểu Minh gọi trà sữa như thế nào?",
+        "q": "An gọi trà sữa như thế nào?",
         "options": [
           "少糖",
           "去冰",
           "大杯"
         ],
         "answer": 0,
-        "explainVi": "Tiểu Minh yêu cầu ít đường (少糖)."
+        "explainVi": "An yêu cầu ít đường (少糖)."
       },
       {
         "id": "scq1-4",
         "type": "mcq",
-        "q": "Hôm nay thời tiết thế nào?",
+        "q": "Bao uống gì?",
         "options": [
-          "不好",
-          "下雨",
-          "好"
+          "奶茶",
+          "冰咖啡",
+          "热咖啡"
         ],
-        "answer": 2,
-        "explainVi": "Câu đầu tiên của bài là '今天天气好' (Hôm nay thời tiết tốt)."
+        "answer": 1,
+        "explainVi": "Trong bài: 「Bao要一杯冰咖啡，少糖。」 (Bao gọi một ly cà phê đá.)"
       }
     ],
-    "audioFull": "audio/story-fc1162c958da.mp3",
+    "audioFull": "audio/story-292ff79a52c5.mp3",
     "audioSentences": [
-      "audio/story-6eb23eb7348c.mp3",
-      "audio/story-be858ddb53f7.mp3",
-      "audio/story-c8e30a5b7b3f.mp3",
-      "audio/story-07cbcd848be7.mp3"
+      "audio/story-b3c1f51082f0.mp3",
+      "audio/story-874cbfdd10b1.mp3",
+      "audio/story-8d48f346fc90.mp3",
+      "audio/story-733773e5f7d8.mp3"
     ]
   }
 ]

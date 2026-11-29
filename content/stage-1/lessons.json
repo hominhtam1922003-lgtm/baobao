@@ -6929,10 +6929,10 @@
       {
         "id": "st1-q1",
         "skill": "giao-tiep",
-        "promptVi": "小明 (Tiểu Minh) gặp 王老师 (Thầy Vương) vào buổi sáng, cậu ấy nên nói gì?",
-        "passageHanzi": "小明：王老师，您早！",
-        "passagePinyin": "xiǎo míng ： wáng lǎo shī ， nín zǎo ！",
-        "passageVi": "Tiểu Minh: Thầy Vương, chào thầy buổi sáng!",
+        "promptVi": "Bao gặp thầy/cô vào buổi sáng, cậu ấy nên nói gì?",
+        "passageHanzi": "Bao：老师，早上好！",
+        "passagePinyin": "Bao: lǎo shī, zǎo shang hǎo!",
+        "passageVi": "Bao: Em chào thầy/cô buổi sáng ạ!",
         "audioText": "",
         "options": [
           {
@@ -6940,30 +6940,30 @@
             "value": "你好"
           },
           {
-            "label": "王老师，您早",
-            "value": "王老师，您早"
+            "label": "老师，早上好",
+            "value": "老师，早上好"
           },
           {
             "label": "再见",
             "value": "再见"
           }
         ],
-        "answer": "王老师，您早",
-        "explainVi": "Vào buổi sáng, để thể hiện sự lễ phép với thầy cô, '您早' (Chào buổi sáng, kính ngữ) là cách chào hỏi phù hợp nhất trong danh sách từ đã cho.",
-        "audio": "audio/female-52484638ed00.mp3"
+        "answer": "老师，早上好",
+        "explainVi": "Buổi sáng gặp thầy/cô, chào 「老师，早上好！」 là đúng lúc và lịch sự nhất.",
+        "audio": "audio/female-e544a408de8c.mp3"
       },
       {
         "id": "st1-q2",
         "skill": "giao-tiep",
-        "promptVi": "Bao muốn gọi món tại quán ăn, cậu ấy nên nói câu nào sau đây?",
-        "passageHanzi": "服务员：您想吃什么？Bao：我要两个包子，一个咖啡。",
-        "passagePinyin": "fú wù yuán ： nín xiǎng chī shén me ？Bao： wǒ yào liǎng gè bāo zi ， yí gè kā fēi 。",
-        "passageVi": "Nhân viên phục vụ: Bạn muốn ăn gì? Bao: Tôi muốn hai cái bánh bao, một cà phê.",
+        "promptVi": "Bao muốn gọi đồ uống tại quán trà sữa, cậu ấy nên nói câu nào sau đây?",
+        "passageHanzi": "Bao：我要一杯奶茶，一杯冰咖啡。",
+        "passagePinyin": "Bao: wǒ yào yì bēi nǎi chá, yì bēi bīng kā fēi.",
+        "passageVi": "Bao: Cho mình một ly trà sữa, một ly cà phê đá.",
         "audioText": "",
         "options": [
           {
-            "label": "我要两个包子，一个咖啡",
-            "value": "我要两个包子，一个咖啡"
+            "label": "我要一杯奶茶，一杯冰咖啡",
+            "value": "我要一杯奶茶，一杯冰咖啡"
           },
           {
             "label": "谢谢你",
@@ -6974,59 +6974,59 @@
             "value": "你好，再见"
           }
         ],
-        "answer": "我要两个包子，一个咖啡",
-        "explainVi": "Khi gọi món, cấu trúc '我要...' (Tôi muốn...) là cách nói chuẩn xác và lịch sự để yêu cầu món ăn.",
-        "audio": "audio/female-f75653884294.mp3"
+        "answer": "我要一杯奶茶，一杯冰咖啡",
+        "explainVi": "Khi gọi món, cấu trúc 「我要…」 (Tôi muốn…) là cách nói rõ ràng và lịch sự để gọi đồ.",
+        "audio": "audio/female-0be0e979e3dc.mp3"
       },
       {
         "id": "st1-q3",
         "skill": "doc",
         "promptVi": "Đọc đoạn văn và chọn câu trả lời đúng.",
-        "passageHanzi": "小美是我的同学。她下午去书店买书，也买了一个杯子。她觉得那个杯子很好看，也很便宜。她说她今天很开心。",
-        "passagePinyin": "xiǎo měi shì wǒ de tóng xué 。 tā xià wǔ qù shū diàn mǎi shū ， yě mǎi le yí gè bēi zi 。 tā jué de nà ge bēi zi hěn hǎo kàn ， yě hěn pián yi 。 tā shuō tā jīn tiān hěn kāi xīn 。",
-        "passageVi": "Tiểu Mỹ là bạn cùng lớp của tôi. Buổi chiều cô ấy đi hiệu sách mua sách, cũng mua một cái cốc. Cô ấy thấy cái cốc đó rất đẹp, cũng rất rẻ. Cô ấy nói hôm nay cô ấy rất vui.",
+        "passageHanzi": "Linh是我的同学。下午，Linh去买东西。Linh买了一个杯。杯很便宜，Linh很高兴。",
+        "passagePinyin": "Linh shì wǒ de tóng xué. xià wǔ, Linh qù mǎi dōng xi. Linh mǎi le yí gè bēi. bēi hěn pián yi, Linh hěn gāo xìng.",
+        "passageVi": "Linh là bạn học của mình. Buổi chiều, Linh đi mua đồ. Linh mua một cái cốc. Cái cốc rất rẻ, Linh rất vui.",
         "audioText": "",
         "options": [
           {
-            "label": "小美去超市买东西",
-            "value": "小美去超市买东西"
+            "label": "Linh买了奶茶",
+            "value": "Linh买了奶茶"
           },
           {
-            "label": "小美买了一个杯子",
-            "value": "小美买了一个杯子"
+            "label": "Linh买了一个杯",
+            "value": "Linh买了一个杯"
           },
           {
-            "label": "小美觉得杯子很贵",
-            "value": "小美觉得杯子很贵"
+            "label": "这个杯很贵",
+            "value": "这个杯很贵"
           }
         ],
-        "answer": "小美买了一个杯子",
-        "explainVi": "Trong bài đọc, câu '她... 买了一个杯子' xác nhận Tiểu Mỹ đã mua một cái cốc, các phương án khác sai về nội dung (đi hiệu sách chứ không phải siêu thị, và cốc rẻ chứ không phải đắt)."
+        "answer": "Linh买了一个杯",
+        "explainVi": "Trong bài đọc, Linh mua một cái cốc (「买了一个杯」), không mua trà sữa, và cốc rẻ chứ không đắt."
       },
       {
         "id": "st1-q4",
         "skill": "doc",
-        "promptVi": "Đọc đoạn văn và trả lời câu hỏi: Ai là người đi làm?",
-        "passageHanzi": "王老师在北京工作。他上午九点去学校。他的儿子也是学生，下午一点去学校上课。",
-        "passagePinyin": "wáng lǎo shī zài běi jīng gōng zuò 。 tā shàng wǔ jiǔ diǎn qù xué xiào 。 tā de ér zi yě shì xué shēng ， xià wǔ yì diǎn qù xué xiào shàng kè 。",
-        "passageVi": "Thầy Vương làm việc ở Bắc Kinh. Buổi sáng 9 giờ ông ấy đến trường. Con trai ông ấy cũng là học sinh, 1 giờ chiều đến trường đi học.",
+        "promptVi": "Đọc đoạn văn và trả lời câu hỏi: Buổi sáng, thầy/cô đi đâu?",
+        "passageHanzi": "早上九点，老师去车站。老师去车站买东西。下午，老师在家。",
+        "passagePinyin": "zǎo shang jiǔ diǎn, lǎo shī qù chē zhàn. lǎo shī qù chē zhàn mǎi dōng xi. xià wǔ, lǎo shī zài jiā.",
+        "passageVi": "9 giờ sáng, thầy/cô đi tới ga tàu. Thầy/cô tới ga tàu mua đồ. Buổi chiều, thầy/cô ở nhà.",
         "audioText": "",
         "options": [
           {
-            "label": "王老师",
-            "value": "王老师"
+            "label": "车站",
+            "value": "车站"
           },
           {
-            "label": "王老师的儿子",
-            "value": "王老师的儿子"
+            "label": "地铁",
+            "value": "地铁"
           },
           {
-            "label": "都不去",
-            "value": "都不去"
+            "label": "家",
+            "value": "家"
           }
         ],
-        "answer": "王老师",
-        "explainVi": "Đoạn văn ghi rõ '王老师在北京工作' (Thầy Vương làm việc tại Bắc Kinh), con trai ông là học sinh đi học, không phải đi làm."
+        "answer": "车站",
+        "explainVi": "Đoạn văn ghi rõ 「早上九点，老师去车站」 (9 giờ sáng thầy/cô đi tới ga tàu)."
       },
       {
         "id": "st1-q5",
@@ -7035,25 +7035,25 @@
         "passageHanzi": "",
         "passagePinyin": "",
         "passageVi": "",
-        "audioText": "今天是星期天，我不上班。",
+        "audioText": "今天下午，我在家，不去车站。",
         "options": [
           {
-            "label": "Hôm nay là thứ hai, tôi đi làm.",
-            "value": "Hôm nay là thứ hai, tôi đi làm."
+            "label": "Chiều nay tôi ở nhà, không đi tới ga.",
+            "value": "Chiều nay tôi ở nhà, không đi tới ga."
           },
           {
-            "label": "Hôm nay là chủ nhật, tôi không đi làm.",
-            "value": "Hôm nay là chủ nhật, tôi không đi làm."
+            "label": "Sáng nay tôi đi tới ga.",
+            "value": "Sáng nay tôi đi tới ga."
           },
           {
-            "label": "Hôm nay là thứ bảy, tôi đi học.",
-            "value": "Hôm nay là thứ bảy, tôi đi học."
+            "label": "Tối nay tôi đi mua đồ.",
+            "value": "Tối nay tôi đi mua đồ."
           }
         ],
-        "answer": "Hôm nay là chủ nhật, tôi không đi làm.",
-        "explainVi": "Câu '今天是星期天，我不上班' dịch trực tiếp là 'Hôm nay là chủ nhật, tôi không đi làm'.",
-        "audio": "audio/teacher-a42a9d7aac4c.mp3",
-        "audioSlow": "audio/slow-3e7a604edde7.mp3"
+        "answer": "Chiều nay tôi ở nhà, không đi tới ga.",
+        "explainVi": "Câu nghe được là 「今天下午，我在家，不去车站」 — chiều nay ở nhà, không đi tới ga.",
+        "audio": "audio/teacher-3caf3de80acf.mp3",
+        "audioSlow": "audio/slow-ade6c2df6f0d.mp3"
       },
       {
         "id": "st1-q6",
@@ -7062,25 +7062,25 @@
         "passageHanzi": "",
         "passagePinyin": "",
         "passageVi": "",
-        "audioText": "小美喜欢喝奶茶，不喜欢喝咖啡。",
+        "audioText": "Linh喝奶茶，不喝咖啡。",
         "options": [
           {
-            "label": "Tiểu Mỹ thích uống cà phê.",
-            "value": "Tiểu Mỹ thích uống cà phê."
+            "label": "Linh uống trà sữa, không uống cà phê.",
+            "value": "Linh uống trà sữa, không uống cà phê."
           },
           {
-            "label": "Tiểu Mỹ thích uống trà sữa.",
-            "value": "Tiểu Mỹ thích uống trà sữa."
+            "label": "Linh uống cà phê, không uống trà sữa.",
+            "value": "Linh uống cà phê, không uống trà sữa."
           },
           {
-            "label": "Tiểu Mỹ không thích uống trà sữa.",
-            "value": "Tiểu Mỹ không thích uống trà sữa."
+            "label": "Linh không uống trà sữa.",
+            "value": "Linh không uống trà sữa."
           }
         ],
-        "answer": "Tiểu Mỹ thích uống trà sữa.",
-        "explainVi": "Câu '小美喜欢喝奶茶' có nghĩa là 'Tiểu Mỹ thích uống trà sữa'.",
-        "audio": "audio/teacher-ad801a105ab7.mp3",
-        "audioSlow": "audio/slow-21816874edb8.mp3"
+        "answer": "Linh uống trà sữa, không uống cà phê.",
+        "explainVi": "Câu nghe được là 「Linh喝奶茶，不喝咖啡」 — Linh uống trà sữa, không uống cà phê.",
+        "audio": "audio/teacher-1ad93380d197.mp3",
+        "audioSlow": "audio/slow-1214b6cbe104.mp3"
       },
       {
         "id": "st1-q7",
@@ -7091,7 +7091,7 @@
           "pinyin": "nǐ",
           "meaningVi": "bạn",
           "radical": "亻",
-          "radicalNoteVi": "Bộ nhân đứng (亻) — hình dáng một người đứng nghiêng, xuất hiện ở nhiều chữ chỉ người như 他, 们.",
+          "radicalNoteVi": "Bộ 'nhân đứng' — hình dáng một người đứng nghiêng, xuất hiện ở nhiều chữ chỉ người như 他, 们.",
           "lookalikes": [
             {
               "hanzi": "你",
@@ -7109,39 +7109,39 @@
               "vi": "các (số nhiều)"
             },
             {
-              "hanzi": "作",
-              "pinyin": "zuò",
-              "vi": "làm"
+              "hanzi": "您",
+              "pinyin": "nín",
+              "vi": "bạn (kính ngữ)"
             }
           ]
         },
         "answer": "你",
-        "explainVi": "Bộ nhân đứng (亻) — hình dáng một người đứng nghiêng, xuất hiện ở nhiều chữ chỉ người như 他, 们."
+        "explainVi": "Bộ 'nhân đứng' — hình dáng một người đứng nghiêng, xuất hiện ở nhiều chữ chỉ người như 他, 们."
       },
       {
         "id": "st1-q8",
         "skill": "viet",
-        "promptVi": "Nhận diện mặt chữ: Đâu là chữ 'xe, xe cộ' (chē)?",
+        "promptVi": "Nhận diện mặt chữ: Đâu là chữ 'ga tàu' (chē zhàn)?",
         "options": [
           {
-            "label": "军",
-            "value": "军"
+            "label": "车站",
+            "value": "车站"
           },
           {
-            "label": "斩",
-            "value": "斩"
+            "label": "地铁",
+            "value": "地铁"
           },
           {
-            "label": "车",
-            "value": "车"
+            "label": "咖啡",
+            "value": "咖啡"
           },
           {
-            "label": "辆",
-            "value": "辆"
+            "label": "奶茶",
+            "value": "奶茶"
           }
         ],
-        "answer": "车",
-        "explainVi": "Hình vẽ chiếc xe có bánh quay."
+        "answer": "车站",
+        "explainVi": "车站 (chē zhàn) là ga tàu — nơi mọi người đi tàu và tàu điện ngầm."
       }
     ],
     "coinReward": 100
