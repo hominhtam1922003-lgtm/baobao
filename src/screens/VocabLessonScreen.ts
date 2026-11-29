@@ -196,7 +196,9 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                 .map(
                   (w) => `<span class="chip" style="background:var(--bg);padding:6px 12px;">
                     <span class="hanzi" style="font-size:20px;font-weight:700;">${escapeHtml(w.hanzi)}</span>
+                    ${showPinyin ? `<span class="pinyin" style="font-size:12px;">${escapeHtml(w.pinyin)}</span>` : ''}
                     <span style="font-size:12px;color:var(--ink-muted);">${escapeHtml(w.meaningVi)}</span>
+                    ${w.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-intro-say="${escapeHtml(w.id)}" aria-label="Nghe phát âm ${escapeHtml(w.hanzi)}" style="padding:2px 8px;">${iconSvg('speaker', 14)}</button>` : ''}
                   </span>`
                 )
                 .join('')}
@@ -211,6 +213,12 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       shell.body.querySelector('[data-intro-go]')?.addEventListener('click', () => {
         audioService.playSfx('pop');
         advance();
+      });
+      shell.body.querySelectorAll<HTMLElement>('[data-intro-say]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const word = lessonWords.find((x) => x.id === b.dataset.introSay);
+          if (word?.audio) audioService.play(word.audio);
+        });
       });
       const lessonBaoScope = shell.body.querySelector('[data-lesson-bao]');
       if (lessonBaoScope) {

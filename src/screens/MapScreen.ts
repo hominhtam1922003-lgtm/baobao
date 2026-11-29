@@ -1,6 +1,5 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
@@ -21,7 +20,6 @@ import {
   loadStageBundle,
 } from '../services/contentLoader';
 import { precacheStageAssets, requestPersistentStorage } from '../services/pwa';
-import { resolveWardrobe } from '../services/shopCatalog';
 import {
   ensureProgress,
   ensureSettings,
@@ -61,7 +59,6 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   ]);
 
   const completedSet = new Set(progress.completedLessons);
-  const wardrobe = resolveWardrobe(progress);
   const coins = getCoins(progress);
 
   const nodes = buildJourney(curriculum);
@@ -333,7 +330,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
             <span class="chip" style="font-size:12px;background:var(--surface);">🐼 Gấu trúc Bao</span>
             <span class="chip coin-chip" style="font-size:13px;">🎋 ${coins} Xu</span>
           </div>
-          ${renderBaoSvg({ mood: 'love', size: 120, wardrobe, interactive: true })}
+          <div data-bao-card style="display:flex;justify-content:center;">${renderBaoPhoto({ size: 120 })}</div>
           <p style="margin:6px 0 12px;font-size:13px;color:var(--ink-muted);">Học thêm bài để nhận Xu Tre sắm mũ, áo hoodie, kính sao & trà sữa cho Bao!</p>
           <a href="#/shop" class="btn btn-comm btn-sm" style="width:100%;">🛍️ Mở Tiệm Thời Trang Bao</a>
         </div>
@@ -379,6 +376,14 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
           confetti({ particleCount: 14, spread: 45, origin: { x: 0.25, y: 0.25 } });
         }
       },
+    }));
+  }
+
+  const cardBaoScope = body.querySelector('[data-bao-card]');
+  if (cardBaoScope) {
+    disposers.push(wireBaoPhoto(cardBaoScope, {
+      reducedMotion: settings.reducedMotion,
+      onTap: () => audioService.playSfx('pop'),
     }));
   }
 
