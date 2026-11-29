@@ -116,7 +116,13 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       node.kind === 'topic'
         ? `Ngày ${node.day}: ${node.place.name} — Chủ đề ${node.topic?.id ?? ''} ${node.topic?.title ?? ''}`
         : `Ngày ${node.day}: ${node.place.name} — Ngày ôn tập`;
-    const glyph = done ? '✓' : node.kind === 'review' ? '↺' : `${node.day}`;
+    // Ghim LUÔN hiện số ngày; trạng thái chỉ qua màu nền + huy hiệu góc nhỏ
+    // (✓ = đã xong, ↺ = ngày ôn tập) — không còn cảnh ↺ thay số ngày.
+    const badge = done
+      ? '<span class="journey-pin-badge is-done-badge" aria-hidden="true">✓</span>'
+      : node.kind === 'review'
+        ? '<span class="journey-pin-badge is-review-badge" aria-hidden="true">↺</span>'
+        : '';
     const pinLabel = isCurrent
       ? `<span class="journey-pin-label">📍 ${escapeHtml(node.place.name)}</span>`
       : '';
@@ -131,7 +137,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         : '<span class="chip journey-status">Chưa học</span>';
     return `
       <div class="journey-pin-wrap" style="left:${node.place.x}%;top:${node.place.y}%;" data-pin-wrap>
-        <button type="button" class="${cls}" data-pin-btn aria-haspopup="true" aria-expanded="false" aria-label="${escapeHtml(label)}">${pinLabel}${glyph}</button>
+        <button type="button" class="${cls}" data-pin-btn aria-haspopup="true" aria-expanded="false" aria-label="${escapeHtml(label)}">${pinLabel}${node.day}${badge}</button>
         <div class="journey-pop" role="dialog" aria-label="Thông tin ${escapeHtml(label)}">
           <div class="journey-pop-media">${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh ${node.place.name}`, pop: true })}</div>
           <div class="journey-pop-body">
@@ -172,7 +178,12 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
               node.kind === 'topic'
                 ? `Chủ đề ${node.topic?.id ?? ''} · ${escapeHtml(node.topic?.title ?? '')}`
                 : `↻ Ôn tập ${node.uptoTopic ? `tới Chủ đề ${node.uptoTopic.id}` : 'toàn bộ đã học'}`;
-            const dayGlyph = done ? '✓' : node.kind === 'review' ? '↺' : `${node.day}`;
+            // Huy hiệu dòng ngày cũng luôn giữ số ngày + huy hiệu góc nhỏ, đồng bộ với ghim bản đồ.
+            const rowBadge = done
+              ? '<span class="journey-row-badge is-done-badge" aria-hidden="true">✓</span>'
+              : node.kind === 'review'
+                ? '<span class="journey-row-badge is-review-badge" aria-hidden="true">↺</span>'
+                : '';
             const rowCls = [
               'journey-row',
               done ? 'is-done' : '',
@@ -183,7 +194,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
               .join(' ');
             return `
               <a href="#/day/${node.day}" class="${rowCls}">
-                <span class="journey-row-thumb">${sceneArtHtml(node.place, node.legIndex, { mini: true })}<span class="journey-row-day">${dayGlyph}</span></span>
+                <span class="journey-row-thumb">${sceneArtHtml(node.place, node.legIndex, { mini: true })}<span class="journey-row-day">${node.day}</span>${rowBadge}</span>
                 <span class="journey-row-main">
                   <span class="journey-row-name">${escapeHtml(node.place.name)}</span>
                   <span class="journey-row-sub">${sub}</span>
@@ -301,9 +312,9 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 36 ngày của Bao" />
         ${nodes.map(pinHtml).join('')}
         <div class="journey-legend" aria-hidden="true">
-          <span><i class="dot" style="background:var(--read);"></i>Đã xong</span>
+          <span><i class="dot" style="background:var(--read);"></i>Đã xong <b class="legend-badge is-done-badge">✓</b></span>
           <span><i class="dot" style="background:var(--comm);"></i>Đang tới</span>
-          <span><i class="dot" style="background:var(--review);"></i>Ngày ôn tập</span>
+          <span><i class="dot" style="background:var(--review);"></i>Ngày ôn tập <b class="legend-badge is-review-badge">↺</b></span>
           <span><i class="dot" style="background:#FFFFFF;border:1.5px solid var(--border-path);"></i>Chưa học</span>
         </div>
       </div>

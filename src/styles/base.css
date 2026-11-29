@@ -1117,15 +1117,13 @@ html.reduced-motion *::after {
 }
 
 .journey-pin.is-review {
-  background: var(--review-soft);
-  color: var(--review-lip);
-  font-size: 13px;
+  background: var(--review);
+  color: var(--ink);
 }
 
 .journey-pin.is-done {
   background: var(--read);
   color: #fff;
-  font-size: 13px;
 }
 
 .journey-pin.is-current {
@@ -1152,6 +1150,74 @@ html.reduced-motion *::after {
 @keyframes pinPulse {
   0% { transform: scale(1); opacity: 0.75; }
   70%, 100% { transform: scale(1.6); opacity: 0; }
+}
+
+/* Huy hiệu góc nhỏ trên ghim / dòng ngày / chú thích: số ngày luôn là chính,
+   trạng thái chỉ là huy hiệu phụ ở góc — ✓ đã xong, ↺ ngày ôn tập.
+   Nền trắng + glyph và viền theo màu trạng thái để nổi trên mọi nền ghim. */
+.journey-pin-badge,
+.journey-row-badge,
+.journey-legend .legend-badge {
+  border-radius: 999px;
+  background: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.journey-pin-badge.is-done-badge,
+.journey-row-badge.is-done-badge,
+.journey-legend .legend-badge.is-done-badge {
+  color: var(--read);
+  border: 1.5px solid var(--read);
+}
+
+.journey-pin-badge.is-review-badge,
+.journey-row-badge.is-review-badge,
+.journey-legend .legend-badge.is-review-badge {
+  color: var(--review-lip);
+  border: 1.5px solid var(--review-lip);
+}
+
+/* Huy hiệu ghim: vòng tròn nhỏ dính góc trên-phải của ghim */
+.journey-pin-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 14px;
+  height: 14px;
+  font-size: 8.5px;
+  box-shadow: 0 1px 3px rgba(61, 54, 84, 0.35);
+}
+
+.journey-pin.is-current .journey-pin-badge {
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+}
+
+/* Huy hiệu dòng ngày: góc trên-phải của ảnh thumb */
+.journey-row-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 16px;
+  height: 16px;
+  font-size: 9.5px;
+  box-shadow: 0 1px 3px rgba(61, 54, 84, 0.3);
+}
+
+/* Huy hiệu mẫu trong chú thích bản đồ */
+.journey-legend .legend-badge {
+  width: 15px;
+  height: 15px;
+  font-size: 9px;
+  font-style: normal;
 }
 
 /* Nhãn tên địa điểm nổi cạnh ghim đang tới */
@@ -1663,6 +1729,8 @@ html.reduced-motion *::after {
   .day-hero-media { height: 210px; }
   .journey-pin { width: 24px; height: 24px; font-size: 10.5px; border-width: 2px; }
   .journey-pin.is-current { width: 34px; height: 34px; font-size: 13px; }
+  .journey-pin-badge { top: -5px; right: -5px; width: 12px; height: 12px; font-size: 7.5px; border-width: 1px; }
+  .journey-pin.is-current .journey-pin-badge { top: -6px; right: -6px; width: 14px; height: 14px; font-size: 9px; }
   .journey-pin-label { font-size: 10.5px; padding: 3px 8px; }
   .journey-row-thumb { width: 50px; height: 50px; flex-basis: 50px; }
   .journey-status { display: none; }
