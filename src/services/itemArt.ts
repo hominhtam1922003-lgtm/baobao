@@ -59,6 +59,10 @@ export const ITEM_ART: Record<string, string> = {
   'dragon-headband': 'items/art-dragon-headband.webp',
   'zhuangyuan-hat': 'items/art-zhuangyuan-hat.webp',
   'red-scarf': 'items/art-red-scarf.webp',
+  'peach-hoodie': 'items/art-peach-hoodie.webp',
+  'mint-sweater': 'items/art-mint-sweater.webp',
+  'bamboo-cape': 'items/art-bamboo-cape.webp',
+  'heart-blush': 'items/art-heart-blush.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
@@ -88,6 +92,9 @@ export const ITEM_LAYER: Record<string, string> = {
   'tiger-hat': 'layers/tiger-hat.webp',
   'school-uniform': 'layers/school-uniform.webp',
   'red-scarf': 'layers/red-scarf.webp',
+  'peach-hoodie': 'layers/peach-hoodie.webp',
+  'mint-sweater': 'layers/mint-sweater.webp',
+  'bamboo-cape': 'layers/bamboo-cape.webp',
   'tang-suit': 'layers/tang-suit.webp',
   'pyjama-set': 'layers/pyjama-set.webp',
   'sport-set': 'layers/sport-set.webp',
@@ -95,6 +102,7 @@ export const ITEM_LAYER: Record<string, string> = {
   'qipao-set': 'layers/qipao-set.webp',
   'hanfu-set': 'layers/hanfu-set.webp',
   'dragon-dance-set': 'layers/dragon-dance-set.webp',
+  'heart-blush': 'layers/heart-blush.webp',
   'star-glasses': 'layers/star-glasses.webp',
   'round-scholar': 'layers/round-scholar.webp',
   'cool-shades': 'layers/cool-shades.webp',
