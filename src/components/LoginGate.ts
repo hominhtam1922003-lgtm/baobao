@@ -1,0 +1,146 @@
+import {
+  onSyncState,
+  registerWithEmail,
+  signInWithEmail,
+  signInWithGoogle,
+  type SyncState,
+} from '../services/cloudSync';
+
+/**
+ * Cổng chào khi mở web (user chốt 30/11/2026): lần đầu vào web mà
+ * chưa đăng nhập thì hiện popup vuông giữa màn hình cho người học
+ * chọn: Đăng ký / Đăng nhập (đồng bộ tiến độ lên mây) hoặc Dùng
+ * với tư cách khách (không cần tài khoản, học ngay).
+ * - Lựa chọn được nhớ trên chính máy này (localStorage) — chọn rồi
+ *   thì những lần mở sau không hỏi lại. Người học vẫn đăng nhập
+ *   được sau ở mục Hồ sơ như cũ.
+ * - Đăng nhập thành công -> popup tự đóng, nhớ lựa chọn 'account'.
+ * - Firebase chưa cấu hình hoặc lỗi -> KHÔNG hiện popup, app chạy
+ *   bình thường. Không bao giờ khoá người học ở ngoài một popup.
+ */
+
+export const VISIT_MODE_KEY = 'baobao-visit-mode';
+
+export type VisitMode = 'guest' | 'account';
+
+export function getVisitMode(): VisitMode | null {
+  try {
+    const v = localStorage.getItem(VISIT_MODE_KEY);
+    return v === 'guest' || v === 'account' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setVisitMode(mode: VisitMode): void {
+  try {
+    localStorage.setItem(VISIT_MODE_KEY, mode);
+  } catch {
+    // Trình duyệt chặn localStorage thì bỏ qua — lần sau hỏi lại.
+  }
+}
+
+export function shouldShowLoginGate(state: SyncState, mode: VisitMode | null): boolean {
+  return state.kind === 'signed-out' && mode === null;
+}
+
+function gateErrVi(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg.includes('auth/invalid-credential') || msg.includes('auth/wrong-password') || msg.includes('auth/user-not-found'))
+    return 'Email hoặc mật khẩu chưa đúng.';
+  if (msg.includes('auth/email-already-in-use')) return 'Email này đã có tài khoản — hãy bấm Đăng nhập.';
+  if (msg.includes('auth/weak-password')) return 'Mật khẩu cần ít nhất 6 ký tự.';
+  if (msg.includes('auth/invalid-email')) return 'Email chưa đúng định dạng.';
+  if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
+  if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
+  if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
+  return msg;
+}
+
+let gateEl: HTMLElement | null = null;
+
+function closeGate(): void {
+  gateEl?.remove();
+  gateEl = null;
+}
+
+function openGate(): void {
+  if (gateEl) return;
+  const insecure =
+    window.location.protocol === 'http:' && window.location.hostname !== 'localhost';
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.style.zIndex = '80';
+  backdrop.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với BaoBao" style="max-width:420px;text-align:center;">
+      <img src="bao/bao-goc.webp" alt="Bao" style="width:110px;height:110px;object-fit:cover;border-radius:24px;display:block;margin:0 auto 10px;" />
+      <h2 style="margin:0 0 6px;">Chào bạn đến với BaoBao! 🐼</h2>
+      <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
+      <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;text-align:left;">
+        <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="flex:1;min-width:170px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="flex:1;min-width:130px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <button type="button" class="btn btn-review" data-gate-login style="flex:1;">Đăng nhập</button>
+        <button type="button" class="btn btn-soft" data-gate-register style="flex:1;">Đăng ký mới</button>
+      </div>
+      <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
+      ${insecure ? '<p style="margin:6px 0 0;font-size:12px;color:var(--ink-muted);">⚠️ Web đang chờ cấp chứng chỉ bảo mật (HTTPS) nên đăng nhập có thể chưa chạy — cứ vào bằng chế độ khách trước, đăng nhập sau ở mục Hồ sơ nhé.</p>' : ''}
+      <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:14px;">
+        <button type="button" class="btn btn-soft" data-gate-guest style="width:100%;">👤 Dùng với tư cách khách — không cần tài khoản</button>
+        <p style="margin:8px 0 0;font-size:12px;color:var(--ink-muted);">Chế độ khách: tiến độ chỉ lưu trên máy này.</p>
+      </div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  gateEl = backdrop;
+
+  const msg = () => backdrop.querySelector('[data-gate-msg]') as HTMLElement | null;
+  const fail = (e: unknown) => {
+    const m = msg();
+    if (m) m.textContent = gateErrVi(e);
+  };
+  const creds = () => ({
+    email: (backdrop.querySelector('[data-gate-email]') as HTMLInputElement | null)?.value.trim() ?? '',
+    pass: (backdrop.querySelector('[data-gate-pass]') as HTMLInputElement | null)?.value ?? '',
+  });
+
+  backdrop.querySelector('[data-gate-google]')?.addEventListener('click', async () => {
+    try {
+      await signInWithGoogle();
+    } catch (e) {
+      fail(e);
+    }
+  });
+  backdrop.querySelector('[data-gate-login]')?.addEventListener('click', async () => {
+    const { email, pass } = creds();
+    try {
+      await signInWithEmail(email, pass);
+    } catch (e) {
+      fail(e);
+    }
+  });
+  backdrop.querySelector('[data-gate-register]')?.addEventListener('click', async () => {
+    const { email, pass } = creds();
+    try {
+      await registerWithEmail(email, pass);
+    } catch (e) {
+      fail(e);
+    }
+  });
+  backdrop.querySelector('[data-gate-guest]')?.addEventListener('click', () => {
+    setVisitMode('guest');
+    closeGate();
+  });
+}
+
+export function initLoginGate(): void {
+  onSyncState((s) => {
+    if (s.kind === 'syncing' || s.kind === 'ready') {
+      setVisitMode('account');
+      closeGate();
+      return;
+    }
+    if (shouldShowLoginGate(s, getVisitMode())) openGate();
+  });
+}
