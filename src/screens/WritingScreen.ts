@@ -218,7 +218,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
 
       <div style="display:grid;grid-template-columns:minmax(0,500px) minmax(260px,360px);gap:24px;align-items:start;justify-content:center;" class="write-grid">
         <div>
-          <div class="clay-card" style="padding:12px;border:2px solid var(--write);box-shadow:0 5px 0 var(--write-lip), var(--shadow-clay);display:flex;justify-content:center;align-items:center;position:relative;">
+          <div class="clay-card" style="padding:14px;display:flex;justify-content:center;align-items:center;position:relative;">
             <div style="position:relative;border-radius:18px;overflow:hidden;border:1.5px solid var(--border);background:linear-gradient(to right, transparent 49.5%, #F1E4D8 49.5%, #F1E4D8 50.5%, transparent 50.5%), linear-gradient(to bottom, transparent 49.5%, #F1E4D8 49.5%, #F1E4D8 50.5%, transparent 50.5%), linear-gradient(45deg, transparent 49.6%, #F6ECE2 49.6%, #F6ECE2 50.4%, transparent 50.4%), linear-gradient(-45deg, transparent 49.6%, #F6ECE2 49.6%, #F6ECE2 50.4%, transparent 50.4%), #FFFFFF;">
               <div data-hw-target></div>
             </div>
@@ -272,6 +272,9 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
         </div>
 
         <aside class="clay-card" style="padding:22px;display:flex;flex-direction:column;gap:14px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" aria-label="Tiến độ chữ">
+            ${chars.map((c, i) => `<span title="${escapeHtml(c.char)}" style="width:12px;height:12px;border-radius:999px;background:${i < charIdx || charDone && i === charIdx ? 'var(--write)' : i === charIdx ? 'var(--review)' : 'var(--border)'};border:1.5px solid ${i === charIdx ? 'var(--write-lip)' : 'transparent'};"></span>`).join('')}
+          </div>
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div>
               <div class="hanzi-lg">${level === 3 && !charDone ? '？' : escapeHtml(cur.char)}</div>

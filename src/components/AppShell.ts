@@ -5,19 +5,19 @@ import { escapeHtml } from '../utils/html';
 import { renderBaoSvg } from './BaoMascot';
 import { iconSvg, type IconName } from './Icons';
 
-export type NavTab = 'map' | 'read' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
+export type NavTab = 'map' | 'speak' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
 
 const SIDEBAR_ITEMS: { id: NavTab; label: string; mobileLabel: string; href: string; icon: IconName }[] = [
   { id: 'map', label: 'Bản đồ học', mobileLabel: 'Bản đồ', href: '#/', icon: 'map' },
   { id: 'shop', label: 'Tiệm của Bao', mobileLabel: 'Tiệm Bao', href: '#/shop', icon: 'shop' },
-  { id: 'read', label: 'Đọc truyện', mobileLabel: 'Đọc', href: '#/reading/r-t1', icon: 'read' },
+  { id: 'speak', label: 'Luyện nói', mobileLabel: 'Nói', href: '#/speaking', icon: 'speak' },
   { id: 'listen', label: 'Luyện nghe', mobileLabel: 'Nghe', href: '#/listening/t1-nghe', icon: 'listen' },
   { id: 'write', label: 'Viết chữ', mobileLabel: 'Viết', href: '#/writing/t1-viet', icon: 'write' },
   { id: 'review', label: 'Ôn tập', mobileLabel: 'Ôn tập', href: '#/review', icon: 'review' },
   { id: 'profile', label: 'Hồ sơ', mobileLabel: 'Hồ sơ', href: '#/profile', icon: 'profile' },
 ];
 
-const MOBILE_ITEMS: NavTab[] = ['map', 'shop', 'read', 'review', 'profile'];
+const MOBILE_ITEMS: NavTab[] = ['map', 'shop', 'speak', 'review', 'profile'];
 
 export function renderAppShell(opts: {
   root: HTMLElement;
@@ -86,7 +86,7 @@ export function renderAppShell(opts: {
           <div data-shell-body></div>
           <footer class="clay-card" style="margin-top:26px;padding:20px;">
             <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
-              <img src="bao/bao-goc.webp" alt="Bao" style="width:58px;height:58px;object-fit:cover;border-radius:16px;flex:none;" />
+              <img src="bao/bao-clay.webp" alt="Bao" style="width:58px;height:58px;object-fit:contain;flex:none;" />
               <div style="flex:1;min-width:230px;">
                 <div style="font-weight:800;font-size:16px;">Yubao — Học tiếng Trung vui cùng Bao 🐼</div>
                 <p style="margin:5px 0 10px;font-size:13.5px;color:var(--ink-muted);line-height:1.6;">Trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: theo Bao đi hết hành trình 36 ngày vòng quanh Trung Quốc, học đủ nghe — nói — đọc — viết, ôn tập thông minh theo trí nhớ và kiếm Xu Tre sắm đồ cho Bao.</p>

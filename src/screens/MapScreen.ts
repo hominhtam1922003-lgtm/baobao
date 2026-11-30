@@ -231,11 +231,11 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
 
         <div style="padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <strong style="font-size:14px;">📖 ${escapeHtml(st.storyChapter.title)}</strong>
+            <strong style="font-size:14px;">🗣️ Luyện nói: ${escapeHtml(st.storyChapter.title)}</strong>
             ${storyDone ? iconSvg('crown', 16) : ''}
           </div>
           <p style="margin:4px 0 10px;font-size:12.5px;color:var(--ink-muted);">${escapeHtml(st.storyChapter.teaserVi)}</p>
-          <a href="#/reading/${escapeHtml(storyId)}" class="btn btn-sm btn-read" style="width:100%;">Đọc Chương ${st.id} →</a>
+          <a href="#/speaking" class="btn btn-sm btn-comm" style="width:100%;">Tới Luyện nói →</a>
         </div>
 
         <div style="padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);margin-bottom:12px;">

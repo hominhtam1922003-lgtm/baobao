@@ -20,14 +20,14 @@ const base = import.meta.env.BASE_URL;
  * Bao-dang-mac rieng trong Tiem (ITEM_ART) va san Bao o Ho so.
  */
 const MOOD_IMG: Record<BaoMood, string> = {
-  happy: 'bao/face-happy.webp',
-  wave: 'bao/bao-tet.webp',
-  celebrate: 'bao/face-laugh.webp',
-  love: 'bao/face-happy.webp',
-  think: 'bao/face-surprised.webp',
-  point: 'bao/bao-chao.webp',
-  headphones: 'bao/face-happy.webp',
-  backpack: 'bao/bao-tet.webp',
+  happy: 'bao/bao-clay.webp',
+  wave: 'bao/bao-clay.webp',
+  celebrate: 'bao/bao-clay.webp',
+  love: 'bao/bao-clay.webp',
+  think: 'bao/bao-clay.webp',
+  point: 'bao/bao-clay.webp',
+  headphones: 'bao/bao-clay.webp',
+  backpack: 'bao/bao-clay.webp',
 };
 
 export function baoMoodSrc(mood: BaoMood): string {
@@ -39,5 +39,5 @@ export function renderBaoSvg(opts: BaoOptions = {}): string {
   const size = opts.size ?? 96;
   const aria = opts.label ?? 'Gấu trúc Bao';
   const src = MOOD_IMG[mood] ?? MOOD_IMG.happy;
-  return `<img class="bao-mascot ${opts.interactive ? 'is-interactive' : ''}" src="${base}${src}" width="${size}" height="${size}" alt="${aria}" draggable="false" style="object-fit:cover;border-radius:22px;" />`;
+  return `<img class="bao-mascot ${opts.interactive ? 'is-interactive' : ''}" src="${base}${src}" width="${size}" height="${size}" alt="${aria}" draggable="false" style="object-fit:contain;" />`;
 }

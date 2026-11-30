@@ -174,7 +174,7 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
             <a href="#/shop" class="btn btn-comm">🛍️ Dùng Xu Tre sắm đồ cho Bao</a>
             <a href="#/" class="btn btn-review">Về bản đồ học</a>
             ${!passed ? `<button type="button" class="btn btn-soft" data-st-retry>Làm lại bài kiểm tra</button>` : ''}
-            ${stage < 4 && passed ? `<a href="#/reading/story-c${stage}" class="btn btn-read">Đọc tiếp Truyện dài kỳ</a>` : ''}
+            ${stage < 4 && passed ? `<a href="#/speaking" class="btn btn-comm">🗣️ Luyện nói tiếp →</a>` : ''}
           </div>
         </div>
       `;

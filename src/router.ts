@@ -5,6 +5,7 @@ import { renderListeningScreen } from './screens/ListeningScreen';
 import { renderMapScreen } from './screens/MapScreen';
 import { applySettingsToDocument, renderProfileScreen } from './screens/ProfileScreen';
 import { renderReadingScreen } from './screens/ReadingScreen';
+import { renderSpeakingScreen } from './screens/SpeakingScreen';
 import { renderReviewScreen } from './screens/ReviewScreen';
 import { renderShopScreen } from './screens/ShopScreen';
 import { renderStageTestScreen } from './screens/StageTestScreen';
@@ -37,7 +38,13 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         currentCleanup = await renderVocabLessonScreen(root, parts[1]);
       } else if (parts[0] === 'dialogue' && parts[1]) {
         currentCleanup = await renderDialogueScreen(root, parts[1]);
+      } else if (parts[0] === 'speaking') {
+        currentCleanup = await renderSpeakingScreen(root);
       } else if (parts[0] === 'reading') {
+        if ((parts[1] ?? '').startsWith('story')) {
+          window.location.hash = '#/speaking';
+          return;
+        }
         currentCleanup = await renderReadingScreen(root, parts[1] ?? 'r-t1');
       } else if (parts[0] === 'listening') {
         currentCleanup = await renderListeningScreen(root, parts[1] ?? 't1-nghe');

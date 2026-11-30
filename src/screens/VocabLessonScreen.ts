@@ -843,7 +843,6 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
           <a href="#/shop" class="btn btn-review">🛍️ Dùng Xu Tre sắm đồ cho Bao</a>
-          <a href="#/reading/r-t${lesson.topicId}" class="btn btn-read">📖 Sang bài Đọc cùng chủ đề →</a>
           <a href="#/dialogue/${escapeHtml(lesson.id)}" class="btn btn-comm">💬 Luyện thêm Hội thoại</a>
           <a href="#/" class="btn btn-soft">Về bản đồ</a>
         </div>

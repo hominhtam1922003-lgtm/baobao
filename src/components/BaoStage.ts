@@ -42,7 +42,7 @@ export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStag
       }
     }
   }
-  if (!main) main = 'bao/bao-goc.webp';
+  if (!main) main = 'bao/bao-clay.webp';
   return { backdrop: undefined, main, applied };
 }
 
@@ -130,7 +130,7 @@ export function renderBaoStage(
   } else if (sceneSrc) {
     center = singleImg(sceneSrc);
   } else {
-    const mainSrc = main === 'bao/bao-goc.webp' && opts?.moodSrc ? opts.moodSrc : main;
+    const mainSrc = main === 'bao/bao-clay.webp' && opts?.moodSrc ? opts.moodSrc : main;
     center = singleImg(mainSrc);
   }
 

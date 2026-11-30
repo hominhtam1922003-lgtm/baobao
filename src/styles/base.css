@@ -884,11 +884,7 @@ html.reduced-motion *::after {
   content: '';
   position: absolute;
   inset: 0;
-  background-image:
-    radial-gradient(rgba(255, 107, 129, 0.13) 2.2px, transparent 2.8px),
-    radial-gradient(rgba(31, 200, 169, 0.12) 2.2px, transparent 2.8px);
-  background-size: 26px 26px, 34px 34px;
-  background-position: 0 0, 13px 17px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0));
   pointer-events: none;
 }
 
@@ -1927,3 +1923,10 @@ html.reduced-motion *::after {
 
 .profile-wide { grid-column: span 2; }
 @media (max-width: 760px) { .profile-wide { grid-column: span 1; } }
+
+.profile-grid { display: grid; gap: 18px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 1080px) {
+  .profile-grid { grid-template-columns: 1.28fr 1fr; grid-template-areas: "id streak" "id goal" "id skills" "ach ach"; }
+  .pf-id { grid-area: id; } .pf-streak { grid-area: streak; } .pf-goal { grid-area: goal; }
+  .pf-skills { grid-area: skills; } .pf-ach { grid-area: ach; }
+}

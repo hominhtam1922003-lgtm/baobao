@@ -131,9 +131,9 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           : ''
       }
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:start;">
+      <div class="profile-grid">
         <!-- 1. Danh tính & Tủ đồ của Bao -->
-        <section class="clay-card profile-wide" style="padding:22px;">
+        <section class="clay-card pf-id" style="padding:22px;">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
             ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
             <div style="flex:1;">
@@ -155,7 +155,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
             ${[
               { icon: '📚', label: 'Bài đã học', value: String(progress.completedLessons.length) },
-              { icon: '📖', label: 'Truyện đã đọc', value: String((progress.completedStories ?? []).length) },
+              { icon: '🏆', label: 'Chuỗi ngày dài nhất', value: String(progress.bestStreak ?? 0) },
               { icon: '🔁', label: 'Lượt ôn tập', value: String(progress.totalReviews) },
               { icon: '🧊', label: 'Đóng băng còn', value: String(progress.freezesLeft) },
             ].map((t) => `<div style="padding:10px 6px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);text-align:center;"><div style="font-size:19px;">${t.icon}</div><div style="font-size:17px;font-weight:800;line-height:1.15;">${t.value}</div><div style="font-size:11px;font-weight:700;color:var(--ink-muted);">${t.label}</div></div>`).join('')}
@@ -181,7 +181,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 2. Streak + Đóng băng -->
-        <section class="clay-card" style="padding:18px;">
+        <section class="clay-card pf-streak" style="padding:18px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <div style="font-size:13px;font-weight:800;color:var(--ink-muted);">STREAK HIỆN TẠI</div>
@@ -200,7 +200,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 3. Mục tiêu ngày & Phím tắt laptop -->
-        <section class="clay-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
+        <section class="clay-card pf-goal" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
           <div>
             <h2 style="margin:0 0 8px;font-size:19px;">Mục tiêu hằng ngày</h2>
             <p style="margin:0 0 10px;font-size:14px;color:var(--ink-muted);">Chọn nhịp độ học ngắn mỗi ngày — không phạt khi nghỉ.</p>
@@ -226,7 +226,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 4. Thành tích (12 huy hiệu) -->
-        <section class="clay-card profile-wide" style="padding:22px;">
+        <section class="clay-card pf-ach" style="padding:22px;">
           <h2 style="margin:0 0 12px;font-size:19px;">Thành tích (${earnedBadges.size}/${BAO_BADGES.length})</h2>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
             ${BAO_BADGES.map((b) => {
@@ -240,7 +240,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 5. 4 Kỹ năng -->
-        <section class="clay-card" style="padding:22px;">
+        <section class="clay-card pf-skills" style="padding:22px;">
           <h2 style="margin:0 0 12px;font-size:19px;">Kỹ năng</h2>
           <div style="display:flex;flex-direction:column;gap:12px;">
             ${skills
@@ -449,7 +449,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       <div class="modal-card" role="dialog" aria-label="Giới thiệu Yubao" style="max-width:560px;max-height:86vh;overflow-y:auto;">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
           <div style="display:flex;gap:12px;align-items:center;">
-            <img src="bao/bao-goc.webp" alt="Bao" style="width:56px;height:56px;object-fit:cover;border-radius:16px;" />
+            <img src="bao/bao-clay.webp" alt="Bao" style="width:56px;height:56px;object-fit:contain;" />
             <div>
               <h2 style="margin:0;">Giới thiệu Yubao</h2>
               <div style="font-size:13px;color:var(--ink-muted);font-weight:700;">yubao.online — Học tiếng Trung vui cùng Bao 🐼</div>

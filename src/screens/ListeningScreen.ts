@@ -160,20 +160,30 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
           </div>
         </div>
 
-        <div class="clay-card" style="padding:26px;text-align:center;margin-bottom:18px;">
-          <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
-            <button type="button" data-play-toggle aria-label="Phát hoặc dừng audio" style="width:180px;height:180px;border-radius:999px;border:5px solid #FFFFFF;background:var(--listen);box-shadow:0 6px 0 var(--listen-lip), var(--shadow-clay);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative;color:#FFFFFF;">
-              ${renderBaoSvg({ mood: 'headphones', size: 92, wardrobe })}
-              <span style="display:inline-flex;align-items:center;gap:6px;background:var(--listen-lip);padding:4px 12px;border-radius:999px;font-weight:800;font-size:13px;">
-                ${iconSvg(isPlaying ? 'pause' : 'play', 14)} ${isPlaying ? 'Đang phát' : 'Nghe (Space)'}
-              </span>
-            </button>
-
-            <div style="display:flex;gap:4px;height:18px;align-items:flex-end;" aria-hidden="true">
+        <div class="clay-card" style="padding:22px;margin-bottom:18px;">
+          <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+            ${renderBaoSvg({ mood: 'headphones', size: 72, wardrobe })}
+            <div style="flex:1;min-width:180px;">
+              <div style="font-weight:800;font-size:17px;">${isPlaying ? 'Đang phát — nghe kỹ nhé!' : 'Sẵn sàng nghe chưa?'}</div>
+              <div style="color:var(--ink-muted);font-size:13.5px;">Câu ${idx + 1}/${exercises.length} · bấm nút phát hoặc phím Space</div>
+            </div>
+            <div style="display:flex;gap:4px;height:22px;align-items:flex-end;" aria-hidden="true">
               ${[10, 16, 12, 18, 14, 16, 10]
                 .map((h) => `<span style="width:6px;height:${isPlaying ? h : 6}px;border-radius:999px;background:var(--listen);transition:height 160ms ease;"></span>`)
                 .join('')}
             </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;align-items:center;gap:14px;">
+            <button type="button" data-play-toggle aria-label="Phát hoặc dừng audio" style="width:118px;height:118px;border-radius:999px;border:5px solid #FFFFFF;background:var(--listen);box-shadow:0 6px 0 var(--listen-lip), var(--shadow-clay);display:flex;align-items:center;justify-content:center;color:#FFFFFF;cursor:pointer;">
+              ${iconSvg(isPlaying ? 'pause' : 'play', 46)}
+            </button>
+
+            ${
+              subtitleMode !== 'off' && ex.audioText
+                ? `<div class="hanzi" style="font-size:22px;padding:8px 14px;border-radius:12px;background:var(--listen-soft);">${escapeHtml(subtitleMode === 'new' ? ex.audioText.slice(0, 2) + '…' : ex.audioText)}</div>`
+                : ''
+            }
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:center;">
               <div class="segmented" aria-label="Tốc độ phát">
@@ -185,12 +195,6 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
               <button type="button" class="btn btn-sm btn-soft" data-prev-ex ${idx === 0 ? 'disabled' : ''}>${iconSvg('arrow-left', 16)}</button>
               <button type="button" class="btn btn-sm btn-soft" data-next-ex ${idx >= exercises.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-right', 16)}</button>
             </div>
-
-            ${
-              subtitleMode !== 'off' && ex.audioText
-                ? `<div class="hanzi" style="font-size:22px;padding:8px 14px;border-radius:12px;background:var(--listen-soft);">${escapeHtml(subtitleMode === 'new' ? ex.audioText.slice(0, 2) + '…' : ex.audioText)}</div>`
-                : ''
-            }
           </div>
         </div>
 

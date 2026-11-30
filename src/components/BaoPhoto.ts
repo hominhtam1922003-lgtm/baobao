@@ -13,14 +13,14 @@ interface BaoFrame {
  * Câu thoại chỉ nói đúng điều ảnh thật thể hiện.
  */
 const FRAMES: BaoFrame[] = [
-  { img: 'bao/bao-tet.webp', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
-  { img: 'bao/bao-chao.webp', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
-  { img: 'bao/face-laugh.webp', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
-  { img: 'bao/face-wink.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
-  { img: 'bao/face-happy.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
-  { img: 'bao/face-surprised.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
-  { img: 'bao/face-sad.webp', line: 'Hơi buồn một chút thôi… ôm Bao một cái rồi mình học tiếp nhé!' },
-  { img: 'bao/face-sleepy.webp', line: 'Buồn ngủ rồi… nghỉ ngơi cho khoẻ, mai mình học tiếp nhé!' },
+  { img: 'bao/bao-clay.webp', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
+  { img: 'bao/bao-clay.webp', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
+  { img: 'bao/bao-clay.webp', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
+  { img: 'bao/bao-clay.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
+  { img: 'bao/bao-clay.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
+  { img: 'bao/bao-clay.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
+  { img: 'bao/bao-clay.webp', line: 'Hơi buồn một chút thôi… ôm Bao một cái rồi mình học tiếp nhé!' },
+  { img: 'bao/bao-clay.webp', line: 'Buồn ngủ rồi… nghỉ ngơi cho khoẻ, mai mình học tiếp nhé!' },
 ];
 
 let preloaded = false;
