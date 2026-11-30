@@ -6,16 +6,17 @@ import { audioService } from '../services/audioPlayer';
 import { loadStageLessons, resolveStageForLessonId } from '../services/contentLoader';
 import { createShadowRecorder } from '../services/recorder';
 import { resolveWardrobe } from '../services/shopCatalog';
-import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
+import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity, saveSettings } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 
 export async function renderDialogueScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, progress, settings] = await Promise.all([
+  const [lessons, progress, settingsInitial] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
   ]);
+  let settings = settingsInitial;
   const lesson = lessons.find((l) => l.id === lessonId);
   if (!lesson || !lesson.dialogue?.length) {
     root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy hội thoại</h2><a href="#/" class="btn btn-comm">Về bản đồ</a></div>`;
@@ -40,6 +41,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
   const completedGoals = new Set<string>();
   const completedTurnIndices = new Set<number>();
   const openPinyinIdx = new Set<number>();
+  let hideVi = settings.hideViShowPinyin ?? false;
   const shadowUrls = new Map<number, string>();
   let shadowMode = false;
   let recordingIdx: number | null = null;
@@ -105,16 +107,21 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
               })
               .join('')}
           </div>
-          <button type="button" class="btn btn-sm ${shadowMode ? 'btn-comm' : 'btn-soft'}" data-toggle-shadow>
-            ${iconSvg('mic', 15)} ${shadowMode ? 'Đang luyện đọc vai Bao' : 'Shadowing (thu âm)'}
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${hideVi ? 'btn-comm' : 'btn-soft'}" data-toggle-hidevi aria-pressed="${hideVi}">
+              Ẩn nghĩa · hiện pinyin: ${hideVi ? 'Bật' : 'Tắt'}
+            </button>
+            <button type="button" class="btn btn-sm ${shadowMode ? 'btn-comm' : 'btn-soft'}" data-toggle-shadow>
+              ${iconSvg('mic', 15)} ${shadowMode ? 'Đang luyện đọc vai Bao' : 'Shadowing (thu âm)'}
+            </button>
+          </div>
         </div>
 
         <div class="clay-card" style="padding:20px;background:var(--comm-chat-bg);border-color:var(--comm);display:flex;flex-direction:column;gap:14px;">
           ${visibleTurns
             .map((t, i) => {
               const isBao = t.speaker === 'Bao';
-              const showPy = openPinyinIdx.has(i);
+              const showPy = hideVi || openPinyinIdx.has(i);
               const recUrl = shadowUrls.get(i);
               return `
                 <div style="display:flex;gap:10px;align-items:flex-end;${isBao ? 'flex-direction:row-reverse;' : ''}">
@@ -129,10 +136,10 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                     <div style="font-size:12px;font-weight:800;color:var(--ink-muted);margin-bottom:4px;">${escapeHtml(t.speaker)}</div>
                     <div class="hanzi" style="font-size:22px;font-weight:600;">${escapeHtml(t.hanzi)}</div>
                     ${showPy ? `<div class="pinyin" style="font-size:14px;margin-top:4px;">${escapeHtml(t.pinyin)}</div>` : ''}
-                    <div style="font-size:14px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(t.vi)}</div>
+                    ${hideVi ? '' : `<div style="font-size:14px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(t.vi)}</div>`}
                     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
                       ${t.audio ? `<button type="button" class="btn btn-sm btn-soft" data-turn-play="${i}">${iconSvg('speaker', 15)} Nghe</button>` : ''}
-                      <button type="button" class="btn btn-sm btn-soft" data-turn-py="${i}">${showPy ? 'Ẩn pinyin' : 'Pinyin'}</button>
+                      ${hideVi ? '' : `<button type="button" class="btn btn-sm btn-soft" data-turn-py="${i}">${showPy ? 'Ẩn pinyin' : 'Pinyin'}</button>`}
                       ${
                         shadowMode && isBao
                           ? `<button type="button" class="btn btn-sm ${recordingIdx === i ? 'btn-comm' : 'btn-vocab'}" data-rec-turn="${i}">
@@ -160,7 +167,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                                 (c, idx) => `<button type="button" class="btn btn-soft" data-dlg-choice="${idx}" style="justify-content:flex-start;text-align:left;">
                                   <span class="chip" style="font-size:12px;">${idx + 1}</span>
                                   <span class="hanzi" style="font-size:20px;">${escapeHtml(c.hanzi)}</span>
-                                  <span class="pinyin" style="margin-left:6px;">(${escapeHtml(c.vi)})</span>
+                                  <span class="pinyin" style="margin-left:6px;">(${escapeHtml(hideVi ? c.pinyin : c.vi)})</span>
                                 </button>`
                               )
                               .join('')}
@@ -229,6 +236,11 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
     });
     shell.body.querySelector('[data-toggle-shadow]')?.addEventListener('click', () => {
       shadowMode = !shadowMode;
+      render();
+    });
+    shell.body.querySelector('[data-toggle-hidevi]')?.addEventListener('click', async () => {
+      hideVi = !hideVi;
+      settings = await saveSettings({ hideViShowPinyin: hideVi });
       render();
     });
     shell.body.querySelectorAll<HTMLElement>('[data-rec-turn]').forEach((b) => {

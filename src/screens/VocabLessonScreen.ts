@@ -17,6 +17,7 @@ import {
   getAllCards,
   getCoins,
   recordStudyActivity,
+  saveSettings,
 } from '../services/srsEngine';
 import type { LessonItem, WordItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
@@ -93,6 +94,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
   let stepIdx = 0;
   let showPinyin = settings.pinyinMode !== 'off';
+  let hideVi = settings.hideViShowPinyin ?? false;
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
   let earnedXp = 0;
   let combo = 0;
@@ -755,16 +757,19 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       const rp = lesson.roleplay![cur.idx];
       shell.body.innerHTML = `
         <div class="clay-card" style="padding:28px;background:var(--comm-chat-bg);border-color:var(--comm);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px;flex-wrap:wrap;">
             <span class="chip" style="background:var(--comm);">🎭 Thử thách đóng vai (${cur.idx + 1}/${lesson.roleplay!.length})</span>
-            ${combo >= 2 ? `<span class="chip" style="background:var(--write-soft);border-color:var(--write);">🔥 Combo ×${combo}</span>` : ''}
+            <span style="display:flex;gap:8px;align-items:center;">
+              ${combo >= 2 ? `<span class="chip" style="background:var(--write-soft);border-color:var(--write);">🔥 Combo ×${combo}</span>` : ''}
+              <button type="button" class="btn btn-sm ${hideVi ? 'btn-comm' : 'btn-soft'}" data-rp-hidevi aria-pressed="${hideVi}">Ẩn nghĩa · hiện pinyin: ${hideVi ? 'Bật' : 'Tắt'}</button>
+            </span>
           </div>
           <div style="padding:16px;border-radius:18px;background:var(--surface);border:1.5px solid var(--border);margin-bottom:16px;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
               <div>
                 <div class="hanzi" style="font-size:22px;font-weight:600;">${escapeHtml(rp.npcHanzi)}</div>
                 <div class="pinyin">${colorizePinyin(rp.npcPinyin)}</div>
-                <div style="font-size:14px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(rp.npcVi)}</div>
+                ${hideVi ? '' : `<div style="font-size:14px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(rp.npcVi)}</div>`}
               </div>
               ${rp.npcAudio ? `<button type="button" class="btn btn-sm btn-comm" data-rp-play>${iconSvg('speaker', 16)}</button>` : ''}
             </div>
@@ -777,7 +782,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                   <span class="chip" style="font-size:12px;">${i + 1}</span>
                   <div>
                     <div class="hanzi" style="font-size:20px;">${escapeHtml(o.hanzi)}</div>
-                    <div class="pinyin">${colorizePinyin(o.pinyin)} · ${escapeHtml(o.vi)}</div>
+                    <div class="pinyin">${colorizePinyin(o.pinyin)}${hideVi ? '' : ` · ${escapeHtml(o.vi)}`}</div>
                   </div>
                 </button>`
               )
@@ -786,6 +791,11 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         </div>
       `;
       shell.body.querySelector('[data-rp-play]')?.addEventListener('click', () => rp.npcAudio && audioService.play(rp.npcAudio));
+      shell.body.querySelector('[data-rp-hidevi]')?.addEventListener('click', async () => {
+        hideVi = !hideVi;
+        await saveSettings({ hideViShowPinyin: hideVi });
+        renderStep();
+      });
       const pickRp = (idx: number) => {
         const opt = rp.options[idx];
         if (!opt) return;

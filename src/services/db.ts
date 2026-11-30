@@ -91,6 +91,8 @@ export interface SettingsRecord {
   learnerName: string;
   dailyGoalMinutes: 5 | 10 | 20;
   pinyinMode: 'all' | 'new' | 'off';
+  /** Bật: ẩn nghĩa tiếng Việt cạnh câu chữ Hán (hội thoại/đóng vai/lựa chọn), thay bằng pinyin hiện sẵn. Mặc định tắt. */
+  hideViShowPinyin?: boolean;
   sfxEnabled: boolean;
   reducedMotion: boolean;
   hanziSize: 'sm' | 'md' | 'lg';

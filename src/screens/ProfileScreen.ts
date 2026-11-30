@@ -560,6 +560,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>Âm thanh: ${settings.sfxEnabled ? 'Bật' : 'Tắt'}</button>
             <button type="button" class="btn btn-sm ${settings.reducedMotion ? 'btn-read' : 'btn-soft'}" data-toggle-motion>Giảm chuyển động: ${settings.reducedMotion ? 'Bật' : 'Tắt'}</button>
+            <button type="button" class="btn btn-sm ${settings.hideViShowPinyin ? 'btn-read' : 'btn-soft'}" data-toggle-hidevi>Ẩn nghĩa · hiện pinyin: ${settings.hideViShowPinyin ? 'Bật' : 'Tắt'}</button>
           </div>
         </div>
 
@@ -620,6 +621,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       void refresh(async () => {
         settings = await saveSettings({ reducedMotion: !settings.reducedMotion });
         applySettingsToDocument(settings);
+      }),
+    );
+    backdrop.querySelector('[data-toggle-hidevi]')?.addEventListener('click', () =>
+      void refresh(async () => {
+        settings = await saveSettings({ hideViShowPinyin: !(settings.hideViShowPinyin ?? false) });
       }),
     );
 

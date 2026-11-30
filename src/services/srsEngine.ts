@@ -238,6 +238,7 @@ export function createDefaultSettings(now = new Date()): SettingsRecord {
     learnerName: 'Bạn mới',
     dailyGoalMinutes: 10,
     pinyinMode: 'new',
+    hideViShowPinyin: false,
     sfxEnabled: true,
     reducedMotion: false,
     hanziSize: 'md',
