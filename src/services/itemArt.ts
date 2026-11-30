@@ -55,6 +55,10 @@ export const ITEM_ART: Record<string, string> = {
   'winter-fur-hat': 'items/art-winter-fur-hat.webp',
   'round-scholar': 'items/art-round-scholar.webp',
   'panda-earmuffs': 'items/art-panda-earmuffs.webp',
+  'jade-hairpin': 'items/art-jade-hairpin.webp',
+  'dragon-headband': 'items/art-dragon-headband.webp',
+  'zhuangyuan-hat': 'items/art-zhuangyuan-hat.webp',
+  'red-scarf': 'items/art-red-scarf.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
@@ -75,11 +79,15 @@ export const ITEM_LAYER: Record<string, string> = {
   'chef-hat': 'layers/chef-hat.webp',
   'winter-fur-hat': 'layers/winter-fur-hat.webp',
   'panda-earmuffs': 'layers/panda-earmuffs.webp',
+  'jade-hairpin': 'layers/jade-hairpin.webp',
+  'dragon-headband': 'layers/dragon-headband.webp',
+  'zhuangyuan-hat': 'layers/zhuangyuan-hat.webp',
   'explorer-cap': 'layers/explorer-cap.webp',
   'grad-cap': 'layers/grad-cap.webp',
   'crown': 'layers/crown.webp',
   'tiger-hat': 'layers/tiger-hat.webp',
   'school-uniform': 'layers/school-uniform.webp',
+  'red-scarf': 'layers/red-scarf.webp',
   'tang-suit': 'layers/tang-suit.webp',
   'pyjama-set': 'layers/pyjama-set.webp',
   'sport-set': 'layers/sport-set.webp',
