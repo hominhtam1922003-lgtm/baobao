@@ -66,6 +66,10 @@ export const ITEM_ART: Record<string, string> = {
   'sleep-mask': 'items/art-sleep-mask.webp',
   'opera-mask': 'items/art-opera-mask.webp',
   'rattle-drum': 'items/art-rattle-drum.webp',
+  'calligraphy-brush': 'items/art-calligraphy-brush.webp',
+  'paper-kite': 'items/art-paper-kite.webp',
+  'oil-paper-umbrella': 'items/art-oil-paper-umbrella.webp',
+  'jade-flute': 'items/art-jade-flute.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
@@ -122,6 +126,10 @@ export const ITEM_LAYER: Record<string, string> = {
   'music-notes': 'layers/music-notes.webp',
   'tanghulu': 'layers/tanghulu.webp',
   'rattle-drum': 'layers/rattle-drum.webp',
+  'calligraphy-brush': 'layers/calligraphy-brush.webp',
+  'paper-kite': 'layers/paper-kite.webp',
+  'oil-paper-umbrella': 'layers/oil-paper-umbrella.webp',
+  'jade-flute': 'layers/jade-flute.webp',
 };
 
 export function itemLayerFor(itemId: string | undefined): string | undefined {
