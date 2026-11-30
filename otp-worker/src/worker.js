@@ -11,7 +11,9 @@
 // - KHÔNG lưu mã thô — chỉ lưu HMAC-SHA256(HMAC_SECRET, email + ':' + code).
 // - Mã sống 10 phút, dùng 1 lần, sai quá 5 lần tự huỷ.
 // - Chống spam: mỗi email 1 mã / 60 giây, tối đa 5 mã / ngày; mỗi IP bị
-//   giới hạn số yêu cầu theo giờ.
+//   giới hạn số yêu cầu theo giờ. Riêng nút "Gửi lại mã": tối đa 3 lần
+//   gửi lại trong cửa sổ 30 phút kể từ mã đầu — hết lượt thì khoá gửi
+//   tới khi cửa sổ qua (lỗi resend-limit kèm retryAfterSeconds).
 // - Token sau khi đúng mã: payload {email, exp} ký HMAC, hạn 15 phút.
 // - CORS: chỉ origin trong ALLOWED_ORIGINS (mặc định https://yubao.online).
 //
@@ -29,6 +31,8 @@ export const RESEND_COOLDOWN_SECONDS = 60; // 1 mã / 60 giây / email
 export const MAX_CODES_PER_DAY = 5; // tối đa 5 mã / ngày / email
 export const MAX_ATTEMPTS = 5; // sai 5 lần huỷ mã
 export const MAX_SENDS_PER_IP_HOUR = 30; // giới hạn thô theo IP
+export const MAX_RESENDS = 3; // tối đa 3 lần GỬI LẠI trong 1 cửa sổ
+export const RESEND_WINDOW_SECONDS = 1800; // cửa sổ gửi lại: 30 phút từ mã đầu
 export const TOKEN_TTL_SECONDS = 900; // token xác nhận sống 15 phút
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://yubao.online'];
@@ -112,6 +116,7 @@ export async function signVerifyToken(secret, email, nowMs) {
 const emailKeyPart = (email) => encodeURIComponent(email);
 const codeKey = (email) => `code:${emailKeyPart(email)}`;
 const cooldownKey = (email) => `cd:${emailKeyPart(email)}`;
+const resendKey = (email) => `rsnd:${emailKeyPart(email)}`;
 const dayKey = (email, nowMs) => {
   const d = new Date(nowMs);
   const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
@@ -222,13 +227,46 @@ export async function handleSendCode(request, env, nowMs = Date.now(), fetchImpl
     return jsonResponse(request, env, 429, { ok: false, error: 'ip-rate-limit' });
   }
 
+  // Giới hạn GỬI LẠI: trong cửa sổ 30 phút từ mã đầu, chỉ thêm 3 lần
+  // gửi lại. Hết lượt → khoá tới khi cửa sổ qua. Bản ghi sống độc lập
+  // với mã (mã hết hạn không xoá bộ đếm); nhập đúng mã thì xoá bộ đếm.
+  let resendRec = null;
+  const rsndRaw = await kv.get(resendKey(email));
+  if (rsndRaw) {
+    try {
+      resendRec = JSON.parse(rsndRaw);
+    } catch {
+      resendRec = null;
+    }
+  }
+  if (resendRec && nowMs - Number(resendRec.firstAt) >= RESEND_WINDOW_SECONDS * 1000) {
+    resendRec = null; // cửa sổ đã qua — tính như phiên gửi mới
+  }
+  if (resendRec && Number(resendRec.count) >= MAX_RESENDS) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((Number(resendRec.firstAt) + RESEND_WINDOW_SECONDS * 1000 - nowMs) / 1000),
+    );
+    return jsonResponse(request, env, 429, {
+      ok: false,
+      error: 'resend-limit',
+      retryAfter: retryAfterSeconds,
+      retryAfterSeconds,
+    });
+  }
+
   // Cooldown 60 giây / email.
   const cdRaw = await kv.get(cooldownKey(email));
   if (cdRaw) {
     const elapsed = Math.floor((nowMs - Number(cdRaw)) / 1000);
     const retryAfter = Math.max(1, RESEND_COOLDOWN_SECONDS - elapsed);
     if (elapsed < RESEND_COOLDOWN_SECONDS) {
-      return jsonResponse(request, env, 429, { ok: false, error: 'cooldown', retryAfter });
+      return jsonResponse(request, env, 429, {
+        ok: false,
+        error: 'cooldown',
+        retryAfter,
+        retryAfterSeconds: retryAfter,
+      });
     }
   }
 
@@ -256,7 +294,18 @@ export async function handleSendCode(request, env, nowMs = Date.now(), fetchImpl
   await kv.put(cooldownKey(email), String(nowMs), { expirationTtl: RESEND_COOLDOWN_SECONDS });
   await kv.put(dKey, String(dayCount + 1), { expirationTtl: 90_000 });
   await kv.put(iKey, String(ipCount + 1), { expirationTtl: 3_700 });
-  return jsonResponse(request, env, 200, { ok: true, ttlSeconds: CODE_TTL_SECONDS });
+  // Cập nhật bộ đếm gửi lại: phiên mới → count 0; gửi lại → count + 1.
+  const newResendRec = resendRec
+    ? { count: Number(resendRec.count) + 1, firstAt: Number(resendRec.firstAt), lastAt: nowMs }
+    : { count: 0, firstAt: nowMs, lastAt: nowMs };
+  await kv.put(resendKey(email), JSON.stringify(newResendRec), {
+    expirationTtl: RESEND_WINDOW_SECONDS,
+  });
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    ttlSeconds: CODE_TTL_SECONDS,
+    resendsLeft: MAX_RESENDS - newResendRec.count,
+  });
 }
 
 export async function handleVerifyCode(request, env, nowMs = Date.now()) {
@@ -300,8 +349,9 @@ export async function handleVerifyCode(request, env, nowMs = Date.now()) {
       attemptsLeft: MAX_ATTEMPTS - att,
     });
   }
-  // Đúng mã: huỷ ngay (dùng 1 lần) rồi cấp token xác nhận.
+  // Đúng mã: huỷ ngay (dùng 1 lần), xoá bộ đếm gửi lại, rồi cấp token.
   await kv.delete(codeKey(email));
+  await kv.delete(resendKey(email));
   const token = await signVerifyToken(env.HMAC_SECRET, email, nowMs);
   return jsonResponse(request, env, 200, {
     ok: true,

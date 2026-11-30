@@ -162,10 +162,12 @@ describe('POST /send-code', () => {
     const env = makeEnv(kv);
     const fetchOk = makeResendOk(sent);
     let now = 1_000_000;
+    // Cách nhau 31 phút: qua cửa sổ gửi lại 30 phút để không dính
+    // resend-limit (giới hạn đó có test riêng bên dưới).
     for (let i = 0; i < 5; i++) {
       const r = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
       expect(r.status).toBe(200);
-      now += 61_000;
+      now += 31 * 60_000;
     }
     const r6 = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
     expect(r6.status).toBe(429);
@@ -200,6 +202,73 @@ describe('POST /send-code', () => {
       makeResendOk(sent),
     );
     expect(res2.headers.get('Access-Control-Allow-Origin')).toBe('https://yubao.online');
+  });
+});
+
+describe('giới hạn GỬI LẠI (resend-limit)', () => {
+  it('mã đầu + 3 lần gửi lại được; lần thứ 5 bị khoá resend-limit', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const fetchOk = makeResendOk(sent);
+    let now = 1_000_000;
+    const leftSeq = [];
+    for (let i = 0; i < 4; i++) {
+      const r = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
+      expect(r.status).toBe(200);
+      leftSeq.push((await r.json()).resendsLeft);
+      now += 61_000;
+    }
+    expect(leftSeq).toEqual([3, 2, 1, 0]);
+    const r5 = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
+    expect(r5.status).toBe(429);
+    const b5 = await r5.json();
+    expect(b5.error).toBe('resend-limit');
+    expect(b5.retryAfterSeconds).toBeGreaterThan(0);
+    expect(b5.retryAfterSeconds).toBeLessThanOrEqual(1800);
+    expect(sent).toHaveLength(4);
+    // Qua cửa sổ 30 phút tính từ mã đầu → gửi lại được, tính là phiên mới.
+    const r6 = await handleSendCode(
+      makeReq({ email: 'a@b.co' }),
+      env,
+      1_000_000 + 1801_000,
+      fetchOk,
+    );
+    expect(r6.status).toBe(200);
+    expect((await r6.json()).resendsLeft).toBe(3);
+  });
+
+  it('gửi lại trong 60 giây vẫn dính cooldown trước', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const fetchOk = makeResendOk(sent);
+    await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_000_000, fetchOk);
+    const r = await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_030_000, fetchOk);
+    expect(r.status).toBe(429);
+    const b = await r.json();
+    expect(b.error).toBe('cooldown');
+    expect(b.retryAfterSeconds).toBe(30);
+  });
+
+  it('nhập đúng mã → bộ đếm gửi lại được xoá, gửi tiếp đủ lượt mới', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const fetchOk = makeResendOk(sent);
+    let now = 1_000_000;
+    for (let i = 0; i < 4; i++) {
+      await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
+      now += 61_000;
+    }
+    // Đang hết lượt gửi lại — nhưng nhập đúng mã mới nhất thì mở khoá.
+    const code = extractCodeFromMail(sent[sent.length - 1]);
+    const rv = await handleVerifyCode(makeReq({ email: 'a@b.co', code }), env, now);
+    expect(rv.status).toBe(200);
+    expect(await kv.get('rsnd:a%40b.co')).toBeNull();
+    const r = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now + 61_000, fetchOk);
+    expect(r.status).toBe(200);
+    expect((await r.json()).resendsLeft).toBe(3);
   });
 });
 

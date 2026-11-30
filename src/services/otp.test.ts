@@ -73,6 +73,26 @@ describe('otp client — mock fetch', () => {
     expect((err as OtpError).retryAfter).toBe(30);
   });
 
+  it('sendCode: thành công → trả resendsLeft từ Worker', async () => {
+    const fetchImpl = mockFetch(async () =>
+      jsonResponse(200, { ok: true, ttlSeconds: 600, resendsLeft: 2 }),
+    );
+    const client = createOtpClient(URL_GIA, fetchImpl as never);
+    const out = await client.sendCode('a@b.co');
+    expect(out.resendsLeft).toBe(2);
+  });
+
+  it('sendCode: Worker trả 429 resend-limit → OtpError giữ retryAfterSeconds', async () => {
+    const fetchImpl = mockFetch(async () =>
+      jsonResponse(429, { ok: false, error: 'resend-limit', retryAfterSeconds: 1500 }),
+    );
+    const client = createOtpClient(URL_GIA, fetchImpl as never);
+    const err = await client.sendCode('a@b.co').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(OtpError);
+    expect((err as OtpError).code).toBe('resend-limit');
+    expect((err as OtpError).retryAfterSeconds).toBe(1500);
+  });
+
   it('verifyCode: đúng mã → trả token + hạn', async () => {
     const fetchImpl = mockFetch(async () =>
       jsonResponse(200, { ok: true, token: 'payload.sig', expiresInSeconds: 900 }),
@@ -121,5 +141,10 @@ describe('otpErrorVi — dịch lỗi sang tiếng Việt', () => {
   });
   it('not-configured nói rõ hệ thống mã đang được bật', () => {
     expect(otpErrorVi(new OtpError('not-configured'))).toContain('đang được bật');
+  });
+  it('resend-limit nói rõ phải đợi bao nhiêu phút', () => {
+    const s = otpErrorVi(new OtpError('resend-limit', { retryAfterSeconds: 1500 }));
+    expect(s).toContain('gửi lại');
+    expect(s).toContain('25 phút');
   });
 });

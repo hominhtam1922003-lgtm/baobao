@@ -57,7 +57,8 @@ export function openOtpGate(opts: OtpGateOptions): void {
           ? `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Mã 6 số đang được gửi tới <strong>${opts.email}</strong>. Mở hộp thư, lấy mã rồi nhập vào đây — mã có hiệu lực 10 phút (nhớ kiểm tra cả mục Spam/Thư rác).</p>
              <input type="text" data-otp-code inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Mã xác nhận 6 số" style="width:220px;font-size:30px;font-weight:800;letter-spacing:10px;text-align:center;border:2px solid var(--border);border-radius:14px;padding:10px 8px;background:var(--bg);" />
              <button type="button" class="btn btn-review" data-otp-verify style="width:100%;margin-top:14px;">Xác nhận mã</button>
-             <button type="button" class="btn btn-soft" data-otp-resend style="width:100%;margin-top:10px;" disabled>Gửi lại mã</button>`
+             <div data-otp-resend-note style="font-size:13px;color:var(--ink-muted);margin-top:12px;">Không nhận được mã? <span data-otp-resends-left></span></div>
+             <button type="button" class="btn btn-soft" data-otp-resend style="width:100%;margin-top:6px;" disabled>Gửi lại mã</button>`
           : `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Hệ thống mã xác nhận đang được bật — tạm thời chưa gửi mã số được. Bạn vẫn xác nhận được bằng <strong>link trong thư</strong> như trước nhé.</p>`
       }
       <div data-otp-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
@@ -87,14 +88,29 @@ export function openOtpGate(opts: OtpGateOptions): void {
 
   let verified = false;
   let savedFlag = false;
+  // Số lần GỬI LẠI còn lại trong cửa sổ 30 phút — Worker là nguồn thật,
+  // giá trị này chỉ để hiện lên giao diện.
+  let resendsLeft = 3;
+  const MAX_RESENDS_UI = 3;
 
-  const startCountdown = (seconds: number) => {
+  const resendsLeftEl = () =>
+    backdrop.querySelector('[data-otp-resends-left]') as HTMLElement | null;
+  const paintResendsLeft = () => {
+    const el = resendsLeftEl();
+    if (el) el.textContent = resendsLeft > 0 ? `(Còn ${resendsLeft} lần gửi lại)` : '';
+  };
+  paintResendsLeft();
+
+  const fmtWait = (s: number) =>
+    s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`;
+
+  const startCountdown = (seconds: number, onDone?: () => void) => {
     const btn = resendBtn();
     if (!btn) return;
     if (countdownTimer) clearInterval(countdownTimer);
     let left = seconds;
     btn.disabled = true;
-    btn.textContent = `Gửi lại mã (${left}s)`;
+    btn.textContent = `Gửi lại mã (${fmtWait(left)})`;
     countdownTimer = setInterval(() => {
       left -= 1;
       if (left <= 0) {
@@ -102,24 +118,38 @@ export function openOtpGate(opts: OtpGateOptions): void {
         countdownTimer = null;
         btn.disabled = false;
         btn.textContent = 'Gửi lại mã';
+        onDone?.();
       } else {
-        btn.textContent = `Gửi lại mã (${left}s)`;
+        btn.textContent = `Gửi lại mã (${fmtWait(left)})`;
       }
     }, 1000);
   };
 
   const doSend = async (announce: boolean): Promise<boolean> => {
     try {
-      await sendOtpCode(opts.email);
+      const out = await sendOtpCode(opts.email);
+      if (typeof out?.resendsLeft === 'number') resendsLeft = out.resendsLeft;
+      else if (announce) resendsLeft = Math.max(0, resendsLeft - 1);
+      paintResendsLeft();
       if (announce) setMsg(`📧 Đã gửi mã tới ${opts.email} — kiểm tra hộp thư nhé.`);
       startCountdown(60);
       return true;
     } catch (e) {
       setMsg(otpErrorVi(e));
-      // Worker báo cooldown kèm số giây — đồng bộ đếm ngược theo đó.
-      const ra = (e as { retryAfter?: number })?.retryAfter;
-      if (typeof ra === 'number' && ra > 0) startCountdown(ra);
-      else {
+      const err = e as { code?: string; retryAfter?: number; retryAfterSeconds?: number };
+      const ra = err?.retryAfterSeconds ?? err?.retryAfter;
+      if (err?.code === 'resend-limit') {
+        // Hết lượt gửi lại: khoá nút tới khi cửa sổ 30 phút qua, rồi mở lại đủ lượt.
+        resendsLeft = 0;
+        paintResendsLeft();
+        startCountdown(typeof ra === 'number' && ra > 0 ? ra : 1800, () => {
+          resendsLeft = MAX_RESENDS_UI;
+          paintResendsLeft();
+        });
+      } else if (typeof ra === 'number' && ra > 0) {
+        // Worker báo cooldown kèm số giây — đồng bộ đếm ngược theo đó.
+        startCountdown(ra);
+      } else {
         const btn = resendBtn();
         if (btn) {
           btn.disabled = false;

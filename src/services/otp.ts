@@ -26,11 +26,16 @@ export function isOtpConfigured(): boolean {
 export class OtpError extends Error {
   code: string;
   retryAfter?: number;
+  retryAfterSeconds?: number;
   attemptsLeft?: number;
-  constructor(code: string, extra?: { retryAfter?: number; attemptsLeft?: number }) {
+  constructor(
+    code: string,
+    extra?: { retryAfter?: number; retryAfterSeconds?: number; attemptsLeft?: number },
+  ) {
     super(`otp/${code}`);
     this.code = code;
     this.retryAfter = extra?.retryAfter;
+    this.retryAfterSeconds = extra?.retryAfterSeconds ?? extra?.retryAfter;
     this.attemptsLeft = extra?.attemptsLeft;
   }
 }
@@ -44,6 +49,10 @@ export function otpErrorVi(e: unknown): string {
         return 'Email chưa đúng định dạng.';
       case 'cooldown':
         return `Vừa gửi mã rồi — đợi ${e.retryAfter ?? 60} giây rồi hãy gửi lại nhé.`;
+      case 'resend-limit': {
+        const mins = Math.max(1, Math.ceil((e.retryAfterSeconds ?? 1800) / 60));
+        return `Bạn đã gửi lại mã nhiều lần — đợi khoảng ${mins} phút rồi thử lại nhé.`;
+      }
       case 'daily-limit':
         return 'Hôm nay đã gửi mã quá số lần cho phép cho email này — thử lại vào ngày mai nhé.';
       case 'ip-rate-limit':
@@ -73,13 +82,15 @@ interface WorkerErrorBody {
   ok?: boolean;
   error?: string;
   retryAfter?: number;
+  retryAfterSeconds?: number;
   attemptsLeft?: number;
   token?: string;
   expiresInSeconds?: number;
+  resendsLeft?: number;
 }
 
 export interface OtpClient {
-  sendCode(email: string): Promise<void>;
+  sendCode(email: string): Promise<{ resendsLeft?: number }>;
   verifyCode(
     email: string,
     code: string,
@@ -108,14 +119,16 @@ export function createOtpClient(baseUrl: string, fetchImpl: FetchImpl = fetch): 
     if (!res.ok || body.ok !== true) {
       throw new OtpError(body.error ?? 'server', {
         retryAfter: body.retryAfter,
+        retryAfterSeconds: body.retryAfterSeconds ?? body.retryAfter,
         attemptsLeft: body.attemptsLeft,
       });
     }
     return body;
   }
   return {
-    async sendCode(email: string): Promise<void> {
-      await callWorker('/send-code', { email: email.trim().toLowerCase() });
+    async sendCode(email: string): Promise<{ resendsLeft?: number }> {
+      const body = await callWorker('/send-code', { email: email.trim().toLowerCase() });
+      return { resendsLeft: body.resendsLeft };
     },
     async verifyCode(email: string, code: string) {
       const body = await callWorker('/verify-code', {
@@ -130,8 +143,9 @@ export function createOtpClient(baseUrl: string, fetchImpl: FetchImpl = fetch): 
 
 const defaultClient = createOtpClient(OTP_WORKER_URL);
 
-/** Gửi mã 6 số tới email qua Worker. Ném OtpError khi thất bại. */
-export async function sendOtpCode(email: string): Promise<void> {
+/** Gửi mã 6 số tới email qua Worker. Ném OtpError khi thất bại.
+ *  Trả về số lần GỬI LẠI còn lại trong cửa sổ 30 phút (Worker là nguồn thật). */
+export async function sendOtpCode(email: string): Promise<{ resendsLeft?: number }> {
   return defaultClient.sendCode(email);
 }
 
