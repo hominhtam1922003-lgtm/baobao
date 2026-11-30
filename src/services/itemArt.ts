@@ -62,6 +62,10 @@ export const ITEM_ART: Record<string, string> = {
   'mint-sweater': 'items/art-mint-sweater.webp',
   'bamboo-cape': 'items/art-bamboo-cape.webp',
   'heart-blush': 'items/art-heart-blush.webp',
+  'plum-sticker': 'items/art-plum-sticker.webp',
+  'sleep-mask': 'items/art-sleep-mask.webp',
+  'opera-mask': 'items/art-opera-mask.webp',
+  'rattle-drum': 'items/art-rattle-drum.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
@@ -102,6 +106,9 @@ export const ITEM_LAYER: Record<string, string> = {
   'hanfu-set': 'layers/hanfu-set.webp',
   'dragon-dance-set': 'layers/dragon-dance-set.webp',
   'heart-blush': 'layers/heart-blush.webp',
+  'plum-sticker': 'layers/plum-sticker.webp',
+  'sleep-mask': 'layers/sleep-mask.webp',
+  'opera-mask': 'layers/opera-mask.webp',
   'star-glasses': 'layers/star-glasses.webp',
   'round-scholar': 'layers/round-scholar.webp',
   'cool-shades': 'layers/cool-shades.webp',
@@ -114,6 +121,7 @@ export const ITEM_LAYER: Record<string, string> = {
   'paper-fan': 'layers/paper-fan.webp',
   'music-notes': 'layers/music-notes.webp',
   'tanghulu': 'layers/tanghulu.webp',
+  'rattle-drum': 'layers/rattle-drum.webp',
 };
 
 export function itemLayerFor(itemId: string | undefined): string | undefined {
