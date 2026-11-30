@@ -114,8 +114,14 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
 
     const frontContent =
       current.facet === 'sentence'
-        ? `<div class="hanzi" style="font-size:28px;font-weight:600;text-align:center;">${escapeHtml(current.hanzi)}</div>`
-        : `<div class="hanzi" style="font-size:56px;font-weight:700;">${escapeHtml(current.hanzi)}</div>`;
+        ? `<div style="text-align:center;">
+             <div class="hanzi" style="font-size:28px;font-weight:600;text-align:center;">${escapeHtml(current.hanzi)}</div>
+             ${current.pinyin ? `<div class="pinyin" style="font-size:16px;margin-top:6px;">${escapeHtml(current.pinyin)}</div>` : ''}
+           </div>`
+        : `<div style="text-align:center;">
+             <div class="hanzi" style="font-size:56px;font-weight:700;">${escapeHtml(current.hanzi)}</div>
+             ${current.pinyin ? `<div class="pinyin" style="font-size:20px;margin-top:4px;">${escapeHtml(current.pinyin)}</div>` : ''}
+           </div>`;
 
     const ratingButtons: { key: string; rating: ReviewRating; label: string; cls: string }[] = [
       { key: '1', rating: 'Again', label: 'Again', cls: 'btn-comm' },
