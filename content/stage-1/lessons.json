@@ -237,9 +237,9 @@
         "goalLabel": "Tự giới thiệu ngắn",
         "tilePrompt": [
           "我是",
+          "Bao",
           "我",
-          "很高兴",
-          "Bao"
+          "很高兴"
         ],
         "audio": "audio/male-3f4a1d871118.mp3"
       },
