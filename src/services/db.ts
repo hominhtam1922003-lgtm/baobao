@@ -97,6 +97,13 @@ export interface SettingsRecord {
   updatedAt: string;
 }
 
+/** Một "ngăn" dữ liệu riêng của một chủ sở hữu (khách hoặc 1 tài khoản). */
+export interface SlotRecord {
+  id: string;
+  json: string;
+  updatedAt: string;
+}
+
 export interface BaoBaoDB extends DBSchema {
   cards: {
     key: string;
@@ -116,10 +123,14 @@ export interface BaoBaoDB extends DBSchema {
     key: string;
     value: SettingsRecord;
   };
+  slots: {
+    key: string;
+    value: SlotRecord;
+  };
 }
 
 const DB_NAME = 'baobao-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<BaoBaoDB>> | null = null;
 
@@ -142,6 +153,9 @@ export function getDb(): Promise<IDBPDatabase<BaoBaoDB>> {
         }
         if (!db.objectStoreNames.contains('settings')) {
           db.createObjectStore('settings', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('slots')) {
+          db.createObjectStore('slots', { keyPath: 'id' });
         }
       },
     });

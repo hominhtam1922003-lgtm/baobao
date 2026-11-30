@@ -1,5 +1,15 @@
 import { exportBackupJson, importBackupJson } from './progressBackup';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig';
+import {
+  GUEST_OWNER,
+  clearLiveState,
+  getActiveOwner,
+  hasSlot,
+  loadSlot,
+  planSignIn,
+  saveSlot,
+  setActiveOwner,
+} from './accountSlots';
 
 /**
  * Đăng nhập + đồng bộ dữ liệu người học lên Firestore.
@@ -38,6 +48,7 @@ let fb: {
   db: import('firebase/firestore').Firestore;
 } | null = null;
 let currentUser: CloudUser | null = null;
+let lastUid: string | null = null;
 let lastSyncedJson: string | null = null;
 let autoTimer: number | null = null;
 
@@ -83,22 +94,42 @@ export async function initCloud(): Promise<void> {
     authMod.onAuthStateChanged(auth, async (u) => {
       if (u) {
         currentUser = { uid: u.uid, email: u.email, displayName: u.displayName };
+        lastUid = u.uid;
         setState({ kind: 'syncing', user: currentUser });
         try {
+          const swapNote = await prepareAccountSpace(currentUser.uid);
           const note = await syncOnSignIn(currentUser.uid);
           setState({
             kind: 'ready',
             user: currentUser,
             lastSyncAt: new Date().toISOString(),
-            note,
+            note: swapNote + note,
           });
           startAutoSync();
         } catch (e) {
           setState({ kind: 'error', user: currentUser, message: errMsg(e) });
         }
       } else {
+        // Đăng xuất (hoặc phiên cũ hết hạn): cất dữ liệu của tài khoản
+        // vào ngăn riêng rồi trả máy về ngăn khách — không để dữ liệu
+        // của tài khoản nằm lại cho người dùng tiếp theo trên máy này.
+        const prevOwner = lastUid ?? getActiveOwner();
+        lastUid = null;
         currentUser = null;
         stopAutoSync();
+        if (prevOwner !== GUEST_OWNER) {
+          try {
+            await saveSlot(prevOwner);
+            if (await hasSlot(GUEST_OWNER)) {
+              await loadSlot(GUEST_OWNER);
+            } else {
+              await clearLiveState();
+            }
+          } catch {
+            // cất dữ liệu lỗi thì giữ nguyên hiện trạng, không chặn app
+          }
+          setActiveOwner(GUEST_OWNER);
+        }
         setState({ kind: 'signed-out' });
       }
     });
@@ -196,6 +227,42 @@ function localXp(json: string): number {
   } catch {
     return 0;
   }
+}
+
+/**
+ * Đảm bảo dữ liệu đang chạy trên máy là của đúng tài khoản vừa đăng
+ * nhập: cất dữ liệu của chủ cũ vào ngăn của họ, nạp đúng ngăn/mây của
+ * tài khoản mới. Trả về ghi chú ngắn để hiện cho người dùng.
+ */
+async function prepareAccountSpace(uid: string): Promise<string> {
+  const active = getActiveOwner();
+  if (active === uid) return '';
+  await saveSlot(active);
+  const slotExists = await hasSlot(uid);
+  let cloudExists = false;
+  if (!slotExists) {
+    try {
+      cloudExists = (await readCloudMeta(uid)) !== null;
+    } catch {
+      cloudExists = false;
+    }
+  }
+  const plan = planSignIn(active, uid, slotExists, cloudExists);
+  setActiveOwner(uid);
+  if (plan === 'load-slot') {
+    await loadSlot(uid);
+    lastSyncedJson = null;
+    return 'Đã nạp đúng dữ liệu của tài khoản này trên máy. ';
+  }
+  if (plan === 'fresh') {
+    await clearLiveState();
+    lastSyncedJson = null;
+    return 'Tài khoản mới trên máy này — bắt đầu từ đầu. ';
+  }
+  // 'keep' (dữ liệu khách thành dữ liệu đầu của tài khoản) và
+  // 'load-cloud' (bước đồng bộ ngay sau sẽ tải bản mây về) — không
+  // cần đổi dữ liệu đang chạy ở bước này.
+  return '';
 }
 
 async function syncOnSignIn(uid: string): Promise<string> {
