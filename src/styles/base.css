@@ -589,7 +589,10 @@ button {
 
 .modal-card {
   width: 100%;
-  max-width: 500px;
+  /* Khống chế cả theo bề ngang màn hình: trên điện thoại hẹp, card
+     không bao giờ rộng hơn viewport trừ lề 2 bên (từng có lỗi hộp
+     cổng chào tràn mất mép phải trên Chrome Android/Cốc Cốc). */
+  max-width: min(500px, calc(100vw - 32px));
   background: var(--surface);
   border-radius: 26px;
   border: 2px solid var(--border);

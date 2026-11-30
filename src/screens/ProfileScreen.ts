@@ -784,7 +784,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     backdrop.className = 'modal-backdrop';
     backdrop.style.zIndex = '70';
     backdrop.innerHTML = `
-      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác minh email" style="max-width:420px;text-align:center;">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác minh email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
         <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 10px;" />
         <h2 style="margin:0 0 6px;">Xác minh email của bạn 📧</h2>
         <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6;">${sent === false ? 'Tài khoản đã tạo xong, nhưng thư xác minh chưa gửi đi được.' : 'Đã gửi thư xác minh tới'} <strong>${escapeHtml(email)}</strong>. Mở hộp thư và <strong>bấm vào đường link trong thư</strong> để kích hoạt tài khoản (không cần nhập mã số nào cả — nhớ kiểm tra cả mục Spam/Thư rác).</p>

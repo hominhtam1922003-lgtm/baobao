@@ -94,18 +94,18 @@ function openGate(): void {
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '80';
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Yubao" style="max-width:420px;text-align:center;">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Yubao" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
       <h2 style="margin:0 0 6px;">Chào bạn đến với Yubao! 🐼</h2>
       <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
       <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;text-align:left;">
-        <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="flex:1;min-width:170px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-        <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="flex:1;min-width:130px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+      <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
+        <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-        <button type="button" class="btn btn-review" data-gate-login style="flex:1;">Đăng nhập</button>
-        <button type="button" class="btn btn-soft" data-gate-register style="flex:1;">Đăng ký mới</button>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+        <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
+        <button type="button" class="btn btn-soft" data-gate-register style="width:100%;">Đăng ký mới</button>
       </div>
       <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
       ${insecure ? '<p style="margin:6px 0 0;font-size:12px;color:var(--ink-muted);">⚠️ Web đang chờ cấp chứng chỉ bảo mật (HTTPS) nên đăng nhập có thể chưa chạy — cứ vào bằng chế độ khách trước, đăng nhập sau ở mục Hồ sơ nhé.</p>' : ''}
@@ -188,7 +188,7 @@ function openVerifyGate(email: string): void {
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '80';
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="max-width:420px;text-align:center;">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
       <h2 style="margin:0 0 6px;">Xác nhận email của bạn 📧</h2>
       <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${email}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
