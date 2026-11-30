@@ -439,7 +439,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       box.innerHTML = `
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
           <div style="font-size:14px;">ID của bạn: <strong style="font-size:17px;letter-spacing:1px;">${escapeHtml(formatFriendId(d.friendId))}</strong></div>
-          <button type="button" class="btn btn-sm btn-soft" data-friends-copy>📋 Chép ID</button>
+          <button type="button" class="btn btn-sm btn-soft" data-friends-copy>${iconSvg('copy', 15)} Chép ID</button>
           <button type="button" class="btn btn-sm btn-soft" data-friends-refresh>Làm mới</button>
         </div>
         <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);">Gửi ID này cho bạn bè, hoặc nhập ID của bạn ấy vào đây để kết bạn.</p>
@@ -988,7 +988,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               <div style="font-size:13px;color:var(--ink-muted);font-weight:700;">yubao.online — Học tiếng Trung vui cùng Bao 🐼</div>
             </div>
           </div>
-          <button type="button" class="btn btn-sm btn-soft" data-cred-close>${iconSvg('close', 16)}</button>
+          <button type="button" class="btn btn-sm btn-soft" data-cred-close aria-label="Đóng">${iconSvg('close', 16)}</button>
         </div>
 
         <h3 style="margin:0 0 6px;font-size:15px;">🌏 Yubao là gì?</h3>
@@ -1057,8 +1057,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     backdrop.innerHTML = `
       <div class="modal-card" role="dialog" aria-label="Cài đặt" style="max-width:560px;max-height:86vh;overflow-y:auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <h2 style="margin:0;">⚙️ Cài đặt</h2>
-          <button type="button" class="btn btn-sm btn-soft" data-set-close>${iconSvg('close', 16)}</button>
+          <h2 style="margin:0;display:flex;align-items:center;gap:8px;">${iconSvg('settings', 22)} Cài đặt</h2>
+          <button type="button" class="btn btn-sm btn-soft" data-set-close aria-label="Đóng cài đặt">${iconSvg('close', 16)}</button>
         </div>
 
         <h3 style="margin:0 0 10px;font-size:15px;">☁️ Tài khoản & Lưu trữ đám mây</h3>

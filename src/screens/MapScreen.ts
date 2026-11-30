@@ -148,7 +148,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
               <a href="#/day/${node.day}" class="btn btn-sm btn-comm journey-pop-cta">Mở ngày này →</a>
             </div>
           </div>
-          <button type="button" class="journey-pop-close" data-pop-close aria-label="Đóng thông tin">✕</button>
+          <button type="button" class="journey-pop-close" data-pop-close aria-label="Đóng thông tin">${iconSvg('close', 14)}</button>
         </div>
       </div>`;
   };
@@ -524,7 +524,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         <div class="modal-card" role="dialog" aria-label="Sổ tay ngữ pháp">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
             <h2 style="margin:0;">Sổ tay: ${escapeHtml(stObj.title)}</h2>
-            <button type="button" class="btn btn-sm btn-soft" data-close-modal>${iconSvg('close', 16)}</button>
+            <button type="button" class="btn btn-sm btn-soft" data-close-modal aria-label="Đóng sổ tay">${iconSvg('close', 16)}</button>
           </div>
           ${stObj.grammarNotes
             .map(

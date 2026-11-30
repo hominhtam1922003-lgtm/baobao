@@ -61,7 +61,7 @@ export function openOtpGate(opts: OtpGateOptions): void {
              <button type="button" class="btn btn-soft" data-otp-resend style="width:100%;margin-top:6px;" disabled>Gửi lại mã</button>`
           : `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Hệ thống mã xác nhận đang được bật — tạm thời chưa gửi mã số được. Bạn vẫn xác nhận được bằng <strong>link trong thư</strong> như trước nhé.</p>`
       }
-      <div data-otp-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
+      <div data-otp-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-ink);"></div>
       ${
         opts.onFallbackLink
           ? `<div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">

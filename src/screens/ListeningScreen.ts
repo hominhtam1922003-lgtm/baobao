@@ -196,8 +196,8 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
                 <button type="button" data-spd="1.25" aria-pressed="${speed === '1.25'}">1.25×</button>
               </div>
               <button type="button" class="btn btn-sm ${loopTrack ? 'btn-listen' : 'btn-soft'}" data-loop-btn>${iconSvg('repeat', 15)} Lặp câu</button>
-              <button type="button" class="btn btn-sm btn-soft" data-prev-ex ${idx === 0 ? 'disabled' : ''}>${iconSvg('arrow-left', 16)}</button>
-              <button type="button" class="btn btn-sm btn-soft" data-next-ex ${idx >= exercises.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-right', 16)}</button>
+              <button type="button" class="btn btn-sm btn-soft" data-prev-ex aria-label="Câu trước" ${idx === 0 ? 'disabled' : ''}>${iconSvg('arrow-left', 16)}</button>
+              <button type="button" class="btn btn-sm btn-soft" data-next-ex aria-label="Câu tiếp theo" ${idx >= exercises.length - 1 ? 'disabled' : ''}>${iconSvg('arrow-right', 16)}</button>
             </div>
           </div>
         </div>

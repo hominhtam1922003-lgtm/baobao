@@ -360,7 +360,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                              })
                              .join('')}
                          </div>
-                         ${ex.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-play-ex="${exIdx}">${iconSvg('speaker', 16)}</button>` : ''}
+                         ${ex.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-play-ex="${exIdx}" aria-label="Nghe câu này">${iconSvg('speaker', 16)}</button>` : ''}
                        </div>
                        ${showPinyin ? `<div class="pinyin" style="font-size:15px;margin-top:4px;">${colorizePinyin(ex.pinyin)}</div>` : ''}
                        <div style="font-size:14px;color:var(--ink-muted);margin-top:3px;">${escapeHtml(ex.vi)}</div>
@@ -460,7 +460,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                     <div class="pinyin">${colorizePinyin(ex.pinyin)}</div>
                     <div style="font-size:14px;color:var(--ink-muted);">${escapeHtml(ex.vi)}</div>
                   </div>
-                  ${ex.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-g-play="${i}">${iconSvg('speaker', 16)}</button>` : ''}
+                  ${ex.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-g-play="${i}" aria-label="Nghe ví dụ ngữ pháp">${iconSvg('speaker', 16)}</button>` : ''}
                 </div>`
               )
               .join('')}
@@ -509,7 +509,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
               <div class="pinyin">${colorizePinyin(pat.examplePinyin)}</div>
               <div style="font-size:14px;color:var(--ink-muted);">${escapeHtml(pat.exampleVi)}</div>
             </div>
-            ${pat.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-pat-play>${iconSvg('speaker', 16)}</button>` : ''}
+            ${pat.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-pat-play aria-label="Nghe mẫu câu">${iconSvg('speaker', 16)}</button>` : ''}
           </div>
 
           <div style="font-weight:800;margin-bottom:10px;">${escapeHtml(pat.slots.promptVi)}</div>

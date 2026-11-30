@@ -252,7 +252,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                         <span class="pinyin" style="margin-left:6px;">${escapeHtml(w?.pinyin ?? '')}</span>
                         <div style="font-size:13px;color:var(--ink-muted);">${escapeHtml(w?.meaningVi ?? '')}</div>
                       </div>
-                      ${w?.audio ? `<button type="button" class="btn btn-sm btn-read" data-nw-play="${escapeHtml(w.audio)}">${iconSvg('speaker', 15)}</button>` : ''}
+                      ${w?.audio ? `<button type="button" class="btn btn-sm btn-read" data-nw-play="${escapeHtml(w.audio)}" aria-label="Nghe từ này">${iconSvg('speaker', 15)}</button>` : ''}
                     </div>
                   `;
                 })

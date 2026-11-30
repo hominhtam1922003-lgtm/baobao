@@ -174,7 +174,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
                          <div class="pinyin">${escapeHtml(current.example.pinyin)}</div>
                          <div style="font-size:14px;color:var(--ink-muted);">${escapeHtml(current.example.vi)}</div>
                        </div>
-                       ${current.example.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-ex-audio>${iconSvg('speaker', 15)}</button>` : ''}
+                       ${current.example.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-ex-audio aria-label="Nghe câu ví dụ">${iconSvg('speaker', 15)}</button>` : ''}
                      </div>`
                   : ''
               }
