@@ -174,9 +174,10 @@ export function buildMail(email, code, from) {
   ].join('\n');
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#FFFBF3;font-family:Arial,sans-serif;color:#333;">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #f0e2d0;">
+    <div style="text-align:center;margin-bottom:12px;"><img src="https://yubao.online/bao/bao-chao.webp" alt="Yubao" width="96" style="width:96px;height:auto;display:inline-block;"></div>
     <div style="font-size:20px;font-weight:800;margin-bottom:8px;">Chào bạn! 🐼</div>
     <p style="font-size:15px;line-height:1.6;margin:0 0 16px;">Mã xác nhận đăng ký <strong>Yubao</strong> của bạn là:</p>
-    <div style="font-size:40px;font-weight:800;letter-spacing:10px;text-align:center;background:#FFF3E2;border-radius:12px;padding:18px 8px;color:#E8590C;">${code}</div>
+    <div style="font-size:40px;font-weight:800;letter-spacing:6px;white-space:nowrap;text-align:center;background:#FFF3E2;border-radius:12px;padding:18px 8px;color:#E8590C;">${code}</div>
     <p style="font-size:14px;line-height:1.6;margin:16px 0 0;">Mã có hiệu lực <strong>10 phút</strong>. Nhập mã này vào trang đăng ký để kích hoạt tài khoản.</p>
     <p style="font-size:13px;color:#888;line-height:1.6;margin:12px 0 0;">Nếu bạn không đăng ký Yubao, cứ bỏ qua thư này.</p>
   </div>
