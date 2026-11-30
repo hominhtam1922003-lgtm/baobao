@@ -24,6 +24,7 @@ import {
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 import {
+  getSyncState,
   onSyncState,
   registerWithEmail,
   resendVerificationEmail,
@@ -31,8 +32,24 @@ import {
   signInWithGoogle,
   signOutUser,
   syncNow,
+  type CloudUser,
   type SyncState,
 } from '../services/cloudSync';
+import {
+  acceptFriendRequest,
+  declineFriendRequest,
+  findByFriendId,
+  formatFriendId,
+  listFriends,
+  listIncomingRequests,
+  listOutgoingRequests,
+  publishMyProfile,
+  removeFriend,
+  sendFriendRequest,
+  type FriendEntry,
+  type FriendRequest,
+  type PublicProfile,
+} from '../services/friends';
 
 export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; reducedMotion: boolean; sfxEnabled: boolean }) {
   const html = document.documentElement;
@@ -47,6 +64,16 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let settings = await ensureSettings();
   let modalEl: HTMLElement | null = null;
   let cloudUnsub: (() => void) | null = null;
+  let friendsUnsub: (() => void) | null = null;
+  let friendsData: {
+    uid: string;
+    friendId: string;
+    friends: FriendEntry[];
+    incoming: FriendRequest[];
+    outgoing: FriendRequest[];
+  } | null = null;
+  let friendsFound: PublicProfile | null = null;
+  let friendsMsg = '';
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
@@ -260,6 +287,14 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
       </div>
+
+      <!-- 6. Bạn bè -->
+      <section class="clay-card" style="padding:22px;margin-top:18px;">
+        <h2 style="margin:0 0 8px;font-size:19px;">👯 Bạn bè</h2>
+        <div data-friends-box>
+          <p style="margin:0;font-size:14px;color:var(--ink-muted);">Đang kiểm tra tài khoản…</p>
+        </div>
+      </section>
     `;
 
     if (activeMilestone && !settings.reducedMotion) {
@@ -302,6 +337,269 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         render();
       });
     });
+
+    wireFriendsBox(body);
+  };
+
+  // ---------- Mục Bạn bè ----------
+  const friendsErrVi = (e: unknown): string => {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (msg.includes('permission-denied'))
+      return 'Bạn bè chưa được bật ở phía máy chủ — báo lại cho đội phát triển nhé.';
+    if (msg.includes('network') || msg.includes('unavailable')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
+    return msg;
+  };
+
+  const statLine = (p: { level: number; xp: number; streak: number }): string =>
+    `Cấp ${p.level} · ${p.xp} XP · 🔥 ${p.streak} ngày`;
+
+  const wireFriendsBox = (scopeEl: HTMLElement) => {
+    const box = scopeEl.querySelector<HTMLElement>('[data-friends-box]');
+    if (!box) return;
+
+    const loadFriends = async (user: CloudUser): Promise<void> => {
+      const friendId = await publishMyProfile(user);
+      const [friends, incoming, outgoing] = await Promise.all([
+        listFriends(user),
+        listIncomingRequests(user),
+        listOutgoingRequests(user),
+      ]);
+      friendsData = { uid: user.uid, friendId, friends, incoming, outgoing };
+    };
+
+    const paint = (s: SyncState) => {
+      if (!box.isConnected) return;
+      const user: CloudUser | null =
+        s.kind === 'ready' || s.kind === 'syncing' ? s.user : s.kind === 'error' ? (s.user ?? null) : null;
+      if (!user) {
+        friendsData = null;
+        friendsFound = null;
+        box.innerHTML = `
+          <p style="margin:0 0 10px;font-size:14px;color:var(--ink-muted);">Kết bạn cần có tài khoản: mỗi tài khoản có 1 ID riêng, nhập ID của nhau là kết bạn được. Đăng nhập (Google hoặc email) để nhận ID của bạn nhé.</p>
+          <button type="button" class="btn btn-sm btn-comm" data-friends-login>Đăng nhập / Đăng ký</button>`;
+        box.querySelector('[data-friends-login]')?.addEventListener('click', () => openSettingsModal());
+        return;
+      }
+      if (!friendsData || friendsData.uid !== user.uid) {
+        box.innerHTML = '<p style="margin:0;font-size:14px;color:var(--ink-muted);">Đang tải danh sách bạn bè…</p>';
+        void (async () => {
+          try {
+            await loadFriends(user);
+            paint(getSyncState());
+          } catch (e) {
+            if (box.isConnected) {
+              box.innerHTML = `
+                <p style="margin:0 0 10px;font-size:14px;color:var(--comm);">⚠️ ${escapeHtml(friendsErrVi(e))}</p>
+                <button type="button" class="btn btn-sm btn-soft" data-friends-retry>Thử lại</button>`;
+              box.querySelector('[data-friends-retry]')?.addEventListener('click', () => paint(getSyncState()));
+            }
+          }
+        })();
+        return;
+      }
+
+      const d = friendsData;
+      const found = friendsFound;
+      let foundHtml = '';
+      if (found) {
+        let action: string;
+        if (found.uid === user.uid) {
+          action = '<span style="font-size:13px;font-weight:700;color:var(--ink-muted);">Đây là ID của chính bạn 😊</span>';
+        } else if (d.friends.some((f) => f.uid === found.uid)) {
+          action = '<span style="font-size:13px;font-weight:700;color:var(--read-lip);">Đã là bạn bè ✓</span>';
+        } else if (d.outgoing.some((r) => r.toUid === found.uid)) {
+          action = '<span style="font-size:13px;font-weight:700;color:var(--ink-muted);">Đã gửi lời mời — chờ bạn ấy duyệt ⏳</span>';
+        } else if (d.incoming.some((r) => r.fromUid === found.uid)) {
+          const req = d.incoming.find((r) => r.fromUid === found.uid)!;
+          action = `<button type="button" class="btn btn-sm btn-review" data-friends-accept-found="${escapeHtml(req.pairId)}">Chấp nhận lời mời của bạn ấy</button>`;
+        } else {
+          action = `<button type="button" class="btn btn-sm btn-review" data-friends-send="${escapeHtml(found.friendId)}">Kết bạn</button>`;
+        }
+        foundHtml = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);margin-top:10px;">
+            <div>
+              <div style="font-weight:800;font-size:15px;">${escapeHtml(found.name)}</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">ID ${escapeHtml(formatFriendId(found.friendId))} · ${escapeHtml(statLine(found))}</div>
+            </div>
+            ${action}
+          </div>`;
+      }
+
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+          <div style="font-size:14px;">ID của bạn: <strong style="font-size:17px;letter-spacing:1px;">${escapeHtml(formatFriendId(d.friendId))}</strong></div>
+          <button type="button" class="btn btn-sm btn-soft" data-friends-copy>📋 Chép ID</button>
+          <button type="button" class="btn btn-sm btn-soft" data-friends-refresh>Làm mới</button>
+        </div>
+        <p style="margin:0 0 12px;font-size:12.5px;color:var(--ink-muted);">Gửi ID này cho bạn bè, hoặc nhập ID của bạn ấy vào đây để kết bạn.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" data-friends-input placeholder="Nhập ID bạn bè (vd ABCD-2345)" aria-label="ID bạn bè" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:190px;font-size:15px;font-weight:700;letter-spacing:1px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <button type="button" class="btn btn-review" data-friends-find>Tìm bạn</button>
+        </div>
+        ${foundHtml}
+        <div data-friends-msg style="font-size:13px;font-weight:700;margin-top:10px;">${escapeHtml(friendsMsg)}</div>
+        ${
+          d.incoming.length
+            ? `<div style="font-weight:800;font-size:14px;margin:16px 0 8px;">Lời mời đang chờ (${d.incoming.length})</div>
+               ${d.incoming
+                 .map(
+                   (r) => `
+                 <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--review-soft);border:1.5px solid var(--review);margin-bottom:8px;">
+                   <div>
+                     <div style="font-weight:800;font-size:14px;">${escapeHtml(r.fromName)}</div>
+                     <div style="font-size:12px;color:var(--ink-muted);">ID ${escapeHtml(formatFriendId(r.fromFriendId))}</div>
+                   </div>
+                   <div style="display:flex;gap:8px;">
+                     <button type="button" class="btn btn-sm btn-review" data-freq-accept="${escapeHtml(r.pairId)}">Chấp nhận</button>
+                     <button type="button" class="btn btn-sm btn-soft" data-freq-decline="${escapeHtml(r.pairId)}">Từ chối</button>
+                   </div>
+                 </div>`,
+                 )
+                 .join('')}`
+            : ''
+        }
+        ${
+          d.outgoing.length
+            ? `<div style="font-weight:800;font-size:14px;margin:16px 0 8px;">Đã gửi, chờ duyệt (${d.outgoing.length})</div>
+               ${d.outgoing
+                 .map(
+                   (r) => `
+                 <div style="padding:8px 14px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:8px;font-size:13.5px;">
+                   <strong>${escapeHtml(r.toName)}</strong> · ID ${escapeHtml(formatFriendId(r.toFriendId))} ⏳
+                 </div>`,
+                 )
+                 .join('')}`
+            : ''
+        }
+        <div style="font-weight:800;font-size:14px;margin:16px 0 8px;">Bạn bè (${d.friends.length})</div>
+        ${
+          d.friends.length
+            ? d.friends
+                .map(
+                  (fr) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:8px;">
+                <div>
+                  <div style="font-weight:800;font-size:14px;">${escapeHtml(fr.name)}</div>
+                  <div style="font-size:12px;color:var(--ink-muted);">ID ${escapeHtml(formatFriendId(fr.friendId))} · ${escapeHtml(statLine(fr))}</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-soft" data-friend-remove="${escapeHtml(fr.uid)}" data-friend-remove-name="${escapeHtml(fr.name)}">Xoá bạn</button>
+              </div>`,
+                )
+                .join('')
+            : '<p style="margin:0;font-size:13.5px;color:var(--ink-muted);">Chưa có bạn nào — nhập ID của bạn bè ở trên để bắt đầu nhé.</p>'
+        }`;
+
+      const after = async (fn: () => Promise<string>) => {
+        try {
+          friendsMsg = await fn();
+          await loadFriends(user);
+        } catch (e) {
+          friendsMsg = friendsErrVi(e);
+        }
+        paint(getSyncState());
+      };
+      box.querySelector('[data-friends-copy]')?.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(d.friendId);
+          friendsMsg = '📋 Đã chép ID — gửi cho bạn bè thôi!';
+        } catch {
+          friendsMsg = `ID của bạn là ${formatFriendId(d.friendId)} — chép tay cũng được nhé.`;
+        }
+        paint(getSyncState());
+      });
+      box.querySelector('[data-friends-refresh]')?.addEventListener('click', () => {
+        friendsMsg = '';
+        void (async () => {
+          try {
+            await loadFriends(user);
+          } catch (e) {
+            friendsMsg = friendsErrVi(e);
+          }
+          paint(getSyncState());
+        })();
+      });
+      const doFind = async () => {
+        const input = box.querySelector<HTMLInputElement>('[data-friends-input]');
+        const raw = input?.value ?? '';
+        try {
+          const res = await findByFriendId(raw);
+          if (res.status === 'invalid') {
+            friendsFound = null;
+            friendsMsg = 'ID chưa đúng định dạng — ID gồm 8 ký tự chữ và số, vd ABCD-2345.';
+          } else if (res.status === 'not-found') {
+            friendsFound = null;
+            friendsMsg = 'Không tìm thấy ID này — kiểm tra lại ký tự rồi thử lại nhé.';
+          } else {
+            friendsFound = res.profile;
+            friendsMsg = '';
+          }
+        } catch (e) {
+          friendsFound = null;
+          friendsMsg = friendsErrVi(e);
+        }
+        paint(getSyncState());
+        const inputAfter = box.querySelector<HTMLInputElement>('[data-friends-input]');
+        if (inputAfter) inputAfter.value = raw;
+      };
+      box.querySelector('[data-friends-find]')?.addEventListener('click', doFind);
+      box.querySelector<HTMLInputElement>('[data-friends-input]')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          void doFind();
+        }
+      });
+      box.querySelector('[data-friends-send]')?.addEventListener('click', () => {
+        if (!friendsFound) return;
+        const target = friendsFound;
+        void after(async () => {
+          const res = await sendFriendRequest(user, target);
+          if (res.status === 'self') throw new Error('Đây là ID của chính bạn.');
+          if (res.status === 'already-friends') throw new Error('Hai bạn đã là bạn bè rồi.');
+          if (res.status === 'already-sent') throw new Error('Đã gửi lời mời rồi — chờ bạn ấy duyệt nhé.');
+          friendsFound = null;
+          return res.status === 'accepted'
+            ? `🎉 ${target.name} cũng đã mời bạn — hai bạn thành bạn bè rồi!`
+            : `Đã gửi lời mời tới ${target.name} — chờ bạn ấy chấp nhận nhé.`;
+        });
+      });
+      box.querySelector('[data-friends-accept-found]')?.addEventListener('click', (e) => {
+        const pairId = (e.currentTarget as HTMLElement).dataset.friendsAcceptFound!;
+        void after(async () => {
+          await acceptFriendRequest(user, pairId);
+          friendsFound = null;
+          return '🎉 Thêm bạn mới thành công!';
+        });
+      });
+      box.querySelectorAll<HTMLElement>('[data-freq-accept]').forEach((b) => {
+        b.addEventListener('click', () =>
+          void after(async () => {
+            await acceptFriendRequest(user, b.dataset.freqAccept!);
+            return '🎉 Thêm bạn mới thành công!';
+          }),
+        );
+      });
+      box.querySelectorAll<HTMLElement>('[data-freq-decline]').forEach((b) => {
+        b.addEventListener('click', () =>
+          void after(async () => {
+            await declineFriendRequest(user, b.dataset.freqDecline!);
+            return 'Đã từ chối lời mời.';
+          }),
+        );
+      });
+      box.querySelectorAll<HTMLElement>('[data-friend-remove]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const name = b.dataset.friendRemoveName ?? 'bạn này';
+          if (!window.confirm(`Xoá ${name} khỏi danh sách bạn bè?`)) return;
+          void after(async () => {
+            await removeFriend(user, b.dataset.friendRemove!);
+            return `Đã xoá ${name} khỏi danh sách bạn bè.`;
+          });
+        });
+      });
+    };
+
+    if (friendsUnsub) friendsUnsub();
+    friendsUnsub = onSyncState(paint);
   };
 
   const cloudErrVi = (e: unknown): string => {
@@ -720,6 +1018,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     window.removeEventListener('baobao-open-settings', onOpenSettings);
     window.removeEventListener('baobao-account-changed', onAccountChanged);
     if (cloudUnsub) cloudUnsub();
+    if (friendsUnsub) friendsUnsub();
     closeModal();
   };
 }

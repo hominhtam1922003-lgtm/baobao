@@ -62,6 +62,17 @@ export function getSyncState(): SyncState {
   return state;
 }
 
+/** Tài khoản đang đăng nhập (cho tính năng Bạn bè) — null nếu chưa đăng nhập. */
+export function getCurrentCloudUser(): CloudUser | null {
+  return currentUser;
+}
+
+/** Firestore dùng chung của app (cho tính năng Bạn bè). */
+export async function getCloudFirestore(): Promise<import('firebase/firestore').Firestore> {
+  const { db } = await ensureFirebase();
+  return db;
+}
+
 export function onSyncState(fn: Listener): () => void {
   listeners.add(fn);
   fn(state);
@@ -118,6 +129,11 @@ export async function initCloud(): Promise<void> {
             note: swapNote + note,
           });
           notifyAccountChanged();
+          // Bạn bè: cấp Friend ID + đăng hồ sơ công khai (nạp động để
+          // tránh vòng phụ thuộc; lỗi ở đây không chặn đồng bộ chính).
+          void import('./friends')
+            .then((m) => m.onFriendsSignedIn(currentUser!))
+            .catch(() => {});
           startAutoSync();
         } catch (e) {
           setState({ kind: 'error', user: currentUser, message: errMsg(e) });
@@ -342,6 +358,9 @@ export async function syncNow(): Promise<void> {
     if (json !== lastSyncedJson) {
       await uploadBackup(user.uid, json, localXp(json));
     }
+    void import('./friends')
+      .then((m) => m.refreshMyPublicProfile())
+      .catch(() => {});
     setState({ kind: 'ready', user, lastSyncAt: new Date().toISOString(), note: 'Đã đồng bộ xong.' });
   } catch (e) {
     setState({ kind: 'error', user, message: errMsg(e) });

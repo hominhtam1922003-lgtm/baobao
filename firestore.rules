@@ -1,0 +1,83 @@
+rules_version = '2';
+
+// ============================================================================
+// Firestore Security Rules — Yubao (project baobao-b23ad)
+// CÁCH LÊN: Firebase Console → Firestore Database → Rules → dán toàn bộ
+// file này vào → Publish. (Repo không có đường triển khai rules tự động.)
+//
+// Nguyên tắc:
+// - Tiến độ học (users/{uid} + chunks) — CHỈ chủ tài khoản đọc/ghi.
+// - publicProfiles/{friendId} — hồ sơ trưng bày tối thiểu cho tính năng
+//   Bạn bè (tên, XP, streak, cấp): người ĐÃ ĐĂNG NHẬP đọc được để tìm nhau
+//   theo ID; chỉ chủ (uid trong bản ghi) tạo/sửa được. Không chứa email,
+//   không chứa toàn bộ tiến độ.
+// - friendIds/{uid} — tra ngược uid → Friend ID: chỉ chủ đọc/ghi.
+// - friendRequests/{pairId} — lời mời kết bạn: chỉ 2 phía liên quan
+//   đọc/sửa/xoá; người tạo phải là người gửi.
+// - users/{uid}/friends/{friendUid} — danh sách bạn: chủ đọc; ghi bởi
+//   chính chủ hoặc bởi phía bạn (khi chấp nhận lời mời / xoá bạn).
+// ============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // ---- Tiến độ + danh sách bạn của từng tài khoản ----
+    match /users/{uid} {
+      allow read, write: if isSelf(uid);
+
+      match /chunks/{chunkId} {
+        allow read, write: if isSelf(uid);
+      }
+
+      match /friends/{friendUid} {
+        allow read: if isSelf(uid);
+        // Chủ thêm bạn vào danh sách của mình, hoặc phía bạn ghi/xoá
+        // chính họ trong danh sách của chủ (lúc chấp nhận / xoá bạn).
+        allow create, update: if isSelf(uid) || isSelf(friendUid);
+        allow delete: if isSelf(uid) || isSelf(friendUid);
+      }
+    }
+
+    // ---- Tra ngược uid → Friend ID ----
+    match /friendIds/{uid} {
+      allow read, write: if isSelf(uid);
+    }
+
+    // ---- Hồ sơ công khai tối thiểu theo Friend ID ----
+    match /publicProfiles/{friendId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.friendId == friendId;
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.friendId == friendId;
+      allow delete: if false;
+    }
+
+    // ---- Lời mời kết bạn (1 tài liệu / cặp uid đã sắp xếp) ----
+    match /friendRequests/{pairId} {
+      allow read: if signedIn()
+        && (request.auth.uid == resource.data.fromUid
+            || request.auth.uid == resource.data.toUid);
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.fromUid != request.resource.data.toUid;
+      allow update: if signedIn()
+        && (request.auth.uid == resource.data.fromUid
+            || request.auth.uid == resource.data.toUid);
+      allow delete: if signedIn()
+        && (request.auth.uid == resource.data.fromUid
+            || request.auth.uid == resource.data.toUid);
+    }
+  }
+}
