@@ -16,7 +16,7 @@ import { getCloudFirestore, getCurrentCloudUser } from './cloudSync';
  * DUY NHẤT cần thay. Để trống = hệ thống mã chưa bật: giao diện hiện rõ
  * "Hệ thống mã xác nhận đang được bật" và chừa đường link làm dự phòng.
  */
-export const OTP_WORKER_URL = '';
+export const OTP_WORKER_URL = 'https://yubao-otp.yubao-app.workers.dev';
 
 export function isOtpConfigured(): boolean {
   return OTP_WORKER_URL.trim().length > 0;

@@ -1,12 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  OtpError,
-  createOtpClient,
-  isOtpConfigured,
-  otpErrorVi,
-  sendOtpCode,
-  verifyOtpCode,
-} from './otp';
+import { OtpError, createOtpClient, isOtpConfigured, otpErrorVi } from './otp';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -22,16 +15,33 @@ function mockFetch(impl: (url: string, opts?: RequestInit) => Promise<Response>)
 
 const URL_GIA = 'https://otp.example.workers.dev';
 
-describe('otp service — chưa cấu hình Worker (trạng thái hiện tại)', () => {
-  it('isOtpConfigured() = false khi OTP_WORKER_URL trống', () => {
-    expect(isOtpConfigured()).toBe(false);
+describe('otp service — đã cấu hình Worker (trạng thái hiện tại)', () => {
+  it('isOtpConfigured() = true khi OTP_WORKER_URL đã điền', () => {
+    expect(isOtpConfigured()).toBe(true);
   });
 
-  it('sendOtpCode/verifyOtpCode ném otp/not-configured (không im lặng)', async () => {
-    await expect(sendOtpCode('a@b.co')).rejects.toMatchObject({ code: 'not-configured' });
-    await expect(verifyOtpCode('a@b.co', '123456')).rejects.toMatchObject({
-      code: 'not-configured',
-    });
+  it('sendOtpCode/verifyOtpCode gọi đúng Worker đã cấu hình (fetch giả, không gọi mạng thật)', async () => {
+    vi.resetModules();
+    const fetchImpl = mockFetch(async (url: string) =>
+      url.endsWith('/send-code')
+        ? jsonResponse(200, { ok: true, ttlSeconds: 600 })
+        : jsonResponse(200, { ok: true, token: 'payload.sig', expiresInSeconds: 900 }),
+    );
+    vi.stubGlobal('fetch', fetchImpl);
+    try {
+      const mod = await import('./otp');
+      await mod.sendOtpCode('a@b.co');
+      const out = await mod.verifyOtpCode('a@b.co', '123456');
+      expect(out.token).toBe('payload.sig');
+      expect(fetchImpl.mock.calls[0][0]).toBe(
+        'https://yubao-otp.yubao-app.workers.dev/send-code',
+      );
+      expect(fetchImpl.mock.calls[1][0]).toBe(
+        'https://yubao-otp.yubao-app.workers.dev/verify-code',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('client với baseUrl trống cũng ném not-configured TRƯỚC khi fetch', async () => {

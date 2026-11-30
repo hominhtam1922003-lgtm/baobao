@@ -29,8 +29,8 @@ export function isFirebaseConfigured(): boolean {
  *   đăng ký được; token được gửi sang TURNSTILE_VERIFY_ENDPOINT
  *   (Worker) để xác minh phía máy chủ trước khi tạo tài khoản.
  */
-export const TURNSTILE_SITE_KEY = '';
-export const TURNSTILE_VERIFY_ENDPOINT = '';
+export const TURNSTILE_SITE_KEY = '0x4AAAAAAGZ-G65L6608YRlo';
+export const TURNSTILE_VERIFY_ENDPOINT = 'https://yubao-otp.yubao-app.workers.dev/verify-turnstile';
 
 export function isTurnstileConfigured(): boolean {
   return TURNSTILE_SITE_KEY.trim() !== '';
