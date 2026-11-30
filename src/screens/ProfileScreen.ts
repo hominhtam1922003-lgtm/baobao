@@ -178,7 +178,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               <input type="text" data-learner-name value="${escapeHtml(settings.learnerName)}" aria-label="Tên người học" style="font-size:20px;font-weight:800;border:1.5px solid var(--border);border-radius:12px;padding:4px 10px;width:100%;max-width:200px;background:var(--bg);" />
               <div style="font-size:14px;font-weight:700;color:var(--ink-muted);margin-top:4px;">Nhà du hành cấp ${levelNum} · 🎋 ${coins} Xu Tre</div>
               <div class="progress-track" style="height:10px;margin-top:6px;">
-                <div class="progress-fill" style="width:${levelPct}%;background:var(--review);"></div>
+                <div class="progress-fill" style="--p:${levelPct / 100};background:var(--review);"></div>
               </div>
               <div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">${progress.xp} XP (${levelPct}/100 lên cấp ${levelNum + 1})</div>
             </div>
@@ -289,7 +289,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                   <span>${escapeHtml(sk.label)}</span><span>${sk.xp} XP</span>
                 </div>
                 <div class="progress-track" style="height:10px;">
-                  <div class="progress-fill" style="width:${Math.min(100, Math.round((sk.xp / skillMax) * 100))}%;background:${sk.color};"></div>
+                  <div class="progress-fill" style="--p:${Math.min(100, Math.round((sk.xp / skillMax) * 100)) / 100};background:${sk.color};"></div>
                 </div>
               </div>`
               )

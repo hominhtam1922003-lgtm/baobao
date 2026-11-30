@@ -165,7 +165,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
           <span class="journey-leg-badge" style="background:${badge.bg};box-shadow:0 3px 0 ${badge.lip};">${legIndex + 1}</span>
           <h3>${escapeHtml(leg.title)}</h3>
           <span class="journey-leg-progress">
-            <span class="journey-leg-bar"><i style="width:${legPct}%;"></i></span>
+            <span class="journey-leg-bar"><i style="--p:${legPct / 100};"></i></span>
             Xong ${legDone}/${legNodes.length}
           </span>
         </div>

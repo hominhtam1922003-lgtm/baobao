@@ -79,7 +79,7 @@ export function renderAppShell(opts: {
                 ${iconSvg('target', 16)} ${pct}% mục tiêu
               </a>
               <a href="#/profile" class="chip" data-open-settings title="Mở cài đặt" style="text-decoration:none;background:var(--listen-soft);border-color:var(--listen);">
-                ⚙️ Cài đặt
+                ${iconSvg('settings', 16)} Cài đặt
               </a>
             </div>
           </header>
@@ -145,7 +145,7 @@ export function renderFocusShell(opts: {
       <div class="focus-topbar">
         <a href="${opts.backHref ?? '#/'}" class="btn btn-sm btn-soft" aria-label="Thoát bài học">${iconSvg('close', 18)}</a>
         <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(opts.progressPct)}">
-          <div class="progress-fill" data-focus-fill style="width:${opts.progressPct}%;background:${opts.accentVar};"></div>
+          <div class="progress-fill" data-focus-fill style="--p:${opts.progressPct / 100};background:${opts.accentVar};"></div>
         </div>
         <span data-focus-label style="font-size:14px;font-weight:700;color:var(--ink-muted);min-width:56px;text-align:right;">
           ${escapeHtml(opts.labelRight ?? `${Math.round(opts.progressPct)}%`)}
@@ -164,7 +164,7 @@ export function renderFocusShell(opts: {
     body,
     setProgress(pct: number, labelRight?: string) {
       const clamped = Math.max(0, Math.min(100, Math.round(pct)));
-      fill.style.width = `${clamped}%`;
+      fill.style.setProperty('--p', String(clamped / 100));
       track.setAttribute('aria-valuenow', String(clamped));
       label.textContent = labelRight ?? `${clamped}%`;
     },

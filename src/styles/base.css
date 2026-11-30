@@ -69,9 +69,9 @@ button {
 }
 
 /* Subtle tone-colored pinyin helper spans */
-.tone-1 { color: #1584B8; }
-.tone-2 { color: #128E76; }
-.tone-3 { color: #C96A04; }
+.tone-1 { color: #0F6FA3; }
+.tone-2 { color: #0E7A64; }
+.tone-3 { color: #AE5C03; }
 .tone-4 { color: #C93A53; }
 .tone-5 { color: var(--ink-pinyin); }
 
@@ -128,7 +128,8 @@ button {
 }
 
 .btn-sm {
-  min-height: 36px;
+  /* Vẫn là nút "nhỏ" về chữ/đệm, nhưng vùng bấm không dưới 44px */
+  min-height: 44px;
   padding: 6px 14px;
   font-size: 14px;
 }
@@ -166,6 +167,13 @@ button {
   line-height: 1.2;
 }
 
+/* Chip nào là phần tử bấm được (link/nút) thì vùng bấm ≥44px;
+   chip thuần hiển thị (span) giữ nguyên kích thước gọn. */
+a.chip,
+button.chip {
+  min-height: 44px;
+}
+
 .coin-chip {
   background: linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);
   border-color: var(--read);
@@ -190,6 +198,7 @@ button {
 .segmented button {
   border: none;
   background: transparent;
+  min-height: 44px;
   padding: 6px 14px;
   border-radius: var(--r-pill);
   font-weight: 700;
@@ -400,9 +409,14 @@ button {
 
 .progress-fill {
   height: 100%;
+  width: 100%;
   border-radius: var(--r-pill);
   background: var(--read);
-  transition: width var(--t-base) var(--ease-bounce);
+  /* Mượt theo chuẩn GPU: co giãn bằng transform thay vì width (không ép layout).
+     Mức tiến độ truyền qua biến --p (0..1) từ style inline. */
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform var(--t-base) var(--ease-bounce);
 }
 
 /* Shop Screen Styles */
@@ -447,7 +461,7 @@ button {
 .pet-hint-pill {
   font-size: 12px;
   font-weight: 800;
-  color: var(--comm-lip);
+  color: #B92F47;
   background: var(--comm-soft);
   padding: 4px 12px;
   border-radius: var(--r-pill);
@@ -606,7 +620,7 @@ button {
      trong màn hình (kể cả khổ thấp 360x640). */
   max-height: 92dvh;
   overflow-y: auto;
-  animation: milestonePop 260ms var(--ease-bounce);
+  animation: milestonePop var(--t-base) var(--ease-bounce);
 }
 
 .word-popover {
@@ -799,7 +813,7 @@ html.reduced-motion *::after {
   overflow: visible;
   touch-action: pan-y;
   box-shadow: none;
-  transition: transform 180ms var(--ease-bounce);
+  transition: transform var(--t-base) var(--ease-bounce);
 }
 
 .bao-photo-btn:hover,
@@ -834,7 +848,7 @@ html.reduced-motion *::after {
 .bao-photo-hint {
   font-size: 12.5px;
   font-weight: 800;
-  color: var(--comm-lip);
+  color: var(--comm-ink);
   text-align: center;
 }
 
@@ -847,7 +861,11 @@ html.reduced-motion *::after {
 .bao-photo-action {
   border: 1.5px solid var(--border-path);
   border-radius: 999px;
-  padding: 6px 11px;
+  /* Vùng bấm tối thiểu 44px cho ngón tay trẻ em */
+  min-height: 44px;
+  padding: 8px 14px;
+  display: inline-flex;
+  align-items: center;
   background: rgba(255, 255, 255, 0.9);
   color: var(--ink);
   font: inherit;
@@ -855,7 +873,7 @@ html.reduced-motion *::after {
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 2px 0 rgba(61, 54, 84, 0.06);
-  transition: transform 150ms ease, background 150ms ease;
+  transition: transform var(--t-fast) ease, background var(--t-fast) ease;
 }
 
 .bao-photo-action:hover,
@@ -920,7 +938,7 @@ html.reduced-motion *::after {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--comm-lip);
+  color: var(--comm-ink);
   margin-bottom: 4px;
 }
 
@@ -995,7 +1013,7 @@ html.reduced-motion *::after {
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--comm-lip);
+  color: var(--comm-ink);
   margin-bottom: 2px;
 }
 
@@ -1168,7 +1186,7 @@ html.reduced-motion *::after {
   align-items: center;
   justify-content: center;
   box-shadow: 0 3px 8px rgba(90, 50, 20, 0.35);
-  transition: transform 160ms cubic-bezier(.2, .7, .3, 1.25);
+  transition: transform var(--t-base) var(--ease-bounce);
 }
 
 .journey-pin:hover {
@@ -1186,7 +1204,7 @@ html.reduced-motion *::after {
 
 .journey-pin.is-done {
   background: var(--read);
-  color: #fff;
+  color: var(--ink);
 }
 
 .journey-pin.is-current {
@@ -1348,7 +1366,7 @@ html.reduced-motion *::after {
   pointer-events: none;
   transform: translateY(6px) scale(0.92);
   transform-origin: 50% 100%;
-  transition: opacity 120ms ease, transform 120ms ease, visibility 0s linear 120ms;
+  transition: opacity var(--t-fast) ease, transform var(--t-fast) ease, visibility 0s linear var(--t-fast);
   z-index: 31;
 }
 
@@ -1359,7 +1377,7 @@ html.reduced-motion *::after {
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0) scale(1);
-  transition: opacity 200ms cubic-bezier(.2, .9, .25, 1.2), transform 200ms cubic-bezier(.2, .9, .25, 1.2), visibility 0s;
+  transition: opacity var(--t-base) var(--ease-pop), transform var(--t-base) var(--ease-pop), visibility 0s;
 }
 
 /* Lớp mờ sau popup giữa màn trên mobile (chỉ hiện ≤640px, xem media query
@@ -1442,14 +1460,14 @@ html.reduced-motion *::after {
   top: 6px;
   right: 6px;
   z-index: 2;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
   border: 2px solid #FFFFFF;
   background: rgba(61, 54, 84, 0.5);
   color: #fff;
   font-family: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   line-height: 1;
   padding: 0;
@@ -1457,6 +1475,13 @@ html.reduced-motion *::after {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* Vùng bấm thực tế 44×44 dù vòng tròn nhìn thấy chỉ 32px */
+.journey-pop-close::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 /* ===== Ảnh cảnh địa điểm: file riêng /scenes/<slug>.webp hoặc placeholder ===== */
@@ -1598,9 +1623,12 @@ html.reduced-motion *::after {
 .journey-leg-bar > i {
   display: block;
   height: 100%;
+  width: 100%;
   border-radius: var(--r-pill);
   background: var(--read);
-  transition: width var(--t-base) var(--ease-bounce);
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  transition: transform var(--t-base) var(--ease-bounce);
 }
 
 .journey-row {
@@ -1713,13 +1741,14 @@ html.reduced-motion *::after {
 .journey-status.is-done {
   background: var(--read-soft);
   border-color: var(--read);
-  color: var(--read-lip);
+  color: var(--read-ink);
 }
 
 .journey-status.is-current {
-  background: var(--comm);
-  border-color: var(--comm-lip);
-  color: #fff;
+  /* Trắng + chữ hồng đậm thay cho chữ trắng trên nền hồng (2.7:1 → 5.0:1) */
+  background: var(--surface);
+  border-color: var(--comm);
+  color: var(--comm-ink);
   box-shadow: 0 2px 0 var(--comm-lip);
 }
 
@@ -1766,7 +1795,7 @@ html.reduced-motion *::after {
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--comm-lip);
+  color: var(--comm-ink);
   margin-bottom: 5px;
 }
 
@@ -1827,7 +1856,7 @@ html.reduced-motion *::after {
     -webkit-backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 200ms ease;
+    transition: opacity var(--t-base) ease;
   }
   .journey-map:has(.journey-pin-wrap.is-open) .journey-pop-backdrop {
     opacity: 1;

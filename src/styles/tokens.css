@@ -8,7 +8,8 @@
   --locked-lip: #BDB5AE;
   --ink: #3D3654;
   --ink-muted: #6E657E;
-  --ink-pinyin: #8A8198;
+  /* Đậm hơn bản cũ #8A8198 (3.6:1) để chữ pinyin đạt tương phản ≥4.5:1 trên nền kem/trắng */
+  --ink-pinyin: #71657F;
   --reading-hl: #FFF3B0;
 
   /* Lesson Type Colors: Giao tiếp (Hồng đào) */
@@ -16,6 +17,11 @@
   --comm-lip: #E04E66;
   --comm-soft: #FFE3E8;
   --comm-chat-bg: #FFF1F3;
+  /* Màu chữ hồng đậm: dùng cho NHÃN chữ nhỏ (kicker/greeting/hint) cần ≥4.5:1;
+     --comm-lip chỉ còn dùng cho viền/bóng đổ trang trí. */
+  --comm-ink: #C93A53;
+  /* Màu chữ mint đậm cho chip trạng thái "đã xong" trên nền read-soft */
+  --read-ink: #0E7A64;
 
   /* Đọc (Mint) */
   --read: #1FC8A9;
@@ -52,6 +58,25 @@
   --font-ui: 'Baloo 2', system-ui, -apple-system, sans-serif;
   --font-hanzi: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --hanzi-scale: 1;
+  /* Thang cỡ chữ + chiều cao dòng chuẩn */
+  --fs-xs: 12px;
+  --fs-sm: 13.5px;
+  --fs-base: 15px;
+  --fs-md: 16.5px;
+  --fs-lg: 19px;
+  --fs-xl: 24px;
+  --fs-2xl: 30px;
+  --lh-tight: 1.2;
+  --lh-base: 1.5;
+  --lh-loose: 1.65;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
 
   /* Radii */
   --r-btn: 14px;
@@ -65,12 +90,19 @@
   --lip-h: 4px;
   --shadow-clay: 0 5px 0 rgba(61, 54, 84, .055), 0 18px 32px -18px rgba(61, 54, 84, .20);
   --shadow-pop: 0 12px 28px -10px rgba(61, 54, 84, .22);
+  /* Thang bóng đổ chuẩn hoá theo cấp (1: nhẹ dán bề mặt · 2: thẻ · 3: popup nổi) */
+  --shadow-1: 0 2px 0 rgba(61, 54, 84, .09);
+  --shadow-2: var(--shadow-clay);
+  --shadow-3: var(--shadow-pop);
 
-  /* Motion */
+  /* Motion — mọi transition nằm trong 160–250ms (trừ --t-fast cho micro-feedback),
+     chỉ animate transform/opacity, easing lấy từ 3 token này. */
   --t-fast: 150ms;
   --t-base: 220ms;
-  --t-flip: 300ms;
+  --t-flip: 250ms;
   --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
+  --ease-out: cubic-bezier(.2, .7, .3, 1);
+  --ease-pop: cubic-bezier(.2, .9, .25, 1.2);
 
   /* Layout */
   --sidebar-w: 252px;
