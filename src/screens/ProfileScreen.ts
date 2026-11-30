@@ -52,6 +52,14 @@ import {
   type FriendRequest,
   type PublicProfile,
 } from '../services/friends';
+import { isTurnstileConfigured } from '../services/firebaseConfig';
+import {
+  mountTurnstile,
+  verifyTurnstileToken,
+  type TurnstileHandle,
+} from '../services/turnstile';
+import { openOtpGate } from '../components/OtpGate';
+import { getOtpVerifiedFlag } from '../services/otp';
 
 export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; reducedMotion: boolean; sfxEnabled: boolean }) {
   const html = document.documentElement;
@@ -651,6 +659,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             <button type="button" class="btn btn-sm btn-soft" data-cloud-resend>Gửi lại thư xác nhận</button>
           </div>
         </div>` : ''}
+        <div data-otp-box></div>
         ${s.note ? `<p style="margin:0 0 6px;font-size:13px;color:var(--ink-muted);">${escapeHtml(s.note)}</p>` : ''}
         ${s.lastSyncAt ? `<p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Đồng bộ gần nhất: ${escapeHtml(new Date(s.lastSyncAt).toLocaleString('vi-VN'))}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -668,8 +677,138 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   const wireCloudBox = (scopeEl: HTMLElement) => {
     const box = scopeEl.querySelector<HTMLElement>('[data-cloud-box]');
     if (!box) return;
+    // Form đăng ký là một khung riêng trong box (không lẫn form
+    // đăng nhập): email + mật khẩu + nhập lại mật khẩu + Turnstile.
+    let boxView: 'main' | 'register' = 'main';
+    let regTurnstile: TurnstileHandle | null = null;
+    const registerBoxHtml = () => `
+      <div data-reg-form>
+        <p style="margin:0 0 10px;font-size:15px;font-weight:800;">Đăng ký tài khoản mới ✉️</p>
+        <p style="margin:0 0 12px;font-size:13px;color:var(--ink-muted);">Đăng ký xong, mở hộp thư và bấm vào link xác nhận trong thư là hoàn tất (không cần nhập mã số).</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input type="email" data-reg-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-reg-pass placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        </div>
+        <div data-reg-turnstile style="margin-top:12px;display:flex;justify-content:center;"></div>
+        <div data-cloud-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-review" data-reg-submit style="width:100%;">Tạo tài khoản</button>
+          <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
+        </div>
+      </div>`;
+    // Ô xác minh bằng MÃ SỐ trong box tài khoản (nhánh ready): có cờ
+    // rồi thì báo đã xác minh; chưa có thì nút mở màn hình nhập mã.
+    const paintOtpBox = async (email: string, emailVerified: boolean) => {
+      const slot = box.querySelector<HTMLElement>('[data-otp-box]');
+      if (!slot) return;
+      const flagged = await getOtpVerifiedFlag().catch(() => false);
+      if (!slot.isConnected) return;
+      if (flagged) {
+        slot.innerHTML =
+          '<p style="margin:0 0 10px;font-size:13px;">✅ Email đã xác minh bằng mã số.</p>';
+        return;
+      }
+      slot.innerHTML = `
+        <div style="padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--border);margin:0 0 10px;">
+          <p style="margin:0 0 8px;font-size:13px;">🔢 <strong>Xác minh email bằng mã số:</strong> ${
+            emailVerified
+              ? 'tài khoản đã xác minh bằng link rồi — muốn gắn thêm cờ xác minh bằng mã thì bấm nút này.'
+              : 'gửi mã 6 số về hộp thư rồi nhập ngay trong app, không cần bấm link trong thư.'
+          }</p>
+          <button type="button" class="btn btn-sm btn-review" data-otp-open>Gửi mã &amp; nhập mã</button>
+        </div>`;
+      slot.querySelector('[data-otp-open]')?.addEventListener('click', () => {
+        openOtpGate({
+          email,
+          onVerified: () => paint(getSyncState()),
+          onFallbackLink: () => openVerifyModal(email),
+        });
+      });
+    };
     const paint = (s: SyncState) => {
       if (!box.isConnected) return;
+      if (s.kind !== 'signed-out') boxView = 'main';
+      if (boxView === 'register' && s.kind === 'signed-out') {
+        if (box.querySelector('[data-reg-form]')) return; // đang mở form — giữ nguyên nội dung đang nhập
+        box.innerHTML = registerBoxHtml();
+        const rmsg = () => box.querySelector('[data-cloud-msg]') as HTMLElement | null;
+        const rfail = (text: string) => {
+          const m = rmsg();
+          if (m) {
+            m.style.color = 'var(--comm)';
+            m.textContent = text;
+          }
+        };
+        const slot = box.querySelector('[data-reg-turnstile]') as HTMLElement | null;
+        if (slot) {
+          if (!isTurnstileConfigured()) {
+            slot.innerHTML =
+              '<p style="margin:0;font-size:12px;color:var(--ink-muted);">🛡️ Xác minh chống bot đang được bật — hiện bạn cứ đăng ký bình thường nhé.</p>';
+          } else if (!regTurnstile) {
+            void mountTurnstile(slot)
+              .then((h) => {
+                regTurnstile = h;
+              })
+              .catch(() => {
+                slot.innerHTML =
+                  '<p style="margin:0;font-size:12px;color:var(--comm);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
+              });
+          }
+        }
+        box.querySelector('[data-reg-back]')?.addEventListener('click', () => {
+          boxView = 'main';
+          paint(getSyncState());
+        });
+        box.querySelector('[data-reg-submit]')?.addEventListener('click', async () => {
+          const email =
+            (box.querySelector('[data-reg-email]') as HTMLInputElement | null)?.value.trim() ?? '';
+          const pass =
+            (box.querySelector('[data-reg-pass]') as HTMLInputElement | null)?.value ?? '';
+          const pass2 =
+            (box.querySelector('[data-reg-pass2]') as HTMLInputElement | null)?.value ?? '';
+          if (!email || !email.includes('@')) {
+            rfail('Email chưa đúng định dạng.');
+            return;
+          }
+          if (pass.length < 6) {
+            rfail('Mật khẩu cần ít nhất 6 ký tự.');
+            return;
+          }
+          if (pass !== pass2) {
+            rfail('Hai ô mật khẩu chưa khớp nhau — nhập lại cho giống nhé.');
+            return;
+          }
+          try {
+            if (isTurnstileConfigured()) {
+              const token = regTurnstile?.getToken() ?? '';
+              if (!token) {
+                rfail('Hãy hoàn thành ô xác minh chống bot (Turnstile) trước nhé.');
+                return;
+              }
+              const okServer = await verifyTurnstileToken(token);
+              if (!okServer) {
+                regTurnstile?.reset();
+                rfail('Xác minh chống bot chưa qua — làm lại ô xác minh rồi thử lại nhé.');
+                return;
+              }
+            }
+            const sent = await registerWithEmail(email, pass);
+            boxView = 'main';
+            verifyPrompted = true;
+            // Luồng chính sau đăng ký: NHẬP MÃ 6 SỐ ngay trong app.
+            // Link trong thư là đường dự phòng (nút trong màn hình mã).
+            openOtpGate({
+              email,
+              onVerified: () => paint(getSyncState()),
+              onFallbackLink: () => openVerifyModal(email, sent),
+            });
+          } catch (e) {
+            rfail(cloudErrVi(e));
+          }
+        });
+        return;
+      }
       box.innerHTML = cloudBoxHtml(s);
       const msg = () => box.querySelector('[data-cloud-msg]') as HTMLElement | null;
       const fail = (e: unknown) => {
@@ -695,23 +834,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           fail(e);
         }
       });
-      box.querySelector('[data-cloud-register]')?.addEventListener('click', async () => {
-        const { email, pass } = creds();
-        try {
-          const sent = await registerWithEmail(email, pass);
-          const m = msg();
-          if (m) {
-            m.textContent = sent
-              ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm link trong thư để xác nhận nhé.`
-              : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — bấm "Gửi lại thư xác nhận" ở trên sau nhé.';
-          }
-          // Đăng ký xong là mở ngay hộp thoại xác minh rõ ràng —
-          // không để người học đoán là phải làm gì tiếp theo.
-          verifyPrompted = true;
-          openVerifyModal(email, sent);
-        } catch (e) {
-          fail(e);
-        }
+      box.querySelector('[data-cloud-register]')?.addEventListener('click', () => {
+        // Mở FORM ĐĂNG KÝ riêng (có nhập lại mật khẩu + Turnstile),
+        // không đăng ký thẳng từ form đăng nhập nữa.
+        boxView = 'register';
+        paint(getSyncState());
       });
       box.querySelector('[data-cloud-verify-check]')?.addEventListener('click', async () => {
         try {
@@ -753,6 +880,9 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         }
       });
       box.querySelector('[data-cloud-reload]')?.addEventListener('click', () => location.reload());
+      if (s.kind === 'ready') {
+        void paintOtpBox(s.user.email ?? '', s.user.emailVerified !== false);
+      }
     };
     if (cloudUnsub) cloudUnsub();
     cloudUnsub = onSyncState((s) => {
@@ -762,7 +892,20 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       // Hồ sơ) — không để trạng thái này nằm im trong box.
       if (s.kind === 'ready' && s.user.emailVerified === false && !verifyPrompted) {
         verifyPrompted = true;
-        openVerifyModal(s.user.email ?? '');
+        // Ưu tiên luồng MÃ SỐ: chưa có cờ xác minh mã thì mở màn hình
+        // nhập mã (trong đó có nút rơi về cách bấm link); có cờ rồi
+        // thì thôi, không nhắc nữa.
+        void (async () => {
+          const flagged = await getOtpVerifiedFlag().catch(() => false);
+          if (!flagged) {
+            const em = s.user.email ?? '';
+            openOtpGate({
+              email: em,
+              onVerified: () => paint(getSyncState()),
+              onFallbackLink: () => openVerifyModal(em),
+            });
+          }
+        })();
       }
       if (s.kind === 'ready' && s.note && s.note.startsWith('Đã tải dữ liệu từ mây')) {
         void (async () => {
@@ -787,7 +930,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác minh email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
         <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 10px;" />
         <h2 style="margin:0 0 6px;">Xác minh email của bạn 📧</h2>
-        <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6;">${sent === false ? 'Tài khoản đã tạo xong, nhưng thư xác minh chưa gửi đi được.' : 'Đã gửi thư xác minh tới'} <strong>${escapeHtml(email)}</strong>. Mở hộp thư và <strong>bấm vào đường link trong thư</strong> để kích hoạt tài khoản (không cần nhập mã số nào cả — nhớ kiểm tra cả mục Spam/Thư rác).</p>
+        <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6;">${sent === false ? 'Tài khoản đã tạo xong, nhưng thư xác minh chưa gửi đi được.' : 'Đã gửi thư xác minh tới'} <strong>${escapeHtml(email)}</strong>. Mở hộp thư và <strong>bấm vào đường link trong thư</strong> để kích hoạt tài khoản (đây là cách dự phòng — cách chính là nhập mã 6 số trong thư ngay trong app; nhớ kiểm tra cả mục Spam/Thư rác).</p>
         <button type="button" class="btn btn-review" data-vfy-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
         <button type="button" class="btn btn-soft" data-vfy-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác minh</button>
         <div data-vfy-msg style="font-size:13px;font-weight:700;min-height:18px;color:var(--comm-lip);"></div>

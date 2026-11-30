@@ -8,6 +8,8 @@ import {
   signInWithGoogle,
   type SyncState,
 } from '../services/cloudSync';
+import { isTurnstileConfigured } from '../services/firebaseConfig';
+import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
 
 /**
  * Cổng chào khi mở web — CỔNG CỨNG (user chốt lại 22:46
@@ -81,9 +83,37 @@ function withGateTimeout<T>(p: Promise<T>): Promise<T> {
 
 let gateEl: HTMLElement | null = null;
 
+// Khoá cuộn trang nền khi cổng đang mở: vuốt trên cổng không kéo
+// được trang phía sau, lớp phủ đứng yên phủ kín viewport. Phải
+// khoá CẢ html lẫn body — chỉ khoá body thì Chrome vẫn cho cuộn
+// trang qua phần tử html (đã đo thực tế bằng render kiểm).
+let prevBodyOverflow: string | null = null;
+let prevHtmlOverflow: string | null = null;
+
+function lockPageScroll(): void {
+  if (prevBodyOverflow === null) {
+    prevBodyOverflow = document.body.style.overflow;
+    prevHtmlOverflow = document.documentElement.style.overflow;
+  }
+  document.body.style.overflow = 'hidden';
+  document.documentElement.style.overflow = 'hidden';
+}
+
+function unlockPageScroll(): void {
+  if (prevBodyOverflow !== null) {
+    document.body.style.overflow = prevBodyOverflow;
+    prevBodyOverflow = null;
+  }
+  if (prevHtmlOverflow !== null) {
+    document.documentElement.style.overflow = prevHtmlOverflow;
+    prevHtmlOverflow = null;
+  }
+}
+
 function closeGate(): void {
   gateEl?.remove();
   gateEl = null;
+  unlockPageScroll();
 }
 
 function openGate(): void {
@@ -93,19 +123,36 @@ function openGate(): void {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '80';
+  backdrop.style.height = '100dvh';
   backdrop.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Yubao" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
-      <h2 style="margin:0 0 6px;">Chào bạn đến với Yubao! 🐼</h2>
-      <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
-      <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
-      <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
-        <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-        <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+      <div data-gate-main>
+        <h2 style="margin:0 0 6px;">Chào bạn đến với Yubao! 🐼</h2>
+        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
+        <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
+        <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
+          <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
+          <button type="button" class="btn btn-soft" data-gate-register style="width:100%;">Đăng ký mới</button>
+        </div>
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-        <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
-        <button type="button" class="btn btn-soft" data-gate-register style="width:100%;">Đăng ký mới</button>
+      <div data-gate-regview hidden>
+        <h2 style="margin:0 0 6px;">Đăng ký tài khoản mới ✉️</h2>
+        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Tạo tài khoản để lưu tiến độ học lên mây. Đăng ký xong, mở hộp thư và bấm vào link xác nhận trong thư là hoàn tất.</p>
+        <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
+          <input type="email" data-reg-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-reg-pass placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+        </div>
+        <div data-reg-turnstile style="margin-top:12px;display:flex;justify-content:center;"></div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
+          <button type="button" class="btn btn-review" data-reg-submit style="width:100%;">Tạo tài khoản</button>
+          <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
+        </div>
       </div>
       <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
       ${insecure ? '<p style="margin:6px 0 0;font-size:12px;color:var(--ink-muted);">⚠️ Web đang chờ cấp chứng chỉ bảo mật (HTTPS) nên đăng nhập có thể chưa chạy — cứ vào bằng chế độ khách trước, đăng nhập sau ở mục Hồ sơ nhé.</p>' : ''}
@@ -116,11 +163,22 @@ function openGate(): void {
     </div>`;
   document.body.appendChild(backdrop);
   gateEl = backdrop;
+  lockPageScroll();
 
   const msg = () => backdrop.querySelector('[data-gate-msg]') as HTMLElement | null;
   const fail = (e: unknown) => {
     const m = msg();
-    if (m) m.textContent = gateErrVi(e);
+    if (m) {
+      m.style.color = 'var(--comm)';
+      m.textContent = gateErrVi(e);
+    }
+  };
+  const note = (text: string) => {
+    const m = msg();
+    if (m) {
+      m.style.color = 'var(--comm-lip)';
+      m.textContent = text;
+    }
   };
   const creds = () => ({
     email: (backdrop.querySelector('[data-gate-email]') as HTMLInputElement | null)?.value.trim() ?? '',
@@ -159,17 +217,98 @@ function openGate(): void {
       setBusy(false);
     }
   });
-  backdrop.querySelector('[data-gate-register]')?.addEventListener('click', async () => {
-    const { email, pass } = creds();
-    setBusy(true);
+  // ---- Form ĐĂNG KÝ riêng (không lẫn form đăng nhập) ----
+  const mainView = backdrop.querySelector('[data-gate-main]') as HTMLElement | null;
+  const regView = backdrop.querySelector('[data-gate-regview]') as HTMLElement | null;
+  let regTurnstile: TurnstileHandle | null = null;
+  let regTurnstileMounting = false;
+
+  const mountRegTurnstile = async () => {
+    const slot = backdrop.querySelector('[data-reg-turnstile]') as HTMLElement | null;
+    if (!slot || regTurnstile || regTurnstileMounting) return;
+    if (!isTurnstileConfigured()) {
+      // CHƯA cấu hình Turnstile: hiện rõ trạng thái tạm, cho đăng
+      // ký bình thường — không giả vờ là đã có chống bot.
+      slot.innerHTML =
+        '<p style="margin:0;font-size:12px;color:var(--ink-muted);">🛡️ Xác minh chống bot đang được bật — hiện bạn cứ đăng ký bình thường nhé.</p>';
+      return;
+    }
+    regTurnstileMounting = true;
     try {
-      const sent = await withGateTimeout(registerWithEmail(email, pass));
+      regTurnstile = await mountTurnstile(slot);
+    } catch {
+      slot.innerHTML =
+        '<p style="margin:0;font-size:12px;color:var(--comm);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
+    } finally {
+      regTurnstileMounting = false;
+    }
+  };
+
+  backdrop.querySelector('[data-gate-register]')?.addEventListener('click', () => {
+    if (mainView) mainView.hidden = true;
+    if (regView) regView.hidden = false;
+    note('');
+    void mountRegTurnstile();
+  });
+  backdrop.querySelector('[data-reg-back]')?.addEventListener('click', () => {
+    if (regView) regView.hidden = true;
+    if (mainView) mainView.hidden = false;
+    note('');
+  });
+  backdrop.querySelector('[data-reg-submit]')?.addEventListener('click', async () => {
+    const email =
+      (backdrop.querySelector('[data-reg-email]') as HTMLInputElement | null)?.value.trim() ?? '';
+    const pass =
+      (backdrop.querySelector('[data-reg-pass]') as HTMLInputElement | null)?.value ?? '';
+    const pass2 =
+      (backdrop.querySelector('[data-reg-pass2]') as HTMLInputElement | null)?.value ?? '';
+    // Kiểm tại chỗ trước khi gửi đi.
+    if (!email || !email.includes('@')) {
+      fail(new Error('auth/invalid-email'));
+      return;
+    }
+    if (pass.length < 6) {
+      fail(new Error('auth/weak-password'));
+      return;
+    }
+    if (pass !== pass2) {
       const m = msg();
       if (m) {
-        m.textContent = sent
-          ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm vào link trong thư để xác nhận nhé.`
-          : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — vào mục Hồ sơ để gửi lại sau nhé.';
+        m.style.color = 'var(--comm)';
+        m.textContent = 'Hai ô mật khẩu chưa khớp nhau — nhập lại cho giống nhé.';
       }
+      return;
+    }
+    setBusy(true);
+    try {
+      if (isTurnstileConfigured()) {
+        const token = regTurnstile?.getToken() ?? '';
+        if (!token) {
+          note('');
+          const m = msg();
+          if (m) {
+            m.style.color = 'var(--comm)';
+            m.textContent = 'Hãy hoàn thành ô xác minh chống bot (Turnstile) trước nhé.';
+          }
+          return;
+        }
+        const okServer = await verifyTurnstileToken(token);
+        if (!okServer) {
+          regTurnstile?.reset();
+          const m = msg();
+          if (m) {
+            m.style.color = 'var(--comm)';
+            m.textContent = 'Xác minh chống bot chưa qua — làm lại ô xác minh rồi thử lại nhé.';
+          }
+          return;
+        }
+      }
+      const sent = await withGateTimeout(registerWithEmail(email, pass));
+      note(
+        sent
+          ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm vào link trong thư để xác nhận nhé.`
+          : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — vào mục Hồ sơ để gửi lại sau nhé.',
+      );
     } catch (e) {
       fail(e);
     } finally {
@@ -187,6 +326,7 @@ function openVerifyGate(email: string): void {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '80';
+  backdrop.style.height = '100dvh';
   backdrop.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
@@ -201,6 +341,7 @@ function openVerifyGate(email: string): void {
     </div>`;
   document.body.appendChild(backdrop);
   gateEl = backdrop;
+  lockPageScroll();
   const msg = () => backdrop.querySelector('[data-verify-msg]') as HTMLElement | null;
   backdrop.querySelector('[data-verify-check]')?.addEventListener('click', async () => {
     const m = msg();

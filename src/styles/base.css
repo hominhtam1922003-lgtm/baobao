@@ -578,6 +578,9 @@ button {
 .modal-backdrop {
   position: fixed;
   inset: 0;
+  /* Phủ kín cả khi trình duyệt di động co/giãn thanh địa chỉ:
+     100dvh theo đúng viewport đang nhìn thấy, không hở đáy. */
+  height: 100dvh;
   background: rgba(61, 54, 84, 0.35);
   backdrop-filter: blur(3px);
   display: flex;
@@ -599,6 +602,9 @@ button {
   box-shadow: var(--shadow-pop);
   padding: 24px;
   max-height: 85vh;
+  /* Nội dung dài thì cuộn BÊN TRONG card, hai mép card luôn nằm
+     trong màn hình (kể cả khổ thấp 360x640). */
+  max-height: 92dvh;
   overflow-y: auto;
   animation: milestonePop 260ms var(--ease-bounce);
 }

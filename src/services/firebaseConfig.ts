@@ -17,3 +17,21 @@ export const FIREBASE_CONFIG = {
 export function isFirebaseConfigured(): boolean {
   return FIREBASE_CONFIG.apiKey !== 'CHUA-DIEN' && FIREBASE_CONFIG.projectId !== 'CHUA-DIEN';
 }
+
+/**
+ * Cloudflare Turnstile — xác minh chống bot cho form ĐĂNG KÝ.
+ * Site key là mã CÔNG KHAI (nhúng trong app được); secret key chỉ
+ * nằm ở Worker xác minh, tuyệt đối không đưa vào app/repo.
+ * - TURNSTILE_SITE_KEY đang để trống = CHƯA cấu hình: form đăng ký
+ *   hiện dòng "xác minh chống bot đang được bật" và tạm cho đăng
+ *   ký bình thường (trạng thái tạm — phải báo rõ khi phát hành).
+ * - Khi đã có site key: widget Turnstile bắt buộc phải qua mới
+ *   đăng ký được; token được gửi sang TURNSTILE_VERIFY_ENDPOINT
+ *   (Worker) để xác minh phía máy chủ trước khi tạo tài khoản.
+ */
+export const TURNSTILE_SITE_KEY = '';
+export const TURNSTILE_VERIFY_ENDPOINT = '';
+
+export function isTurnstileConfigured(): boolean {
+  return TURNSTILE_SITE_KEY.trim() !== '';
+}
