@@ -362,7 +362,8 @@
           "我",
           "同意"
         ],
-        "answer": "我同意你的意见"
+        "answer": "我同意你的意见",
+        "pinyinPrompt": "wǒ tóng yì nǐ de yì jiàn"
       },
       {
         "id": "ex-t25-6",
@@ -1164,7 +1165,8 @@
           "我",
           "努力"
         ],
-        "answer": "我努力实现梦想"
+        "answer": "我努力实现梦想",
+        "pinyinPrompt": "wǒ nǔ lì shí xiàn mèng xiǎng"
       },
       {
         "id": "ex-t26-6",
@@ -1966,7 +1968,8 @@
           "科技",
           "很快"
         ],
-        "answer": "科技发展很快"
+        "answer": "科技发展很快",
+        "pinyinPrompt": "kē jì fā zhǎn hěn kuài"
       },
       {
         "id": "ex-t27-6",
@@ -2768,7 +2771,8 @@
           "你的帮忙",
           "感谢"
         ],
-        "answer": "感谢你的帮忙"
+        "answer": "感谢你的帮忙",
+        "pinyinPrompt": "gǎn xiè nǐ de bāng máng"
       },
       {
         "id": "ex-t28-6",

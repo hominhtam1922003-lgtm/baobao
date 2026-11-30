@@ -4,12 +4,13 @@ import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
-import { loadStageLessons, resolveStageForLessonId } from '../services/contentLoader';
+import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
 import type { StageTestItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
+import { buildPinyinMap, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
 
 const base = import.meta.env.BASE_URL;
 
@@ -23,11 +24,14 @@ const SKILL_META: Record<StageTestItem['skill'], { label: string; chipBg: string
 export async function renderStageTestScreen(root: HTMLElement, testId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForLessonId(testId);
-  const [lessons, progress, settings] = await Promise.all([
+  const [lessons, progress, settings, stageWords] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
+    loadStageWords(stage),
   ]);
+  const hideVi = settings.hideViShowPinyin ?? false;
+  const pyMap = buildPinyinMap(stageWords);
   const testLesson = lessons.find((l) => l.id === testId && l.type === 'stage-test');
   if (!testLesson || !testLesson.stageTestItems?.length) {
     root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy bài kiểm tra chặng</h2><a href="#/" class="btn btn-comm">Về bản đồ</a></div>`;
@@ -248,9 +252,13 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
                        if (o.value === it.answer) cls = 'btn-read';
                        else if (o.value === answered.picked) cls = 'btn-comm';
                      }
+                     const optPy = hideVi && hasHanzi(o.label) ? pinyinForHanzi(o.label, pyMap) : undefined;
                      return `<button type="button" class="btn ${cls}" data-st-opt="${escapeHtml(o.value)}" ${answered ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 14px;">
                        <span class="chip" style="font-size:12px;">${oi + 1}</span>
-                       <span class="${/[\u4e00-\u9fff]/.test(o.label) ? 'hanzi' : ''}" style="font-size:${/[\u4e00-\u9fff]/.test(o.label) ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
+                       <span style="display:flex;flex-direction:column;align-items:flex-start;">
+                         <span class="${hasHanzi(o.label) ? 'hanzi' : ''}" style="font-size:${hasHanzi(o.label) ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
+                         ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
+                       </span>
                      </button>`;
                    })
                    .join('')}

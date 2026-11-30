@@ -399,6 +399,7 @@
           "很好"
         ],
         "answer": "我很好",
+        "pinyinPrompt": "wǒ hěn hǎo",
         "explainVi": "Tôi （我） + rất khoẻ （很好)."
       },
       {
@@ -899,6 +900,7 @@
           "早上"
         ],
         "answer": "老师早上好",
+        "pinyinPrompt": "lǎo shī zǎo shang hǎo",
         "explainVi": "Đặt người được chào (老师) lên trước, rồi đến 早上好!"
       },
       {
@@ -1704,6 +1706,7 @@
           "是"
         ],
         "answer": "我是越南人",
+        "pinyinPrompt": "wǒ shì yuè nán rén",
         "explainVi": "Trật tự chuẩn: 我 (tôi) + 是 (là) + 越南人 (người Việt Nam)."
       },
       {
@@ -2488,6 +2491,7 @@
           "生日"
         ],
         "answer": "五月十号是我的生日",
+        "pinyinPrompt": "wǔ yuè shí hào shì wǒ de shēng rì",
         "explainVi": "Tháng + ngày + 是 + 我的生日."
       },
       {
@@ -3293,6 +3297,7 @@
           "我的"
         ],
         "answer": "他是我的好朋友",
+        "pinyinPrompt": "tā shì wǒ de hǎo péng you",
         "explainVi": "他 + 是 + 我的 + 好朋友."
       },
       {
@@ -4077,6 +4082,7 @@
           "下午"
         ],
         "answer": "我明天下午有时间",
+        "pinyinPrompt": "wǒ míng tiān xià wǔ yǒu shí jiān",
         "explainVi": "Thời gian (明天下午) đứng trước động từ (有时间)."
       },
       {
@@ -4881,7 +4887,8 @@
           "我要",
           "热"
         ],
-        "answer": "我要一杯热奶茶"
+        "answer": "我要一杯热奶茶",
+        "pinyinPrompt": "wǒ yào yì bēi rè nǎi chá"
       },
       {
         "id": "ex-t6-6",
@@ -5698,7 +5705,8 @@
           "这个",
           "多少"
         ],
-        "answer": "这个多少钱"
+        "answer": "这个多少钱",
+        "pinyinPrompt": "zhè ge duō shao qián"
       },
       {
         "id": "ex-t7-6",
@@ -6479,6 +6487,7 @@
           "去"
         ],
         "answer": "去车站怎么走",
+        "pinyinPrompt": "qù chē zhàn zěn me zǒu",
         "explainVi": "Mẫu hỏi đường chuẩn: 去 + [Địa điểm] + 怎么走？"
       },
       {

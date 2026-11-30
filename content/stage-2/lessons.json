@@ -363,7 +363,8 @@
           "去公园",
           "我"
         ],
-        "answer": "周末我去公园散步"
+        "answer": "周末我去公园散步",
+        "pinyinPrompt": "zhōu mò wǒ qù gōng yuán sàn bù"
       },
       {
         "id": "ex-t9-6",
@@ -1166,7 +1167,8 @@
           "秋天",
           "有风"
         ],
-        "answer": "秋天有风很凉快"
+        "answer": "秋天有风很凉快",
+        "pinyinPrompt": "qiū tiān yǒu fēng hěn liáng kuai"
       },
       {
         "id": "ex-t10-6",
@@ -1968,7 +1970,8 @@
           "有",
           "我们"
         ],
-        "answer": "明天我们有考试"
+        "answer": "明天我们有考试",
+        "pinyinPrompt": "míng tiān wǒ men yǒu kǎo shì"
       },
       {
         "id": "ex-t11-6",
@@ -2769,7 +2772,8 @@
           "我",
           "完成了"
         ],
-        "answer": "我完成了工作"
+        "answer": "我完成了工作",
+        "pinyinPrompt": "wǒ wán chéng le gōng zuò"
       },
       {
         "id": "ex-t12-6",
@@ -3572,7 +3576,8 @@
           "今天",
           "我"
         ],
-        "answer": "我今天很累"
+        "answer": "我今天很累",
+        "pinyinPrompt": "wǒ jīn tiān hěn lèi"
       },
       {
         "id": "ex-t13-6",
@@ -4375,7 +4380,8 @@
           "房间",
           "Bao的"
         ],
-        "answer": "Bao的房间在四楼"
+        "answer": "Bao的房间在四楼",
+        "pinyinPrompt": "Bao de fáng jiān zài sì lóu"
       },
       {
         "id": "ex-t14-6",
@@ -5178,7 +5184,8 @@
           "用手机",
           "我"
         ],
-        "answer": "我用手机发照片"
+        "answer": "我用手机发照片",
+        "pinyinPrompt": "wǒ yòng shǒu jī fā zhào piàn"
       },
       {
         "id": "ex-t15-6",
@@ -5979,7 +5986,8 @@
           "送",
           "快递"
         ],
-        "answer": "快递送包裹"
+        "answer": "快递送包裹",
+        "pinyinPrompt": "kuài dì sòng bāo guǒ"
       },
       {
         "id": "ex-t16-6",

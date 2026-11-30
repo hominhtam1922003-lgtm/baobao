@@ -362,7 +362,8 @@
           "你",
           "欢迎"
         ],
-        "answer": "欢迎你去我家"
+        "answer": "欢迎你去我家",
+        "pinyinPrompt": "huān yíng nǐ qù wǒ jiā"
       },
       {
         "id": "ex-t17-6",
@@ -1164,7 +1165,8 @@
           "我们",
           "准时"
         ],
-        "answer": "我们九点准时出发"
+        "answer": "我们九点准时出发",
+        "pinyinPrompt": "wǒ men jiǔ diǎn zhǔn shí chū fā"
       },
       {
         "id": "ex-t18-6",
@@ -1967,7 +1969,8 @@
           "很",
           "节目"
         ],
-        "answer": "这个节目很精彩"
+        "answer": "这个节目很精彩",
+        "pinyinPrompt": "zhè ge jié mù hěn jīng cǎi"
       },
       {
         "id": "ex-t19-6",
@@ -2771,7 +2774,8 @@
           "在",
           "我们"
         ],
-        "answer": "我们在体育馆比赛"
+        "answer": "我们在体育馆比赛",
+        "pinyinPrompt": "wǒ men zài tǐ yù guǎn bǐ sài"
       },
       {
         "id": "ex-t20-6",
@@ -3574,7 +3578,8 @@
           "很",
           "重要"
         ],
-        "answer": "旅游安全很重要"
+        "answer": "旅游安全很重要",
+        "pinyinPrompt": "lǚ yóu ān quán hěn zhòng yào"
       },
       {
         "id": "ex-t21-6",
@@ -4376,7 +4381,8 @@
           "好机会",
           "这个"
         ],
-        "answer": "这个是好机会"
+        "answer": "这个是好机会",
+        "pinyinPrompt": "zhè ge shì hǎo jī huì"
       },
       {
         "id": "ex-t22-6",
@@ -5177,7 +5183,8 @@
           "Bao",
           "很"
         ],
-        "answer": "Bao很可爱"
+        "answer": "Bao很可爱",
+        "pinyinPrompt": "Bao hěn kě ài"
       },
       {
         "id": "ex-t23-6",
@@ -5979,7 +5986,8 @@
           "其实",
           "问题"
         ],
-        "answer": "其实问题解决了"
+        "answer": "其实问题解决了",
+        "pinyinPrompt": "qí shí wèn tí jiě jué le"
       },
       {
         "id": "ex-t24-6",

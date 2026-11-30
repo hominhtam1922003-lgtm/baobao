@@ -174,7 +174,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                           </div>`
                        : activeTurn.mode === 'tiles'
                        ? `<div>
-                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">Ghép câu nghĩa là: "${escapeHtml(activeTurn.vi)}"</div>
+                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">${hideVi ? `Ghép câu theo pinyin: "<span class="pinyin">${escapeHtml(activeTurn.pinyin)}</span>"` : `Ghép câu nghĩa là: "${escapeHtml(activeTurn.vi)}"`}</div>
                             <div style="min-height:52px;padding:10px;border-radius:14px;background:var(--bg);border:1.5px dashed var(--border-path);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
                               ${activeTiles.map((t, idx) => `<button type="button" class="btn btn-sm btn-comm" data-dlg-rm="${idx}"><span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span></button>`).join('')}
                             </div>
@@ -335,7 +335,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
         const checkTiles = () => {
           const expected = (activeTurn.tilePrompt ?? []).join('');
           if (activeTiles.join('') === expected) succeedTurn(true);
-          else showErr(`Thử sắp xếp lại cho khớp: "${activeTurn.vi}"`);
+          else showErr(`Thử sắp xếp lại cho khớp: "${hideVi ? activeTurn.pinyin : activeTurn.vi}"`);
         };
         shell.body.querySelector('[data-dlg-tiles-check]')?.addEventListener('click', checkTiles);
         setKey((e) => {

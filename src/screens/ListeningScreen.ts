@@ -2,20 +2,24 @@ import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
-import { loadStageLessons, resolveStageForLessonId } from '../services/contentLoader';
+import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
+import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
 
 export async function renderListeningScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, progress, settings] = await Promise.all([
+  const [lessons, progress, settings, stageWords] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
+    loadStageWords(stage),
   ]);
+  const hideVi = settings.hideViShowPinyin ?? false;
+  const pyMap = buildPinyinMap(stageWords);
   const listeningLessons = lessons.filter((l) => l.type === 'nghe');
   const lesson = listeningLessons.find((l) => l.id === lessonId) ?? listeningLessons[0];
   if (!lesson || !lesson.exercises?.length) {
@@ -224,10 +228,17 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
               : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
                    ${(ex.options ?? [])
                      .map(
-                       (o, i) => `<button type="button" class="btn btn-soft" data-l-opt="${escapeHtml(o.value)}" ${feedback ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 16px;">
+                       (o, i) => {
+                         const isHanziKind = ex.kind === 'listen-hanzi' || ex.kind === 'listen-blank';
+                         const optPy = hideVi && isHanziKind ? pinyinForHanzi(o.label, pyMap) : undefined;
+                         return `<button type="button" class="btn btn-soft" data-l-opt="${escapeHtml(o.value)}" ${feedback ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 16px;">
                          <span class="chip" style="font-size:12px;">${i + 1}</span>
-                         <span class="${ex.kind === 'listen-hanzi' || ex.kind === 'listen-blank' ? 'hanzi' : ''}" style="font-size:${ex.kind === 'listen-hanzi' || ex.kind === 'listen-blank' ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
-                       </button>`
+                         <span style="display:flex;flex-direction:column;align-items:flex-start;">
+                           <span class="${isHanziKind ? 'hanzi' : ''}" style="font-size:${isHanziKind ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
+                           ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
+                         </span>
+                       </button>`;
+                       }
                      )
                      .join('')}
                  </div>`

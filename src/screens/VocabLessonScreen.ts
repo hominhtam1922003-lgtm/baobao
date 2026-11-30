@@ -21,6 +21,7 @@ import {
 } from '../services/srsEngine';
 import type { LessonItem, WordItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
+import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
 
 type StepItem =
   | { kind: 'intro' }
@@ -95,6 +96,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
   let stepIdx = 0;
   let showPinyin = settings.pinyinMode !== 'off';
   let hideVi = settings.hideViShowPinyin ?? false;
+  const pyMap = buildPinyinMap(words);
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
   let earnedXp = 0;
   let combo = 0;
@@ -518,7 +520,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
               <button type="button" class="btn btn-soft" data-pat-choice="${escapeHtml(ch.hanzi)}" style="flex-direction:column;padding:14px;">
                 <span class="hanzi" style="font-size:24px;">${escapeHtml(ch.hanzi)}</span>
                 <span class="pinyin">${colorizePinyin(ch.pinyin)}</span>
-                <span style="font-size:13px;color:var(--ink-muted);">[${i + 1}] ${escapeHtml(ch.vi)}</span>
+                ${hideVi ? '' : `<span style="font-size:13px;color:var(--ink-muted);">[${i + 1}] ${escapeHtml(ch.vi)}</span>`}
               </button>`
               )
               .join('')}
@@ -645,7 +647,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                 <span class="chip" style="background:var(--vocab-soft);">🧱 Sắp xếp thẻ từ</span>
                 ${combo >= 2 ? `<span class="chip" style="background:var(--write-soft);border-color:var(--write);">🔥 Combo ×${combo}</span>` : ''}
               </div>
-              <h2 style="margin:0 0 16px;">${escapeHtml(ex.promptVi)}</h2>
+              <h2 style="margin:0 0 16px;">${hideVi && ex.pinyinPrompt ? `Ghép câu theo pinyin: "<span class="pinyin">${colorizePinyin(ex.pinyinPrompt)}</span>"` : escapeHtml(ex.promptVi)}</h2>
               <div style="min-height:66px;padding:12px;border-radius:16px;background:var(--bg);border:2px dashed var(--border-path);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;align-items:center;">
                 ${
                   chosen.length
@@ -722,10 +724,16 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
             ${(ex.options ?? [])
               .map(
-                (o, i) => `<button type="button" class="btn btn-soft" data-ex-opt="${escapeHtml(o.value)}" style="justify-content:flex-start;padding:14px;text-align:left;">
+                (o, i) => {
+                  const optPy = hideVi && isHanziOpt ? pinyinForHanzi(o.label, pyMap) : undefined;
+                  return `<button type="button" class="btn btn-soft" data-ex-opt="${escapeHtml(o.value)}" style="justify-content:flex-start;padding:14px;text-align:left;">
                   <span class="chip" style="font-size:12px;">${i + 1}</span>
-                  <span class="${isHanziOpt ? 'hanzi' : ''}" style="font-size:${isHanziOpt ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
-                </button>`
+                  <span style="display:flex;flex-direction:column;align-items:flex-start;">
+                    <span class="${isHanziOpt ? 'hanzi' : ''}" style="font-size:${isHanziOpt ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
+                    ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
+                  </span>
+                </button>`;
+                }
               )
               .join('')}
           </div>
