@@ -123,7 +123,7 @@ export function renderBaoStage(
       )
       .join('');
     center = `<div style="position:relative;height:${height - 18}px;aspect-ratio:1/1;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));">
-      <img src="${base}bao/bao-goc.webp" alt="Gấu trúc Bao" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />
+      <img src="${base}bao/bao-base.webp" alt="Gấu trúc Bao" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />
       ${layers}
     </div>`;
     if (bgBackdrop) containerBg = `center/cover no-repeat url('${base}${bgBackdrop}')`;

@@ -158,21 +158,21 @@ describe('srsEngine seam', () => {
     await resetDbForTests();
     const afterLesson = await recordStudyActivity({
       xpEarned: 40,
-      coinsEarned: 45,
+      coinsEarned: 145,
       skill: 'giaoTiep',
       completedLessonId: 't1-giao-tiep',
     });
-    // Starts with 20 welcome coins + 45 lesson coins + 40 daily goal bonus (40 XP meets 10m*4 goal) = 105
-    expect(getCoins(afterLesson)).toBe(105);
+    // Starts with 20 welcome coins + 145 lesson coins + 40 daily goal bonus (40 XP meets 10m*4 goal) = 205
+    expect(getCoins(afterLesson)).toBe(205);
 
-    const buyHat = await buyShopItem('bamboo-hat'); // 35 coins
+    const buyHat = await buyShopItem('bamboo-hat'); // 50 coins
     expect(buyHat.ok).toBe(true);
-    expect(getCoins(buyHat.progress)).toBe(70);
+    expect(getCoins(buyHat.progress)).toBe(155);
     expect(resolveWardrobe(buyHat.progress).hat).toBe('bamboo-hat');
 
-    const buyBoba = await buyShopItem('boba-tea'); // 65 coins
+    const buyBoba = await buyShopItem('boba-tea'); // 100 coins
     expect(buyBoba.ok).toBe(true);
-    expect(getCoins(buyBoba.progress)).toBe(5);
+    expect(getCoins(buyBoba.progress)).toBe(55);
     // Both hat AND prop are equipped simultaneously!
     const w = resolveWardrobe(buyBoba.progress);
     expect(w.hat).toBe('bamboo-hat');

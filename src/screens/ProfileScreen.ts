@@ -131,9 +131,9 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           : ''
       }
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px;align-items:start;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;align-items:start;">
         <!-- 1. Danh tính & Tủ đồ của Bao -->
-        <section class="clay-card" style="padding:22px;grid-column:span 1;">
+        <section class="clay-card profile-wide" style="padding:22px;">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
             ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
             <div style="flex:1;">
@@ -151,6 +151,14 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               <div style="font-size:12px;color:var(--ink-muted);">Phối 8 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền</div>
             </div>
             <a href="#/shop" class="btn btn-sm btn-comm">Mở Tiệm →</a>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
+            ${[
+              { icon: '📚', label: 'Bài đã học', value: String(progress.completedLessons.length) },
+              { icon: '📖', label: 'Truyện đã đọc', value: String((progress.completedStories ?? []).length) },
+              { icon: '🔁', label: 'Lượt ôn tập', value: String(progress.totalReviews) },
+              { icon: '🧊', label: 'Đóng băng còn', value: String(progress.freezesLeft) },
+            ].map((t) => `<div style="padding:10px 6px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);text-align:center;"><div style="font-size:19px;">${t.icon}</div><div style="font-size:17px;font-weight:800;line-height:1.15;">${t.value}</div><div style="font-size:11px;font-weight:700;color:var(--ink-muted);">${t.label}</div></div>`).join('')}
           </div>
           <div style="margin-bottom:12px;">
             <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">🏡 Sân của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
@@ -218,9 +226,9 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 4. Thành tích (12 huy hiệu) -->
-        <section class="clay-card" style="padding:22px;">
+        <section class="clay-card profile-wide" style="padding:22px;">
           <h2 style="margin:0 0 12px;font-size:19px;">Thành tích (${earnedBadges.size}/${BAO_BADGES.length})</h2>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
             ${BAO_BADGES.map((b) => {
               const earned = earnedBadges.has(b.id);
               return `<div style="padding:10px;border-radius:14px;background:${earned ? 'var(--review-soft)' : 'var(--bg)'};border:1.5px solid ${earned ? 'var(--review)' : 'var(--border)'};opacity:${earned ? '1' : '0.68'};">
@@ -693,8 +701,18 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   }
   const onOpenSettings = () => openSettingsModal();
   window.addEventListener('baobao-open-settings', onOpenSettings);
+  // Đăng nhập/đăng xuất xong, cloudSync hoán đổi ngăn dữ liệu và phát sự
+  // kiện này: nạp lại tiến độ của đúng chủ hiện tại rồi vẽ lại toàn màn —
+  // tránh lỗi đăng xuất rồi mà hồ sơ vẫn hiện dữ liệu của tài khoản cũ.
+  const onAccountChanged = async () => {
+    progress = await ensureProgress();
+    settings = await ensureSettings();
+    render();
+  };
+  window.addEventListener('baobao-account-changed', onAccountChanged);
   return () => {
     window.removeEventListener('baobao-open-settings', onOpenSettings);
+    window.removeEventListener('baobao-account-changed', onAccountChanged);
     if (cloudUnsub) cloudUnsub();
     closeModal();
   };

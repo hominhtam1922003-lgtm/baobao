@@ -1924,3 +1924,6 @@ html.reduced-motion *::after {
     opacity: 0;
   }
 }
+
+.profile-wide { grid-column: span 2; }
+@media (max-width: 760px) { .profile-wide { grid-column: span 1; } }

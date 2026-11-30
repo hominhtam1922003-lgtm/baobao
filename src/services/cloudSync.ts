@@ -68,6 +68,17 @@ export function onSyncState(fn: Listener): () => void {
   return () => listeners.delete(fn);
 }
 
+// Sau khi ngăn dữ liệu đã hoán đổi xong (đăng nhập hoặc đăng xuất), báo cho
+// các màn đang mở nạp lại dữ liệu — nếu không, màn Hồ sơ vẫn hiển thị số
+// liệu của tài khoản cũ sau khi đăng xuất.
+function notifyAccountChanged(): void {
+  try {
+    window.dispatchEvent(new Event('baobao-account-changed'));
+  } catch {
+    // môi trường không có window (test) thì bỏ qua
+  }
+}
+
 async function ensureFirebase() {
   if (fb) return fb;
   if (!isFirebaseConfigured()) {
@@ -106,6 +117,7 @@ export async function initCloud(): Promise<void> {
             lastSyncAt: new Date().toISOString(),
             note: swapNote + note,
           });
+          notifyAccountChanged();
           startAutoSync();
         } catch (e) {
           setState({ kind: 'error', user: currentUser, message: errMsg(e) });
@@ -132,6 +144,7 @@ export async function initCloud(): Promise<void> {
           setActiveOwner(GUEST_OWNER);
         }
         setState({ kind: 'signed-out' });
+        notifyAccountChanged();
       }
     });
   } catch (e) {
