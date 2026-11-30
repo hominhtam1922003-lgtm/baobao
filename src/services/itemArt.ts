@@ -5,7 +5,6 @@
  */
 export const ITEM_ART: Record<string, string> = {
   'tang-suit': 'bao/bao-tet.webp',
-  'mint-sweater': 'bao/set-muadong.webp',
   'school-uniform': 'bao/set-hocsinh.webp',
   'star-glasses': 'items/art-star-glasses.webp',
   'bamboo-shoot': 'items/art-bamboo-shoot.webp',
