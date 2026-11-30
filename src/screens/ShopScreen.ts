@@ -22,7 +22,7 @@ import {
   resetWardrobe,
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
-import { ITEM_ART } from '../services/itemArt';
+import { ITEM_ART, ITEM_LAYER } from '../services/itemArt';
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
 
@@ -217,7 +217,9 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
                            <div class="shop-item-preview">
                              ${
-                               ITEM_ART[item.id]
+                               ITEM_LAYER[item.id]
+                                 ? `<span style="position:relative;display:block;width:104px;height:104px;"><img src="${base}bao/bao-base.webp" alt="${escapeHtml(item.nameVi)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /><img src="${base}${ITEM_LAYER[item.id]}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /></span>`
+                                 : ITEM_ART[item.id]
                                  ? `<img class="shop-item-art" src="${base}${ITEM_ART[item.id]}" alt="${escapeHtml(item.nameVi)}" loading="lazy" />`
                                  : `<div style="width:104px;height:104px;border-radius:18px;background:linear-gradient(150deg,#FFF6D6,#D9F6EF);border:1.5px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;"><span style="font-size:42px;line-height:1;">${SLOT_LABELS[item.slot].emoji}</span><span style="font-size:10px;font-weight:700;color:var(--ink-muted);">Ảnh đang vẽ</span></div>`
                              }
