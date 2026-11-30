@@ -1,6 +1,7 @@
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
 import { getShopItem } from '../services/shopCatalog';
 import { itemArtFor, itemLayerFor, isEmptyBg } from '../services/itemArt';
+import { HEAD_ANCHORS, headOverlayFor } from '../services/headAnchors';
 import { escapeHtml } from '../utils/html';
 
 export interface BaoStageLayers {
@@ -111,10 +112,39 @@ export function renderBaoStage(
   const singleImg = (src: string) =>
     `<img class="bao-stage-center" src="${base}${src}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />`;
 
+  // Ảnh cảnh xe cưỡi: mũ (và kính khi mắt mở) đang mặc THEO ĐƯỢC lên đầu
+  // Bao trong ảnh cảnh nhờ neo đầu — xem services/headAnchors.ts.
+  const sceneWithHeadItems = (sceneSrc: string, sceneId: string): string => {
+    const overlays: string[] = [];
+    const anchor = HEAD_ANCHORS[sceneId];
+    const candidates: { id?: string; glasses?: boolean }[] = [
+      { id: wardrobe.hat },
+      { id: wardrobe.glasses, glasses: true },
+    ];
+    for (const c of candidates) {
+      if (!c.id || c.id === 'none') continue;
+      if (c.glasses && !anchor?.eyesOpen) continue;
+      const layer = itemLayerFor(c.id);
+      const geo = headOverlayFor(c.id, sceneId);
+      if (!layer || !geo) continue;
+      overlays.push(
+        `<img src="${base}${layer}" alt="" loading="lazy" style="position:absolute;left:${geo.leftPct.toFixed(2)}%;top:${geo.topPct.toFixed(2)}%;width:${geo.widthPct.toFixed(2)}%;max-width:none;" />`,
+      );
+    }
+    if (overlays.length === 0) return singleImg(sceneSrc);
+    return `<div class="bao-stage-center" style="position:relative;height:${height - 18}px;aspect-ratio:1/1;max-width:92%;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));">
+      <img src="${base}${sceneSrc}" alt="Gấu trúc Bao" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />
+      ${overlays.join('')}
+    </div>`;
+  };
+
   let center: string;
   let containerBg = 'linear-gradient(160deg,#FFF3D6 0%,#D9F6EF 100%)';
   if (focusIsScene && focusArt) {
-    center = singleImg(focusArt);
+    center =
+      focusItem?.slot === 'xe' && opts?.focusId
+        ? sceneWithHeadItems(focusArt, opts.focusId)
+        : singleImg(focusArt);
   } else if (layerSrcs.length > 0) {
     const layers = layerSrcs
       .map(
