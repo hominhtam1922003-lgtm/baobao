@@ -26,8 +26,10 @@ import { escapeHtml } from '../utils/html';
 import {
   getSyncState,
   onSyncState,
+  refreshEmailVerified,
   registerWithEmail,
   resendVerificationEmail,
+  retryCloudInit,
   signInWithEmail,
   signInWithGoogle,
   signOutUser,
@@ -64,6 +66,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let settings = await ensureSettings();
   let modalEl: HTMLElement | null = null;
   let cloudUnsub: (() => void) | null = null;
+  let verifyPrompted = false;
   let friendsUnsub: (() => void) | null = null;
   let friendsData: {
     uid: string;
@@ -612,6 +615,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
     if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
     if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
+    if (msg.includes('auth/timeout')) return 'Quá thời gian chờ — kiểm tra mạng rồi thử lại.';
+    if (msg.includes('unconfigured')) return 'Dịch vụ đăng nhập chưa sẵn sàng trên bản này.';
     return msg;
   };
 
@@ -641,7 +646,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         ${s.user.emailVerified === false ? `
         <div style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);margin:0 0 10px;">
           <p style="margin:0 0 8px;font-size:13px;">⚠️ Email chưa được xác nhận. Mở hộp thư và bấm vào link trong thư xác nhận của Yubao (kiểm tra cả mục Spam) để hoàn tất nhé.</p>
-          <button type="button" class="btn btn-sm btn-review" data-cloud-resend>Gửi lại thư xác nhận</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-review" data-cloud-verify-check>Đã xác minh xong — kiểm tra lại</button>
+            <button type="button" class="btn btn-sm btn-soft" data-cloud-resend>Gửi lại thư xác nhận</button>
+          </div>
         </div>` : ''}
         ${s.note ? `<p style="margin:0 0 6px;font-size:13px;color:var(--ink-muted);">${escapeHtml(s.note)}</p>` : ''}
         ${s.lastSyncAt ? `<p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Đồng bộ gần nhất: ${escapeHtml(new Date(s.lastSyncAt).toLocaleString('vi-VN'))}</p>` : ''}
@@ -653,7 +661,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     return `
       <p style="margin:0 0 10px;font-size:14px;color:var(--comm);">⚠️ Lỗi đồng bộ: ${escapeHtml(s.message)}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${s.user ? '<button type="button" class="btn btn-sm btn-review" data-cloud-sync>Thử đồng bộ lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-signout>Đăng xuất</button>' : '<button type="button" class="btn btn-sm btn-soft" data-cloud-reload>Tải lại trang</button>'}
+        ${s.user ? '<button type="button" class="btn btn-sm btn-review" data-cloud-sync>Thử đồng bộ lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-signout>Đăng xuất</button>' : '<button type="button" class="btn btn-sm btn-review" data-cloud-retry>Thử kiểm tra lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-reload>Tải lại trang</button>'}
       </div>`;
   };
 
@@ -697,9 +705,29 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm link trong thư để xác nhận nhé.`
               : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — bấm "Gửi lại thư xác nhận" ở trên sau nhé.';
           }
+          // Đăng ký xong là mở ngay hộp thoại xác minh rõ ràng —
+          // không để người học đoán là phải làm gì tiếp theo.
+          verifyPrompted = true;
+          openVerifyModal(email, sent);
         } catch (e) {
           fail(e);
         }
+      });
+      box.querySelector('[data-cloud-verify-check]')?.addEventListener('click', async () => {
+        try {
+          const ok = await refreshEmailVerified();
+          const m = msg();
+          if (ok) {
+            paint(getSyncState());
+          } else if (m) {
+            m.textContent = 'Chưa thấy xác nhận — đợi thư về rồi bấm link trong thư trước nhé.';
+          }
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-retry]')?.addEventListener('click', () => {
+        retryCloudInit();
       });
       box.querySelector('[data-cloud-resend]')?.addEventListener('click', async () => {
         try {
@@ -729,6 +757,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (cloudUnsub) cloudUnsub();
     cloudUnsub = onSyncState((s) => {
       paint(s);
+      // Vừa đăng nhập/đăng ký xong mà email chưa xác minh thì bật
+      // ngay hộp thoại hướng dẫn xác minh (một lần mỗi phiên mở
+      // Hồ sơ) — không để trạng thái này nằm im trong box.
+      if (s.kind === 'ready' && s.user.emailVerified === false && !verifyPrompted) {
+        verifyPrompted = true;
+        openVerifyModal(s.user.email ?? '');
+      }
       if (s.kind === 'ready' && s.note && s.note.startsWith('Đã tải dữ liệu từ mây')) {
         void (async () => {
           progress = await ensureProgress();
@@ -736,6 +771,63 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           render();
         })();
       }
+    });
+  };
+
+  // Hộp thoại xác minh email — hiện ngay sau khi đăng ký, và khi
+  // tài khoản đang đăng nhập mà email chưa xác minh. Nội dung nói
+  // rõ từng bước (thư chứa LINK, không có mã số) + gửi lại thư +
+  // kiểm tra lại trạng thái sau khi bấm link.
+  const openVerifyModal = (email: string, sent?: boolean) => {
+    closeModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.zIndex = '70';
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác minh email" style="max-width:420px;text-align:center;">
+        <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 10px;" />
+        <h2 style="margin:0 0 6px;">Xác minh email của bạn 📧</h2>
+        <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6;">${sent === false ? 'Tài khoản đã tạo xong, nhưng thư xác minh chưa gửi đi được.' : 'Đã gửi thư xác minh tới'} <strong>${escapeHtml(email)}</strong>. Mở hộp thư và <strong>bấm vào đường link trong thư</strong> để kích hoạt tài khoản (không cần nhập mã số nào cả — nhớ kiểm tra cả mục Spam/Thư rác).</p>
+        <button type="button" class="btn btn-review" data-vfy-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
+        <button type="button" class="btn btn-soft" data-vfy-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác minh</button>
+        <div data-vfy-msg style="font-size:13px;font-weight:700;min-height:18px;color:var(--comm-lip);"></div>
+        <div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
+          <button type="button" class="btn btn-soft" data-vfy-later style="width:100%;">Để sau — vào học trước</button>
+        </div>
+      </div>`;
+    document.body.appendChild(backdrop);
+    modalEl = backdrop;
+    const vmsg = () => backdrop.querySelector('[data-vfy-msg]') as HTMLElement | null;
+    backdrop.querySelector('[data-vfy-check]')?.addEventListener('click', async () => {
+      try {
+        const ok = await refreshEmailVerified();
+        if (ok) {
+          closeModal();
+        } else {
+          const m = vmsg();
+          if (m) m.textContent = 'Chưa thấy xác nhận — đợi thư về rồi bấm link trong thư trước nhé.';
+        }
+      } catch (e) {
+        const m = vmsg();
+        if (m) m.textContent = cloudErrVi(e);
+      }
+    });
+    backdrop.querySelector('[data-vfy-resend]')?.addEventListener('click', async () => {
+      try {
+        await resendVerificationEmail();
+        const m = vmsg();
+        if (m) m.textContent = 'Đã gửi lại thư xác minh — kiểm tra hộp thư nhé.';
+      } catch (e) {
+        const m = vmsg();
+        if (m) m.textContent = cloudErrVi(e);
+      }
+    });
+    backdrop.querySelector('[data-vfy-later]')?.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    setKey((ev) => {
+      if (ev.key === 'Escape') closeModal();
     });
   };
 

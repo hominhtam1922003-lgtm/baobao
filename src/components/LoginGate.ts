@@ -1,4 +1,5 @@
 import {
+  getSyncState,
   onSyncState,
   refreshEmailVerified,
   registerWithEmail,
@@ -9,16 +10,18 @@ import {
 } from '../services/cloudSync';
 
 /**
- * Cổng chào khi mở web (user chốt 30/11/2026): lần đầu vào web mà
- * chưa đăng nhập thì hiện popup vuông giữa màn hình cho người học
- * chọn: Đăng ký / Đăng nhập (đồng bộ tiến độ lên mây) hoặc Dùng
- * với tư cách khách (không cần tài khoản, học ngay).
- * - Lựa chọn được nhớ trên chính máy này (localStorage) — chọn rồi
- *   thì những lần mở sau không hỏi lại. Người học vẫn đăng nhập
- *   được sau ở mục Hồ sơ như cũ.
+ * Cổng chào khi mở web — CỔNG CỨNG (user chốt lại 22:46
+ * 30/11/2026): vào trang chủ là hiện popup bắt chọn 1 trong 3:
+ * Đăng nhập Google / Đăng nhập-Đăng ký email / Dùng kiểu khách.
+ * Không có nút đóng, không bấm ra ngoài để tắt, không Esc —
+ * không chọn thì không vào app. Đã có lựa chọn đã lưu
+ * (localStorage 'baobao-visit-mode') hoặc đang đăng nhập thì vào
+ * thẳng không hỏi lại.
+ * - Popup hiện NGAY khi mở app nếu chưa từng chọn — không chờ
+ *   Firebase phân giải xong. (Bản cũ chỉ hiện khi state chạm đúng
+ *   'signed-out': Firebase nạp kẹt là popup không bao giờ hiện.)
+ *   Các nút đăng nhập bên trong tự báo lỗi rõ nếu Firebase chết.
  * - Đăng nhập thành công -> popup tự đóng, nhớ lựa chọn 'account'.
- * - Firebase chưa cấu hình hoặc lỗi -> KHÔNG hiện popup, app chạy
- *   bình thường. Không bao giờ khoá người học ở ngoài một popup.
  */
 
 export const VISIT_MODE_KEY = 'baobao-visit-mode';
@@ -56,7 +59,24 @@ function gateErrVi(e: unknown): string {
   if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
   if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
   if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
+  if (msg.includes('auth/timeout'))
+    return 'Quá thời gian chờ — kiểm tra mạng rồi thử lại, hoặc vào trước bằng chế độ khách.';
+  if (msg.includes('unconfigured'))
+    return 'Dịch vụ đăng nhập chưa sẵn sàng trên bản này — cứ vào trước bằng chế độ khách nhé.';
   return msg;
+}
+
+// Mốc chờ cho thao tác đăng nhập ở cổng: Firebase/chunk nạp kẹt
+// thì nút bấm phải kết luận bằng thông báo lỗi, không treo im lặng.
+const GATE_AUTH_TIMEOUT_MS = 20_000;
+
+function withGateTimeout<T>(p: Promise<T>): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('auth/timeout')), GATE_AUTH_TIMEOUT_MS);
+    }),
+  ]);
 }
 
 let gateEl: HTMLElement | null = null;
@@ -107,25 +127,43 @@ function openGate(): void {
     pass: (backdrop.querySelector('[data-gate-pass]') as HTMLInputElement | null)?.value ?? '',
   });
 
+  // Trong lúc một thao tác đăng nhập đang chạy: khoá mọi nút/ô
+  // nhập (chống bấm đúp) và hiện "Đang xử lý…" — thao tác nào quá
+  // mốc chờ thì kết luận bằng dòng lỗi, không treo im lặng.
+  const setBusy = (on: boolean) => {
+    backdrop
+      .querySelectorAll('button, input')
+      .forEach((el) => ((el as HTMLButtonElement).disabled = on));
+    const m = msg();
+    if (m && on) m.textContent = 'Đang xử lý…';
+    if (m && !on && m.textContent === 'Đang xử lý…') m.textContent = '';
+  };
   backdrop.querySelector('[data-gate-google]')?.addEventListener('click', async () => {
+    setBusy(true);
     try {
-      await signInWithGoogle();
+      await withGateTimeout(signInWithGoogle());
     } catch (e) {
       fail(e);
+    } finally {
+      setBusy(false);
     }
   });
   backdrop.querySelector('[data-gate-login]')?.addEventListener('click', async () => {
     const { email, pass } = creds();
+    setBusy(true);
     try {
-      await signInWithEmail(email, pass);
+      await withGateTimeout(signInWithEmail(email, pass));
     } catch (e) {
       fail(e);
+    } finally {
+      setBusy(false);
     }
   });
   backdrop.querySelector('[data-gate-register]')?.addEventListener('click', async () => {
     const { email, pass } = creds();
+    setBusy(true);
     try {
-      const sent = await registerWithEmail(email, pass);
+      const sent = await withGateTimeout(registerWithEmail(email, pass));
       const m = msg();
       if (m) {
         m.textContent = sent
@@ -134,6 +172,8 @@ function openGate(): void {
       }
     } catch (e) {
       fail(e);
+    } finally {
+      setBusy(false);
     }
   });
   backdrop.querySelector('[data-gate-guest]')?.addEventListener('click', () => {
@@ -188,6 +228,13 @@ function openVerifyGate(email: string): void {
 }
 
 export function initLoginGate(): void {
+  // Cổng cứng: chưa từng chọn cách vào và chưa đăng nhập thì chặn
+  // ngay từ lúc mở app — KHÔNG chờ Firebase phân giải xong (chờ
+  // đúng 'signed-out' từng làm popup mất hút khi Firebase kẹt).
+  const s0 = getSyncState();
+  if (getVisitMode() === null && s0.kind !== 'ready' && s0.kind !== 'syncing') {
+    openGate();
+  }
   onSyncState((s) => {
     if (s.kind === 'syncing') {
       setVisitMode('account');
@@ -204,5 +251,7 @@ export function initLoginGate(): void {
       return;
     }
     if (shouldShowLoginGate(s, getVisitMode())) openGate();
+    // 'loading' | 'error' | 'unconfigured': giữ nguyên cổng đang mở
+    // — các nút bên trong tự báo lỗi khi bấm, không giấu cổng đi.
   });
 }

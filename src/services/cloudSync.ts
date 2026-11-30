@@ -58,6 +58,48 @@ function setState(s: SyncState) {
   listeners.forEach((fn) => fn(s));
 }
 
+// Chống kẹt vĩnh viễn ở 'loading': trước đây không có bất kỳ mốc
+// chờ nào — chunk Firebase nạp kẹt (mạng yếu, Chrome Android bận)
+// là state đứng ở 'loading' mãi, popup chào không hiện và Hồ sơ
+// kẹt dòng "Đang kiểm tra tài khoản…". Nay: nạp Firebase có mốc
+// chờ cứng, và có đồng hồ canh — quá giờ mà auth chưa trả lời thì
+// kết luận 'error' kèm đường thử lại.
+const AUTH_LOAD_TIMEOUT_MS = 15_000;
+const AUTH_WATCHDOG_MS = 12_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p,
+    new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('auth/timeout')), ms);
+    }),
+  ]);
+}
+
+let authWatchdog: ReturnType<typeof setTimeout> | null = null;
+let authListenerStarted = false;
+
+function armAuthWatchdog(): void {
+  if (authWatchdog) clearTimeout(authWatchdog);
+  authWatchdog = setTimeout(() => {
+    authWatchdog = null;
+    if (state.kind === 'loading') {
+      setState({
+        kind: 'error',
+        message:
+          'Không tải được dịch vụ tài khoản (chờ quá lâu). Kiểm tra mạng rồi bấm "Thử kiểm tra lại".',
+      });
+    }
+  }, AUTH_WATCHDOG_MS);
+}
+
+function clearAuthWatchdog(): void {
+  if (authWatchdog) {
+    clearTimeout(authWatchdog);
+    authWatchdog = null;
+  }
+}
+
 export function getSyncState(): SyncState {
   return state;
 }
@@ -96,11 +138,14 @@ async function ensureFirebase() {
     setState({ kind: 'unconfigured' });
     throw new Error('unconfigured');
   }
-  const [{ initializeApp }, authMod, fsMod] = await Promise.all([
-    import('firebase/app'),
-    import('firebase/auth'),
-    import('firebase/firestore'),
-  ]);
+  const [{ initializeApp }, authMod, fsMod] = await withTimeout(
+    Promise.all([
+      import('firebase/app'),
+      import('firebase/auth'),
+      import('firebase/firestore'),
+    ]),
+    AUTH_LOAD_TIMEOUT_MS,
+  );
   const app = initializeApp(FIREBASE_CONFIG);
   fb = { auth: authMod.getAuth(app), db: fsMod.getFirestore(app) };
   return fb;
@@ -111,10 +156,19 @@ export async function initCloud(): Promise<void> {
     setState({ kind: 'unconfigured' });
     return;
   }
+  if (authListenerStarted) {
+    // Đã có listener auth đang sống — chỉ canh lại đồng hồ, không
+    // đăng ký thêm listener trùng.
+    armAuthWatchdog();
+    return;
+  }
+  armAuthWatchdog();
   try {
     const { auth } = await ensureFirebase();
     const authMod = await import('firebase/auth');
+    authListenerStarted = true;
     authMod.onAuthStateChanged(auth, async (u) => {
+      clearAuthWatchdog();
       if (u) {
         currentUser = { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
         lastUid = u.uid;
@@ -225,7 +279,20 @@ export async function refreshEmailVerified(): Promise<boolean> {
   if (!u) return false;
   await u.reload();
   if (currentUser) currentUser = { ...currentUser, emailVerified: u.emailVerified };
+  // Phát lại state với emailVerified mới — nếu không, giao diện vẫn
+  // giữ bản chụp cũ và cứ báo "chưa xác nhận" dù đã bấm link rồi.
+  if (state.kind === 'ready' && currentUser) setState({ ...state, user: currentUser });
   return u.emailVerified;
+}
+
+/**
+ * Thử kiểm tra lại tài khoản khi lần nạp đầu bị kẹt ở 'loading'
+ * hoặc rơi 'error' — nút "Thử kiểm tra lại" ở Hồ sơ gọi vào đây.
+ */
+export function retryCloudInit(): void {
+  if (state.kind === 'ready' || state.kind === 'syncing') return;
+  setState({ kind: 'loading' });
+  void initCloud();
 }
 
 export async function signOutUser(): Promise<void> {
