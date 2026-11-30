@@ -292,7 +292,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             </div>
             <div data-backup-msg style="font-size:13px;font-weight:700;"></div>
 
-            <button type="button" class="btn btn-sm btn-soft" data-open-credits>Về ứng dụng & Giấy phép dữ liệu</button>
+            <button type="button" class="btn btn-sm btn-soft" data-open-credits>Giới thiệu Yubao & Giấy phép dữ liệu</button>
           </div>
         </section>
 
@@ -448,12 +448,15 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       const backdrop = document.createElement('div');
       backdrop.className = 'modal-backdrop';
       backdrop.innerHTML = `
-        <div class="modal-card" role="dialog" aria-label="Về ứng dụng BaoBao">
+        <div class="modal-card" role="dialog" aria-label="Giới thiệu Yubao">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 style="margin:0;">Về BaoBao & Nguồn dữ liệu mở</h2>
+            <h2 style="margin:0;">Giới thiệu Yubao</h2>
             <button type="button" class="btn btn-sm btn-soft" data-cred-close>${iconSvg('close', 16)}</button>
           </div>
-          <p style="margin:0 0 12px;">Ứng dụng học tiếng Trung, học offline hoàn toàn; đăng nhập là tuỳ chọn để đồng bộ tiến độ lên đám mây, không Hearts/Energy.</p>
+          <p style="margin:0 0 10px;"><strong>Yubao</strong> (yubao.online) là trang web học tiếng Trung dành cho người Việt, đồng hành cùng gấu trúc <strong>Bao</strong> trong hành trình 36 ngày vòng quanh Trung Quốc — mỗi ngày một địa điểm, một bài học mới.</p>
+          <p style="margin:0 0 10px;">Chương trình học đủ 4 kỹ năng <strong>giao tiếp · đọc hiểu · nghe · viết chữ Hán</strong>, ôn tập thông minh theo trí nhớ, kèm Tiệm của Bao với 70 món đồ mặc được thật. Học ngay không cần tài khoản, hoặc đăng nhập để đồng bộ tiến độ lên mây — đổi điện thoại cũng không mất dữ liệu.</p>
+          <p style="margin:0 0 12px;">📧 Liên hệ & góp ý: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a> · 🌐 Website: <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a></p>
+          <h3 style="margin:0 0 8px;font-size:15px;">Nguồn dữ liệu mở</h3>
           <ul style="padding-left:18px;margin:0;display:flex;flex-direction:column;gap:8px;font-size:14px;">
             <li><strong>CC-CEDICT:</strong> Dữ liệu từ điển tiếng Trung mở theo giấy phép <strong>CC BY-SA 4.0</strong>.</li>
             <li><strong>Tatoeba:</strong> Câu ví dụ ngữ liệu mở theo giấy phép <strong>CC BY 2.0 FR</strong> (chỉ dùng dữ liệu câu).</li>

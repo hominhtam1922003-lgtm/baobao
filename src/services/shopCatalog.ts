@@ -101,7 +101,7 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
   {
     id: 'bamboo-cape', slot: 'outfit', nameVi: 'Áo choàng siêu nhân tre', nameZh: '披风', pinyin: 'pī fēng',
-    descVi: 'Siêu anh hùng BaoBao bay khắp 4 chặng không sợ chữ Hán khó!', price: 265, rarity: 'huyen-thoai', tagColor: 'var(--write)',
+    descVi: 'Siêu anh hùng Bao bay khắp 4 chặng không sợ chữ Hán khó!', price: 265, rarity: 'huyen-thoai', tagColor: 'var(--write)',
   },
 
   // GLASSES & FACE (4)

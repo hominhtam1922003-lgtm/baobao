@@ -39,7 +39,7 @@ export function renderAppShell(opts: {
         <a href="#/" class="sidebar-brand">
           ${renderBaoSvg({ mood: 'happy', size: 50, wardrobe })}
           <div>
-            <span class="sidebar-brand-name">BaoBao</span>
+            <span class="sidebar-brand-name">Yubao</span>
             <div style="font-size:11px;font-weight:700;color:var(--ink-muted);margin-top:-3px;">Học tiếng Trung vui!</div>
           </div>
         </a>
@@ -81,6 +81,12 @@ export function renderAppShell(opts: {
             </div>
           </header>
           <div data-shell-body></div>
+          <footer style="margin-top:28px;padding:18px 4px 8px;border-top:1.5px dashed var(--border);font-size:13px;color:var(--ink-muted);line-height:1.65;">
+            <div style="font-weight:800;color:var(--ink);font-size:14px;">🐼 Yubao — Học tiếng Trung vui cùng Bao</div>
+            <p style="margin:4px 0 8px;">Yubao là trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: hành trình 36 ngày vòng quanh Trung Quốc cùng gấu trúc Bao, học đủ nghe — nói — đọc — viết, ôn tập thông minh và sắm đồ cho Bao bằng Xu Tre.</p>
+            <div>🌐 Website: <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a> · 📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a></div>
+            <div style="margin-top:4px;">© 2026 Yubao · Dữ liệu học tập từ các nguồn mở (CC-CEDICT, Tatoeba, Make Me A Hanzi) — chi tiết ở mục Hồ sơ → Giới thiệu Yubao.</div>
+          </footer>
         </div>
       </main>
 

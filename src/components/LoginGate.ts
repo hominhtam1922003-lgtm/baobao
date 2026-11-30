@@ -72,9 +72,9 @@ function openGate(): void {
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '80';
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với BaoBao" style="max-width:420px;text-align:center;">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Yubao" style="max-width:420px;text-align:center;">
       <img src="bao/bao-goc.webp" alt="Bao" style="width:110px;height:110px;object-fit:cover;border-radius:24px;display:block;margin:0 auto 10px;" />
-      <h2 style="margin:0 0 6px;">Chào bạn đến với BaoBao! 🐼</h2>
+      <h2 style="margin:0 0 6px;">Chào bạn đến với Yubao! 🐼</h2>
       <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
       <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
       <div style="display:flex;gap:8px;flex-wrap:wrap;text-align:left;">
