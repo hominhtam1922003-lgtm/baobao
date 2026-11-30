@@ -58,7 +58,7 @@ export async function renderSpeakingScreen(root: HTMLElement): Promise<() => voi
   };
 
   body.innerHTML = `
-    <section class="clay-card" style="padding:22px;margin-bottom:20px;background:linear-gradient(118deg,#FFE7EC 0%,#FFFBF3 55%,#D8F7EE 100%);border-color:var(--comm);">
+    <section class="clay-card speak-intro" style="padding:22px;margin-bottom:20px;background:linear-gradient(118deg,#FFE7EC 0%,#FFFBF3 55%,#D8F7EE 100%);border-color:var(--comm);">
       <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;">
         ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
         <div style="flex:1;min-width:240px;">

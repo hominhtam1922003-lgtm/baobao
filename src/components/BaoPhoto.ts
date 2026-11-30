@@ -13,14 +13,14 @@ interface BaoFrame {
  * Câu thoại chỉ nói đúng điều ảnh thật thể hiện.
  */
 const FRAMES: BaoFrame[] = [
-  { img: 'bao/bao-clay.webp', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
-  { img: 'bao/bao-clay.webp', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
-  { img: 'bao/bao-clay.webp', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
-  { img: 'bao/bao-clay.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
-  { img: 'bao/bao-clay.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
-  { img: 'bao/bao-clay.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
-  { img: 'bao/bao-clay.webp', line: 'Hơi buồn một chút thôi… ôm Bao một cái rồi mình học tiếp nhé!' },
-  { img: 'bao/bao-clay.webp', line: 'Buồn ngủ rồi… nghỉ ngơi cho khoẻ, mai mình học tiếp nhé!' },
+  { img: 'bao/bao-base.webp', line: 'Chào bạn! Cùng Bao đi khắp Trung Quốc nhé!' },
+  { img: 'bao/bao-base.webp', line: 'Rất vui được gặp bạn! Hôm nay mình học thật vui nhé!' },
+  { img: 'bao/bao-base.webp', line: 'Học tiếng Trung vui quá đi! Cười một cái lấy sức nào!' },
+  { img: 'bao/bao-base.webp', line: 'Nháy mắt cổ vũ bạn nè — cố lên, bạn làm được!' },
+  { img: 'bao/bao-base.webp', line: 'Bạn học giỏi lắm! Cứ thế phát huy nhé!' },
+  { img: 'bao/bao-base.webp', line: 'Ồ! Từ mới hôm nay hay ghê, thử khám phá xem!' },
+  { img: 'bao/bao-base.webp', line: 'Hơi buồn một chút thôi… ôm Bao một cái rồi mình học tiếp nhé!' },
+  { img: 'bao/bao-base.webp', line: 'Buồn ngủ rồi… nghỉ ngơi cho khoẻ, mai mình học tiếp nhé!' },
 ];
 
 let preloaded = false;
@@ -43,7 +43,7 @@ export function renderBaoPhoto(opts: { size?: number } = {}): string {
     <div class="bao-photo" data-bao-photo-wrap style="width:${size + 56}px;max-width:100%;">
       <div class="bao-photo-bubble" data-bao-line>${escapeHtml(FRAMES[0].line)}</div>
       <button type="button" class="bao-photo-btn" data-bao-photo aria-label="Chạm vào Bao để chơi cùng">
-        <img class="bao-photo-img" data-bao-img src="${base}${FRAMES[0].img}" alt="Bao gấu trúc đang vẫy tay" draggable="false" style="width:${size}px;" />
+        <img class="bao-photo-img" data-bao-img src="${base}${FRAMES[0].img}" alt="Bao gấu trúc" draggable="false" style="width:${size}px;" />
       </button>
       <div class="bao-photo-actions" aria-label="Chơi cùng Bao">
         <button type="button" class="bao-photo-action" data-bao-photo-action="pet">♡ Vuốt ve</button>

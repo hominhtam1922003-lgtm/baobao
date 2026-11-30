@@ -44,6 +44,14 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
   let activeTab: FilterTab = 'all';
   let previewWardrobe: Partial<BaoWardrobe> = {};
+  // Món mặc thử GẦN NHẤT là tâm điểm của sân khấu. Trước đây sân khấu lấy
+  // món thử ĐẦU TIÊN (Object.values[0]) nên thử mũ sau khi đã thử cảnh thì
+  // sân khấu kẹt ở ảnh cảnh đóng sẵn, mũ không hiện và tưởng đồ bị lỗi.
+  let lastPreviewId: string | undefined;
+  const refreshPreviewFocus = () => {
+    const vals = Object.values(previewWardrobe);
+    lastPreviewId = vals[vals.length - 1];
+  };
   let previewMood: BaoMood = 'happy';
   let quoteIdx = 0;
   let toastMsg = '';
@@ -129,7 +137,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           </div>
 
           <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Vuốt ve gấu trúc Bao" style="width:100%;">
-            ${renderBaoStage(displayedWardrobe, { height: 250, focusId: Object.values(previewWardrobe)[0], moodSrc: baoMoodSrc(previewMood) })}
+            ${renderBaoStage(displayedWardrobe, { height: 250, focusId: lastPreviewId, moodSrc: baoMoodSrc(previewMood), mood: previewMood })}
             <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
           </button>
 
@@ -284,11 +292,13 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
     body.querySelector('[data-clear-preview]')?.addEventListener('click', () => {
       previewWardrobe = {};
+      lastPreviewId = undefined;
       render();
     });
 
     body.querySelector('[data-reset-wardrobe]')?.addEventListener('click', async () => {
       previewWardrobe = {};
+      lastPreviewId = undefined;
       progress = await resetWardrobe();
       audioService.playSfx('pop');
       setToast('Bao đã trở về bộ lông gấu trúc nguyên bản!');
@@ -300,6 +310,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
         const slot = b.dataset.unequipSlot as WardrobeSlot;
         if (previewWardrobe[slot]) {
           delete previewWardrobe[slot];
+          refreshPreviewFocus();
           render();
           return;
         }
@@ -327,6 +338,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
         } else {
           previewWardrobe[item.slot] = item.id;
         }
+        refreshPreviewFocus();
         previewMood = 'happy';
         audioService.playSfx('pop');
         render();
@@ -341,6 +353,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
         progress = res.progress;
         if (res.ok) {
           delete previewWardrobe[item.slot];
+          refreshPreviewFocus();
           previewMood = 'celebrate';
           audioService.playSfx('coin');
           setToast(`Đã mua và mặc ngay "${item.nameVi}" (${item.nameZh}) cho Bao!`, true);
@@ -360,6 +373,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
         const item = SHOP_CATALOG.find((x) => x.id === b.dataset.equipItem);
         if (!item) return;
         delete previewWardrobe[item.slot];
+        refreshPreviewFocus();
         const nextVal = equipped[item.slot] === item.id ? 'none' : item.id;
         progress = await equipWardrobeItem(item.slot, nextVal);
         previewMood = nextVal === 'none' ? 'happy' : 'love';

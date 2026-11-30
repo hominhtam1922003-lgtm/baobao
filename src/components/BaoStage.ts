@@ -58,7 +58,7 @@ export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStag
  */
 export function renderBaoStage(
   wardrobe: BaoWardrobe,
-  opts?: { height?: number; chips?: boolean; focusId?: string; moodSrc?: string },
+  opts?: { height?: number; chips?: boolean; focusId?: string; moodSrc?: string; mood?: string },
 ): string {
   const base = import.meta.env.BASE_URL;
   const height = opts?.height ?? 240;
@@ -109,7 +109,7 @@ export function renderBaoStage(
           .join('')}</div>`;
 
   const singleImg = (src: string) =>
-    `<img src="${base}${src}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />`;
+    `<img class="bao-stage-center" src="${base}${src}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />`;
 
   let center: string;
   let containerBg = 'linear-gradient(160deg,#FFF3D6 0%,#D9F6EF 100%)';
@@ -122,7 +122,7 @@ export function renderBaoStage(
           `<img src="${base}${src}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />`,
       )
       .join('');
-    center = `<div style="position:relative;height:${height - 18}px;aspect-ratio:1/1;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));">
+    center = `<div class="bao-stage-center" style="position:relative;height:${height - 18}px;aspect-ratio:1/1;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));">
       <img src="${base}bao/bao-base.webp" alt="Gấu trúc Bao" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />
       ${layers}
     </div>`;
@@ -134,7 +134,7 @@ export function renderBaoStage(
     center = singleImg(mainSrc);
   }
 
-  return `<div class="bao-stage" style="position:relative;width:100%;border-radius:20px;overflow:hidden;border:2px solid var(--border);min-height:${height}px;background:${containerBg};display:flex;align-items:flex-end;justify-content:center;">
+  return `<div class="bao-stage${opts?.mood ? ` mood-${opts.mood}` : ''}" style="position:relative;width:100%;border-radius:20px;overflow:hidden;border:2px solid var(--border);min-height:${height}px;background:${containerBg};display:flex;align-items:flex-end;justify-content:center;">
     ${center}
     ${ribbon}
     ${chips}
