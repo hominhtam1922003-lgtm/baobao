@@ -98,3 +98,20 @@ export function itemLayerFor(itemId: string | undefined): string | undefined {
   if (!itemId || itemId === 'none') return undefined;
   return ITEM_LAYER[itemId];
 }
+
+/**
+ * Các món nền mà ảnh KHÔNG chứa Bao (cảnh trống) — chỉ những món này mới
+ * được dùng làm phông sau lưng Bao trên sân khấu. Nền còn lại trong ảnh
+ * đã có một Bao khác vẽ sẵn, đem làm phông sẽ thành hai Bao.
+ */
+export const EMPTY_BG: Record<string, true> = {
+  'starry-night': true,
+  'west-lake-bg': true,
+  'great-wall-bg': true,
+  'forbidden-city-bg': true,
+};
+
+/** true nếu nền này là cảnh trống, dùng làm phông sân khấu được. */
+export function isEmptyBg(id: string): boolean {
+  return EMPTY_BG[id] === true;
+}

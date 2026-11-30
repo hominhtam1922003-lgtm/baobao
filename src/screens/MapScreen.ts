@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
-import { baoStageLayers } from '../components/BaoStage';
+import { baoStageLayers, renderBaoStage } from '../components/BaoStage';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
@@ -265,11 +265,8 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       ? `Chủ đề ${current.topic?.id ?? ''}: ${escapeHtml(current.topic?.title ?? '')}`
       : 'Ngày ôn tập củng cố kiến thức';
 
-  const heroScene = (() => {
-    const layers = baoStageLayers(resolveWardrobe(progress));
-    const hasScene = layers.applied.some((a) => a.slot === 'nha' || a.slot === 'xe' || a.slot === 'bg');
-    return hasScene ? `${import.meta.env.BASE_URL}${layers.main}` : '';
-  })();
+  const heroWardrobe = resolveWardrobe(progress);
+  const heroHasWardrobe = baoStageLayers(heroWardrobe).applied.length > 0;
 
   body.innerHTML = `
     <!-- Hero: Bao tương tác + tiến độ hành trình + điểm đến tiếp theo -->
@@ -277,8 +274,8 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       <div class="hero-grid">
         <div class="hero-bao" data-map-bao>
           ${
-            heroScene
-              ? `<img src="${heroScene}" alt="Bao trong cảnh đang dùng" style="width:100%;max-width:230px;height:160px;object-fit:cover;border-radius:20px;border:2px solid var(--border);" />`
+            heroHasWardrobe
+              ? renderBaoStage(heroWardrobe, { height: 170, chips: false })
               : renderBaoPhoto({ size: 160 })
           }
         </div>

@@ -1,6 +1,6 @@
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
 import { getShopItem } from '../services/shopCatalog';
-import { itemArtFor, itemLayerFor } from '../services/itemArt';
+import { itemArtFor, itemLayerFor, isEmptyBg } from '../services/itemArt';
 import { escapeHtml } from '../utils/html';
 
 export interface BaoStageLayers {
@@ -27,13 +27,9 @@ export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStag
     }
   }
   let main: string | undefined;
-  let mainSlot: WardrobeSlot | undefined;
   if (focusId) {
     const art = itemArtFor(focusId);
-    if (art) {
-      main = art;
-      mainSlot = getShopItem(focusId)?.slot;
-    }
+    if (art) main = art;
   }
   if (!main) {
     for (const slot of SLOT_PRIORITY) {
@@ -42,25 +38,23 @@ export function baoStageLayers(wardrobe: BaoWardrobe, focusId?: string): BaoStag
       const art = itemArtFor(id);
       if (art) {
         main = art;
-        mainSlot = slot;
         break;
       }
     }
   }
   if (!main) main = 'bao/bao-goc.webp';
-  void mainSlot;
-  // Không dùng ảnh cảnh làm phông sau một ảnh Bao khác: mỗi ảnh cảnh đã có Bao
-  // ở trong đó, chồng lên sẽ thành hai Bao. Sân khấu chỉ có MỘT ảnh chính:
-  // có nhà/xe/nền thì Bao "vào" cảnh đó, chưa có cảnh thì hiện bộ đồ đang mặc.
   return { backdrop: undefined, main, applied };
 }
 
 /**
- * Sân khấu của Bao theo tủ đồ. Ba chế độ:
- * 1. Có nhà/xe/nền đã trang bị → hiện ảnh cảnh (Bao ở trong cảnh).
- * 2. Có món mặc được đã có LỚP trong suốt → xếp chồng từng lớp lên Bao gốc:
- *    mặc/gỡ/đổi món nào là Bao đổi đúng món đó, các món khác giữ nguyên.
- * 3. Chưa có lớp → ảnh Bao mặc sẵn như trước (tương thích ngược).
+ * Sân khấu của Bao theo tủ đồ. Luật ghép (chốt sau khi user bắt lỗi
+ * "phụ kiện không tương tác được với nhau" 30/11):
+ * 1. Đang xem thử chính món cảnh (nhà/xe/nền) → hiện ảnh cảnh đó một mình.
+ * 2. Có BẤT KỲ món mặc được nào đã có lớp → XẾP LỚP lên Bao gốc; cảnh
+ *    KHÔNG được nuốt phụ kiện. Nền thuộc nhóm cảnh trống (không có Bao
+ *    vẽ sẵn trong ảnh) thì làm phông sau lưng Bao.
+ * 3. Không có lớp nào mà có cảnh → hiện ảnh cảnh (Bao ở trong cảnh).
+ * 4. Còn lại → ảnh Bao mặc sẵn / ảnh mặt theo tâm trạng như trước.
  */
 export function renderBaoStage(
   wardrobe: BaoWardrobe,
@@ -68,7 +62,19 @@ export function renderBaoStage(
 ): string {
   const base = import.meta.env.BASE_URL;
   const height = opts?.height ?? 240;
-  const { backdrop, main, applied } = baoStageLayers(wardrobe, opts?.focusId);
+  const { main, applied } = baoStageLayers(wardrobe, opts?.focusId);
+
+  const focusItem = opts?.focusId ? getShopItem(opts.focusId) : undefined;
+  const focusIsScene = !!focusItem && SCENE_SLOTS.includes(focusItem.slot);
+  const focusArt = opts?.focusId ? itemArtFor(opts.focusId) : undefined;
+
+  const layerSrcs: string[] = [];
+  for (const slot of LAYER_ORDER) {
+    const id = wardrobe[slot];
+    if (!id || id === 'none') continue;
+    const layer = itemLayerFor(id);
+    if (layer) layerSrcs.push(layer);
+  }
 
   let sceneSrc: string | undefined;
   for (const slot of SCENE_SLOTS) {
@@ -80,19 +86,10 @@ export function renderBaoStage(
       break;
     }
   }
-  if (opts?.focusId) {
-    const fSlot = getShopItem(opts.focusId)?.slot;
-    const fArt = itemArtFor(opts.focusId);
-    if (fArt && fSlot && SCENE_SLOTS.includes(fSlot)) sceneSrc = fArt;
-  }
 
-  const layerSrcs: string[] = [];
-  for (const slot of LAYER_ORDER) {
-    const id = wardrobe[slot];
-    if (!id || id === 'none') continue;
-    const layer = itemLayerFor(id);
-    if (layer) layerSrcs.push(layer);
-  }
+  const bgId = wardrobe.bg;
+  const bgBackdrop =
+    bgId && bgId !== 'none' && isEmptyBg(bgId) ? itemArtFor(bgId) : undefined;
 
   const focusNoArt =
     opts?.focusId && !itemArtFor(opts.focusId) && !itemLayerFor(opts.focusId)
@@ -111,8 +108,14 @@ export function renderBaoStage(
           )
           .join('')}</div>`;
 
+  const singleImg = (src: string) =>
+    `<img src="${base}${src}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />`;
+
   let center: string;
-  if (!sceneSrc && layerSrcs.length > 0) {
+  let containerBg = 'linear-gradient(160deg,#FFF3D6 0%,#D9F6EF 100%)';
+  if (focusIsScene && focusArt) {
+    center = singleImg(focusArt);
+  } else if (layerSrcs.length > 0) {
     const layers = layerSrcs
       .map(
         (src) =>
@@ -123,16 +126,15 @@ export function renderBaoStage(
       <img src="${base}bao/bao-goc.webp" alt="Gấu trúc Bao" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" />
       ${layers}
     </div>`;
+    if (bgBackdrop) containerBg = `center/cover no-repeat url('${base}${bgBackdrop}')`;
+  } else if (sceneSrc) {
+    center = singleImg(sceneSrc);
   } else {
     const mainSrc = main === 'bao/bao-goc.webp' && opts?.moodSrc ? opts.moodSrc : main;
-    center = `<img src="${base}${sceneSrc ?? mainSrc}" alt="Gấu trúc Bao" loading="lazy" style="height:${height - 18}px;max-width:92%;object-fit:contain;filter:drop-shadow(0 10px 14px rgba(90,60,20,.28));" />`;
+    center = singleImg(mainSrc);
   }
 
-  return `<div class="bao-stage" style="position:relative;width:100%;border-radius:20px;overflow:hidden;border:2px solid var(--border);min-height:${height}px;background:${
-    backdrop
-      ? `center/cover no-repeat url('${base}${backdrop}')`
-      : 'linear-gradient(160deg,#FFF3D6 0%,#D9F6EF 100%)'
-  };display:flex;align-items:flex-end;justify-content:center;">
+  return `<div class="bao-stage" style="position:relative;width:100%;border-radius:20px;overflow:hidden;border:2px solid var(--border);min-height:${height}px;background:${containerBg};display:flex;align-items:flex-end;justify-content:center;">
     ${center}
     ${ribbon}
     ${chips}

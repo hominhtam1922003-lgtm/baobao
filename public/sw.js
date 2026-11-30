@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baobao-cache-v26';
+const CACHE_NAME = 'baobao-cache-v27';
 
 const APP_SHELL_FILES = [
   '',
