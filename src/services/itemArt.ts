@@ -48,9 +48,53 @@ export const ITEM_ART: Record<string, string> = {
   'tea-beret': 'items/art-tea-beret.webp',
   'explorer-cap': 'items/art-explorer-cap.webp',
   'grad-cap': 'items/art-grad-cap.webp',
+  'tiger-hat': 'items/art-tiger-hat.webp',
+  'cool-shades': 'items/art-cool-shades.webp',
+  'rain-boots': 'items/art-rain-boots.webp',
+  'tanghulu': 'items/art-tanghulu.webp',
 };
 
 export function itemArtFor(itemId: string | undefined): string | undefined {
   if (!itemId || itemId === 'none') return undefined;
   return ITEM_ART[itemId];
+}
+
+/**
+ * Lớp trong suốt full-canvas của từng món mặc được (hệ lớp): cùng khung
+ * 640×640 với bao/bao-goc.webp, xếp chồng lên Bao gốc theo thứ tự slot.
+ * Món có lớp ở đây thì mặc/gỡ/đổi ngay trên sân khấu, không cần ảnh chụp sẵn.
+ */
+export const ITEM_LAYER: Record<string, string> = {
+  'bamboo-hat': 'layers/bamboo-hat.webp',
+  'sakura-bow': 'layers/sakura-bow.webp',
+  'tea-beret': 'layers/tea-beret.webp',
+  'bunny-ears': 'layers/bunny-ears.webp',
+  'explorer-cap': 'layers/explorer-cap.webp',
+  'grad-cap': 'layers/grad-cap.webp',
+  'crown': 'layers/crown.webp',
+  'tiger-hat': 'layers/tiger-hat.webp',
+  'school-uniform': 'layers/school-uniform.webp',
+  'tang-suit': 'layers/tang-suit.webp',
+  'pyjama-set': 'layers/pyjama-set.webp',
+  'sport-set': 'layers/sport-set.webp',
+  'kungfu-set': 'layers/kungfu-set.webp',
+  'qipao-set': 'layers/qipao-set.webp',
+  'hanfu-set': 'layers/hanfu-set.webp',
+  'dragon-dance-set': 'layers/dragon-dance-set.webp',
+  'star-glasses': 'layers/star-glasses.webp',
+  'cool-shades': 'layers/cool-shades.webp',
+  'red-sneakers': 'layers/red-sneakers.webp',
+  'rain-boots': 'layers/rain-boots.webp',
+  'bamboo-shoot': 'layers/bamboo-shoot.webp',
+  'boba-tea': 'layers/boba-tea.webp',
+  'lantern-pin': 'layers/lantern-pin.webp',
+  'orange-backpack': 'layers/orange-backpack.webp',
+  'paper-fan': 'layers/paper-fan.webp',
+  'music-notes': 'layers/music-notes.webp',
+  'tanghulu': 'layers/tanghulu.webp',
+};
+
+export function itemLayerFor(itemId: string | undefined): string | undefined {
+  if (!itemId || itemId === 'none') return undefined;
+  return ITEM_LAYER[itemId];
 }
