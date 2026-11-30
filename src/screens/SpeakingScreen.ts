@@ -8,7 +8,8 @@ import { escapeHtml } from '../utils/html';
 
 /**
  * Luyện nói — trung tâm shadowing: chọn một bài hội thoại, nghe câu mẫu,
- * thu âm giọng mình rồi nghe lại đối chiếu (màn hình Hội thoại xử lý phần thu).
+ * nói theo và được chấm điểm phát âm từng chữ ngay trong màn hình Hội thoại
+ * (máy không hỗ trợ nhận dạng giọng nói thì rơi về thu âm nghe lại đối chiếu).
  */
 export async function renderSpeakingScreen(root: HTMLElement): Promise<() => void> {
   const [progress, settings, s1, s2, s3, s4] = await Promise.all([
@@ -62,11 +63,11 @@ export async function renderSpeakingScreen(root: HTMLElement): Promise<() => voi
         ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
         <div style="flex:1;min-width:240px;">
           <h2 style="margin:0 0 6px;font-size:24px;">🗣️ Luyện nói cùng Bao</h2>
-          <p style="margin:0 0 12px;color:var(--ink-muted);font-size:15px;">Nghe câu mẫu, thu âm giọng của bạn rồi nghe lại đối chiếu — cách nhanh nhất để nói tiếng Trung tự nhiên. Có ${total} bài hội thoại đang chờ bạn.</p>
+          <p style="margin:0 0 12px;color:var(--ink-muted);font-size:15px;">Nghe câu mẫu, nói theo rồi để máy chấm điểm phát âm từng chữ và chỉ chỗ sai cho bạn sửa (máy nào chưa hỗ trợ chấm tự động thì thu âm nghe lại đối chiếu như cũ). Có ${total} bài hội thoại đang chờ bạn.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <span class="chip" style="background:var(--surface);">1 · 🔊 Nghe mẫu</span>
-            <span class="chip" style="background:var(--surface);">2 · 🎙️ Thu âm theo</span>
-            <span class="chip" style="background:var(--surface);">3 · 👂 Nghe lại & so sánh</span>
+            <span class="chip" style="background:var(--surface);">2 · 🎙️ Nói theo</span>
+            <span class="chip" style="background:var(--surface);">3 · 🎯 Chấm điểm & sửa lỗi</span>
           </div>
         </div>
       </div>

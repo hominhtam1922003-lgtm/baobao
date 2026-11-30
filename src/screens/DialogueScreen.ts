@@ -3,19 +3,32 @@ import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
-import { loadStageLessons, resolveStageForLessonId } from '../services/contentLoader';
+import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../services/contentLoader';
 import { createShadowRecorder } from '../services/recorder';
+import {
+  charPinyins,
+  isSpeechRecognitionSupported,
+  recognizeErrorMessage,
+  recognizeOnce,
+  RecognizeError,
+  scorePronunciation,
+  segmentPinyin,
+  type PronunciationScore,
+} from '../services/speechScore';
+import { buildPinyinMap } from '../utils/pinyinLookup';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity, saveSettings } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 
 export async function renderDialogueScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, progress, settingsInitial] = await Promise.all([
+  const [lessons, progress, settingsInitial, stageWords] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
+    loadStageWords(stage),
   ]);
+  const pinyinMap = buildPinyinMap(stageWords);
   let settings = settingsInitial;
   const lesson = lessons.find((l) => l.id === lessonId);
   if (!lesson || !lesson.dialogue?.length) {
@@ -45,6 +58,18 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
   const shadowUrls = new Map<number, string>();
   let shadowMode = false;
   let recordingIdx: number | null = null;
+  // Chấm điểm phát âm bằng Web Speech API — feature-detect, máy không hỗ trợ
+  // (Safari iPhone…) thì tự rơi về nghe-lại-so-sánh như cũ.
+  const recogSupported = isSpeechRecognitionSupported();
+  interface TurnScore {
+    score: PronunciationScore;
+    heard: string;
+    heardPinyin?: string;
+  }
+  const scoreResults = new Map<number, TurnScore>();
+  let listeningIdx: number | null = null;
+  let scoreErr: { idx: number; msg: string } | null = null;
+  let disposed = false;
   let selfCorrectCount = 0;
   let activeTiles: string[] = [];
   let tilePool: string[] = [...(turns[revealedCount - 1]?.tilePrompt ?? [])].reverse();
@@ -112,9 +137,18 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
               Ẩn nghĩa · hiện pinyin: ${hideVi ? 'Bật' : 'Tắt'}
             </button>
             <button type="button" class="btn btn-sm ${shadowMode ? 'btn-comm' : 'btn-soft'}" data-toggle-shadow>
-              ${iconSvg('mic', 15)} ${shadowMode ? 'Đang luyện đọc vai Bao' : 'Shadowing (thu âm)'}
+              ${iconSvg('mic', 15)} ${shadowMode ? 'Đang luyện đọc vai Bao' : 'Luyện nói (thu âm & chấm)'}
             </button>
           </div>
+          ${
+            shadowMode
+              ? `<div style="flex-basis:100%;font-size:13px;color:var(--ink-muted);">${
+                  recogSupported
+                    ? '🎯 Bấm "Nói & chấm điểm" ở mỗi lượt của Bao — máy nghe bạn đọc, chấm điểm và chỉ chữ sai cho bạn sửa.'
+                    : '📱 Máy này chưa hỗ trợ chấm tự động — nghe lại và tự so với mẫu nhé.'
+                }</div>`
+              : ''
+          }
         </div>
 
         <div class="clay-card" style="padding:20px;background:var(--comm-chat-bg);border-color:var(--comm);display:flex;flex-direction:column;gap:14px;">
@@ -123,6 +157,13 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
               const isBao = t.speaker === 'Bao';
               const showPy = hideVi || openPinyinIdx.has(i);
               const recUrl = shadowUrls.get(i);
+              const res = scoreResults.get(i);
+              const perCharPy = res ? charPinyins(t.hanzi, t.pinyin) : [];
+              const wrongList = res
+                ? res.score.chars
+                    .map((c, ci) => ({ ...c, py: perCharPy[ci] }))
+                    .filter((c) => c.status !== 'correct')
+                : [];
               return `
                 <div style="display:flex;gap:10px;align-items:flex-end;${isBao ? 'flex-direction:row-reverse;' : ''}">
                   <div style="flex:0 0 auto;">
@@ -145,10 +186,59 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                           ? `<button type="button" class="btn btn-sm ${recordingIdx === i ? 'btn-comm' : 'btn-vocab'}" data-rec-turn="${i}">
                                ${iconSvg('mic', 15)} ${recordingIdx === i ? 'Dừng thu' : 'Thu âm đọc theo'}
                              </button>
-                             ${recUrl ? `<button type="button" class="btn btn-sm btn-read" data-play-rec="${i}">Nghe lại giọng mình</button>` : ''}`
+                             ${recUrl ? `<button type="button" class="btn btn-sm btn-read" data-play-rec="${i}">Nghe lại giọng mình</button>` : ''}
+                             ${
+                               recogSupported
+                                 ? `<button type="button" class="btn btn-sm ${listeningIdx === i ? 'btn-comm' : 'btn-review'}" data-score-turn="${i}" ${listeningIdx !== null ? 'disabled' : ''}>
+                                      🎯 ${listeningIdx === i ? 'Đang nghe… nói đi nào' : res ? 'Nói lại & chấm' : 'Nói & chấm điểm'}
+                                    </button>`
+                                 : ''
+                             }`
                           : ''
                       }
                     </div>
+                    ${
+                      shadowMode && isBao && scoreErr?.idx === i
+                        ? `<div style="margin-top:8px;font-size:13px;color:var(--comm-lip);font-weight:700;">${escapeHtml(scoreErr.msg)} Nghe lại giọng mình ở trên và tự so với mẫu nhé.</div>`
+                        : ''
+                    }
+                    ${
+                      shadowMode && isBao && res
+                        ? `<div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);">
+                             <div style="font-weight:800;font-size:14px;">🎯 Điểm phát âm: ${res.score.scorePct}% ${res.score.scorePct >= 90 ? '🌟' : res.score.scorePct >= 70 ? '👍' : '💪'}</div>
+                             <div class="hanzi" style="font-size:22px;font-weight:600;margin-top:6px;line-height:1.5;">${res.score.chars
+                               .map((c) =>
+                                 c.status === 'correct'
+                                   ? `<span style="color:var(--read);">${escapeHtml(c.char)}</span>`
+                                   : c.status === 'wrong'
+                                     ? `<span style="color:#d33;text-decoration:underline wavy;" title="Máy nghe thành: ${escapeHtml(c.heard ?? '')}">${escapeHtml(c.char)}</span>`
+                                     : `<span style="color:#d33;text-decoration:underline dashed;opacity:.8;" title="Chưa nghe thấy chữ này">${escapeHtml(c.char)}</span>`
+                               )
+                               .join('')}</div>
+                             <div style="font-size:13px;color:var(--ink-muted);margin-top:4px;">Máy nghe bạn nói: <span class="hanzi" style="font-size:15px;">${escapeHtml(res.heard)}</span>${res.heardPinyin ? ` · <span class="pinyin">${escapeHtml(res.heardPinyin)}</span>` : ''}${res.score.extra.length ? ` · chữ thừa: ${escapeHtml(res.score.extra.join(''))}` : ''}</div>
+                             ${
+                               wrongList.length
+                                 ? `<div style="margin-top:8px;font-size:13px;">
+                                      <div style="font-weight:800;">Chỉnh chỗ này nè:</div>
+                                      <ul style="margin:4px 0 0;padding-left:18px;">
+                                        ${wrongList
+                                          .map(
+                                            (c) =>
+                                              `<li><span class="hanzi" style="font-size:16px;">${escapeHtml(c.char)}</span>${c.py ? ` đọc là <span class="pinyin">${escapeHtml(c.py)}</span>` : ''} — ${c.status === 'wrong' ? `bạn nói thành <span class="hanzi" style="font-size:16px;">${escapeHtml(c.heard ?? '')}</span>` : 'bạn chưa nói chữ này'}</li>`
+                                          )
+                                          .join('')}
+                                      </ul>
+                                      ${wrongList.some((c) => !c.py) ? `<div style="color:var(--ink-muted);">Pinyin cả câu mẫu: <span class="pinyin">${escapeHtml(t.pinyin)}</span></div>` : ''}
+                                    </div>`
+                                 : `<div style="margin-top:6px;font-size:13px;color:var(--read);font-weight:700;">Đọc khớp hết cả câu, giỏi lắm! 🎉</div>`
+                             }
+                             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                               ${t.audio ? `<button type="button" class="btn btn-sm btn-soft" data-turn-play="${i}">${iconSvg('speaker', 15)} Nghe lại mẫu</button>` : ''}
+                               <button type="button" class="btn btn-sm btn-review" data-score-turn="${i}" ${listeningIdx !== null ? 'disabled' : ''}>🎙️ Nói lại</button>
+                             </div>
+                           </div>`
+                        : ''
+                    }
                   </div>
                 </div>
               `;
@@ -207,7 +297,13 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                    <span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +20 XP</span>
                    <span class="chip coin-chip">🎋 +20 Xu Tre</span>
                  </div>
-                 <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn tự hoàn thành ${selfCorrectCount} lượt phản hồi · Chế độ shadowing thu âm chỉ phát lại để bạn tự nghe, không chấm điểm.</p>
+                 <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn tự hoàn thành ${selfCorrectCount} lượt phản hồi · ${
+                   scoreResults.size > 0
+                     ? `Điểm phát âm trung bình: ${Math.round([...scoreResults.values()].reduce((s, r) => s + r.score.scorePct, 0) / scoreResults.size)}% qua ${scoreResults.size} lượt đã chấm.`
+                     : recogSupported
+                       ? 'Bật "Luyện nói (thu âm & chấm)" rồi bấm "Nói & chấm điểm" ở lượt của Bao để được chấm phát âm tự động.'
+                       : 'Máy này chưa hỗ trợ chấm tự động — chế độ thu âm chỉ phát lại để bạn tự nghe và so với mẫu.'
+                 }</p>
                  <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
                    <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
                    <button type="button" class="btn btn-read" data-save-sentences>Lưu câu hay vào Ôn tập</button>
@@ -270,6 +366,37 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
       b.addEventListener('click', () => {
         const url = shadowUrls.get(Number(b.dataset.playRec));
         if (url) new Audio(url).play().catch(() => {});
+      });
+    });
+    shell.body.querySelectorAll<HTMLElement>('[data-score-turn]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const idx = Number(b.dataset.scoreTurn);
+        const t = turns[idx];
+        if (!t || listeningIdx !== null) return;
+        if (recordingIdx !== null) {
+          scoreErr = { idx, msg: 'Đang thu âm — bấm "Dừng thu" trước rồi mới chấm điểm nhé.' };
+          render();
+          return;
+        }
+        listeningIdx = idx;
+        scoreErr = null;
+        render();
+        try {
+          const out = await recognizeOnce({ target: t.hanzi });
+          const score = scorePronunciation(t.hanzi, out.transcript);
+          scoreResults.set(idx, {
+            score,
+            heard: out.transcript,
+            heardPinyin: segmentPinyin(out.transcript, pinyinMap),
+          });
+          audioService.playSfx(score.scorePct >= 70 ? 'ok' : 'err');
+        } catch (e) {
+          const kind = e instanceof RecognizeError ? e.kind : 'unknown';
+          scoreErr = { idx, msg: recognizeErrorMessage(kind) };
+        } finally {
+          listeningIdx = null;
+          if (!disposed) render();
+        }
       });
     });
 
@@ -401,6 +528,8 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
       }
       completedGoals.clear();
       completedTurnIndices.clear();
+      scoreResults.clear();
+      scoreErr = null;
       selfCorrectCount = 0;
       activeTiles = [];
       tilePool = [...(turns[revealedCount - 1]?.tilePrompt ?? [])].reverse();
@@ -410,6 +539,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
 
   render();
   return () => {
+    disposed = true;
     setKey(null);
     if (recordingIdx !== null) {
       recorder.stop().catch(() => {});
