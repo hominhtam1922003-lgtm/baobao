@@ -10,6 +10,7 @@ import {
 } from '../services/cloudSync';
 import { isTurnstileConfigured } from '../services/firebaseConfig';
 import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
+import { openOtpGate } from './OtpGate';
 
 /**
  * Cổng chào khi mở web — CỔNG CỨNG (user chốt lại 22:46
@@ -83,6 +84,11 @@ function withGateTimeout<T>(p: Promise<T>): Promise<T> {
 
 let gateEl: HTMLElement | null = null;
 
+// Email vừa ĐĂNG KÝ xong ngay tại cổng (chưa xác minh): khi trạng
+// thái chuyển sang 'ready', cổng sẽ mở màn hình NHẬP MÃ 6 SỐ thay
+// vì hộp thoại link như luồng đăng nhập thường.
+let pendingOtpEmail: string | null = null;
+
 // Khoá cuộn trang nền khi cổng đang mở: vuốt trên cổng không kéo
 // được trang phía sau, lớp phủ đứng yên phủ kín viewport. Phải
 // khoá CẢ html lẫn body — chỉ khoá body thì Chrome vẫn cho cuộn
@@ -142,7 +148,7 @@ function openGate(): void {
       </div>
       <div data-gate-regview hidden>
         <h2 style="margin:0 0 6px;">Đăng ký tài khoản mới ✉️</h2>
-        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Tạo tài khoản để lưu tiến độ học lên mây. Đăng ký xong, mở hộp thư và bấm vào link xác nhận trong thư là hoàn tất.</p>
+        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Tạo tài khoản để lưu tiến độ học lên mây. Đăng ký xong, hệ thống gửi <strong>mã 6 số</strong> về hộp thư — nhập mã ngay trong app là hoàn tất.</p>
         <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
           <input type="email" data-reg-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
           <input type="password" data-reg-pass placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
@@ -303,13 +309,17 @@ function openGate(): void {
           return;
         }
       }
+      // Đánh dấu TRƯỚC khi tạo tài khoản: trạng thái 'ready' tới là
+      // cổng tự chuyển sang màn hình nhập mã cho đúng email này.
+      pendingOtpEmail = email;
       const sent = await withGateTimeout(registerWithEmail(email, pass));
       note(
         sent
-          ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm vào link trong thư để xác nhận nhé.`
-          : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — vào mục Hồ sơ để gửi lại sau nhé.',
+          ? `📧 Đã tạo tài khoản! Đang mở màn hình nhập mã xác nhận…`
+          : 'Đã tạo tài khoản! Đang mở màn hình nhập mã xác nhận…',
       );
     } catch (e) {
+      pendingOtpEmail = null;
       fail(e);
     } finally {
       setBusy(false);
@@ -318,6 +328,16 @@ function openGate(): void {
   backdrop.querySelector('[data-gate-guest]')?.addEventListener('click', () => {
     setVisitMode('guest');
     closeGate();
+  });
+}
+
+// Sau đăng ký: mở màn hình NHẬP MÃ 6 SỐ (luồng chính). Trong màn
+// hình mã có nút rơi về hộp thoại link (dự phòng) khi cần.
+function openOtpAfterRegister(email: string): void {
+  closeGate();
+  openOtpGate({
+    email,
+    onFallbackLink: () => openVerifyGate(email),
   });
 }
 
@@ -386,8 +406,17 @@ export function initLoginGate(): void {
       // Chỉ nhắc xác nhận email khi popup đang mở (đăng nhập ngay
       // tại cổng chào) — đăng nhập ở Hồ sơ thì nhắc ngay trong Hồ sơ.
       if (gateEl) {
-        if (s.user.emailVerified === false) openVerifyGate(s.user.email ?? '');
-        else closeGate();
+        if (s.user.emailVerified === false) {
+          // Vừa đăng ký tại cổng → luồng MÃ SỐ; đăng nhập thường mà
+          // chưa xác minh → hộp thoại link như trước.
+          if (pendingOtpEmail) {
+            const em = pendingOtpEmail;
+            pendingOtpEmail = null;
+            openOtpAfterRegister(em);
+          } else {
+            openVerifyGate(s.user.email ?? '');
+          }
+        } else closeGate();
       }
       return;
     }

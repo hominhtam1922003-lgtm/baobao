@@ -1,0 +1,324 @@
+// Test cho OTP Worker — chạy bằng vitest của repo gốc (`npm test` ở thư mục
+// gốc) hoặc riêng: `npx vitest run otp-worker/test/worker.test.mjs`.
+// Dùng KV giả trong bộ nhớ + fetch giả cho Resend — không gọi mạng thật.
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CODE_TTL_SECONDS,
+  MAX_ATTEMPTS,
+  TURNSTILE_SITEVERIFY_URL,
+  buildMail,
+  generateCode,
+  handleSendCode,
+  handleVerifyCode,
+  handleVerifyTurnstile,
+  hashCode,
+  isValidEmail,
+  normalizeEmail,
+  signVerifyToken,
+  timingSafeEqual,
+} from '../src/worker.js';
+
+const SECRET = 'test-secret-dai-va-ngau-nhien-0123456789';
+
+function makeKv() {
+  const store = new Map();
+  return {
+    store,
+    async get(k) {
+      return store.has(k) ? store.get(k) : null;
+    },
+    async put(k, v) {
+      store.set(k, String(v));
+    },
+    async delete(k) {
+      store.delete(k);
+    },
+  };
+}
+
+function makeEnv(kv) {
+  return {
+    OTP_KV: kv,
+    RESEND_API_KEY: 're_test_key',
+    HMAC_SECRET: SECRET,
+    MAIL_FROM: 'Yubao <no-reply@yubao.online>',
+    ALLOWED_ORIGINS: 'https://yubao.online,http://localhost:5173',
+  };
+}
+
+function makeReq(body, { ip = '1.2.3.4', origin = 'https://yubao.online' } = {}) {
+  return new Request('https://otp.yubao.online/send-code', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, Origin: origin },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Fetch giả cho Resend: ghi lại thư đã "gửi" để test đọc mã từ nội dung thư. */
+function makeResendOk(sent) {
+  return vi.fn(async (url, opts) => {
+    sent.push({ url, body: JSON.parse(opts.body) });
+    return { ok: true, status: 200, json: async () => ({ id: 'mail-1' }), text: async () => '' };
+  });
+}
+
+function extractCodeFromMail(mail) {
+  const m = /(\d{6})/.exec(mail.body.text);
+  return m ? m[1] : null;
+}
+
+describe('hàm thuần', () => {
+  it('normalizeEmail: cắt khoảng trắng + hạ chữ thường', () => {
+    expect(normalizeEmail('  AbC@Example.COM ')).toBe('abc@example.com');
+  });
+  it('isValidEmail bắt định dạng sai', () => {
+    expect(isValidEmail('a@b.co')).toBe(true);
+    expect(isValidEmail('khong-co-at')).toBe(false);
+    expect(isValidEmail('a@b')).toBe(false);
+    expect(isValidEmail('')).toBe(false);
+  });
+  it('generateCode luôn ra đúng 6 chữ số', () => {
+    for (let i = 0; i < 50; i++) expect(generateCode()).toMatch(/^\d{6}$/);
+  });
+  it('hashCode ổn định + khác nhau theo mã/email', async () => {
+    const h1 = await hashCode(SECRET, 'a@b.co', '123456');
+    const h2 = await hashCode(SECRET, 'a@b.co', '123456');
+    const h3 = await hashCode(SECRET, 'a@b.co', '654321');
+    const h4 = await hashCode(SECRET, 'khac@b.co', '123456');
+    expect(h1).toBe(h2);
+    expect(h1).not.toBe(h3);
+    expect(h1).not.toBe(h4);
+    expect(h1).toMatch(/^[0-9a-f]{64}$/);
+  });
+  it('timingSafeEqual', () => {
+    expect(timingSafeEqual('abc', 'abc')).toBe(true);
+    expect(timingSafeEqual('abc', 'abd')).toBe(false);
+    expect(timingSafeEqual('abc', 'abcd')).toBe(false);
+  });
+  it('buildMail: mã nằm trong cả text lẫn html, gửi từ @yubao.online', () => {
+    const mail = buildMail('a@b.co', '042069', 'Yubao <no-reply@yubao.online>');
+    expect(mail.text).toContain('042069');
+    expect(mail.html).toContain('042069');
+    expect(mail.from).toContain('@yubao.online');
+    expect(mail.subject).toContain('042069');
+  });
+  it('signVerifyToken: payload chứa email + hạn dùng', async () => {
+    const now = 1_700_000_000_000;
+    const token = await signVerifyToken(SECRET, 'a@b.co', now);
+    const [payload] = token.split('.');
+    const decoded = JSON.parse(atob(payload.replace(/-/g, '+').replace(/_/g, '/')));
+    expect(decoded.email).toBe('a@b.co');
+    expect(decoded.exp).toBe(Math.floor(now / 1000) + 900);
+  });
+});
+
+describe('POST /send-code', () => {
+  it('gửi thành công: lưu HASH (không lưu mã thô) + thư chứa mã', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const res = await handleSendCode(makeReq({ email: 'A@B.co ' }), makeEnv(kv), 1_000_000, makeResendOk(sent));
+    expect(res.status).toBe(200);
+    expect(sent).toHaveLength(1);
+    const code = extractCodeFromMail(sent[0]);
+    expect(code).toMatch(/^\d{6}$/);
+    const storedRaw = [...kv.store.values()].join(' ');
+    expect(storedRaw).not.toContain(`"${code}"`);
+    const record = JSON.parse(await kv.get('code:a%40b.co'));
+    expect(record.h).toBe(await hashCode(SECRET, 'a@b.co', code));
+    expect(record.att).toBe(0);
+    expect(record.exp).toBe(1_000_000 + CODE_TTL_SECONDS * 1000);
+  });
+
+  it('email sai định dạng → 400 invalid-email, không gửi thư', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const res = await handleSendCode(makeReq({ email: 'sai' }), makeEnv(kv), 1_000_000, makeResendOk(sent));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid-email');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('cooldown: gửi lại trong 60 giây → 429 cooldown kèm retryAfter', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const fetchOk = makeResendOk(sent);
+    await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_000_000, fetchOk);
+    const res2 = await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_030_000, fetchOk);
+    expect(res2.status).toBe(429);
+    const body = await res2.json();
+    expect(body.error).toBe('cooldown');
+    expect(body.retryAfter).toBe(30);
+    expect(sent).toHaveLength(1);
+    // Sau 61 giây thì gửi lại được.
+    const res3 = await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_061_000, fetchOk);
+    expect(res3.status).toBe(200);
+    expect(sent).toHaveLength(2);
+  });
+
+  it('tối đa 5 mã/ngày/email → lần 6 bị chặn daily-limit', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const fetchOk = makeResendOk(sent);
+    let now = 1_000_000;
+    for (let i = 0; i < 5; i++) {
+      const r = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
+      expect(r.status).toBe(200);
+      now += 61_000;
+    }
+    const r6 = await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, fetchOk);
+    expect(r6.status).toBe(429);
+    expect((await r6.json()).error).toBe('daily-limit');
+    expect(sent).toHaveLength(5);
+  });
+
+  it('Resend hỏng → 502 và huỷ mã vừa lưu (gửi lại không dính cooldown)', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const fetchFail = vi.fn(async () => ({ ok: false, status: 500, text: async () => 'boom', json: async () => ({}) }));
+    const res = await handleSendCode(makeReq({ email: 'a@b.co' }), env, 1_000_000, fetchFail);
+    expect(res.status).toBe(502);
+    expect(await kv.get('code:a%40b.co')).toBeNull();
+    expect(await kv.get('cd:a%40b.co')).toBeNull();
+  });
+
+  it('CORS: origin lạ không được cấp Access-Control-Allow-Origin', async () => {
+    const kv = makeKv();
+    const sent = [];
+    const res = await handleSendCode(
+      makeReq({ email: 'a@b.co' }, { origin: 'https://evil.example' }),
+      makeEnv(kv),
+      1_000_000,
+      makeResendOk(sent),
+    );
+    expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    const res2 = await handleSendCode(
+      makeReq({ email: 'c@d.co' }, { origin: 'https://yubao.online' }),
+      makeEnv(kv),
+      1_000_000,
+      makeResendOk(sent),
+    );
+    expect(res2.headers.get('Access-Control-Allow-Origin')).toBe('https://yubao.online');
+  });
+});
+
+describe('POST /verify-code', () => {
+  async function setupSentCode() {
+    const kv = makeKv();
+    const sent = [];
+    const env = makeEnv(kv);
+    const now = 1_000_000;
+    await handleSendCode(makeReq({ email: 'a@b.co' }), env, now, makeResendOk(sent));
+    return { kv, env, now, code: extractCodeFromMail(sent[0]) };
+  }
+
+  it('đúng mã → 200 + token, mã bị huỷ (dùng lại lần 2 thất bại)', async () => {
+    const { kv, env, now, code } = await setupSentCode();
+    const res = await handleVerifyCode(makeReq({ email: 'a@b.co', code }), env, now + 5_000);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(typeof body.token).toBe('string');
+    expect(body.token.split('.')).toHaveLength(2);
+    expect(await kv.get('code:a%40b.co')).toBeNull();
+    const res2 = await handleVerifyCode(makeReq({ email: 'a@b.co', code }), env, now + 6_000);
+    expect(res2.status).toBe(400);
+    expect((await res2.json()).error).toBe('code-expired');
+  });
+
+  it('sai mã: trừ số lần thử, sai tới lần 5 thì huỷ mã', async () => {
+    const { kv, env, now, code } = await setupSentCode();
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 1; i < MAX_ATTEMPTS; i++) {
+      const r = await handleVerifyCode(makeReq({ email: 'a@b.co', code: wrong }), env, now + i * 1000);
+      const b = await r.json();
+      expect(b.error).toBe('wrong-code');
+      expect(b.attemptsLeft).toBe(MAX_ATTEMPTS - i);
+    }
+    const r5 = await handleVerifyCode(makeReq({ email: 'a@b.co', code: wrong }), env, now + 9_000);
+    expect((await r5.json()).error).toBe('too-many-attempts');
+    expect(await kv.get('code:a%40b.co')).toBeNull();
+    // Sau khi huỷ, nhập đúng mã cũ cũng không còn tác dụng.
+    const r6 = await handleVerifyCode(makeReq({ email: 'a@b.co', code }), env, now + 10_000);
+    expect((await r6.json()).error).toBe('code-expired');
+  });
+
+  it('mã hết hạn 10 phút → code-expired', async () => {
+    const { env, now, code } = await setupSentCode();
+    const res = await handleVerifyCode(
+      makeReq({ email: 'a@b.co', code }),
+      env,
+      now + CODE_TTL_SECONDS * 1000 + 1,
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('code-expired');
+  });
+
+  it('chưa từng gửi mã → code-expired; nhập liệu sai → invalid-input', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const r1 = await handleVerifyCode(makeReq({ email: 'a@b.co', code: '123456' }), env, 1_000_000);
+    expect((await r1.json()).error).toBe('code-expired');
+    const r2 = await handleVerifyCode(makeReq({ email: 'a@b.co', code: '12345' }), env, 1_000_000);
+    expect((await r2.json()).error).toBe('invalid-input');
+    const r3 = await handleVerifyCode(makeReq({ email: 'sai', code: '123456' }), env, 1_000_000);
+    expect((await r3.json()).error).toBe('invalid-input');
+  });
+});
+
+describe('POST /verify-turnstile', () => {
+  function turnstileEnv() {
+    return { TURNSTILE_SECRET_KEY: '0x_test_secret_key' };
+  }
+  function makeSiteverify(result) {
+    return vi.fn(async (url, opts) => {
+      expect(url).toBe(TURNSTILE_SITEVERIFY_URL);
+      const form = opts.body;
+      expect(form.get('secret')).toBe('0x_test_secret_key');
+      return { ok: true, status: 200, json: async () => result };
+    });
+  }
+
+  it('token hợp lệ → {ok:true} và gửi đúng secret + remoteip sang siteverify', async () => {
+    const fetchOk = makeSiteverify({ success: true });
+    const res = await handleVerifyTurnstile(makeReq({ token: 'tok-abc' }), turnstileEnv(), fetchOk);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true });
+    const form = fetchOk.mock.calls[0][1].body;
+    expect(form.get('response')).toBe('tok-abc');
+    expect(form.get('remoteip')).toBe('1.2.3.4');
+  });
+
+  it('Cloudflare từ chối → {ok:false, errorCodes} (HTTP vẫn 200)', async () => {
+    const fetchNo = makeSiteverify({ success: false, 'error-codes': ['invalid-input-response'] });
+    const res = await handleVerifyTurnstile(makeReq({ token: 'tok-xau' }), turnstileEnv(), fetchNo);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(false);
+    expect(body.errorCodes).toEqual(['invalid-input-response']);
+  });
+
+  it('thiếu token → 400 missing-token, không gọi siteverify', async () => {
+    const fetchSpy = vi.fn();
+    const res = await handleVerifyTurnstile(makeReq({}), turnstileEnv(), fetchSpy);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('missing-token');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('chưa đặt TURNSTILE_SECRET_KEY → 500 server-not-configured', async () => {
+    const res = await handleVerifyTurnstile(makeReq({ token: 'tok' }), {}, vi.fn());
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe('server-not-configured');
+  });
+
+  it('siteverify sập mạng → 502 siteverify-failed', async () => {
+    const fetchDown = vi.fn(async () => {
+      throw new Error('network down');
+    });
+    const res = await handleVerifyTurnstile(makeReq({ token: 'tok' }), turnstileEnv(), fetchDown);
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toBe('siteverify-failed');
+  });
+});

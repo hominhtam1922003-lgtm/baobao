@@ -1,0 +1,36 @@
+# ============================================================================
+# Cấu hình Cloudflare Worker cho hệ thống mã xác nhận OTP của Yubao.
+# Đây là file MẪU — thay <...> bằng giá trị thật khi triển khai (xem README.md).
+# TUYỆT ĐỐI không ghi API key / secret vào file này — secret đi qua
+# `wrangler secret put`, không nằm trong repo.
+# ============================================================================
+
+name = "yubao-otp"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Tên miền riêng cho Worker (tuỳ chọn — hoặc dùng *.workers.dev lúc thử).
+# Muốn dùng otp.yubao.online thì tên miền yubao.online phải được chuyển
+# DNS sang Cloudflare trước. Giai đoạn đầu cứ dùng workers.dev cho nhanh.
+# routes = [
+#   { pattern = "otp.yubao.online", custom_domain = true },
+# ]
+
+[vars]
+# Địa chỉ gửi thư — tên miền yubao.online phải được xác thực trên Resend
+# (thêm bản ghi SPF/DKIM theo hướng dẫn của Resend) thì mới gửi được.
+MAIL_FROM = "Yubao <no-reply@yubao.online>"
+# Chỉ các origin này mới gọi được API từ trình duyệt.
+ALLOWED_ORIGINS = "https://yubao.online,http://localhost:5173"
+
+# KV lưu mã (đã băm) + bộ đếm chống spam. Tạo bằng:
+#   npx wrangler kv namespace create OTP_KV
+# rồi dán id thật vào đây.
+[[kv_namespaces]]
+binding = "OTP_KV"
+id = "<KV_NAMESPACE_ID_CUA_BAN>"
+
+# Secrets (KHÔNG khai ở đây — chạy 3 lệnh sau khi deploy):
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put HMAC_SECRET
+#   npx wrangler secret put TURNSTILE_SECRET_KEY   # secret key của Turnstile widget

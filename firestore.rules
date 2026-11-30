@@ -16,6 +16,9 @@ rules_version = '2';
 //   đọc/sửa/xoá; người tạo phải là người gửi.
 // - users/{uid}/friends/{friendUid} — danh sách bạn: chủ đọc; ghi bởi
 //   chính chủ hoặc bởi phía bạn (khi chấp nhận lời mời / xoá bạn).
+// - otpVerifications/{uid} — cờ "đã xác minh email bằng MÃ 6 SỐ" (Worker
+//   OTP cấp mã, xem otp-worker/): chỉ chủ đọc; chỉ chủ ghi cho chính
+//   mình và email trong cờ phải khớp email của tài khoản.
 // ============================================================================
 
 service cloud.firestore {
@@ -48,6 +51,18 @@ service cloud.firestore {
     // ---- Tra ngược uid → Friend ID ----
     match /friendIds/{uid} {
       allow read, write: if isSelf(uid);
+    }
+
+    // ---- Cờ xác minh email bằng mã OTP ----
+    // Worker kiểm mã xong, app tự ghi cờ cho chính tài khoản đang đăng
+    // nhập. Email trong cờ phải khớp email của tài khoản (token Firebase)
+    // và method cố định 'email-code' — không ghi hộ người khác được.
+    match /otpVerifications/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.method == 'email-code';
+      allow delete: if false;
     }
 
     // ---- Hồ sơ công khai tối thiểu theo Friend ID ----
