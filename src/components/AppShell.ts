@@ -78,14 +78,30 @@ export function renderAppShell(opts: {
               <a href="#/profile" class="chip" title="Mục tiêu ngày" style="text-decoration:none;background:var(--read-soft);border-color:var(--read);">
                 ${iconSvg('target', 16)} ${pct}% mục tiêu
               </a>
+              <a href="#/profile" class="chip" data-open-settings title="Mở cài đặt" style="text-decoration:none;background:var(--listen-soft);border-color:var(--listen);">
+                ⚙️ Cài đặt
+              </a>
             </div>
           </header>
           <div data-shell-body></div>
-          <footer style="margin-top:28px;padding:18px 4px 8px;border-top:1.5px dashed var(--border);font-size:13px;color:var(--ink-muted);line-height:1.65;">
-            <div style="font-weight:800;color:var(--ink);font-size:14px;">🐼 Yubao — Học tiếng Trung vui cùng Bao</div>
-            <p style="margin:4px 0 8px;">Yubao là trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: hành trình 36 ngày vòng quanh Trung Quốc cùng gấu trúc Bao, học đủ nghe — nói — đọc — viết, ôn tập thông minh và sắm đồ cho Bao bằng Xu Tre.</p>
-            <div>🌐 Website: <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a> · 📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a></div>
-            <div style="margin-top:4px;">© 2026 Yubao · Dữ liệu học tập từ các nguồn mở (CC-CEDICT, Tatoeba, Make Me A Hanzi) — chi tiết ở mục Hồ sơ → Giới thiệu Yubao.</div>
+          <footer class="clay-card" style="margin-top:26px;padding:20px;">
+            <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
+              <img src="bao/bao-goc.webp" alt="Bao" style="width:58px;height:58px;object-fit:cover;border-radius:16px;flex:none;" />
+              <div style="flex:1;min-width:230px;">
+                <div style="font-weight:800;font-size:16px;">Yubao — Học tiếng Trung vui cùng Bao 🐼</div>
+                <p style="margin:5px 0 10px;font-size:13.5px;color:var(--ink-muted);line-height:1.6;">Trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: theo Bao đi hết hành trình 36 ngày vòng quanh Trung Quốc, học đủ nghe — nói — đọc — viết, ôn tập thông minh theo trí nhớ và kiếm Xu Tre sắm đồ cho Bao.</p>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;">
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--read-soft);border:1.5px solid var(--read);">🗺️ 36 ngày · 36 địa điểm</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--comm-soft);border:1.5px solid var(--comm);">📚 4 kỹ năng</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm 70 món đồ</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--listen-soft);border:1.5px solid var(--listen);">☁️ Đồng bộ theo tài khoản</span>
+                </div>
+              </div>
+            </div>
+            <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-muted);">
+              <span>📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a> · 🌐 <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a></span>
+              <span>© 2026 Yubao</span>
+            </div>
           </footer>
         </div>
       </main>
@@ -104,7 +120,16 @@ export function renderAppShell(opts: {
     </div>
   `;
 
-  return opts.root.querySelector('[data-shell-body]') as HTMLElement;
+  const bodyEl = opts.root.querySelector('[data-shell-body]') as HTMLElement;
+  opts.root.querySelector('[data-open-settings]')?.addEventListener('click', () => {
+    try {
+      sessionStorage.setItem('baobao-open-settings', '1');
+    } catch {
+      // sessionStorage bị chặn thì vẫn còn sự kiện bên dưới
+    }
+    window.dispatchEvent(new Event('baobao-open-settings'));
+  });
+  return bodyEl;
 }
 
 export function renderFocusShell(opts: {

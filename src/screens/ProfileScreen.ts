@@ -26,6 +26,7 @@ import { escapeHtml } from '../utils/html';
 import {
   onSyncState,
   registerWithEmail,
+  resendVerificationEmail,
   signInWithEmail,
   signInWithGoogle,
   signOutUser,
@@ -130,7 +131,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           : ''
       }
 
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:18px;align-items:start;">
         <!-- 1. Danh tính & Tủ đồ của Bao -->
         <section class="clay-card" style="padding:22px;grid-column:span 1;">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
@@ -172,29 +173,29 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </section>
 
         <!-- 2. Streak + Đóng băng -->
-        <section class="clay-card" style="padding:22px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <section class="clay-card" style="padding:18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div>
               <div style="font-size:13px;font-weight:800;color:var(--ink-muted);">STREAK HIỆN TẠI</div>
-              <div style="font-size:48px;font-weight:800;line-height:1;color:var(--write-lip);">${progress.streak}</div>
+              <div style="font-size:40px;font-weight:800;line-height:1;color:var(--write-lip);">${progress.streak}</div>
               <div style="font-size:13px;color:var(--ink-muted);">Kỷ lục: ${progress.bestStreak} ngày · Mốc thưởng: 7 / 30 / 100</div>
             </div>
             <button type="button" class="btn btn-sm btn-vocab" data-use-freeze ${progress.freezesLeft <= 0 ? 'disabled' : ''}>
               Đóng băng (${progress.freezesLeft})
             </button>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;">${calendarCells}</div>
-          <div style="display:flex;gap:12px;margin-top:10px;font-size:12px;color:var(--ink-muted);">
+          <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">${calendarCells}</div>
+          <div style="display:flex;gap:12px;margin-top:8px;font-size:12px;color:var(--ink-muted);">
             <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--write);margin-right:4px;"></span>Ngày học</span>
             <span><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--vocab-soft);border:1px solid var(--vocab);margin-right:4px;"></span>Đóng băng</span>
           </div>
         </section>
 
         <!-- 3. Mục tiêu ngày & Phím tắt laptop -->
-        <section class="clay-card" style="padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;">
+        <section class="clay-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
           <div>
-            <h2 style="margin:0 0 10px;font-size:19px;">Mục tiêu hằng ngày</h2>
-            <p style="margin:0 0 12px;font-size:14px;color:var(--ink-muted);">Chọn nhịp độ học ngắn mỗi ngày — không phạt khi nghỉ.</p>
+            <h2 style="margin:0 0 8px;font-size:19px;">Mục tiêu hằng ngày</h2>
+            <p style="margin:0 0 10px;font-size:14px;color:var(--ink-muted);">Chọn nhịp độ học ngắn mỗi ngày — không phạt khi nghỉ.</p>
             <div style="display:flex;gap:8px;">
               ${([5, 10, 20] as const)
                 .map(
@@ -250,66 +251,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           </div>
         </section>
 
-        <!-- 5b. Tài khoản & đám mây -->
-        <section class="clay-card" style="padding:22px;">
-          <h2 style="margin:0 0 12px;font-size:19px;">☁️ Tài khoản & Lưu trữ đám mây</h2>
-          <div data-cloud-box></div>
-        </section>
-
-        <!-- 6. Cài đặt & Sao lưu -->
-        <section class="clay-card" style="padding:22px;">
-          <h2 style="margin:0 0 12px;font-size:19px;">Cài đặt & Dữ liệu</h2>
-          <div style="display:flex;flex-direction:column;gap:10px;">
-            <div>
-              <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Pinyin mặc định</div>
-              <div class="segmented">
-                <button type="button" data-set-py="all" aria-pressed="${settings.pinyinMode === 'all'}">Tất cả</button>
-                <button type="button" data-set-py="new" aria-pressed="${settings.pinyinMode === 'new'}">Từ mới</button>
-                <button type="button" data-set-py="off" aria-pressed="${settings.pinyinMode === 'off'}">Tắt</button>
-              </div>
-            </div>
-
-            <div>
-              <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Cỡ chữ Hán</div>
-              <div class="segmented">
-                <button type="button" data-set-hz="sm" aria-pressed="${settings.hanziSize === 'sm'}">Vừa</button>
-                <button type="button" data-set-hz="md" aria-pressed="${settings.hanziSize === 'md'}">Lớn</button>
-                <button type="button" data-set-hz="lg" aria-pressed="${settings.hanziSize === 'lg'}">Rất lớn</button>
-              </div>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>Âm thanh: ${settings.sfxEnabled ? 'Bật' : 'Tắt'}</button>
-              <button type="button" class="btn btn-sm ${settings.reducedMotion ? 'btn-read' : 'btn-soft'}" data-toggle-motion>Giảm chuyển động: ${settings.reducedMotion ? 'Bật' : 'Tắt'}</button>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-              <button type="button" class="btn btn-sm btn-vocab" data-export-json>Xuất tiến độ (JSON)</button>
-              <label class="btn btn-sm btn-soft" style="cursor:pointer;">
-                Nhập tiến độ (JSON)
-                <input type="file" accept="application/json" data-import-json style="display:none;" />
-              </label>
-            </div>
-            <div data-backup-msg style="font-size:13px;font-weight:700;"></div>
-
-            <button type="button" class="btn btn-sm btn-soft" data-open-credits>Giới thiệu Yubao & Giấy phép dữ liệu</button>
-          </div>
-        </section>
-
-        <!-- 7. Mã quà tặng -->
-        <section class="clay-card" style="padding:22px;">
-          <h2 style="margin:0 0 12px;font-size:19px;">🎁 Mã quà tặng</h2>
-          <p style="margin:0 0 12px;font-size:14px;color:var(--ink-muted);">Có mã quà từ bạn bè hay thầy cô? Nhập vào đây để nhận Xu Tre mua đồ cho Bao nhé. Mỗi mã dùng được 1 lần thôi.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <input type="text" data-gift-code placeholder="Nhập mã quà…" aria-label="Mã quà tặng" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-            <button type="button" class="btn btn-review" data-redeem-code>Nhận quà</button>
-          </div>
-          <div data-gift-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>
-        </section>
       </div>
     `;
-
-    wireCloudBox(body);
 
     if (activeMilestone && !settings.reducedMotion) {
       confetti({ particleCount: 55, spread: 75, origin: { y: 0.65 } });
@@ -351,131 +294,6 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         render();
       });
     });
-
-    body.querySelectorAll<HTMLElement>('[data-set-py]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        settings = await saveSettings({ pinyinMode: b.dataset.setPy as 'all' | 'new' | 'off' });
-        render();
-      });
-    });
-
-    body.querySelectorAll<HTMLElement>('[data-set-hz]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        settings = await saveSettings({ hanziSize: b.dataset.setHz as 'sm' | 'md' | 'lg' });
-        applySettingsToDocument(settings);
-        render();
-      });
-    });
-
-    body.querySelector('[data-toggle-sfx]')?.addEventListener('click', async () => {
-      settings = await saveSettings({ sfxEnabled: !settings.sfxEnabled });
-      applySettingsToDocument(settings);
-      render();
-    });
-
-    body.querySelector('[data-toggle-motion]')?.addEventListener('click', async () => {
-      settings = await saveSettings({ reducedMotion: !settings.reducedMotion });
-      applySettingsToDocument(settings);
-      render();
-    });
-
-    const redeemFromInput = async () => {
-      const input = body.querySelector<HTMLInputElement>('[data-gift-code]');
-      const msg = body.querySelector('[data-gift-msg]') as HTMLElement | null;
-      if (!input) return;
-      const res = await redeemGiftCode(input.value);
-      if (res.ok) {
-        progress = res.progress;
-        audioService.playSfx('ok');
-        render();
-        if (!settings.reducedMotion) {
-          confetti({ particleCount: 60, spread: 75, origin: { y: 0.7 } });
-        }
-        const msgAfter = root.querySelector('[data-gift-msg]') as HTMLElement | null;
-        if (msgAfter) {
-          msgAfter.style.color = 'var(--read-lip)';
-          msgAfter.textContent = `🎉 Nhận được ${res.amount} Xu Tre! Vào Tiệm sắm đồ cho Bao thôi nào.`;
-        }
-      } else if (msg) {
-        msg.style.color = 'var(--comm-lip)';
-        msg.textContent = res.error ?? 'Mã chưa đúng, kiểm tra lại nhé.';
-      }
-    };
-    body.querySelector('[data-redeem-code]')?.addEventListener('click', redeemFromInput);
-    body.querySelector<HTMLInputElement>('[data-gift-code]')?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        void redeemFromInput();
-      }
-    });
-
-    body.querySelector('[data-export-json]')?.addEventListener('click', async () => {
-      const raw = await exportBackupJson();
-      const blob = new Blob([raw], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `baobao-tien-do-${todayIsoDate()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      const msg = body.querySelector('[data-backup-msg]') as HTMLElement;
-      msg.textContent = 'Đã xuất file tiến độ JSON.';
-    });
-
-    body.querySelector<HTMLInputElement>('[data-import-json]')?.addEventListener('change', async (e) => {
-      const file = (e.currentTarget as HTMLInputElement).files?.[0];
-      if (!file) return;
-      const text = await file.text();
-      const confirmed = window.confirm('Nhập file sẽ tự động sao lưu bản hiện tại rồi ghi đè dữ liệu. Tiếp tục?');
-      if (!confirmed) return;
-      const res = await importBackupJson(text);
-      const msg = body.querySelector('[data-backup-msg]') as HTMLElement;
-      if (res.ok) {
-        progress = await ensureProgress();
-        settings = await ensureSettings();
-        applySettingsToDocument(settings);
-        render();
-        const msgAfter = root.querySelector('[data-backup-msg]') as HTMLElement | null;
-        if (msgAfter) msgAfter.textContent = 'Đã khôi phục tiến độ thành công!';
-      } else {
-        msg.style.color = 'var(--comm-lip)';
-        msg.textContent = res.error ?? 'File nhập bị lỗi.';
-      }
-    });
-
-    body.querySelector('[data-open-credits]')?.addEventListener('click', () => {
-      closeModal();
-      const backdrop = document.createElement('div');
-      backdrop.className = 'modal-backdrop';
-      backdrop.innerHTML = `
-        <div class="modal-card" role="dialog" aria-label="Giới thiệu Yubao">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 style="margin:0;">Giới thiệu Yubao</h2>
-            <button type="button" class="btn btn-sm btn-soft" data-cred-close>${iconSvg('close', 16)}</button>
-          </div>
-          <p style="margin:0 0 10px;"><strong>Yubao</strong> (yubao.online) là trang web học tiếng Trung dành cho người Việt, đồng hành cùng gấu trúc <strong>Bao</strong> trong hành trình 36 ngày vòng quanh Trung Quốc — mỗi ngày một địa điểm, một bài học mới.</p>
-          <p style="margin:0 0 10px;">Chương trình học đủ 4 kỹ năng <strong>giao tiếp · đọc hiểu · nghe · viết chữ Hán</strong>, ôn tập thông minh theo trí nhớ, kèm Tiệm của Bao với 70 món đồ mặc được thật. Học ngay không cần tài khoản, hoặc đăng nhập để đồng bộ tiến độ lên mây — đổi điện thoại cũng không mất dữ liệu.</p>
-          <p style="margin:0 0 12px;">📧 Liên hệ & góp ý: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a> · 🌐 Website: <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a></p>
-          <h3 style="margin:0 0 8px;font-size:15px;">Nguồn dữ liệu mở</h3>
-          <ul style="padding-left:18px;margin:0;display:flex;flex-direction:column;gap:8px;font-size:14px;">
-            <li><strong>CC-CEDICT:</strong> Dữ liệu từ điển tiếng Trung mở theo giấy phép <strong>CC BY-SA 4.0</strong>.</li>
-            <li><strong>Tatoeba:</strong> Câu ví dụ ngữ liệu mở theo giấy phép <strong>CC BY 2.0 FR</strong> (chỉ dùng dữ liệu câu).</li>
-            <li><strong>Arphic Technology + Make Me A Hanzi + hanzi-writer-data:</strong> Dữ liệu nét chữ theo <strong>Arphic Public License</strong> & <strong>LGPL v3+</strong>.</li>
-            <li><strong>Danh sách từ vựng cộng đồng (drkameleon):</strong> Dùng làm khung cấp độ nội bộ theo giấy phép <strong>MIT</strong>.</li>
-            <li><strong>Audio:</strong> Tổng hợp offline cho toàn bộ bài học, không dùng audio bên ngoài lúc chạy.</li>
-          </ul>
-        </div>
-      `;
-      document.body.appendChild(backdrop);
-      modalEl = backdrop;
-      backdrop.addEventListener('click', (e) => {
-        if (e.target === backdrop) closeModal();
-      });
-      backdrop.querySelector('[data-cred-close]')?.addEventListener('click', closeModal);
-      setKey((ev) => {
-        if (ev.key === 'Escape') closeModal();
-      });
-    });
   };
 
   const cloudErrVi = (e: unknown): string => {
@@ -514,6 +332,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (s.kind === 'ready')
       return `
         <p style="margin:0 0 6px;font-size:14px;">✅ Đang đăng nhập: <strong>${escapeHtml(s.user.email ?? s.user.displayName ?? '')}</strong></p>
+        ${s.user.emailVerified === false ? `
+        <div style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);margin:0 0 10px;">
+          <p style="margin:0 0 8px;font-size:13px;">⚠️ Email chưa được xác nhận. Mở hộp thư và bấm vào link trong thư xác nhận của Yubao (kiểm tra cả mục Spam) để hoàn tất nhé.</p>
+          <button type="button" class="btn btn-sm btn-review" data-cloud-resend>Gửi lại thư xác nhận</button>
+        </div>` : ''}
         ${s.note ? `<p style="margin:0 0 6px;font-size:13px;color:var(--ink-muted);">${escapeHtml(s.note)}</p>` : ''}
         ${s.lastSyncAt ? `<p style="margin:0 0 10px;font-size:12px;color:var(--ink-muted);">Đồng bộ gần nhất: ${escapeHtml(new Date(s.lastSyncAt).toLocaleString('vi-VN'))}</p>` : ''}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -528,8 +351,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       </div>`;
   };
 
-  const wireCloudBox = (body: HTMLElement) => {
-    const box = body.querySelector<HTMLElement>('[data-cloud-box]');
+  const wireCloudBox = (scopeEl: HTMLElement) => {
+    const box = scopeEl.querySelector<HTMLElement>('[data-cloud-box]');
     if (!box) return;
     const paint = (s: SyncState) => {
       if (!box.isConnected) return;
@@ -561,7 +384,22 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       box.querySelector('[data-cloud-register]')?.addEventListener('click', async () => {
         const { email, pass } = creds();
         try {
-          await registerWithEmail(email, pass);
+          const sent = await registerWithEmail(email, pass);
+          const m = msg();
+          if (m) {
+            m.textContent = sent
+              ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm link trong thư để xác nhận nhé.`
+              : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — bấm "Gửi lại thư xác nhận" ở trên sau nhé.';
+          }
+        } catch (e) {
+          fail(e);
+        }
+      });
+      box.querySelector('[data-cloud-resend]')?.addEventListener('click', async () => {
+        try {
+          await resendVerificationEmail();
+          const m = msg();
+          if (m) m.textContent = '📧 Đã gửi lại thư xác nhận — kiểm tra hộp thư (và mục Spam) nhé.';
         } catch (e) {
           fail(e);
         }
@@ -595,8 +433,268 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     });
   };
 
+  const openAboutModal = () => {
+    closeModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-label="Giới thiệu Yubao" style="max-width:560px;max-height:86vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+          <div style="display:flex;gap:12px;align-items:center;">
+            <img src="bao/bao-goc.webp" alt="Bao" style="width:56px;height:56px;object-fit:cover;border-radius:16px;" />
+            <div>
+              <h2 style="margin:0;">Giới thiệu Yubao</h2>
+              <div style="font-size:13px;color:var(--ink-muted);font-weight:700;">yubao.online — Học tiếng Trung vui cùng Bao 🐼</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-cred-close>${iconSvg('close', 16)}</button>
+        </div>
+
+        <h3 style="margin:0 0 6px;font-size:15px;">🌏 Yubao là gì?</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Yubao là trang web học tiếng Trung dành riêng cho người Việt, học ngay trên trình duyệt — không cần cài app. Bạn đồng hành cùng gấu trúc <strong>Bao</strong> trong một chuyến đi xuyên Trung Quốc: vừa đi vừa học, mỗi bài học gắn với một địa danh thật, học xong là dùng được ngay trong giao tiếp hằng ngày.</p>
+
+        <h3 style="margin:0 0 8px;font-size:15px;">📚 Bạn sẽ học được gì?</h3>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;">
+          <div style="padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);">
+            <div style="font-weight:800;font-size:13.5px;">💬 Giao tiếp</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-top:3px;">28 chủ đề đời sống: chào hỏi, ăn uống, mua sắm, hỏi đường, du lịch… Hội thoại đóng vai cùng Bao và các bạn học, từ nào cũng có pinyin + nghĩa tiếng Việt.</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);">
+            <div style="font-weight:800;font-size:13.5px;">📖 Đọc hiểu</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-top:3px;">Truyện ngắn theo cấp độ, viết bằng đúng vốn từ đã học — đọc tới đâu hiểu tới đó, bấm vào chữ là xem được pinyin và nghĩa.</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);">
+            <div style="font-weight:800;font-size:13.5px;">🎧 Luyện nghe</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-top:3px;">Nghe từng câu có giọng đọc sẵn, nghe — chọn câu, nghe — chép lại; tua chậm được khi chưa nghe rõ.</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);">
+            <div style="font-weight:800;font-size:13.5px;">✍️ Viết chữ Hán</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-top:3px;">Tập viết theo từng nét với hướng dẫn thứ tự nét và chấm nét tự động — nhớ chữ bằng tay, không chỉ nhìn.</div>
+          </div>
+        </div>
+
+        <h3 style="margin:0 0 6px;font-size:15px;">🗺️ Hành trình 36 ngày</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Bản đồ Trung Quốc với <strong>36 địa điểm thật</strong> chia 8 chặng, đi từ Quảng Châu, Quế Lâm lên Thành Đô, Tây An, Hàng Châu, Thượng Hải… và về đích ở Bắc Kinh cùng Vạn Lý Trường Thành. Mỗi ngày mở một địa điểm, học một bài; ôn tập thông minh sẽ nhắc lại đúng những từ bạn hay quên.</p>
+
+        <h3 style="margin:0 0 6px;font-size:15px;">🎋 Tiệm của Bao & Xu Tre</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Học chăm là có <strong>Xu Tre</strong> để sắm đồ trong Tiệm: 70 món gồm mũ, kính, quần áo, giày, đồ cầm tay, xe và nhà. Món nào mua xong cũng <strong>mặc và gắn được thật lên Bao</strong> — phối nhiều món cùng lúc, hiện ở khắp nơi: bản đồ, bài học và hồ sơ.</p>
+
+        <h3 style="margin:0 0 6px;font-size:15px;">👤 Tài khoản & dữ liệu của bạn</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Không cần tài khoản vẫn học được ngay (chế độ khách, dữ liệu lưu trên máy). Đăng nhập bằng Google hoặc email thì tiến độ được <strong>đồng bộ lên mây theo đúng tài khoản của bạn</strong> — mỗi tài khoản một ngăn dữ liệu riêng, đổi điện thoại hay cập nhật web cũng không mất. Không có mạng vẫn học offline bình thường, và bạn luôn xuất/nhập được file sao lưu trong mục Cài đặt.</p>
+
+        <h3 style="margin:0 0 6px;font-size:15px;">📬 Liên hệ & góp ý</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Thấy lỗi, muốn góp ý bài học hay xin mã quà cho lớp học — cứ gửi thư về <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a>, đội Yubao đọc hết và trả lời sớm nhất có thể.</p>
+
+        <h3 style="margin:0 0 8px;font-size:15px;">📜 Nguồn dữ liệu mở</h3>
+        <ul style="padding-left:18px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.55;">
+          <li><strong>CC-CEDICT:</strong> Dữ liệu từ điển tiếng Trung mở theo giấy phép <strong>CC BY-SA 4.0</strong>.</li>
+          <li><strong>Tatoeba:</strong> Câu ví dụ ngữ liệu mở theo giấy phép <strong>CC BY 2.0 FR</strong> (chỉ dùng dữ liệu câu).</li>
+          <li><strong>Arphic Technology + Make Me A Hanzi + hanzi-writer-data:</strong> Dữ liệu nét chữ theo <strong>Arphic Public License</strong> & <strong>LGPL v3+</strong>.</li>
+          <li><strong>Danh sách từ vựng cộng đồng (drkameleon):</strong> Dùng làm khung cấp độ nội bộ theo giấy phép <strong>MIT</strong>.</li>
+          <li><strong>Audio:</strong> Tổng hợp sẵn cho toàn bộ bài học, không dùng audio bên ngoài lúc chạy.</li>
+        </ul>
+
+        <button type="button" class="btn btn-soft" data-about-back style="width:100%;">← Quay lại Cài đặt</button>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+    modalEl = backdrop;
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    backdrop.querySelector('[data-cred-close]')?.addEventListener('click', closeModal);
+    backdrop.querySelector('[data-about-back]')?.addEventListener('click', () => openSettingsModal());
+    setKey((ev) => {
+      if (ev.key === 'Escape') closeModal();
+    });
+  };
+
+  const openSettingsModal = () => {
+    closeModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-label="Cài đặt" style="max-width:560px;max-height:86vh;overflow-y:auto;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+          <h2 style="margin:0;">⚙️ Cài đặt</h2>
+          <button type="button" class="btn btn-sm btn-soft" data-set-close>${iconSvg('close', 16)}</button>
+        </div>
+
+        <h3 style="margin:0 0 10px;font-size:15px;">☁️ Tài khoản & Lưu trữ đám mây</h3>
+        <div data-cloud-box></div>
+
+        <h3 style="margin:20px 0 8px;font-size:15px;">🎁 Mã quà tặng</h3>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-muted);">Có mã quà từ bạn bè hay thầy cô? Nhập vào đây để nhận Xu Tre mua đồ cho Bao. Mỗi mã dùng được 1 lần.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" data-gift-code placeholder="Nhập mã quà…" aria-label="Mã quà tặng" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <button type="button" class="btn btn-review" data-redeem-code>Nhận quà</button>
+        </div>
+        <div data-gift-msg style="font-size:13px;font-weight:700;margin-top:8px;"></div>
+
+        <h3 style="margin:20px 0 10px;font-size:15px;">🎛️ Tuỳ chỉnh cách học</h3>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Pinyin mặc định</div>
+            <div class="segmented">
+              <button type="button" data-set-py="all" aria-pressed="${settings.pinyinMode === 'all'}">Tất cả</button>
+              <button type="button" data-set-py="new" aria-pressed="${settings.pinyinMode === 'new'}">Từ mới</button>
+              <button type="button" data-set-py="off" aria-pressed="${settings.pinyinMode === 'off'}">Tắt</button>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">Cỡ chữ Hán</div>
+            <div class="segmented">
+              <button type="button" data-set-hz="sm" aria-pressed="${settings.hanziSize === 'sm'}">Vừa</button>
+              <button type="button" data-set-hz="md" aria-pressed="${settings.hanziSize === 'md'}">Lớn</button>
+              <button type="button" data-set-hz="lg" aria-pressed="${settings.hanziSize === 'lg'}">Rất lớn</button>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>Âm thanh: ${settings.sfxEnabled ? 'Bật' : 'Tắt'}</button>
+            <button type="button" class="btn btn-sm ${settings.reducedMotion ? 'btn-read' : 'btn-soft'}" data-toggle-motion>Giảm chuyển động: ${settings.reducedMotion ? 'Bật' : 'Tắt'}</button>
+          </div>
+        </div>
+
+        <h3 style="margin:20px 0 10px;font-size:15px;">💾 Dữ liệu & Sao lưu</h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-vocab" data-export-json>Xuất tiến độ (JSON)</button>
+          <label class="btn btn-sm btn-soft" style="cursor:pointer;">
+            Nhập tiến độ (JSON)
+            <input type="file" accept="application/json" data-import-json style="display:none;" />
+          </label>
+        </div>
+        <div data-backup-msg style="font-size:13px;font-weight:700;margin-top:8px;"></div>
+
+        <div style="border-top:1.5px dashed var(--border);margin-top:20px;padding-top:14px;">
+          <button type="button" class="btn btn-soft" data-open-credits style="width:100%;">Giới thiệu Yubao & Giấy phép dữ liệu</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(backdrop);
+    modalEl = backdrop;
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    backdrop.querySelector('[data-set-close]')?.addEventListener('click', closeModal);
+    setKey((ev) => {
+      if (ev.key === 'Escape') closeModal();
+    });
+
+    wireCloudBox(backdrop);
+
+    const refresh = async (save: () => Promise<void>) => {
+      await save();
+      render();
+      openSettingsModal();
+    };
+    backdrop.querySelectorAll<HTMLElement>('[data-set-py]').forEach((b) => {
+      b.addEventListener('click', () =>
+        void refresh(async () => {
+          settings = await saveSettings({ pinyinMode: b.dataset.setPy as 'all' | 'new' | 'off' });
+        }),
+      );
+    });
+    backdrop.querySelectorAll<HTMLElement>('[data-set-hz]').forEach((b) => {
+      b.addEventListener('click', () =>
+        void refresh(async () => {
+          settings = await saveSettings({ hanziSize: b.dataset.setHz as 'sm' | 'md' | 'lg' });
+          applySettingsToDocument(settings);
+        }),
+      );
+    });
+    backdrop.querySelector('[data-toggle-sfx]')?.addEventListener('click', () =>
+      void refresh(async () => {
+        settings = await saveSettings({ sfxEnabled: !settings.sfxEnabled });
+        applySettingsToDocument(settings);
+      }),
+    );
+    backdrop.querySelector('[data-toggle-motion]')?.addEventListener('click', () =>
+      void refresh(async () => {
+        settings = await saveSettings({ reducedMotion: !settings.reducedMotion });
+        applySettingsToDocument(settings);
+      }),
+    );
+
+    const redeemFromInput = async () => {
+      const input = backdrop.querySelector<HTMLInputElement>('[data-gift-code]');
+      const msg = backdrop.querySelector('[data-gift-msg]') as HTMLElement | null;
+      if (!input) return;
+      const res = await redeemGiftCode(input.value);
+      if (res.ok) {
+        progress = res.progress;
+        audioService.playSfx('ok');
+        render();
+        if (!settings.reducedMotion) {
+          confetti({ particleCount: 60, spread: 75, origin: { y: 0.7 } });
+        }
+        const msgAfter = backdrop.querySelector('[data-gift-msg]') as HTMLElement | null;
+        if (msgAfter) {
+          msgAfter.style.color = 'var(--read-lip)';
+          msgAfter.textContent = `🎉 Nhận được ${res.amount} Xu Tre! Vào Tiệm sắm đồ cho Bao thôi nào.`;
+        }
+      } else if (msg) {
+        msg.style.color = 'var(--comm-lip)';
+        msg.textContent = res.error ?? 'Mã chưa đúng, kiểm tra lại nhé.';
+      }
+    };
+    backdrop.querySelector('[data-redeem-code]')?.addEventListener('click', redeemFromInput);
+    backdrop.querySelector<HTMLInputElement>('[data-gift-code]')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void redeemFromInput();
+      }
+    });
+
+    backdrop.querySelector('[data-export-json]')?.addEventListener('click', async () => {
+      const raw = await exportBackupJson();
+      const blob = new Blob([raw], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `yubao-tien-do-${todayIsoDate()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      const msg = backdrop.querySelector('[data-backup-msg]') as HTMLElement | null;
+      if (msg) msg.textContent = 'Đã xuất file tiến độ JSON.';
+    });
+
+    backdrop.querySelector<HTMLInputElement>('[data-import-json]')?.addEventListener('change', async (e) => {
+      const file = (e.currentTarget as HTMLInputElement).files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      const confirmed = window.confirm('Nhập file sẽ tự động sao lưu bản hiện tại rồi ghi đè dữ liệu. Tiếp tục?');
+      if (!confirmed) return;
+      const res = await importBackupJson(text);
+      const msg = backdrop.querySelector('[data-backup-msg]') as HTMLElement | null;
+      if (res.ok) {
+        progress = await ensureProgress();
+        settings = await ensureSettings();
+        applySettingsToDocument(settings);
+        render();
+        const msgAfter = backdrop.querySelector('[data-backup-msg]') as HTMLElement | null;
+        if (msgAfter) msgAfter.textContent = 'Đã khôi phục tiến độ thành công!';
+      } else if (msg) {
+        msg.style.color = 'var(--comm-lip)';
+        msg.textContent = res.error ?? 'File nhập bị lỗi.';
+      }
+    });
+
+    backdrop.querySelector('[data-open-credits]')?.addEventListener('click', () => openAboutModal());
+  };
+
   render();
+  try {
+    if (sessionStorage.getItem('baobao-open-settings')) {
+      sessionStorage.removeItem('baobao-open-settings');
+      openSettingsModal();
+    }
+  } catch {
+    // sessionStorage bị chặn thì bỏ qua — nút Cài đặt vẫn còn sự kiện
+  }
+  const onOpenSettings = () => openSettingsModal();
+  window.addEventListener('baobao-open-settings', onOpenSettings);
   return () => {
+    window.removeEventListener('baobao-open-settings', onOpenSettings);
     if (cloudUnsub) cloudUnsub();
     closeModal();
   };

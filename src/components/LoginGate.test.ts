@@ -6,7 +6,7 @@ const signedOut: SyncState = { kind: 'signed-out' };
 const loading: SyncState = { kind: 'loading' };
 const ready: SyncState = {
   kind: 'ready',
-  user: { uid: 'u1', email: 'a@b.c', displayName: null },
+  user: { uid: 'u1', email: 'a@b.c', displayName: null, emailVerified: true },
   lastSyncAt: null,
 };
 

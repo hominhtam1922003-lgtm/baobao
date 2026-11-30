@@ -1,6 +1,8 @@
 import {
   onSyncState,
+  refreshEmailVerified,
   registerWithEmail,
+  resendVerificationEmail,
   signInWithEmail,
   signInWithGoogle,
   type SyncState,
@@ -123,7 +125,13 @@ function openGate(): void {
   backdrop.querySelector('[data-gate-register]')?.addEventListener('click', async () => {
     const { email, pass } = creds();
     try {
-      await registerWithEmail(email, pass);
+      const sent = await registerWithEmail(email, pass);
+      const m = msg();
+      if (m) {
+        m.textContent = sent
+          ? `📧 Đã tạo tài khoản! Thư xác nhận vừa gửi tới ${email} — mở hộp thư và bấm vào link trong thư để xác nhận nhé.`
+          : 'Đã tạo tài khoản! Thư xác nhận chưa gửi được — vào mục Hồ sơ để gửi lại sau nhé.';
+      }
     } catch (e) {
       fail(e);
     }
@@ -134,11 +142,65 @@ function openGate(): void {
   });
 }
 
+function openVerifyGate(email: string): void {
+  closeGate();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop';
+  backdrop.style.zIndex = '80';
+  backdrop.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="max-width:420px;text-align:center;">
+      <img src="bao/bao-goc.webp" alt="Bao" style="width:110px;height:110px;object-fit:cover;border-radius:24px;display:block;margin:0 auto 10px;" />
+      <h2 style="margin:0 0 6px;">Xác nhận email của bạn 📧</h2>
+      <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${email}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
+      <button type="button" class="btn btn-review" data-verify-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
+      <button type="button" class="btn btn-soft" data-verify-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác nhận</button>
+      <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:var(--comm-lip);"></div>
+      <div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
+        <button type="button" class="btn btn-soft" data-verify-later style="width:100%;">Vào học trước, xác nhận sau</button>
+      </div>
+    </div>`;
+  document.body.appendChild(backdrop);
+  gateEl = backdrop;
+  const msg = () => backdrop.querySelector('[data-verify-msg]') as HTMLElement | null;
+  backdrop.querySelector('[data-verify-check]')?.addEventListener('click', async () => {
+    const m = msg();
+    try {
+      const ok = await refreshEmailVerified();
+      if (ok) {
+        closeGate();
+      } else if (m) {
+        m.textContent = 'Chưa thấy xác nhận — đợi thư về rồi bấm link trong thư trước nhé.';
+      }
+    } catch (e) {
+      if (m) m.textContent = gateErrVi(e);
+    }
+  });
+  backdrop.querySelector('[data-verify-resend]')?.addEventListener('click', async () => {
+    const m = msg();
+    try {
+      await resendVerificationEmail();
+      if (m) m.textContent = 'Đã gửi lại thư xác nhận — kiểm tra hộp thư nhé.';
+    } catch (e) {
+      if (m) m.textContent = gateErrVi(e);
+    }
+  });
+  backdrop.querySelector('[data-verify-later]')?.addEventListener('click', () => closeGate());
+}
+
 export function initLoginGate(): void {
   onSyncState((s) => {
-    if (s.kind === 'syncing' || s.kind === 'ready') {
+    if (s.kind === 'syncing') {
       setVisitMode('account');
-      closeGate();
+      return;
+    }
+    if (s.kind === 'ready') {
+      setVisitMode('account');
+      // Chỉ nhắc xác nhận email khi popup đang mở (đăng nhập ngay
+      // tại cổng chào) — đăng nhập ở Hồ sơ thì nhắc ngay trong Hồ sơ.
+      if (gateEl) {
+        if (s.user.emailVerified === false) openVerifyGate(s.user.email ?? '');
+        else closeGate();
+      }
       return;
     }
     if (shouldShowLoginGate(s, getVisitMode())) openGate();

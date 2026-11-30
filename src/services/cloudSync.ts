@@ -28,6 +28,7 @@ export interface CloudUser {
   uid: string;
   email: string | null;
   displayName: string | null;
+  emailVerified: boolean;
 }
 
 export type SyncState =
@@ -93,7 +94,7 @@ export async function initCloud(): Promise<void> {
     const authMod = await import('firebase/auth');
     authMod.onAuthStateChanged(auth, async (u) => {
       if (u) {
-        currentUser = { uid: u.uid, email: u.email, displayName: u.displayName };
+        currentUser = { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
         lastUid = u.uid;
         setState({ kind: 'syncing', user: currentUser });
         try {
@@ -161,10 +162,41 @@ export async function signInWithEmail(email: string, password: string): Promise<
   await authMod.signInWithEmailAndPassword(auth, email, password);
 }
 
-export async function registerWithEmail(email: string, password: string): Promise<void> {
+/**
+ * Đăng ký tài khoản email mới + gửi ngay thư xác nhận về hộp thư
+ * (Firebase gửi thư chứa link xác nhận). Trả về true nếu thư xác
+ * nhận đã được gửi đi.
+ */
+export async function registerWithEmail(email: string, password: string): Promise<boolean> {
   const { auth } = await ensureFirebase();
   const authMod = await import('firebase/auth');
-  await authMod.createUserWithEmailAndPassword(auth, email, password);
+  const cred = await authMod.createUserWithEmailAndPassword(auth, email, password);
+  try {
+    await authMod.sendEmailVerification(cred.user);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Gửi lại thư xác nhận email cho tài khoản đang đăng nhập. */
+export async function resendVerificationEmail(): Promise<void> {
+  const { auth } = await ensureFirebase();
+  const authMod = await import('firebase/auth');
+  const u = auth.currentUser;
+  if (!u) throw new Error('Chưa đăng nhập.');
+  await authMod.sendEmailVerification(u);
+}
+
+/** Nạp lại trạng thái tài khoản từ Firebase — dùng sau khi người
+ * học đã bấm link xác nhận trong thư. Trả về emailVerified mới. */
+export async function refreshEmailVerified(): Promise<boolean> {
+  const { auth } = await ensureFirebase();
+  const u = auth.currentUser;
+  if (!u) return false;
+  await u.reload();
+  if (currentUser) currentUser = { ...currentUser, emailVerified: u.emailVerified };
+  return u.emailVerified;
 }
 
 export async function signOutUser(): Promise<void> {
