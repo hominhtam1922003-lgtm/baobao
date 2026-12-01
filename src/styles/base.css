@@ -1489,6 +1489,25 @@ html.reduced-motion *::after {
   text-align: center;
 }
 
+/* Nút Pass nhỏ trong popup ghim: khôi phục tiến độ (đánh dấu ngày đã
+   hoàn thành, không cộng thưởng) — để chìm, không tranh với nút mở ngày. */
+.journey-pop-pass {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px dashed #c3ae99;
+  background: transparent;
+  color: #96836c;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.journey-pop-pass:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .journey-pop-close {
   position: absolute;
   top: 6px;

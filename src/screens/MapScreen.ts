@@ -36,6 +36,7 @@ import {
   getAllCards,
   getCoins,
   getTodayXp,
+  passLessons,
 } from '../services/srsEngine';
 import type { StageMeta } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
@@ -153,6 +154,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
             <p class="journey-pop-intro">${escapeHtml(placeIntroShort(node.place))}</p>
             <div class="journey-pop-foot">
               ${statusChip}
+              ${done ? '' : `<button type="button" class="journey-pop-pass" data-pass-day="${node.day}" title="Đánh dấu ngày này đã hoàn thành (khôi phục tiến độ bị mất)">Pass</button>`}
               <a href="#/day/${node.day}" class="btn btn-sm btn-comm journey-pop-cta">Mở ngày này →</a>
             </div>
           </div>
@@ -593,6 +595,28 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       };
       closeBtn.addEventListener('click', onCloseClick);
       disposers.push(() => closeBtn.removeEventListener('click', onCloseClick));
+    }
+    const passBtn = wrap.querySelector<HTMLButtonElement>('[data-pass-day]');
+    if (passBtn) {
+      const onPassClick = async () => {
+        const node = nodes.find((n) => n.day === Number(passBtn.dataset.passDay));
+        if (!node) return;
+        passBtn.disabled = true;
+        passBtn.textContent = 'Đang qua…';
+        // Ngày chủ đề: qua đúng chủ đề đó. Ngày ôn tập: qua mọi chủ đề
+        // tính tới mốc ôn (đúng điều kiện isReviewNodeDone).
+        const ids =
+          node.kind === 'topic'
+            ? (node.topic?.lessonIds ?? [])
+            : curriculum.stages
+                .flatMap((s) => s.topics)
+                .filter((t) => node.uptoTopic && t.id <= node.uptoTopic.id)
+                .flatMap((t) => t.lessonIds);
+        await passLessons(ids);
+        location.reload();
+      };
+      passBtn.addEventListener('click', onPassClick);
+      disposers.push(() => passBtn.removeEventListener('click', onPassClick));
     }
   });
   const onDocClick = (e: MouseEvent) => {

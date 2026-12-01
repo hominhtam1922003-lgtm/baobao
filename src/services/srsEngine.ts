@@ -502,6 +502,23 @@ export async function equipAccessory(acc: ProgressRecord['equippedAccessory']): 
   return next;
 }
 
+/**
+ * PASS ngày hành trình: đánh dấu một loạt bài học là đã hoàn thành mà
+ * KHÔNG cộng XP/Xu Tre — dùng để khôi phục tiến độ khi bản cập nhật app
+ * làm người học mất dấu những ngày đã học. Vẫn đi qua recordStudyActivity
+ * (điểm ghi nhận trung tâm) với mức thưởng 0 để streak, huy hiệu và
+ * lessonProgress nhất quán như khi học thật.
+ */
+export async function passLessons(lessonIds: string[]): Promise<ProgressRecord> {
+  let progress = await ensureProgress();
+  for (const id of lessonIds) {
+    if (!progress.completedLessons.includes(id)) {
+      progress = await recordStudyActivity({ xpEarned: 0, coinsEarned: 0, completedLessonId: id });
+    }
+  }
+  return progress;
+}
+
 async function getSignedInIdToken(): Promise<string | null> {
   try {
     if (typeof cloudSync.getFirebaseIdToken !== 'function') return null;
