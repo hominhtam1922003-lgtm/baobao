@@ -211,7 +211,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                 ${renderBaoSvg({ mood: 'happy', size: 36, accessory: acc.id })}
                 <span style="display:flex;flex-direction:column;line-height:1.2;">
                   <span style="font-size:13px;">${escapeHtml(acc.label)}</span>
-                  <span style="font-size:11px;color:var(--ink-muted);font-weight:600;">${equipped ? 'Đang mặc' : unlocked ? 'Sẵn sàng' : `Mở ở ${acc.reqXp} XP`}</span>
+                  <span style="font-size:11px;color:${equipped ? 'var(--ink)' : 'var(--ink-muted)'};font-weight:600;">${equipped ? 'Đang mặc' : unlocked ? 'Sẵn sàng' : `Mở ở ${acc.reqXp} XP`}</span>
                 </span>
               </button>`;
             }).join('')}
@@ -269,7 +269,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
             ${BAO_BADGES.map((b) => {
               const earned = earnedBadges.has(b.id);
-              return `<div style="padding:10px;border-radius:14px;background:${earned ? 'var(--review-soft)' : 'var(--bg)'};border:1.5px solid ${earned ? 'var(--review)' : 'var(--border)'};opacity:${earned ? '1' : '0.68'};">
+              return `<div style="padding:10px;border-radius:14px;background:${earned ? 'var(--review-soft)' : 'var(--bg)'};border:1.5px solid ${earned ? 'var(--review)' : 'var(--border)'};">
                 <div style="font-weight:800;font-size:13px;">${earned ? iconSvg('crown', 14) : iconSvg('lock', 14)} ${escapeHtml(b.title)}</div>
                 <div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">${escapeHtml(b.hint)}</div>
               </div>`;
@@ -400,7 +400,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           } catch (e) {
             if (box.isConnected) {
               box.innerHTML = `
-                <p style="margin:0 0 10px;font-size:14px;color:var(--comm);">⚠️ ${escapeHtml(friendsErrVi(e))}</p>
+                <p style="margin:0 0 10px;font-size:14px;color:var(--comm-ink);">⚠️ ${escapeHtml(friendsErrVi(e))}</p>
                 <button type="button" class="btn btn-sm btn-soft" data-friends-retry>Thử lại</button>`;
               box.querySelector('[data-friends-retry]')?.addEventListener('click', () => paint(getSyncState()));
             }
@@ -668,7 +668,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </div>
         <div data-cloud-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>`;
     return `
-      <p style="margin:0 0 10px;font-size:14px;color:var(--comm);">⚠️ Lỗi đồng bộ: ${escapeHtml(s.message)}</p>
+      <p style="margin:0 0 10px;font-size:14px;color:var(--comm-ink);">⚠️ Lỗi đồng bộ: ${escapeHtml(s.message)}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         ${s.user ? '<button type="button" class="btn btn-sm btn-review" data-cloud-sync>Thử đồng bộ lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-signout>Đăng xuất</button>' : '<button type="button" class="btn btn-sm btn-review" data-cloud-retry>Thử kiểm tra lại</button><button type="button" class="btn btn-sm btn-soft" data-cloud-reload>Tải lại trang</button>'}
       </div>`;
@@ -736,7 +736,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         const rfail = (text: string) => {
           const m = rmsg();
           if (m) {
-            m.style.color = 'var(--comm)';
+            m.style.color = 'var(--comm-ink)';
             m.textContent = text;
           }
         };
@@ -752,7 +752,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               })
               .catch(() => {
                 slot.innerHTML =
-                  '<p style="margin:0;font-size:12px;color:var(--comm);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
+                  '<p style="margin:0;font-size:12px;color:var(--comm-ink);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
               });
           }
         }
@@ -933,7 +933,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);line-height:1.6;">${sent === false ? 'Tài khoản đã tạo xong, nhưng thư xác minh chưa gửi đi được.' : 'Đã gửi thư xác minh tới'} <strong>${escapeHtml(email)}</strong>. Mở hộp thư và <strong>bấm vào đường link trong thư</strong> để kích hoạt tài khoản (đây là cách dự phòng — cách chính là nhập mã 6 số trong thư ngay trong app; nhớ kiểm tra cả mục Spam/Thư rác).</p>
         <button type="button" class="btn btn-review" data-vfy-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
         <button type="button" class="btn btn-soft" data-vfy-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác minh</button>
-        <div data-vfy-msg style="font-size:13px;font-weight:700;min-height:18px;color:var(--comm-lip);"></div>
+        <div data-vfy-msg style="font-size:13px;font-weight:700;min-height:18px;color:var(--comm-ink);"></div>
         <div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
           <button type="button" class="btn btn-soft" data-vfy-later style="width:100%;">Để sau — vào học trước</button>
         </div>
@@ -1024,7 +1024,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Không cần tài khoản vẫn học được ngay (chế độ khách, dữ liệu lưu trên máy). Đăng nhập bằng Google hoặc email thì tiến độ được <strong>đồng bộ lên mây theo đúng tài khoản của bạn</strong> — mỗi tài khoản một ngăn dữ liệu riêng, đổi điện thoại hay cập nhật web cũng không mất. Không có mạng vẫn học offline bình thường, và bạn luôn xuất/nhập được file sao lưu trong mục Cài đặt.</p>
 
         <h3 style="margin:0 0 6px;font-size:15px;">📬 Liên hệ & góp ý</h3>
-        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Thấy lỗi, muốn góp ý bài học hay xin mã quà cho lớp học — cứ gửi thư về <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a>, đội Yubao đọc hết và trả lời sớm nhất có thể.</p>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Thấy lỗi, muốn góp ý bài học hay xin mã quà cho lớp học — cứ gửi thư về <a href="mailto:nihao@yubao.online" style="color:var(--comm-ink);font-weight:700;">nihao@yubao.online</a>, đội Yubao đọc hết và trả lời sớm nhất có thể.</p>
 
         <h3 style="margin:0 0 8px;font-size:15px;">📜 Nguồn dữ liệu mở</h3>
         <ul style="padding-left:18px;margin:0 0 16px;display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.55;">
@@ -1180,7 +1180,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           msgAfter.textContent = `🎉 Nhận được ${res.amount} Xu Tre! Vào Tiệm sắm đồ cho Bao thôi nào.`;
         }
       } else if (msg) {
-        msg.style.color = 'var(--comm-lip)';
+        msg.style.color = 'var(--comm-ink)';
         msg.textContent = res.error ?? 'Mã chưa đúng, kiểm tra lại nhé.';
       }
     };
@@ -1221,7 +1221,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         const msgAfter = backdrop.querySelector('[data-backup-msg]') as HTMLElement | null;
         if (msgAfter) msgAfter.textContent = 'Đã khôi phục tiến độ thành công!';
       } else if (msg) {
-        msg.style.color = 'var(--comm-lip)';
+        msg.style.color = 'var(--comm-ink)';
         msg.textContent = res.error ?? 'File nhập bị lỗi.';
       }
     });

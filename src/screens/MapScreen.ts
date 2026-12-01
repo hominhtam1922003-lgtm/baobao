@@ -136,7 +136,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         : '<span class="chip journey-status">Chưa học</span>';
     return `
       <div class="journey-pin-wrap" style="left:${node.place.x}%;top:${node.place.y}%;" data-pin-wrap>
-        <button type="button" class="${cls}" data-pin-btn aria-haspopup="true" aria-expanded="false" aria-label="${escapeHtml(label)}">${pinLabel}${node.day}${badge}</button>
+        <button type="button" class="${cls}" data-pin-btn aria-haspopup="true" aria-expanded="false"><span class="sr-only">${escapeHtml(label)}: </span>${pinLabel}${node.day}${badge}</button>
         <div class="journey-pop" role="dialog" aria-label="Thông tin ${escapeHtml(label)}">
           <div class="journey-pop-media">${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh ${node.place.name}`, pop: true })}</div>
           <div class="journey-pop-body">
@@ -297,7 +297,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
             <a href="#/review" class="btn btn-soft">Ôn tập (${dueCount})</a>
           </div>
         </div>
-        <a class="hero-next" href="#/day/${current.day}" aria-label="Điểm đến tiếp theo: Ngày ${current.day} — ${escapeHtml(current.place.name)}">
+        <a class="hero-next" href="#/day/${current.day}">
           <div class="hero-next-media">${sceneArtHtml(current.place, current.legIndex, { alt: `Cảnh 3D ${current.place.name}` })}</div>
           <div class="hero-next-body">
             <div class="hero-next-kicker">📍 Điểm đến tiếp theo · Ngày ${current.day}/36</div>

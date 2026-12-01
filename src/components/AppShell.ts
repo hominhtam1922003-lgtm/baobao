@@ -99,7 +99,7 @@ export function renderAppShell(opts: {
               </div>
             </div>
             <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-muted);">
-              <span>📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-lip);font-weight:700;">nihao@yubao.online</a> · 🌐 <a href="https://yubao.online" style="color:var(--comm-lip);font-weight:700;">yubao.online</a></span>
+              <span>📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-ink);font-weight:700;">nihao@yubao.online</a> · 🌐 <a href="https://yubao.online" style="color:var(--comm-ink);font-weight:700;">yubao.online</a></span>
               <span>© 2026 Yubao</span>
             </div>
           </footer>
@@ -144,7 +144,7 @@ export function renderFocusShell(opts: {
     <div class="focus-shell ${opts.wide ? 'is-wide' : ''}">
       <div class="focus-topbar">
         <a href="${opts.backHref ?? '#/'}" class="btn btn-sm btn-soft" aria-label="Thoát bài học">${iconSvg('close', 18)}</a>
-        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(opts.progressPct)}">
+        <div class="progress-track" role="progressbar" aria-label="Tiến độ bài học" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(opts.progressPct)}">
           <div class="progress-fill" data-focus-fill style="--p:${opts.progressPct / 100};background:${opts.accentVar};"></div>
         </div>
         <span data-focus-label style="font-size:14px;font-weight:700;color:var(--ink-muted);min-width:56px;text-align:right;">

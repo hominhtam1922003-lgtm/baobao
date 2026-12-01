@@ -199,7 +199,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                     </div>
                     ${
                       shadowMode && isBao && scoreErr?.idx === i
-                        ? `<div style="margin-top:8px;font-size:13px;color:var(--comm-lip);font-weight:700;">${escapeHtml(scoreErr.msg)} Nghe lại giọng mình ở trên và tự so với mẫu nhé.</div>`
+                        ? `<div style="margin-top:8px;font-size:13px;color:var(--comm-ink);font-weight:700;">${escapeHtml(scoreErr.msg)} Nghe lại giọng mình ở trên và tự so với mẫu nhé.</div>`
                         : ''
                     }
                     ${
@@ -282,7 +282,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                             </div>
                           </div>`
                    }
-                   <div data-dlg-err style="margin-top:8px;color:var(--comm-lip);font-weight:700;font-size:14px;"></div>
+                   <div data-dlg-err style="margin-top:8px;color:var(--comm-ink);font-weight:700;font-size:14px;"></div>
                  </div>`
               : ''
           }

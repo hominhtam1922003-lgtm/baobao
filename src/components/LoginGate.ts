@@ -161,7 +161,7 @@ function openGate(): void {
           <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
         </div>
       </div>
-      <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-lip);"></div>
+      <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-ink);"></div>
       ${insecure ? '<p style="margin:6px 0 0;font-size:12px;color:var(--ink-muted);">⚠️ Web đang chờ cấp chứng chỉ bảo mật (HTTPS) nên đăng nhập có thể chưa chạy — cứ vào bằng chế độ khách trước, đăng nhập sau ở mục Hồ sơ nhé.</p>' : ''}
       <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:14px;">
         <button type="button" class="btn btn-soft" data-gate-guest style="width:100%;">👤 Dùng với tư cách khách — không cần tài khoản</button>
@@ -176,14 +176,14 @@ function openGate(): void {
   const fail = (e: unknown) => {
     const m = msg();
     if (m) {
-      m.style.color = 'var(--comm)';
+      m.style.color = 'var(--comm-ink)';
       m.textContent = gateErrVi(e);
     }
   };
   const note = (text: string) => {
     const m = msg();
     if (m) {
-      m.style.color = 'var(--comm-lip)';
+      m.style.color = 'var(--comm-ink)';
       m.textContent = text;
     }
   };
@@ -245,7 +245,7 @@ function openGate(): void {
       regTurnstile = await mountTurnstile(slot);
     } catch {
       slot.innerHTML =
-        '<p style="margin:0;font-size:12px;color:var(--comm);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
+        '<p style="margin:0;font-size:12px;color:var(--comm-ink);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
     } finally {
       regTurnstileMounting = false;
     }
@@ -281,7 +281,7 @@ function openGate(): void {
     if (pass !== pass2) {
       const m = msg();
       if (m) {
-        m.style.color = 'var(--comm)';
+        m.style.color = 'var(--comm-ink)';
         m.textContent = 'Hai ô mật khẩu chưa khớp nhau — nhập lại cho giống nhé.';
       }
       return;
@@ -294,7 +294,7 @@ function openGate(): void {
           note('');
           const m = msg();
           if (m) {
-            m.style.color = 'var(--comm)';
+            m.style.color = 'var(--comm-ink)';
             m.textContent = 'Hãy hoàn thành ô xác minh chống bot (Turnstile) trước nhé.';
           }
           return;
@@ -304,7 +304,7 @@ function openGate(): void {
           regTurnstile?.reset();
           const m = msg();
           if (m) {
-            m.style.color = 'var(--comm)';
+            m.style.color = 'var(--comm-ink)';
             m.textContent = 'Xác minh chống bot chưa qua — làm lại ô xác minh rồi thử lại nhé.';
           }
           return;
@@ -355,7 +355,7 @@ function openVerifyGate(email: string): void {
       <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${email}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
       <button type="button" class="btn btn-review" data-verify-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
       <button type="button" class="btn btn-soft" data-verify-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác nhận</button>
-      <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:var(--comm-lip);"></div>
+      <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:var(--comm-ink);"></div>
       <div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
         <button type="button" class="btn btn-soft" data-verify-later style="width:100%;">Vào học trước, xác nhận sau</button>
       </div>

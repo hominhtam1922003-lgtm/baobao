@@ -122,7 +122,7 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
                     <div style="font-weight:800;font-size:15px;">${escapeHtml(meta.label)} — ${escapeHtml(lesson.title)}</div>
                     <div style="font-size:12px;color:var(--ink-muted);font-weight:700;">+${lesson.xp} XP · 🎋 +${coinBonus} Xu ${isDone ? '· ✓ Đã xong' : ''}</div>
                   </div>
-                  <a href="${meta.route(lesson)}" class="btn btn-sm" style="--btn-bg:${meta.color};--btn-lip:${meta.lip};color:#fff;">${isDone ? 'Học lại' : 'Học ngay'}</a>
+                  <a href="${meta.route(lesson)}" class="btn btn-sm" style="--btn-bg:${meta.color};--btn-lip:${meta.lip};color:var(--ink-deep);">${isDone ? 'Học lại' : 'Học ngay'}</a>
                 </div>
               `;
             })
@@ -130,7 +130,7 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
         </div>
         ${
           topic.lessonIds.some((id) => lessonById.get(id)?.type === 'giao-tiep')
-            ? `<div style="margin-top:12px;font-size:13px;">💬 Có thêm <a href="#/dialogue/${escapeHtml(topic.lessonIds[0])}" style="color:var(--comm-lip);font-weight:800;">Hội thoại riêng</a> cho bài Giao tiếp của chủ đề này.</div>`
+            ? `<div style="margin-top:12px;font-size:13px;">💬 Có thêm <a href="#/dialogue/${escapeHtml(topic.lessonIds[0])}" style="color:var(--comm-ink);font-weight:800;">Hội thoại riêng</a> cho bài Giao tiếp của chủ đề này.</div>`
             : ''
         }
       </section>

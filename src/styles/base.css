@@ -144,13 +144,26 @@ button {
   border-radius: var(--r-pill);
 }
 
-.btn-comm { --btn-bg: var(--comm); --btn-lip: var(--comm-lip); --btn-ink: var(--ink); font-size: 17px; }
+.btn-comm { --btn-bg: var(--comm); --btn-lip: var(--comm-lip); --btn-ink: var(--ink-deep); font-size: 17px; }
 .btn-read { --btn-bg: var(--read); --btn-lip: var(--read-lip); --btn-ink: var(--ink); }
 .btn-listen { --btn-bg: var(--listen-lip); --btn-lip: #554894; --btn-ink: #FFFFFF; }
 .btn-write { --btn-bg: var(--write); --btn-lip: var(--write-lip); --btn-ink: var(--ink); }
 .btn-review { --btn-bg: var(--review); --btn-lip: var(--review-lip); --btn-ink: var(--ink); }
 .btn-vocab { --btn-bg: var(--vocab); --btn-lip: var(--vocab-lip); --btn-ink: var(--ink); }
 .btn-soft { --btn-bg: var(--bg); --btn-lip: var(--border-path); --btn-ink: var(--ink); }
+
+/* Chỉ dành cho trình đọc màn hình: nằm trong tên truy cập nhưng không hiện hình */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 
 /* Pill chips & Segmented controls */
 .chip {
@@ -746,7 +759,7 @@ button.chip {
     background: var(--comm);
     border-color: var(--comm-lip);
     box-shadow: 0 3px 0 var(--comm-lip);
-    color: #FFFFFF;
+    color: var(--ink-deep);
   }
 }
 

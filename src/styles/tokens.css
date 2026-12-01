@@ -10,6 +10,9 @@
   --ink-muted: #6E657E;
   /* Đậm hơn bản cũ #8A8198 (3.6:1) để chữ pinyin đạt tương phản ≥4.5:1 trên nền kem/trắng */
   --ink-pinyin: #71657F;
+  /* Mực đậm nhất: chữ NẰM TRÊN nền màu kỹ năng sáng (nút hồng/cam/mint/tím oải hương)
+     — đạt ≥4.5:1 trên cả 4 màu comm/read/write/listen (5.91 / 7.62 / 7.41 / 4.77). */
+  --ink-deep: #241C38;
   --reading-hl: #FFF3B0;
 
   /* Lesson Type Colors: Giao tiếp (Hồng đào) */

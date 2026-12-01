@@ -136,7 +136,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
             <div style="font-size:13px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(quote.vi)}</div>
           </div>
 
-          <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Vuốt ve gấu trúc Bao" style="width:100%;">
+          <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Chạm vào Bao để chơi cùng! 💕 Bấm để vuốt ve Bao" style="width:100%;">
             ${renderBaoStage(displayedWardrobe, { height: 250, focusId: lastPreviewId, moodSrc: baoMoodSrc(previewMood), mood: previewMood })}
             <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
           </button>
@@ -194,7 +194,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;" role="tablist" aria-label="Danh mục cửa hàng">
             ${tabs
               .map(
-                (t) => `<button type="button" class="btn btn-sm ${activeTab === t.id ? 'btn-comm' : 'btn-soft'}" data-shop-tab="${t.id}">${escapeHtml(t.label)}</button>`
+                (t) => `<button type="button" role="tab" aria-selected="${activeTab === t.id}" class="btn btn-sm ${activeTab === t.id ? 'btn-comm' : 'btn-soft'}" data-shop-tab="${t.id}">${escapeHtml(t.label)}</button>`
               )
               .join('')}
           </div>
