@@ -28,6 +28,7 @@ import {
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { LessonItem, WordItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
 import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
 
 type StepItem =
@@ -733,12 +734,12 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           ${ex.pinyinPrompt ? `<div class="pinyin" style="font-size:18px;margin-bottom:14px;">${colorizePinyin(ex.pinyinPrompt)}</div>` : ''}
           ${ex.audio ? `<button type="button" class="btn btn-vocab" data-ex-play style="margin-bottom:16px;">${iconSvg('speaker', 18)} Nghe audio (Space)</button>` : ''}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-            ${(ex.options ?? [])
-              .map(
-                (o, i) => {
+            ${shuffledOrder(ex, (ex.options ?? []).length)
+              .map((origI, dispI) => {
+                  const o = (ex.options ?? [])[origI];
                   const optPy = hideVi && isHanziOpt ? pinyinForHanzi(o.label, pyMap) : undefined;
                   return `<button type="button" class="btn btn-soft" data-ex-opt="${escapeHtml(o.value)}" style="justify-content:flex-start;padding:14px;text-align:left;">
-                  <span class="chip" style="font-size:12px;">${i + 1}</span>
+                  <span class="chip" style="font-size:12px;">${dispI + 1}</span>
                   <span style="display:flex;flex-direction:column;align-items:flex-start;">
                     <span class="${isHanziOpt ? 'hanzi' : ''}" style="font-size:${isHanziOpt ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
                     ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
@@ -765,7 +766,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         }
         const n = Number(e.key);
         if (ex.options && n >= 1 && n <= ex.options.length) {
-          choose(ex.options[n - 1].value);
+          choose(ex.options[shuffledOrder(ex, ex.options.length)[n - 1]].value);
         }
       });
       return;
@@ -795,16 +796,17 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           </div>
           <div style="font-weight:800;margin-bottom:10px;">Nhiệm vụ của Bao: ${escapeHtml(rp.promptVi)}</div>
           <div style="display:flex;flex-direction:column;gap:10px;">
-            ${rp.options
-              .map(
-                (o, i) => `<button type="button" class="btn btn-soft" data-rp-opt="${i}" style="justify-content:flex-start;text-align:left;padding:12px 16px;">
-                  <span class="chip" style="font-size:12px;">${i + 1}</span>
+            ${shuffledOrder(rp, rp.options.length)
+              .map((origI, dispI) => {
+                const o = rp.options[origI];
+                return `<button type="button" class="btn btn-soft" data-rp-opt="${origI}" style="justify-content:flex-start;text-align:left;padding:12px 16px;">
+                  <span class="chip" style="font-size:12px;">${dispI + 1}</span>
                   <div>
                     <div class="hanzi" style="font-size:20px;">${escapeHtml(o.hanzi)}</div>
                     <div class="pinyin">${colorizePinyin(o.pinyin)}${hideVi ? '' : ` · ${escapeHtml(o.vi)}`}</div>
                   </div>
-                </button>`
-              )
+                </button>`;
+              })
               .join('')}
           </div>
         </div>
@@ -825,7 +827,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       });
       setKeyHandler((e) => {
         const n = Number(e.key);
-        if (n >= 1 && n <= rp.options.length) pickRp(n - 1);
+        if (n >= 1 && n <= rp.options.length) pickRp(shuffledOrder(rp, rp.options.length)[n - 1]);
       });
       return;
     }

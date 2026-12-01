@@ -8,6 +8,7 @@ import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
 import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
 
 export async function renderListeningScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
@@ -229,13 +230,13 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
                    </div>
                  </div>`
               : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-                   ${(ex.options ?? [])
-                     .map(
-                       (o, i) => {
+                   ${shuffledOrder(ex, (ex.options ?? []).length)
+                     .map((origI, dispI) => {
+                         const o = (ex.options ?? [])[origI];
                          const isHanziKind = ex.kind === 'listen-hanzi' || ex.kind === 'listen-blank';
                          const optPy = hideVi && isHanziKind ? pinyinForHanzi(o.label, pyMap) : undefined;
                          return `<button type="button" class="btn btn-soft" data-l-opt="${escapeHtml(o.value)}" ${feedback ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 16px;">
-                         <span class="chip" style="font-size:12px;">${i + 1}</span>
+                         <span class="chip" style="font-size:12px;">${dispI + 1}</span>
                          <span style="display:flex;flex-direction:column;align-items:flex-start;">
                            <span class="${isHanziKind ? 'hanzi' : ''}" style="font-size:${isHanziKind ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
                            ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
@@ -374,7 +375,7 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
         }
       } else if (!feedback && ex.options) {
         const n = Number(e.key);
-        if (n >= 1 && n <= ex.options.length) checkAnswer(ex.options[n - 1].value, ex.answer);
+        if (n >= 1 && n <= ex.options.length) checkAnswer(ex.options[shuffledOrder(ex, ex.options.length)[n - 1]].value, ex.answer);
       }
     });
   };

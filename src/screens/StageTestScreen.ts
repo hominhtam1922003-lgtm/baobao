@@ -11,6 +11,7 @@ import { ensureProgress, ensureSettings, recordStudyActivity } from '../services
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { StageTestItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
 import { buildPinyinMap, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
 
 const base = import.meta.env.BASE_URL;
@@ -248,8 +249,9 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
                  <div data-st-whint style="font-weight:700;color:var(--comm-lip);min-height:20px;">${escapeHtml(writeHint)}</div>
                </div>`
             : `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">
-                 ${(it.options ?? [])
-                   .map((o, oi) => {
+                 ${shuffledOrder(it, (it.options ?? []).length)
+                   .map((origI, dispI) => {
+                     const o = (it.options ?? [])[origI];
                      let cls = 'btn-soft';
                      if (answered) {
                        if (o.value === it.answer) cls = 'btn-read';
@@ -257,7 +259,7 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
                      }
                      const optPy = hideVi && hasHanzi(o.label) ? pinyinForHanzi(o.label, pyMap) : undefined;
                      return `<button type="button" class="btn ${cls}" data-st-opt="${escapeHtml(o.value)}" ${answered ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 14px;">
-                       <span class="chip" style="font-size:12px;">${oi + 1}</span>
+                       <span class="chip" style="font-size:12px;">${dispI + 1}</span>
                        <span style="display:flex;flex-direction:column;align-items:flex-start;">
                          <span class="${hasHanzi(o.label) ? 'hanzi' : ''}" style="font-size:${hasHanzi(o.label) ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
                          ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
@@ -354,7 +356,7 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
         mountTestWriter(it.writingChar.char);
       } else if (!answered && it.options) {
         const n = Number(e.key);
-        if (n >= 1 && n <= it.options.length) pickOption(it.options[n - 1].value);
+        if (n >= 1 && n <= it.options.length) pickOption(it.options[shuffledOrder(it, it.options.length)[n - 1]].value);
       }
     });
   };

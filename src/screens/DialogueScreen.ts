@@ -9,6 +9,7 @@ import { resolveWardrobe } from '../services/shopCatalog';
 import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity, saveSettings } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
 
 export async function renderDialogueScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   const stage = resolveStageForLessonId(lessonId);
@@ -164,14 +165,15 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                    ${
                      activeTurn.mode === 'choice'
                        ? `<div style="display:flex;flex-direction:column;gap:8px;">
-                            ${(activeTurn.choices ?? [])
-                              .map(
-                                (c, idx) => `<button type="button" class="btn btn-soft" data-dlg-choice="${idx}" style="justify-content:flex-start;text-align:left;">
-                                  <span class="chip" style="font-size:12px;">${idx + 1}</span>
+                            ${shuffledOrder(activeTurn, (activeTurn.choices ?? []).length)
+                              .map((origIdx, dispIdx) => {
+                                const c = (activeTurn.choices ?? [])[origIdx];
+                                return `<button type="button" class="btn btn-soft" data-dlg-choice="${origIdx}" style="justify-content:flex-start;text-align:left;">
+                                  <span class="chip" style="font-size:12px;">${dispIdx + 1}</span>
                                   <span class="hanzi" style="font-size:20px;">${escapeHtml(c.hanzi)}</span>
                                   <span class="pinyin" style="margin-left:6px;">(${escapeHtml(hideVi ? c.pinyin : c.vi)})</span>
-                                </button>`
-                              )
+                                </button>`;
+                              })
                               .join('')}
                           </div>`
                        : activeTurn.mode === 'tiles'
@@ -329,7 +331,8 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
             return;
           }
           const n = Number(e.key);
-          if (n >= 1 && n <= (activeTurn.choices?.length ?? 0)) pickChoice(n - 1);
+          const order = shuffledOrder(activeTurn, (activeTurn.choices ?? []).length);
+          if (n >= 1 && n <= order.length) pickChoice(order[n - 1]);
         });
       } else if (activeTurn.mode === 'tiles') {
         shell.body.querySelectorAll<HTMLElement>('[data-dlg-add]').forEach((b) => {
