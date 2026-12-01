@@ -1146,6 +1146,9 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
   if (await env.OTP_KV.get(paidLockKey)) {
     return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
   }
+  if (order.status === 'cancelled') {
+    return { status: 200, body: { ok: true, ignored: true, reason: 'order-cancelled', orderCode: Number(orderCode) } };
+  }
 
   const product = BILLING_PRODUCTS[order.productId];
   if (!product) {
@@ -1427,6 +1430,7 @@ export async function handleBillingCreateOrder(
     amountVnd: product.amountVnd,
     status: 'pending',
     createdAt,
+    expiresAt,
   });
   await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
 
@@ -1483,6 +1487,64 @@ export async function handleBillingOrderStatus(
     productId: order.productId,
     paidAt: order.paidAt,
     provider: order.provider || null,
+    wallet,
+  });
+}
+
+/**
+ * Huỷ đơn chờ thanh toán (chính chủ): gỡ đơn khỏi lịch sử trong ví và đánh dấu
+ * bản ghi đơn là 'cancelled' để webhook về trễ bị bỏ qua êm (order-cancelled).
+ * Bản ghi đơn đã tự hết hạn KV vẫn dọn được mục tương ứng trong ví.
+ */
+export async function handleBillingCancelOrder(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const orderCode = String(body?.orderCode ?? '').trim();
+  if (!orderCode || !/^\d+$/.test(orderCode)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-order-code' });
+  }
+  const raw = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  let recordExpired = false;
+  if (!raw) {
+    recordExpired = true;
+  } else {
+    const order = JSON.parse(raw);
+    if (order.uid !== caller.uid) {
+      return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
+    }
+    if (order.status === 'paid') {
+      return jsonResponse(request, env, 409, { ok: false, error: 'order-already-paid' });
+    }
+    if (order.status !== 'cancelled') {
+      order.status = 'cancelled';
+      order.cancelledAt = Math.floor(nowMs / 1000);
+      await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order), {
+        expirationTtl: 86400 * 7,
+      });
+    }
+  }
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const before = wallet.orders.length;
+  wallet.orders = wallet.orders.filter((o) => String(o.orderCode) !== orderCode);
+  if (wallet.orders.length !== before) {
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+  }
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    orderCode: Number(orderCode),
+    status: 'cancelled',
+    recordExpired,
     wallet,
   });
 }
@@ -1981,6 +2043,9 @@ export default {
     }
     if (url.pathname === '/billing/order-status' && request.method === 'GET') {
       return handleBillingOrderStatus(request, env);
+    }
+    if (url.pathname === '/billing/cancel-order' && request.method === 'POST') {
+      return handleBillingCancelOrder(request, env);
     }
     if (url.pathname === '/billing/webhook/payos' && request.method === 'POST') {
       return handlePayOsWebhook(request, env);

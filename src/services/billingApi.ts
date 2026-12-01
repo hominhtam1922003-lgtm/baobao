@@ -11,14 +11,28 @@ export interface BillingOrderSummary {
   status: 'pending' | 'paid';
   provider?: string;
   createdAt: number;
+  /** Giây epoch hết hạn thanh toán (đơn mới có sẵn; đơn cũ thiếu thì suy từ createdAt). */
+  expiresAt?: number;
   paidAt?: number | null;
   receipt?: string;
 }
 
+/** Đơn chờ thanh toán có hạn 15 phút kể từ lúc tạo. */
+export const ORDER_TTL_SECONDS = 900;
+
+export function getOrderExpiresAt(order: BillingOrderSummary): number {
+  return order.expiresAt ?? order.createdAt + ORDER_TTL_SECONDS;
+}
+
+export function isOrderExpired(
+  order: BillingOrderSummary,
+  nowSec: number = Math.floor(Date.now() / 1000),
+): boolean {
+  return order.status === 'pending' && nowSec > getOrderExpiresAt(order);
+}
+
 export interface ServerBillingWallet {
   jadeCoins: number;
-  vipExp?: number;
-  claimedVipLevels?: number[];
   studyPassUntil: string | null;
   passSeasons: Record<string, boolean>;
   claimedFree: Record<string, number[]>;
@@ -38,23 +52,7 @@ export interface WalletFetchResult {
   sepayEnabled?: boolean;
   activeGateway?: 'payos' | 'sepay' | null;
   passActive?: boolean;
-  vipExp?: number;
-  vipLevel?: number;
   wallet?: ServerBillingWallet;
-  error?: string;
-}
-
-export interface VipClaimResult {
-  mode: 'server' | 'offline';
-  ok: boolean;
-  level?: number;
-  rewardXu?: number;
-  rewardJade?: number;
-  rewardFreezes?: number;
-  vipExp?: number;
-  vipLevel?: number;
-  wallet?: ServerBillingWallet;
-  receipt?: string;
   error?: string;
 }
 
@@ -81,6 +79,13 @@ export interface OrderStatusResult {
   transferCode?: string | null;
   provider?: string | null;
   productId?: string;
+  wallet?: ServerBillingWallet;
+  error?: string;
+}
+
+export interface CancelOrderResult {
+  ok: boolean;
+  status?: string;
   wallet?: ServerBillingWallet;
   error?: string;
 }
@@ -156,8 +161,6 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled?: boolean;
       activeGateway?: 'payos' | 'sepay' | null;
       passActive?: boolean;
-      vipExp?: number;
-      vipLevel?: number;
       wallet?: ServerBillingWallet;
       error?: string;
     };
@@ -170,8 +173,6 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled: !!data.sepayEnabled,
       activeGateway: data.activeGateway ?? (data.payosEnabled ? 'payos' : data.sepayEnabled ? 'sepay' : null),
       passActive: !!data.passActive,
-      vipExp: typeof data.vipExp === 'number' ? data.vipExp : undefined,
-      vipLevel: typeof data.vipLevel === 'number' ? data.vipLevel : undefined,
       wallet: data.wallet,
       error: data.error,
     };
@@ -216,6 +217,26 @@ export async function pollBillingOrderStatus(
       idToken,
     });
     const data = (await res.json()) as OrderStatusResult;
+    return { ...data, ok: !!data.ok };
+  } catch {
+    return { ok: false, error: 'network-error' };
+  }
+}
+
+export async function cancelOrder(
+  idToken: string,
+  orderCode: number,
+): Promise<CancelOrderResult> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { ok: false, error: 'unauthorized' };
+  }
+  try {
+    const res = await callBilling('/billing/cancel-order', {
+      method: 'POST',
+      idToken,
+      body: { orderCode },
+    });
+    const data = (await res.json()) as CancelOrderResult;
     return { ...data, ok: !!data.ok };
   } catch {
     return { ok: false, error: 'network-error' };
@@ -298,25 +319,5 @@ export async function checkinPassWithServer(idToken: string): Promise<PassChecki
     return { mode: 'server', ...data, ok: !!data.ok };
   } catch {
     return { mode: 'local-fallback', ok: true };
-  }
-}
-
-export async function claimVipRewardWithServer(idToken: string, level: number): Promise<VipClaimResult> {
-  if (typeof fetch === 'undefined' || !idToken) {
-    return { mode: 'offline', ok: false, error: 'unauthorized' };
-  }
-  try {
-    const res = await callBilling('/billing/vip/claim', {
-      method: 'POST',
-      idToken,
-      body: { level },
-    });
-    if (res.status === 404 || res.status >= 500) {
-      return { mode: 'offline', ok: false, error: 'worker-unavailable' };
-    }
-    const data = (await res.json()) as Omit<VipClaimResult, 'mode'>;
-    return { mode: 'server', ...data, ok: !!data.ok };
-  } catch {
-    return { mode: 'offline', ok: false, error: 'network-error' };
   }
 }
