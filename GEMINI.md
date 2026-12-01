@@ -23,6 +23,7 @@
 | Trước khi viết logic khó (script kiểm cấp độ, FSRS, tách từ) | `tdd` | Viết test trước, code sau — logic sai ở đây là hỏng cả giáo trình |
 | Khi viết `tools/` gọi Gemini API | `gemini-api-dev` | Dùng đúng API + kỹ thuật hiện hành, tránh lỗi quota/format |
 | Cuối mỗi đợt, trước khi báo cáo | `replica-test` + `code-review` | Tự test + tự review, sửa hết lỗi tìm được rồi mới báo |
+| Trước khi đẩy đợt sửa UI | `npm run qa` | Chụp ảnh 12 màn × 3 khung (360/390/1280) + axe-core, ảnh + báo cáo ra `~/workspace/your_files/yubao-qa/` — đính bộ ảnh vào báo cáo, lỗi serious/critical liệt kê để sửa đợt sau |
 | Trước mỗi lần push lên repo PUBLIC | `security-audit` | Quét rò rỉ API key/secret toàn bộ cây — repo public, lộ key là cháy |
 | Mọi báo cáo cho user | `caveman` | Trả lời cụt, tiết kiệm token |
 | Xuyên suốt | Serena MCP + Context Mode MCP | Đọc code theo symbol + nén đầu ra tool — 2 nguồn ngốn token lớn nhất |

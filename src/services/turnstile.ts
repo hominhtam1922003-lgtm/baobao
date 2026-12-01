@@ -109,8 +109,8 @@ export async function verifyTurnstileToken(token: string): Promise<boolean> {
       body: JSON.stringify({ token }),
     });
     if (!res.ok) return false;
-    const data = (await res.json()) as { success?: boolean };
-    return data.success === true;
+    const data = (await res.json()) as { ok?: boolean; success?: boolean };
+    return data.ok === true || data.success === true;
   } catch {
     return false;
   }
