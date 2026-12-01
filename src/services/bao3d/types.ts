@@ -37,8 +37,17 @@ export type BaoRarityFxKind = 'none' | 'sakura' | 'gold' | 'stars' | 'lantern';
 export interface Bao3DItemSpec {
   id: string;
   slot: WardrobeSlot;
-  /** Đường dẫn file .glb tương đối từ BASE_URL (nếu đã xuất từ Blender/TRELLIS). */
+  /** Đường dẫn file .glb tương đối từ BASE_URL (nếu đã xuất từ Blender/TRELLIS/CC0). */
   glbPath?: string;
+  /** Căn chuẩn kích thước & vị trí tự động khi nạp file .glb từ bên ngoài (Kenney CC0, TRELLIS, Blender). */
+  glbFit?: {
+    targetSize?: number;
+    position?: [number, number, number];
+    rotationY?: number;
+    groundY?: boolean;
+  };
+  /** Đường dẫn tượng Bao Full Skin .glb (mặc nguyên bộ Hán phục / Múa rồng / Pass Mùa, thay toàn thân không lẹm tay áo). */
+  skinGlbPath?: string;
   /** Socket gắn vào khi là phụ kiện cứng; 'outfit' dùng khớp thân; 'xe'/'nha'/'bg' là sân khấu. */
   socket?: BaoSocketName;
   /** Ẩn/cụp tai gấu để tránh xuyên lưới khi đội mũ trùm. */

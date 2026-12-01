@@ -38,9 +38,13 @@ window.addEventListener('pointerdown', startCloud, { capture: true });
 window.addEventListener('keydown', startCloud, { capture: true });
 window.addEventListener('hashchange', () => {
   const h = window.location.hash;
-  if (h.startsWith('#/profile') || h.startsWith('#/shop')) startCloud();
+  if (h.startsWith('#/profile') || h.startsWith('#/shop') || h.startsWith('#/pass')) startCloud();
 });
-if (window.location.hash.startsWith('#/profile') || window.location.hash.startsWith('#/shop')) {
+if (
+  window.location.hash.startsWith('#/profile') ||
+  window.location.hash.startsWith('#/shop') ||
+  window.location.hash.startsWith('#/pass')
+) {
   startCloud();
 }
 window.addEventListener('load', () => {

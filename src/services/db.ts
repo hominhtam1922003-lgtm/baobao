@@ -58,8 +58,18 @@ export interface ProgressRecord {
   coins?: number;
   /** Ngọc Tre (tiền tệ cao cấp cho đồ Huyền thoại / Study Pass ở giai đoạn thương mại). */
   jadeCoins?: number;
-  /** Hạn hiệu lực Study Pass 30 ngày (ISO date string). */
+  /** Hạn hiệu lực Study Pass / Pass Tháng 30 ngày (ISO date string). */
   studyPassUntil?: string;
+  /** Mã mùa Sổ Mùa hiện tại (`YYYY-MM` giờ VN). */
+  passSeasonId?: string;
+  /** XP tích lũy cho Sổ Mùa hiện tại (tự tăng mỗi lần học bài + điểm danh). */
+  passXp?: number;
+  /** Các mốc hàng Miễn phí đã nhận trong mùa hiện tại. */
+  passClaimedFree?: number[];
+  /** Các mốc hàng Pass Tháng đã nhận trong mùa hiện tại. */
+  passClaimedPaid?: number[];
+  /** Các ngày đã điểm danh Sổ Mùa (`YYYY-MM-DD`). */
+  passCheckinDates?: string[];
   /** Biên lai mua đồ/đổi quà đã ký HMAC từ Cloudflare Worker. */
   shopReceipts?: string[];
   totalCoinsEarned?: number;

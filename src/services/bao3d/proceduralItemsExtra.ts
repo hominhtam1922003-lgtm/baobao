@@ -628,6 +628,121 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
       return g;
     }
 
+    // ===== SET NGUYỆT THẦN — 5 MÓN ĐỘC QUYỀN PASS THÁNG =====
+    case 'moon-boots': {
+      const goldMat = createClayMaterial({ color: 0xffc531, roughness: 0.3, metalness: 0.48, clearcoat: 0.7 });
+      const navyMat = createClayMaterial({ color: 0x262a56, roughness: 0.45 });
+      const sole = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.094, 0.036, 20), goldMat), 'primary');
+      sole.scale.set(1.0, 1, 1.32);
+      sole.position.set(0, 0.018, 0.014);
+      const upper = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.082, 18, 14), navyMat), 'accent');
+      upper.scale.set(1.0, 0.78, 1.28);
+      upper.position.set(0, 0.056, 0.014);
+      const cuff = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.016, 10, 20), goldMat), 'primary');
+      cuff.rotation.x = Math.PI / 2;
+      cuff.position.set(0, 0.092, -0.002);
+      g.add(sole, upper, cuff);
+      return g;
+    }
+
+    case 'moon-glasses': {
+      const goldMat = createClayMaterial({ color: 0xffd166, roughness: 0.22, metalness: 0.65, clearcoat: 0.85 });
+      const lensMat = new THREE.MeshPhysicalMaterial({
+        color: 0x4361ee,
+        roughness: 0.08,
+        metalness: 0.05,
+        transmission: 0.55,
+        transparent: true,
+        opacity: 0.72,
+        clearcoat: 1,
+      });
+      for (const side of [-1, 1]) {
+        const rim = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.011, 12, 24), goldMat), 'primary');
+        rim.position.set(side * 0.112, 0, 0.025);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.066, 22), lensMat);
+        lens.position.set(side * 0.112, 0, 0.026);
+        const gem = markChroma(new THREE.Mesh(new THREE.OctahedronGeometry(0.018, 0), goldMat), 'primary');
+        gem.position.set(side * 0.186, 0.032, 0.028);
+        g.add(rim, lens, gem);
+      }
+      const bridge = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 10), goldMat), 'primary');
+      bridge.rotation.z = Math.PI / 2;
+      bridge.position.set(0, 0.012, 0.028);
+      g.add(bridge);
+      return g;
+    }
+
+    case 'moon-staff': {
+      const goldMat = createClayMaterial({ color: 0xffc531, roughness: 0.24, metalness: 0.62, clearcoat: 0.85 });
+      const orbMat = createClayMaterial({
+        color: 0x4cc9f0,
+        roughness: 0.15,
+        emissive: 0x4cc9f0,
+        emissiveIntensity: 0.5,
+        clearcoat: 1,
+      });
+      const pole = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.013, 0.64, 14), goldMat), 'primary');
+      pole.position.y = 0.18;
+      const crescent = markChroma(
+        new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.018, 12, 28, Math.PI * 1.38), goldMat),
+        'primary',
+      );
+      crescent.position.set(0, 0.56, 0);
+      crescent.rotation.z = 0.85;
+      const orb = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.042, 18, 16), orbMat), 'accent');
+      orb.position.set(0, 0.56, 0);
+      g.add(pole, crescent, orb);
+      return g;
+    }
+
+    case 'moon-robe': {
+      const navyMat = createClayMaterial({ color: 0x262a56, roughness: 0.5 });
+      const goldMat = createClayMaterial({ color: 0xffc531, roughness: 0.26, metalness: 0.58, clearcoat: 0.7 });
+      const robe = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.275, 0.36, 28), navyMat), 'primary');
+      robe.position.y = 0.02;
+      const collar = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.022, 12, 28), goldMat), 'accent');
+      collar.rotation.x = Math.PI / 2;
+      collar.position.y = 0.185;
+      const sash = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.02, 10, 28), goldMat), 'accent');
+      sash.rotation.x = Math.PI / 2;
+      sash.position.y = -0.02;
+      const charm = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.009, 10, 18, Math.PI * 1.4), goldMat), 'accent');
+      charm.position.set(0, 0.01, 0.262);
+      charm.rotation.z = 0.8;
+      g.add(robe, collar, sash, charm);
+      return g;
+    }
+
+    case 'moon-crown': {
+      const goldMat = createClayMaterial({ color: 0xffd147, roughness: 0.22, metalness: 0.68, clearcoat: 0.9 });
+      const gemMat = createClayMaterial({
+        color: 0x4361ee,
+        roughness: 0.14,
+        emissive: 0x3a86ff,
+        emissiveIntensity: 0.45,
+        clearcoat: 1,
+      });
+      const band = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.132, 0.072, 24), goldMat), 'primary');
+      band.position.y = 0.04;
+      g.add(band);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const spire = markChroma(new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.095, 10), goldMat), 'primary');
+        spire.position.set(Math.sin(a) * 0.136, 0.115, Math.cos(a) * 0.136);
+        g.add(spire);
+      }
+      const crescent = markChroma(
+        new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.015, 12, 24, Math.PI * 1.35), goldMat),
+        'primary',
+      );
+      crescent.position.set(0, 0.185, 0.04);
+      crescent.rotation.z = 0.85;
+      const gem = markChroma(new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), gemMat), 'accent');
+      gem.position.set(0, 0.055, 0.142);
+      g.add(crescent, gem);
+      return g;
+    }
+
     default:
       return null;
   }

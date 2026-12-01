@@ -482,7 +482,93 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'embroidered-shoes': { price: 150, currency: 'xu' },
   'west-lake-bg': { price: 230, currency: 'xu' },
   'great-wall-bg': { price: 320, currency: 'xu' },
-  'forbidden-city-bg': { price: 360, currency: 'xu' },
+  'forbidden-city-bg': { price: 360, currency: 'xu', jadePrice: 45 },
+  // Set Nguyệt Thần — 5 món 3D độc quyền Sổ Mùa / Pass Tháng (không bán lẻ bằng Xu Tre)
+  'moon-boots': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+  'moon-glasses': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+  'moon-staff': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+  'moon-robe': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+  'moon-crown': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+});
+
+/** Gói nạp Ngọc Tre & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */
+export const BILLING_PRODUCTS = Object.freeze({
+  'pass-monthly': {
+    id: 'pass-monthly',
+    kind: 'pass',
+    name: 'So Mua Yubao 30 ngay',
+    labelVi: 'Sổ Mùa / Pass Tháng (30 ngày)',
+    amountVnd: 59000,
+    bonusJade: 60,
+    durationDays: 30,
+  },
+  'jade-60': {
+    id: 'jade-60',
+    kind: 'jade',
+    name: 'Yubao 60 Ngoc Tre',
+    labelVi: 'Túi 60 Ngọc Tre',
+    amountVnd: 29000,
+    jadeAmount: 60,
+  },
+  'jade-150': {
+    id: 'jade-150',
+    kind: 'jade',
+    name: 'Yubao 150 Ngoc Tre',
+    labelVi: 'Rương 150 Ngọc Tre',
+    amountVnd: 59000,
+    jadeAmount: 150,
+  },
+  'jade-360': {
+    id: 'jade-360',
+    kind: 'jade',
+    name: 'Yubao 360 Ngoc Tre',
+    labelVi: 'Kho Báu 360 Ngọc Tre',
+    amountVnd: 129000,
+    jadeAmount: 360,
+  },
+  'jade-800': {
+    id: 'jade-800',
+    kind: 'jade',
+    name: 'Yubao 800 Ngoc Tre',
+    labelVi: 'Đại Tiệc 800 Ngọc Tre',
+    amountVnd: 249000,
+    jadeAmount: 800,
+  },
+});
+
+export const PASS_XP_PER_LEVEL = 80;
+
+/** 15 mốc Sổ Mùa (Hàng trên: Miễn phí | Hàng dưới: Pass Tháng — trọn bộ 5 món 3D Set Nguyệt Thần). */
+export const SEASON_PASS_TIERS = Object.freeze([
+  { level: 1, free: { xu: 30 }, paid: { xu: 60, jade: 15 } },
+  { level: 2, free: { xu: 35 }, paid: { xu: 70, jade: 15 } },
+  { level: 3, free: { xu: 40 }, paid: { jade: 20, itemId: 'moon-boots' } },
+  { level: 4, free: { xu: 40 }, paid: { xu: 80, jade: 15 } },
+  { level: 5, free: { jade: 10 }, paid: { xu: 90, jade: 20 } },
+  { level: 6, free: { xu: 45 }, paid: { jade: 20, itemId: 'moon-glasses' } },
+  { level: 7, free: { xu: 50 }, paid: { xu: 100, jade: 15 } },
+  { level: 8, free: { freezes: 1 }, paid: { xu: 100, freezes: 1 } },
+  { level: 9, free: { xu: 55 }, paid: { jade: 25, itemId: 'moon-staff' } },
+  { level: 10, free: { jade: 10 }, paid: { xu: 120, jade: 25 } },
+  { level: 11, free: { xu: 60 }, paid: { xu: 130, jade: 20 } },
+  { level: 12, free: { xu: 65 }, paid: { jade: 25, itemId: 'moon-robe' } },
+  { level: 13, free: { xu: 70 }, paid: { xu: 150, jade: 20 } },
+  { level: 14, free: { xu: 90 }, paid: { xu: 180, freezes: 1 } },
+  { level: 15, free: { xu: 100, jade: 10 }, paid: { xu: 220, jade: 25, itemId: 'moon-crown' } },
+]);
+
+/** Bảng giá Ngọc Tre mở nhanh một số món Huyền thoại (trừ trực tiếp từ sổ cái KV trên server). */
+export const JADE_SHOP_PRICES = Object.freeze({
+  crown: 45,
+  'hanfu-set': 55,
+  'dragon-dance-set': 65,
+  'xe-hoi': 50,
+  'thuyen-rong': 55,
+  'khinh-khi-cau': 60,
+  'lau-dai': 70,
+  'biet-thu': 55,
+  'forbidden-city-bg': 45,
+  'great-wall-bg': 40,
 });
 
 const DEFAULT_GIFT_CODES = Object.freeze({
@@ -816,6 +902,639 @@ export async function handleShopGetReceipts(
   });
 }
 
+// ---------- Billing, Ngọc Tre, Sổ Mùa (Pass Tháng) & PayOS/VietQR ----------
+
+const VN_OFFSET_MS = 7 * 3600 * 1000;
+
+export function getSeasonIdVn(nowMs = Date.now()) {
+  const d = new Date(nowMs + VN_OFFSET_MS);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function getYmdVn(nowMs = Date.now()) {
+  const d = new Date(nowMs + VN_OFFSET_MS);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function defaultWallet(nowMs = Date.now()) {
+  return {
+    jadeCoins: 0,
+    studyPassUntil: null,
+    passSeasons: {},
+    claimedFree: {},
+    claimedPaid: {},
+    checkinDates: [],
+    passBonusXp: {},
+    orders: [],
+    updatedAt: Math.floor(nowMs / 1000),
+  };
+}
+
+async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
+  try {
+    const raw = await kv.get(`billing:wallet:${uid}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        return {
+          ...defaultWallet(nowMs),
+          ...parsed,
+          jadeCoins: Math.max(0, Math.floor(Number(parsed.jadeCoins) || 0)),
+          passSeasons: parsed.passSeasons && typeof parsed.passSeasons === 'object' ? parsed.passSeasons : {},
+          claimedFree: parsed.claimedFree && typeof parsed.claimedFree === 'object' ? parsed.claimedFree : {},
+          claimedPaid: parsed.claimedPaid && typeof parsed.claimedPaid === 'object' ? parsed.claimedPaid : {},
+          checkinDates: Array.isArray(parsed.checkinDates) ? parsed.checkinDates : [],
+          passBonusXp: parsed.passBonusXp && typeof parsed.passBonusXp === 'object' ? parsed.passBonusXp : {},
+          orders: Array.isArray(parsed.orders) ? parsed.orders : [],
+        };
+      }
+    }
+  } catch {
+    // ignore corrupt wallet json
+  }
+  return defaultWallet(nowMs);
+}
+
+async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
+  const next = {
+    ...wallet,
+    jadeCoins: Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0)),
+    checkinDates: (wallet.checkinDates || []).slice(-60),
+    orders: (wallet.orders || []).slice(-30),
+    updatedAt: Math.floor(nowMs / 1000),
+  };
+  await kv.put(`billing:wallet:${uid}`, JSON.stringify(next));
+  return next;
+}
+
+function isPassActiveForSeason(wallet, seasonId, nowMs) {
+  if (wallet.passSeasons && wallet.passSeasons[seasonId]) return true;
+  if (wallet.studyPassUntil) {
+    const exp = Date.parse(wallet.studyPassUntil);
+    if (Number.isFinite(exp) && exp > nowMs) return true;
+  }
+  return false;
+}
+
+function normalizePayOsValue(val) {
+  if (val === null || val === undefined || val === 'null' || val === 'undefined') return '';
+  if (Array.isArray(val)) return JSON.stringify(val);
+  if (typeof val === 'object') {
+    const sorted = {};
+    for (const k of Object.keys(val).sort()) sorted[k] = val[k];
+    return JSON.stringify(sorted);
+  }
+  return String(val);
+}
+
+/** Ký dữ liệu theo chuẩn PayOS v2 (sắp xếp key tăng dần, ghép `k=v&...`, HMAC-SHA256 hex). */
+export async function signPayOsData(checksumKey, dataObj) {
+  const keys = Object.keys(dataObj || {}).sort();
+  const canonical = keys.map((k) => `${k}=${normalizePayOsValue(dataObj[k])}`).join('&');
+  return hmacHex(checksumKey, canonical);
+}
+
+export async function verifyPayOsWebhookSignature(checksumKey, payload) {
+  if (!checksumKey || !payload || typeof payload !== 'object') return false;
+  const sig = String(payload.signature ?? '').trim().toLowerCase();
+  if (!sig || !payload.data || typeof payload.data !== 'object') return false;
+  const expected = await signPayOsData(checksumKey, payload.data);
+  return timingSafeEqual(sig, expected);
+}
+
+function generateOrderCode(nowMs) {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  const rand = (buf[0] % 900) + 100;
+  // PayOS orderCode là số nguyên dương <= 9007199254740991
+  return Math.floor(nowMs / 1000) * 1000 + rand;
+}
+
+/** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng và lịch sử đơn hàng chính chủ từ KV. */
+export async function handleBillingGetWallet(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const seasonId = getSeasonIdVn(nowMs);
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const payosEnabled = Boolean(env.PAYOS_CLIENT_ID && env.PAYOS_API_KEY && env.PAYOS_CHECKSUM_KEY);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    uid: caller.uid,
+    seasonId,
+    todayVn: getYmdVn(nowMs),
+    payosEnabled,
+    passActive: isPassActiveForSeason(wallet, seasonId, nowMs),
+    wallet,
+  });
+}
+
+/** Tạo đơn hàng VietQR qua PayOS cho gói Ngọc Tre hoặc Sổ Mùa (Pass Tháng). */
+export async function handleBillingCreateOrder(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const productId = String(body?.productId ?? '').trim();
+  const product = BILLING_PRODUCTS[productId];
+  if (!product) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-product' });
+  }
+
+  if (!env.PAYOS_CLIENT_ID || !env.PAYOS_API_KEY || !env.PAYOS_CHECKSUM_KEY) {
+    return jsonResponse(request, env, 503, {
+      ok: false,
+      error: 'payment-gateway-not-configured',
+      product: { id: product.id, labelVi: product.labelVi, amountVnd: product.amountVnd },
+    });
+  }
+
+  const orderCode = generateOrderCode(nowMs);
+  const seasonId = getSeasonIdVn(nowMs);
+  const description = `YUBAO ${orderCode}`.slice(0, 25);
+  const origin = request.headers.get('Origin') || 'https://yubao.online';
+  const returnUrl = `${origin}/#/pass?paid=${orderCode}`;
+  const cancelUrl = `${origin}/#/pass?cancel=${orderCode}`;
+
+  const signature = await signPayOsData(env.PAYOS_CHECKSUM_KEY, {
+    amount: product.amountVnd,
+    cancelUrl,
+    description,
+    orderCode,
+    returnUrl,
+  });
+
+  const payosPayload = {
+    orderCode,
+    amount: product.amountVnd,
+    description,
+    items: [{ name: product.name, quantity: 1, price: product.amountVnd }],
+    returnUrl,
+    cancelUrl,
+    expiredAt: Math.floor(nowMs / 1000) + 15 * 60,
+    signature,
+  };
+
+  let payosRes;
+  try {
+    const res = await fetchImpl('https://api-merchant.payos.vn/v2/payment-requests', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-client-id': env.PAYOS_CLIENT_ID,
+        'x-api-key': env.PAYOS_API_KEY,
+      },
+      body: JSON.stringify(payosPayload),
+    });
+    payosRes = await res.json();
+  } catch {
+    return jsonResponse(request, env, 502, { ok: false, error: 'payos-unreachable' });
+  }
+
+  if (!payosRes || payosRes.code !== '00' || !payosRes.data) {
+    return jsonResponse(request, env, 502, {
+      ok: false,
+      error: 'payos-rejected',
+      detail: payosRes?.desc || 'unknown',
+    });
+  }
+
+  const orderRecord = {
+    orderCode,
+    uid: caller.uid,
+    productId: product.id,
+    labelVi: product.labelVi,
+    amountVnd: product.amountVnd,
+    seasonId,
+    status: 'pending',
+    createdAt: Math.floor(nowMs / 1000),
+    paidAt: null,
+  };
+  await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(orderRecord), {
+    expirationTtl: 86400 * 7,
+  });
+
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  wallet.orders.push({
+    orderCode,
+    productId: product.id,
+    labelVi: product.labelVi,
+    amountVnd: product.amountVnd,
+    status: 'pending',
+    createdAt: orderRecord.createdAt,
+  });
+  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    orderCode,
+    amountVnd: product.amountVnd,
+    description,
+    qrCode: payosRes.data.qrCode || '',
+    checkoutUrl: payosRes.data.checkoutUrl || '',
+    accountNumber: payosRes.data.accountNumber || '',
+    accountName: payosRes.data.accountName || '',
+    bin: payosRes.data.bin || '',
+  });
+}
+
+/** Kiểm tra trạng thái thanh toán của đơn hàng (chính chủ) để modal QR tự cập nhật sau khi chuyển khoản. */
+export async function handleBillingOrderStatus(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const url = new URL(request.url);
+  const orderCode = String(url.searchParams.get('orderCode') ?? '').trim();
+  if (!orderCode || !/^\d+$/.test(orderCode)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-order-code' });
+  }
+  const raw = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  if (!raw) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
+  const order = JSON.parse(raw);
+  if (order.uid !== caller.uid) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
+  }
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    orderCode: Number(orderCode),
+    status: order.status,
+    productId: order.productId,
+    paidAt: order.paidAt,
+    wallet,
+  });
+}
+
+/**
+ * Webhook chính thức từ PayOS: kiểm tra chữ ký HMAC-SHA256, chống xử lý trùng (`billing:paid:<orderCode>`),
+ * cộng Ngọc Tre hoặc kích hoạt Sổ Mùa 30 ngày trực tiếp vào sổ cái KV.
+ */
+export async function handlePayOsWebhook(request, env, nowMs = Date.now()) {
+  if (!env || !env.OTP_KV || !env.PAYOS_CHECKSUM_KEY || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const payload = await readJson(request);
+  const validSig = await verifyPayOsWebhookSignature(env.PAYOS_CHECKSUM_KEY, payload);
+  if (!validSig) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'invalid-signature' });
+  }
+
+  const data = payload.data || {};
+  const orderCode = String(data.orderCode ?? '').trim();
+  const paidAmount = Number(data.amount ?? 0);
+  const code = String(payload.code ?? data.code ?? '');
+
+  if (code !== '00' || !orderCode) {
+    return jsonResponse(request, env, 200, { ok: true, ignored: true });
+  }
+
+  const paidLockKey = `billing:paid:${orderCode}`;
+  if (await env.OTP_KV.get(paidLockKey)) {
+    return jsonResponse(request, env, 200, { ok: true, duplicate: true });
+  }
+
+  const rawOrder = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  if (!rawOrder) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
+  const order = JSON.parse(rawOrder);
+  const product = BILLING_PRODUCTS[order.productId];
+  if (!product) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'unknown-product' });
+  }
+  if (paidAmount < product.amountVnd) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'amount-mismatch' });
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
+  const issuedAt = Math.floor(nowMs / 1000);
+  let jadeAdded = 0;
+
+  if (product.kind === 'jade') {
+    jadeAdded = product.jadeAmount;
+    wallet.jadeCoins += jadeAdded;
+  } else if (product.kind === 'pass') {
+    jadeAdded = product.bonusJade || 0;
+    wallet.jadeCoins += jadeAdded;
+    const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
+    wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
+    wallet.passSeasons[order.seasonId || getSeasonIdVn(nowMs)] = true;
+  }
+
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'billing',
+    uid: order.uid,
+    orderCode: Number(orderCode),
+    productId: product.id,
+    amountVnd: paidAmount,
+    jadeAdded,
+    iat: issuedAt,
+  });
+
+  order.status = 'paid';
+  order.paidAt = issuedAt;
+  order.receipt = receipt;
+  await env.OTP_KV.put(paidLockKey, JSON.stringify({ orderCode, uid: order.uid, iat: issuedAt, receipt }));
+  await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order));
+
+  const idx = wallet.orders.findIndex((o) => String(o.orderCode) === orderCode);
+  if (idx >= 0) {
+    wallet.orders[idx] = { ...wallet.orders[idx], status: 'paid', paidAt: issuedAt, receipt };
+  } else {
+    wallet.orders.push({
+      orderCode: Number(orderCode),
+      productId: product.id,
+      labelVi: product.labelVi,
+      amountVnd: paidAmount,
+      status: 'paid',
+      createdAt: order.createdAt,
+      paidAt: issuedAt,
+      receipt,
+    });
+  }
+  await saveBillingWallet(env.OTP_KV, order.uid, wallet, nowMs);
+  await appendShopReceiptKv(env.OTP_KV, order.uid, {
+    kind: 'billing',
+    orderCode: Number(orderCode),
+    productId: product.id,
+    amountVnd: paidAmount,
+    jadeAdded,
+    iat: issuedAt,
+    receipt,
+  });
+
+  return jsonResponse(request, env, 200, { ok: true, orderCode: Number(orderCode), jadeAdded, receipt });
+}
+
+/**
+ * Chi tiêu Ngọc Tre trực tiếp trên sổ cái server (chống gian lận 100% — KHÔNG nhận số dư từ client).
+ */
+export async function handleBillingSpendJade(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const itemId = String(body?.itemId ?? '').trim();
+  const jadeCost = JADE_SHOP_PRICES[itemId];
+  if (typeof jadeCost !== 'number') {
+    return jsonResponse(request, env, 404, { ok: false, error: 'item-not-jade-purchasable' });
+  }
+
+  const lockKey = `shop:own:${caller.uid}:${itemId}`;
+  if (await env.OTP_KV.get(lockKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  if (wallet.jadeCoins < jadeCost) {
+    return jsonResponse(request, env, 400, {
+      ok: false,
+      error: 'insufficient-jade',
+      required: jadeCost,
+      jadeCoins: wallet.jadeCoins,
+    });
+  }
+
+  wallet.jadeCoins -= jadeCost;
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'jade-purchase',
+    uid: caller.uid,
+    itemId,
+    costJade: jadeCost,
+    remainingJade: wallet.jadeCoins,
+    iat: issuedAt,
+  });
+
+  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+  await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, costJade: jadeCost, iat: issuedAt, receipt }));
+  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+    kind: 'jade-purchase',
+    itemId,
+    costJade: jadeCost,
+    iat: issuedAt,
+    receipt,
+  });
+
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    itemId,
+    costJade: jadeCost,
+    jadeCoins: wallet.jadeCoins,
+    receipt,
+  });
+}
+
+/**
+ * Nhận quà 1 mốc trong Sổ Mùa (hàng Free hoặc hàng Pass Tháng).
+ * Hàng Pass Tháng kiểm tra quyền sở hữu trực tiếp từ sổ cái `OTP_KV` — không thể giả mạo từ client.
+ */
+export async function handlePassClaim(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const seasonId = String(body?.seasonId ?? getSeasonIdVn(nowMs)).trim();
+  const level = Number(body?.level);
+  const track = body?.track === 'paid' ? 'paid' : 'free';
+  const reportedXp = Math.max(0, Math.floor(Number(body?.passXp) || 0));
+
+  if (!/^\d{4}-\d{2}$/.test(seasonId)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-season' });
+  }
+  const tier = SEASON_PASS_TIERS.find((t) => t.level === level);
+  if (!tier) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-tier' });
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  if (track === 'paid' && !isPassActiveForSeason(wallet, seasonId, nowMs)) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'pass-required' });
+  }
+
+  const effectiveXp = reportedXp + Number(wallet.passBonusXp[seasonId] || 0);
+  const requiredXp = level * PASS_XP_PER_LEVEL;
+  if (effectiveXp < requiredXp) {
+    return jsonResponse(request, env, 400, {
+      ok: false,
+      error: 'level-not-reached',
+      requiredXp,
+      effectiveXp,
+    });
+  }
+
+  const claimKey = `billing:pass:${caller.uid}:${seasonId}:${track}:${level}`;
+  if (await env.OTP_KV.get(claimKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
+  }
+
+  const reward = track === 'paid' ? tier.paid : tier.free;
+  const rewardXu = Number(reward.xu || 0);
+  const rewardJade = Number(reward.jade || 0);
+  const rewardFreezes = Number(reward.freezes || 0);
+  const rewardItemId = reward.itemId || null;
+
+  if (rewardJade > 0) {
+    wallet.jadeCoins += rewardJade;
+  }
+  const bucket = track === 'paid' ? wallet.claimedPaid : wallet.claimedFree;
+  const list = Array.isArray(bucket[seasonId]) ? bucket[seasonId].slice() : [];
+  if (!list.includes(level)) list.push(level);
+  bucket[seasonId] = list.sort((a, b) => a - b);
+
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'pass-claim',
+    uid: caller.uid,
+    seasonId,
+    track,
+    level,
+    rewardXu,
+    rewardJade,
+    rewardItemId,
+    iat: issuedAt,
+  });
+
+  await env.OTP_KV.put(claimKey, JSON.stringify({ level, track, iat: issuedAt, receipt }));
+  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+    kind: 'pass-claim',
+    seasonId,
+    track,
+    level,
+    rewardXu,
+    rewardJade,
+    rewardItemId,
+    iat: issuedAt,
+    receipt,
+  });
+
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    seasonId,
+    track,
+    level,
+    rewardXu,
+    rewardJade,
+    rewardFreezes,
+    rewardItemId,
+    wallet,
+    receipt,
+  });
+}
+
+/** Điểm danh Sổ Mùa hàng ngày (1 lần/ngày theo giờ VN): tặng Xu Tre + 30 XP Mùa (+ bonus Ngọc Tre cho chủ Pass). */
+export async function handlePassCheckin(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const ymd = getYmdVn(nowMs);
+  const seasonId = getSeasonIdVn(nowMs);
+  const lockKey = `billing:checkin:${caller.uid}:${ymd}`;
+  if (await env.OTP_KV.get(lockKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-checked-in', ymd });
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const passActive = isPassActiveForSeason(wallet, seasonId, nowMs);
+  const rewardXu = passActive ? 25 : 15;
+  const rewardJade = passActive ? 5 : 0;
+  const rewardPassXp = 30;
+
+  wallet.jadeCoins += rewardJade;
+  if (!wallet.checkinDates.includes(ymd)) wallet.checkinDates.push(ymd);
+  wallet.passBonusXp[seasonId] = Number(wallet.passBonusXp[seasonId] || 0) + rewardPassXp;
+
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'pass-checkin',
+    uid: caller.uid,
+    ymd,
+    rewardXu,
+    rewardJade,
+    rewardPassXp,
+    iat: issuedAt,
+  });
+
+  await env.OTP_KV.put(lockKey, JSON.stringify({ ymd, rewardXu, rewardJade, iat: issuedAt }), {
+    expirationTtl: 86400 * 45,
+  });
+  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    ymd,
+    seasonId,
+    passActive,
+    rewardXu,
+    rewardJade,
+    rewardPassXp,
+    wallet,
+    receipt,
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -844,6 +1563,27 @@ export default {
     }
     if (url.pathname === '/shop/receipts' && request.method === 'GET') {
       return handleShopGetReceipts(request, env);
+    }
+    if (url.pathname === '/billing/wallet' && request.method === 'GET') {
+      return handleBillingGetWallet(request, env);
+    }
+    if (url.pathname === '/billing/create-order' && request.method === 'POST') {
+      return handleBillingCreateOrder(request, env);
+    }
+    if (url.pathname === '/billing/order-status' && request.method === 'GET') {
+      return handleBillingOrderStatus(request, env);
+    }
+    if (url.pathname === '/billing/webhook/payos' && request.method === 'POST') {
+      return handlePayOsWebhook(request, env);
+    }
+    if (url.pathname === '/billing/spend-jade' && request.method === 'POST') {
+      return handleBillingSpendJade(request, env);
+    }
+    if (url.pathname === '/billing/pass/claim' && request.method === 'POST') {
+      return handlePassClaim(request, env);
+    }
+    if (url.pathname === '/billing/pass/checkin' && request.method === 'POST') {
+      return handlePassCheckin(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

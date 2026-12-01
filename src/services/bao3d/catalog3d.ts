@@ -207,6 +207,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'lantern-pin': {
     id: 'lantern-pin',
     slot: 'prop',
+    glbPath: 'models/lantern-pin.glb',
+    glbFit: { targetSize: 0.25, position: [0.02, -0.08, 0.03], groundY: false },
     socket: 'socket_hand_R',
     rarityFx: 'lantern',
     interaction: { zh: '红灯笼亮起来啦！', py: 'Hóng dēng long liàng qǐ lái la!', vi: 'Đèn lồng đỏ sáng lung linh rồi kìa!', anim: 'wave_prop' },
@@ -258,6 +260,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'xe-hoi': {
     id: 'xe-hoi',
     slot: 'xe',
+    glbPath: 'models/xe-hoi.glb',
+    glbFit: { targetSize: 0.98, position: [-0.78, 0, -0.05], rotationY: 0.62, groundY: true },
     poseOverride: 'sit_car',
     rarityFx: 'stars',
     chromas: [
@@ -273,6 +277,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'nha-tre': {
     id: 'nha-tre',
     slot: 'nha',
+    glbPath: 'models/nha-tre.glb',
+    glbFit: { targetSize: 1.48, position: [0, 0, -1.06], rotationY: 0, groundY: true },
     chromas: [
       { id: 'spring', label: 'Vườn tre xuân', hex: '#74C69D', accentHex: '#D8A35D' },
       { id: 'autumn', label: 'Tre thu vàng', hex: '#E9C46A', accentHex: '#E76F51' },
@@ -497,16 +503,20 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'xe-may': {
     id: 'xe-may',
     slot: 'xe',
+    glbPath: 'models/xe-may.glb',
+    glbFit: { targetSize: 0.88, position: [-0.74, 0, -0.05], rotationY: 0.58, groundY: true },
     poseOverride: 'sit_bike',
     chromas: [
       { id: 'red', label: 'Đỏ dạo phố', hex: '#E63946', accentHex: '#FFF8EE' },
       { id: 'mint', label: 'Mint cổ điển', hex: '#2EC4B6', accentHex: '#FFF8EE' },
     ],
-    interaction: { zh: '骑小摩托去打卡！', py: 'Qí xiǎo mó tuō qù dǎ kǎ!', vi: 'Đi xe máy check-in 36 thành phố thôi!', anim: 'bounce' },
+    interaction: { zh: '骑小摩托去打卡！', py: 'Qí xiǎo mó tuō qù dǎ kǎ!', vi: 'Đi xe mini check-in 34 thành phố thôi!', anim: 'bounce' },
   },
   'xe-lua': {
     id: 'xe-lua',
     slot: 'xe',
+    glbPath: 'models/xe-lua.glb',
+    glbFit: { targetSize: 1.15, position: [-0.84, 0, -0.14], rotationY: 0.62, groundY: true },
     poseOverride: 'sit_car',
     rarityFx: 'gold',
     chromas: [
@@ -518,6 +528,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'thuyen-rong': {
     id: 'thuyen-rong',
     slot: 'xe',
+    glbPath: 'models/thuyen-rong.glb',
+    glbFit: { targetSize: 1.22, position: [-0.84, 0, -0.16], rotationY: 0.52, groundY: true },
     poseOverride: 'sit_car',
     rarityFx: 'lantern',
     interaction: { zh: '端午节划龙舟！', py: 'Duān wǔ jié huá lóng zhōu!', vi: 'Chèo thuyền rồng lễ hội Đoan Ngọ!', anim: 'bounce' },
@@ -533,11 +545,97 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
     ],
     interaction: { zh: '飞上蓝天看风景！', py: 'Fēi shàng lán tiān kàn fēng jǐng!', vi: 'Bay lên trời ngắm toàn cảnh Trung Quốc!', anim: 'sparkle' },
   },
-  'nha-co': { id: 'nha-co', slot: 'nha', rarityFx: 'lantern' },
-  'biet-thu': { id: 'biet-thu', slot: 'nha', rarityFx: 'sakura' },
-  'lau-dai': { id: 'lau-dai', slot: 'nha', rarityFx: 'gold' },
-  'tu-hop-vien': { id: 'tu-hop-vien', slot: 'nha', rarityFx: 'lantern' },
-  'leu-mong-co': { id: 'leu-mong-co', slot: 'nha' },
+  'nha-co': {
+    id: 'nha-co',
+    slot: 'nha',
+    glbPath: 'models/nha-co.glb',
+    glbFit: { targetSize: 1.56, position: [0, 0, -1.16], rotationY: 0, groundY: true },
+    rarityFx: 'lantern',
+  },
+  'biet-thu': {
+    id: 'biet-thu',
+    slot: 'nha',
+    glbPath: 'models/biet-thu.glb',
+    glbFit: { targetSize: 1.56, position: [0, 0, -1.16], rotationY: 0, groundY: true },
+    rarityFx: 'sakura',
+  },
+  'lau-dai': {
+    id: 'lau-dai',
+    slot: 'nha',
+    glbPath: 'models/lau-dai.glb',
+    glbFit: { targetSize: 1.72, position: [0, 0, -1.14], rotationY: 0, groundY: true },
+    rarityFx: 'gold',
+  },
+  'tu-hop-vien': {
+    id: 'tu-hop-vien',
+    slot: 'nha',
+    glbPath: 'models/tu-hop-vien.glb',
+    glbFit: { targetSize: 1.58, position: [0, 0, -1.18], rotationY: 0, groundY: true },
+    rarityFx: 'lantern',
+  },
+  'leu-mong-co': {
+    id: 'leu-mong-co',
+    slot: 'nha',
+    glbPath: 'models/leu-mong-co.glb',
+    glbFit: { targetSize: 1.38, position: [0, 0, -1.04], rotationY: 0, groundY: true },
+  },
+
+  // ===== SET NGUYỆT THẦN — 5 MÓN ĐỘC QUYỀN SỔ MÙA / PASS THÁNG =====
+  'moon-boots': {
+    id: 'moon-boots',
+    slot: 'shoes',
+    rarityFx: 'gold',
+    chromas: [
+      { id: 'moon-gold', label: 'Trăng vàng', hex: '#FFC531', accentHex: '#2A2D64' },
+      { id: 'jade-mist', label: 'Ngọc sương', hex: '#4CC9F0', accentHex: '#1D2D50' },
+    ],
+  },
+  'moon-glasses': {
+    id: 'moon-glasses',
+    slot: 'glasses',
+    socket: 'socket_glasses',
+    metallic: true,
+    rarityFx: 'stars',
+    chromas: [
+      { id: 'gold', label: 'Viền trăng vàng', hex: '#FFD166', accentHex: '#4361EE' },
+      { id: 'rose', label: 'Ánh hồng sao', hex: '#FF8FAB', accentHex: '#7209B7' },
+    ],
+  },
+  'moon-staff': {
+    id: 'moon-staff',
+    slot: 'prop',
+    socket: 'socket_hand_R',
+    metallic: true,
+    rarityFx: 'gold',
+    chromas: [
+      { id: 'gold', label: 'Ngọc Thố vàng', hex: '#FFC531', accentHex: '#4CC9F0' },
+      { id: 'lunar', label: 'Ánh trăng bạc', hex: '#E0E7FF', accentHex: '#7209B7' },
+    ],
+    interaction: { zh: '月神魔杖闪闪发光！', py: 'Yuè shén mó zhàng shǎn shǎn fā guāng!', vi: 'Quyền trượng Nguyệt Thần tỏa sáng lung linh!', anim: 'sparkle' },
+  },
+  'moon-robe': {
+    id: 'moon-robe',
+    slot: 'outfit',
+    rarityFx: 'stars',
+    chromas: [
+      { id: 'midnight', label: 'Đêm trăng vàng', hex: '#262A56', accentHex: '#FFC531' },
+      { id: 'crimson', label: 'Lễ hội đỏ vàng', hex: '#B5173B', accentHex: '#FFD166' },
+    ],
+    interaction: { zh: '穿上月神礼服太帅啦！', py: 'Chuān shàng yuè shén lǐ fú tài shuài la!', vi: 'Khoác áo choàng Nguyệt Thần oách quá đi!', anim: 'sparkle' },
+  },
+  'moon-crown': {
+    id: 'moon-crown',
+    slot: 'hat',
+    socket: 'socket_hat',
+    metallic: true,
+    hideHairTuft: true,
+    rarityFx: 'gold',
+    chromas: [
+      { id: 'imperial', label: 'Nguyệt Hoàng Kim', hex: '#FFD147', accentHex: '#4361EE' },
+      { id: 'sakura-moon', label: 'Nguyệt Anh Đào', hex: '#FF8FAB', accentHex: '#FFD147' },
+    ],
+    interaction: { zh: '我是月神小熊猫！', py: 'Wǒ shì yuè shén xiǎo xióng māo!', vi: 'Bao là Nguyệt Thần gấu trúc đây!', anim: 'sparkle' },
+  },
 };
 
 export function getBao3DSpec(itemId: string | undefined): Bao3DItemSpec | undefined {

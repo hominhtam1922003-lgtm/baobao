@@ -1,14 +1,17 @@
 import type { ProgressRecord, SettingsRecord } from '../services/db';
-import { resolveWardrobe } from '../services/shopCatalog';
+import { getJadeCoins } from '../services/shopApi';
+import { resolveWardrobe, SHOP_CATALOG } from '../services/shopCatalog';
 import { getCoins, getTodayXp } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 import { renderBaoSvg } from './BaoMascot';
 import { iconSvg, type IconName } from './Icons';
+import { openLegalModal, type LegalDocKind } from './LegalModal';
 
-export type NavTab = 'map' | 'speak' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
+export type NavTab = 'map' | 'pass' | 'speak' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
 
 const SIDEBAR_ITEMS: { id: NavTab; label: string; mobileLabel: string; href: string; icon: IconName }[] = [
   { id: 'map', label: 'Bản đồ học', mobileLabel: 'Bản đồ', href: '#/', icon: 'map' },
+  { id: 'pass', label: 'Sổ Mùa & Nạp', mobileLabel: 'Sổ Mùa', href: '#/pass', icon: 'crown' },
   { id: 'shop', label: 'Tiệm của Bao', mobileLabel: 'Tiệm Bao', href: '#/shop', icon: 'shop' },
   { id: 'speak', label: 'Luyện nói', mobileLabel: 'Nói', href: '#/speaking', icon: 'speak' },
   { id: 'listen', label: 'Luyện nghe', mobileLabel: 'Nghe', href: '#/listening/t1-nghe', icon: 'listen' },
@@ -17,7 +20,7 @@ const SIDEBAR_ITEMS: { id: NavTab; label: string; mobileLabel: string; href: str
   { id: 'profile', label: 'Hồ sơ', mobileLabel: 'Hồ sơ', href: '#/profile', icon: 'profile' },
 ];
 
-const MOBILE_ITEMS: NavTab[] = ['map', 'shop', 'speak', 'review', 'profile'];
+const MOBILE_ITEMS: NavTab[] = ['map', 'pass', 'shop', 'review', 'profile'];
 
 export function renderAppShell(opts: {
   root: HTMLElement;
@@ -31,6 +34,7 @@ export function renderAppShell(opts: {
   const todayXp = opts.todayXp ?? getTodayXp(opts.progress);
   const pct = Math.min(100, Math.round((todayXp / Math.max(1, goalXp)) * 100));
   const coins = getCoins(opts.progress);
+  const jade = getJadeCoins(opts.progress);
   const wardrobe = resolveWardrobe(opts.progress);
 
   opts.root.innerHTML = `
@@ -67,15 +71,18 @@ export function renderAppShell(opts: {
             <h1 class="topbar-title">${escapeHtml(opts.title)}</h1>
             <div class="topbar-chips">
               <a href="#/shop" class="chip coin-chip" title="Xu Tre dùng để mua trang phục & phụ kiện cho Bao" style="text-decoration:none;">
-                🎋 ${coins} Xu Tre
+                🎋 ${coins} Xu
+              </a>
+              <a href="#/pass" class="chip jade-chip" title="Ngọc Tre & Sổ Mùa (Pass Tháng)" style="text-decoration:none;">
+                💎 ${jade} Ngọc
               </a>
               <span class="chip" title="Chuỗi ngày học liên tiếp" style="background:var(--write-soft);border-color:var(--write);">
                 ${iconSvg('flame', 16)} ${escapeHtml(opts.progress.streak)} ngày
               </span>
-              <span class="chip" title="Điểm kinh nghiệm tích lũy" style="background:var(--review-soft);border-color:var(--review);">
+              <span class="chip hide-xs" title="Điểm kinh nghiệm tích lũy" style="background:var(--review-soft);border-color:var(--review);">
                 ${iconSvg('star', 16)} ${escapeHtml(opts.progress.xp)} XP
               </span>
-              <a href="#/profile" class="chip" title="Mục tiêu ngày" style="text-decoration:none;background:var(--read-soft);border-color:var(--read);">
+              <a href="#/profile" class="chip hide-xs" title="Mục tiêu ngày" style="text-decoration:none;background:var(--read-soft);border-color:var(--read);">
                 ${iconSvg('target', 16)} ${pct}% mục tiêu
               </a>
               <a href="#/profile" class="chip" data-open-settings title="Mở cài đặt" style="text-decoration:none;background:var(--listen-soft);border-color:var(--listen);">
@@ -93,14 +100,19 @@ export function renderAppShell(opts: {
                 <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;">
                   <span style="padding:4px 10px;border-radius:999px;background:var(--read-soft);border:1.5px solid var(--read);">🗺️ 34 ngày · 34 địa điểm</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--comm-soft);border:1.5px solid var(--comm);">📚 4 kỹ năng</span>
-                  <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm 70 món đồ</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm ${SHOP_CATALOG.length} món đồ 3D</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--listen-soft);border:1.5px solid var(--listen);">☁️ Đồng bộ theo tài khoản</span>
                 </div>
               </div>
             </div>
-            <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-muted);">
+            <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink-muted);align-items:center;">
               <span>📧 Liên hệ: <a href="mailto:nihao@yubao.online" style="color:var(--comm-ink);font-weight:700;">nihao@yubao.online</a> · 🌐 <a href="https://yubao.online" style="color:var(--comm-ink);font-weight:700;">yubao.online</a></span>
-              <span>© 2026 Yubao</span>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+                <button type="button" data-footer-legal="privacy" style="background:none;border:none;padding:0;font:inherit;color:var(--comm-ink);font-weight:700;cursor:pointer;">Bảo mật</button>
+                <button type="button" data-footer-legal="terms" style="background:none;border:none;padding:0;font:inherit;color:var(--comm-ink);font-weight:700;cursor:pointer;">Điều khoản</button>
+                <button type="button" data-footer-legal="refund" style="background:none;border:none;padding:0;font:inherit;color:var(--comm-ink);font-weight:700;cursor:pointer;">Hoàn tiền</button>
+                <span>© 2026 Yubao</span>
+              </div>
             </div>
           </footer>
         </div>
@@ -128,6 +140,11 @@ export function renderAppShell(opts: {
       // sessionStorage bị chặn thì vẫn còn sự kiện bên dưới
     }
     window.dispatchEvent(new Event('baobao-open-settings'));
+  });
+  opts.root.querySelectorAll<HTMLElement>('[data-footer-legal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      openLegalModal(btn.dataset.footerLegal as LegalDocKind);
+    });
   });
   return bodyEl;
 }

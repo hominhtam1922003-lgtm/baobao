@@ -4,6 +4,7 @@ import type { BaoMood } from '../../components/BaoMascot';
 import type { BaoWardrobe, WardrobeSlot } from '../db';
 import { getShopItem } from '../shopCatalog';
 import { loadCharacterGlb, loadModularGlb } from './assetLoader';
+import { MASTER_BAO_GLB_PATH } from './probeGlb';
 import { buildProceduralClayBao } from './baoRig';
 import { getBao3DSpec } from './catalog3d';
 import { applyChromaToObject, disposeObject3D } from './clayMaterial';
@@ -149,7 +150,8 @@ export class Bao3DController {
   private onTap?: (ev: BaoTapEvent) => void;
   private onReady?: (info: Bao3DReadyInfo) => void;
 
-  private mountedSlots = new Map<WardrobeSlot, { id: string; objects: THREE.Object3D[] }>();
+  private mountedSlots = new Map<WardrobeSlot, { id: string; objects: THREE.Object3D[]; isStandee?: boolean }>();
+  private activeSkinPath = MASTER_BAO_GLB_PATH;
   private currentPose: BaoPoseOverride = 'stand';
   private syncToken = 0;
 
@@ -399,6 +401,33 @@ export class Bao3DController {
       return;
     }
 
+    // Hỗ trợ cơ chế Full Skin .glb (đổi nguyên tượng Bao mặc sẵn Hán phục / Múa rồng / Set Pass Tháng)
+    if (this.glbRig) {
+      const outfitSpec = getBao3DSpec(this.wardrobe.outfit);
+      const desiredSkin = outfitSpec?.skinGlbPath || MASTER_BAO_GLB_PATH;
+      if (desiredSkin !== this.activeSkinPath) {
+        const nextSkin = await loadCharacterGlb(desiredSkin);
+        if (this.disposed || token !== this.syncToken) {
+          if (nextSkin) disposeObject3D(nextSkin.scene);
+          return;
+        }
+        if (nextSkin) {
+          for (const [, entry] of this.mountedSlots) {
+            for (const obj of entry.objects) {
+              obj.parent?.remove(obj);
+              disposeObject3D(obj);
+            }
+          }
+          this.mountedSlots.clear();
+          this.scene.remove(this.glbRig.root);
+          disposeObject3D(this.glbRig.root);
+          this.glbRig = buildGlbBaoRig(nextSkin.scene, nextSkin.animations);
+          this.activeSkinPath = desiredSkin;
+          this.scene.add(this.glbRig.root);
+        }
+      }
+    }
+
     const slots: WardrobeSlot[] = ['hat', 'glasses', 'outfit', 'prop', 'shoes', 'xe', 'nha', 'bg'];
     let changedAny = false;
 
@@ -430,13 +459,24 @@ export class Bao3DController {
       const spec = getBao3DSpec(targetId);
       if (!spec) continue;
 
-      const created = await this.instantiateSlotObjects(slot, targetId, spec.glbPath, spec.metallic);
+      // Nếu outfit đang hiển thị bằng tượng Full Skin .glb thật thì không gắn thêm mesh áo chồng lên nữa
+      if (slot === 'outfit' && spec.skinGlbPath && this.activeSkinPath === spec.skinGlbPath) {
+        this.mountedSlots.set(slot, { id: targetId, objects: [] });
+        changedAny = true;
+        continue;
+      }
+
+      const inst = await this.instantiateSlotObjects(slot, targetId, spec.glbPath, spec.metallic);
       if (this.disposed || token !== this.syncToken) {
-        for (const obj of created) disposeObject3D(obj);
+        for (const obj of inst.objects) disposeObject3D(obj);
         return;
       }
-      if (created.length > 0) {
-        this.mountedSlots.set(slot, { id: targetId, objects: created });
+      if (inst.objects.length > 0) {
+        this.mountedSlots.set(slot, {
+          id: targetId,
+          objects: inst.objects,
+          isStandee: inst.isStandee || inst.isShowcaseGlb,
+        });
         this.applyChromaForSlot(slot, targetId);
         changedAny = true;
       }
@@ -451,26 +491,100 @@ export class Bao3DController {
     }
   }
 
+  /**
+   * Chuẩn hóa mọi file `.glb` phụ kiện/xe/nhà (Kenney CC0, TRELLIS, Blender) về đúng tỷ lệ so với
+   * Bao cao 1.04m, đặt đáy chạm đất y = 0 và tránh hoàn toàn cắt xuyên thân Bao.
+   */
+  private normalizeMountedGlb(
+    obj: THREE.Group,
+    slot: WardrobeSlot,
+    spec?: ReturnType<typeof getBao3DSpec>,
+  ): THREE.Group {
+    const wrapper = new THREE.Group();
+    wrapper.name = `GlbItem_${spec?.id ?? slot}`;
+    wrapper.add(obj);
+    obj.updateMatrixWorld(true);
+
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const fit = spec?.glbFit;
+    const defaultSize =
+      slot === 'nha' ? 1.55 : slot === 'xe' ? 0.96 : slot === 'prop' ? 0.28 : slot === 'hat' ? 0.42 : 0.35;
+    const targetSize = fit?.targetSize ?? defaultSize;
+    const maxDim = Math.max(size.x, size.y, size.z, 1e-4);
+    const refDim = slot === 'nha' ? Math.max(size.y, maxDim * 0.65) : maxDim;
+    const scale = targetSize / refDim;
+
+    obj.scale.multiplyScalar(scale);
+    obj.updateMatrixWorld(true);
+
+    const normBox = new THREE.Box3().setFromObject(obj);
+    const normCenter = new THREE.Vector3();
+    const normSize = new THREE.Vector3();
+    normBox.getCenter(normCenter);
+    normBox.getSize(normSize);
+
+    const groundY = fit?.groundY ?? (slot === 'nha' || slot === 'xe');
+    obj.position.x -= normCenter.x;
+    obj.position.z -= normCenter.z;
+    if (groundY) {
+      obj.position.y -= normBox.min.y;
+    } else {
+      obj.position.y -= normCenter.y;
+    }
+
+    if (fit?.rotationY !== undefined) {
+      wrapper.rotation.y = fit.rotationY;
+    } else if (slot === 'xe') {
+      wrapper.rotation.y = 0.52;
+    }
+
+    if (slot === 'nha') {
+      // Luôn đặt mặt tiền của nhà lùi hẳn sau z = -0.92 để KHÔNG BAO GIỜ đụng vào Bao hoặc xe/thuyền
+      const frontClearZ = -0.92 - normSize.z * 0.5;
+      wrapper.position.set(0, 0, frontClearZ);
+    } else if (slot === 'xe') {
+      // Đặt xe/thuyền ở sân trước bên trái, tách rõ khỏi tay Bao và tách xa mặt tiền nhà phía sau
+      const leftClearX = -Math.max(0.86, 0.46 + normSize.x * 0.5);
+      wrapper.position.set(leftClearX, 0, 0.22);
+    } else if (fit?.position) {
+      wrapper.position.set(fit.position[0], fit.position[1], fit.position[2]);
+    }
+
+    return wrapper;
+  }
+
   private async instantiateSlotObjects(
     slot: WardrobeSlot,
     itemId: string,
     glbPath?: string,
     metallic?: boolean,
-  ): Promise<THREE.Object3D[]> {
+  ): Promise<{ objects: THREE.Object3D[]; isStandee?: boolean; isShowcaseGlb?: boolean }> {
     const sockets = this.activeSockets;
-    if (!sockets) return [];
+    if (!sockets) return { objects: [] };
+    const spec = getBao3DSpec(itemId);
 
-    const loadOne = async (): Promise<THREE.Group | null> => {
-      if (glbPath) {
-        const glb = await loadModularGlb(glbPath, { metallic });
-        if (glb) return glb;
-      }
-      return buildProceduralItem(itemId);
+    const loadGlbOnly = async (): Promise<THREE.Group | null> => {
+      if (!glbPath) return null;
+      const glb = await loadModularGlb(glbPath, { metallic });
+      if (!glb) return null;
+      return this.normalizeMountedGlb(glb, slot, spec);
+    };
+
+    const loadOne = async (): Promise<{ obj: THREE.Group | null; fromGlb: boolean }> => {
+      const glb = await loadGlbOnly();
+      if (glb) return { obj: glb, fromGlb: true };
+      return { obj: buildProceduralItem(itemId), fromGlb: false };
     };
 
     if (slot === 'shoes') {
-      const left = await loadOne();
-      if (!left) return [];
+      const loaded = await loadOne();
+      if (!loaded.obj) return { objects: [] };
+      const left = loaded.obj;
       const right = left.clone(true);
       right.traverse((c) => {
         if (c instanceof THREE.Mesh) {
@@ -479,14 +593,14 @@ export class Bao3DController {
       });
       sockets.socket_foot_L.add(left);
       sockets.socket_foot_R.add(right);
-      return [left, right];
+      return { objects: [left, right] };
     }
 
-    const obj = await loadOne();
-    if (!obj) return [];
+    const loaded = await loadOne();
+    if (!loaded.obj) return { objects: [] };
+    const obj = loaded.obj;
 
     const mounted: THREE.Object3D[] = [obj];
-    const spec = getBao3DSpec(itemId);
 
     if (slot === 'hat' || slot === 'glasses' || slot === 'prop') {
       const socketName =
@@ -518,7 +632,7 @@ export class Bao3DController {
       this.activeRoomMount.add(obj);
     }
 
-    return mounted;
+    return { objects: mounted, isShowcaseGlb: loaded.fromGlb };
   }
 
   private applyChromaForSlot(slot: WardrobeSlot, itemId: string): void {
@@ -573,7 +687,10 @@ export class Bao3DController {
       }
     }
 
-    const nextPose: BaoPoseOverride = xeSpec?.poseOverride ?? 'stand';
+    const mountedXe = this.mountedSlots.get('xe');
+    const mountedOutfit = this.mountedSlots.get('outfit');
+    const nextPose: BaoPoseOverride =
+      mountedXe && !mountedXe.isStandee ? (xeSpec?.poseOverride ?? 'stand') : 'stand';
     const poseChanged = nextPose !== this.currentPose;
     this.currentPose = nextPose;
 
@@ -585,13 +702,13 @@ export class Bao3DController {
       }
     }
 
-    const hasVehicle = this.currentPose !== 'stand';
+    const hasSideShowcase = !!mountedXe || !!mountedOutfit?.isStandee;
     const hasRoom = !!this.mountedSlots.get('nha');
 
-    const targetZ = hasRoom ? 3.2 : hasVehicle ? 3.0 : 2.55;
-    const targetY = hasRoom ? 0.94 : hasVehicle ? 0.86 : 0.72;
-    this.camera.position.set(0, targetY, targetZ);
-    this.camera.lookAt(0, hasRoom ? 0.46 : 0.52, 0);
+    const targetZ = hasRoom && hasSideShowcase ? 4.05 : hasRoom ? 3.55 : hasSideShowcase ? 3.15 : 2.55;
+    const targetY = hasRoom && hasSideShowcase ? 1.06 : hasRoom ? 0.96 : hasSideShowcase ? 0.84 : 0.72;
+    this.camera.position.set(hasSideShowcase ? -0.14 : 0, targetY, targetZ);
+    this.camera.lookAt(hasSideShowcase ? -0.14 : 0, hasRoom ? 0.52 : 0.50, hasRoom ? -0.18 : 0);
     this.shadowDisc.visible = !hasRoom;
   }
 

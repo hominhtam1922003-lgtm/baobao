@@ -10,6 +10,10 @@ export interface ShopItem {
   pinyin: string;
   descVi: string;
   price: number;
+  /** Giá mở nhanh bằng Ngọc Tre (nếu món hỗ trợ thanh toán Ngọc Tre trực tiếp từ sổ cái server). */
+  jadePrice?: number;
+  /** Nguồn độc quyền (không bán bằng Xu Tre trong tiệm — nhận từ Sổ Mùa / Pass Tháng). */
+  exclusiveSource?: 'monthly-pass';
   rarity: ItemRarity;
   tagColor: string;
 }
@@ -334,9 +338,48 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
   {
     id: 'forbidden-city-bg', slot: 'bg', nameVi: 'Tử Cấm Thành Bắc Kinh', nameZh: '故宫', pinyin: 'gù gōng',
-    descVi: 'Nền cung điện mái vàng tường đỏ uy nghi — khung cảnh về đích tại Bắc Kinh.', price: 360, rarity: 'le-hoi', tagColor: 'var(--review)',
+    descVi: 'Nền cung điện mái vàng tường đỏ uy nghi — khung cảnh về đích tại Bắc Kinh.', price: 360, jadePrice: 45, rarity: 'le-hoi', tagColor: 'var(--review)',
+  },
+  // ===== SET NGUYỆT THẦN (5 MÓN ĐỘC QUYỀN SỔ MÙA / PASS THÁNG) =====
+  {
+    id: 'moon-boots', slot: 'shoes', nameVi: 'Hài Mây Vàng Nguyệt Thần', nameZh: '金云靴', pinyin: 'jīn yún xuē',
+    descVi: 'Mảnh 1/5 Set Nguyệt Thần (Mốc 3 Sổ Mùa): đôi hài vân mây viền vàng ánh trăng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  {
+    id: 'moon-glasses', slot: 'glasses', nameVi: 'Kính Trăng Sao Hoàng Kim', nameZh: '星月眼镜', pinyin: 'xīng yuè yǎn jìng',
+    descVi: 'Mảnh 2/5 Set Nguyệt Thần (Mốc 6 Sổ Mùa): gọng vàng gắn trăng lưỡi liềm và sao nhỏ.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'moon-staff', slot: 'prop', nameVi: 'Quyền Trượng Ngọc Thố', nameZh: '玉兔权杖', pinyin: 'yù tù quán zhàng',
+    descVi: 'Mảnh 3/5 Set Nguyệt Thần (Mốc 9 Sổ Mùa): trượng vàng khảm trăng khuyết phát sáng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  {
+    id: 'moon-robe', slot: 'outfit', nameVi: 'Áo Choàng Nguyệt Thần', nameZh: '月神礼服', pinyin: 'yuè shén lǐ fú',
+    descVi: 'Mảnh 4/5 Set Nguyệt Thần (Mốc 12 Sổ Mùa): lễ phục đêm trăng thêu mây vàng quý tộc.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'moon-crown', slot: 'hat', nameVi: 'Vương Miện Nguyệt Thần', nameZh: '月神皇冠', pinyin: 'yuè shén huáng guān',
+    descVi: 'Mảnh 5/5 Đích Mùa (Mốc 15 Sổ Mùa): vương miện trăng vàng hoàn thiện Full Set Nguyệt Thần!', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
 ];
+
+/** Giá Ngọc Tre mở nhanh đồng bộ với `JADE_SHOP_PRICES` trên Cloudflare Worker. */
+export const JADE_QUICK_PRICES: Record<string, number> = {
+  crown: 45,
+  'hanfu-set': 55,
+  'dragon-dance-set': 65,
+  'xe-hoi': 50,
+  'thuyen-rong': 55,
+  'khinh-khi-cau': 60,
+  'lau-dai': 70,
+  'biet-thu': 55,
+  'forbidden-city-bg': 45,
+  'great-wall-bg': 40,
+};
+
+export function getItemJadePrice(itemId: string): number | undefined {
+  return JADE_QUICK_PRICES[itemId] ?? SHOP_BY_ID.get(itemId)?.jadePrice;
+}
 
 export const SHOP_BY_ID = new Map(SHOP_CATALOG.map((item) => [item.id, item]));
 

@@ -1,8 +1,10 @@
+import { renderDemo3DScreen } from './screens/Demo3DScreen';
 import { renderDesignScreen } from './screens/DesignScreen';
 import { renderDialogueScreen } from './screens/DialogueScreen';
 import { renderJourneyDayScreen } from './screens/JourneyDayScreen';
 import { renderListeningScreen } from './screens/ListeningScreen';
 import { renderMapScreen } from './screens/MapScreen';
+import { renderPassScreen } from './screens/PassScreen';
 import { applySettingsToDocument, renderProfileScreen } from './screens/ProfileScreen';
 import { renderReadingScreen } from './screens/ReadingScreen';
 import { renderSpeakingScreen } from './screens/SpeakingScreen';
@@ -56,10 +58,14 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         currentCleanup = await renderReviewScreen(root, { quick: parts[1] === 'quick' });
       } else if (parts[0] === 'shop') {
         currentCleanup = await renderShopScreen(root);
+      } else if (parts[0] === 'pass') {
+        currentCleanup = await renderPassScreen(root);
       } else if (parts[0] === 'profile') {
         currentCleanup = await renderProfileScreen(root);
       } else if (parts[0] === 'design') {
         renderDesignScreen(root);
+      } else if (parts[0] === 'demo-3d') {
+        currentCleanup = await renderDemo3DScreen(root);
       } else {
         currentCleanup = await renderMapScreen(root);
       }

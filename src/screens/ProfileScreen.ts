@@ -3,13 +3,11 @@ import { renderAppShell } from '../components/AppShell';
 import {
   createBao3DStage,
   loadSavedChromas,
-  loadStageModePreference,
-  shouldAutoEnable3D,
   type Bao3DStageHandle,
 } from '../components/Bao3DStage';
 import { renderBaoSvg } from '../components/BaoMascot';
-import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
+import { openLegalModal, type LegalDocKind } from '../components/LegalModal';
 import { audioService } from '../services/audioPlayer';
 import type { ProgressRecord } from '../services/db';
 import { exportBackupJson, importBackupJson } from '../services/progressBackup';
@@ -34,6 +32,7 @@ import {
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 import {
+  deleteCurrentAccount,
   getSyncState,
   onSyncState,
   refreshEmailVerified,
@@ -97,10 +96,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let friendsFound: PublicProfile | null = null;
   let friendsMsg = '';
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
-  let profileStageMode: '3d' | '2d' = loadStageModePreference();
   let profileStage3d: Bao3DStageHandle | null = null;
   let friendModalStage3d: Bao3DStageHandle | null = null;
-  let profileDisposed = false;
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
     if (keyHandler) document.removeEventListener('keydown', keyHandler);
@@ -222,14 +219,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             ].map((t) => `<div style="padding:10px 6px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);text-align:center;"><div style="font-size:19px;">${t.icon}</div><div style="font-size:17px;font-weight:800;line-height:1.15;">${t.value}</div><div style="font-size:11px;font-weight:700;color:var(--ink-muted);">${t.label}</div></div>`).join('')}
           </div>
           <div style="margin-bottom:12px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
-              <div style="font-weight:800;font-size:13px;color:var(--ink-muted);">🏡 Sân của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
-              <div class="bao-mode-toggle" role="group" aria-label="Chế độ sân Bao">
-                <button type="button" class="${profileStageMode === '3d' ? 'is-active' : ''}" data-profile-stage-mode="3d">3D</button>
-                <button type="button" class="${profileStageMode === '2d' ? 'is-active' : ''}" data-profile-stage-mode="2d">2D</button>
-              </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <div style="font-weight:800;font-size:13px;color:var(--ink-muted);">🏡 Sân 3D của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
+              <a href="#/pass" class="btn btn-sm btn-review" style="padding:3px 10px;font-size:12px;">🎟️ Sổ Mùa & Nạp</a>
             </div>
-            ${profileStageMode === '3d' ? '<div data-profile-bao-3d style="width:100%;"></div>' : renderBaoStage(wardrobe, { height: 230 })}
+            <div data-profile-bao-3d style="width:100%;"></div>
           </div>
           <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">Đồ mở khóa theo mốc XP (${unlockedSet.size + 1}/${BAO_ACCESSORIES.length}):</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
@@ -348,44 +342,23 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       render();
     });
 
-    if (profileStageMode === '3d') {
-      const host3d = body.querySelector('[data-profile-bao-3d]');
-      if (host3d) {
-        const chromas = loadSavedChromas();
-        if (!profileStage3d) {
-          profileStage3d = createBao3DStage({
-            height: 240,
-            wardrobe,
-            mood: 'happy',
-            chromas,
-            reducedMotion: settings.reducedMotion,
-            onTap: () => audioService.playSfx('pop'),
-          });
-        } else {
-          profileStage3d.update(wardrobe, 'happy', chromas);
-        }
-        host3d.appendChild(profileStage3d.element);
+    const host3d = body.querySelector('[data-profile-bao-3d]');
+    if (host3d) {
+      const chromas = loadSavedChromas();
+      if (!profileStage3d) {
+        profileStage3d = createBao3DStage({
+          height: 240,
+          wardrobe,
+          mood: 'happy',
+          chromas,
+          reducedMotion: settings.reducedMotion,
+          onTap: () => audioService.playSfx('pop'),
+        });
+      } else {
+        profileStage3d.update(wardrobe, 'happy', chromas);
       }
+      host3d.appendChild(profileStage3d.element);
     }
-
-    body.querySelectorAll<HTMLElement>('[data-profile-stage-mode]').forEach((b) => {
-      b.addEventListener('click', () => {
-        const next = b.dataset.profileStageMode === '2d' ? '2d' : '3d';
-        if (next === profileStageMode) return;
-        profileStageMode = next;
-        try {
-          localStorage.setItem('yubao-stage-mode', next);
-        } catch {
-          // ignore
-        }
-        if (next === '2d' && profileStage3d) {
-          profileStage3d.dispose();
-          profileStage3d = null;
-        }
-        audioService.playSfx('pop');
-        render();
-      });
-    });
 
     // Tên KHÔNG sửa trực tiếp ở thẻ hồ sơ nữa — đổi tên chỉ qua mục
     // "Tên của bạn" trong Cài đặt (tốn 99 Xu Tre, đi qua planNameChange /
@@ -1325,8 +1298,29 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         </div>
         <div data-backup-msg style="font-size:13px;font-weight:700;margin-top:8px;"></div>
 
-        <div style="border-top:1.5px dashed var(--border);margin-top:20px;padding-top:14px;">
+        <div style="border-top:1.5px dashed var(--border);margin-top:20px;padding-top:14px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-soft" data-set-legal="privacy" style="flex:1;">🔒 Chính sách bảo mật</button>
+            <button type="button" class="btn btn-sm btn-soft" data-set-legal="terms" style="flex:1;">📜 Điều khoản</button>
+            <button type="button" class="btn btn-sm btn-soft" data-set-legal="refund" style="flex:1;">💳 Hoàn tiền</button>
+          </div>
           <button type="button" class="btn btn-soft" data-open-credits style="width:100%;">Giới thiệu Yubao & Giấy phép dữ liệu</button>
+        </div>
+
+        <div style="border-top:1.5px dashed rgba(217,4,41,.28);margin-top:16px;padding-top:14px;">
+          <div style="font-weight:800;font-size:14px;color:#b91c1c;margin-bottom:4px;">⚠️ Vùng nguy hiểm — Xóa tài khoản vĩnh viễn</div>
+          <p style="margin:0 0 8px;font-size:12.5px;color:var(--ink-muted);line-height:1.5;">
+            Xóa toàn bộ tiến độ đồng bộ đám mây và gỡ bỏ tài khoản đăng nhập. Hành động này không thể hoàn tác.
+          </p>
+          <button type="button" class="btn btn-sm btn-soft" data-delete-acc-open style="border-color:#dc2626;color:#b91c1c;">Xóa tài khoản vĩnh viễn…</button>
+          <div data-delete-acc-box hidden style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#fef2f2;border:1.5px solid #dc2626;">
+            <div style="font-size:13px;font-weight:700;color:#991b1b;margin-bottom:8px;">Nhập chữ <code>XOA</code> để xác nhận xóa vĩnh viễn tài khoản của bạn:</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input type="text" data-delete-acc-input placeholder="Gõ XOA…" autocomplete="off" style="flex:1;min-width:120px;padding:6px 10px;border-radius:10px;border:1.5px solid #dc2626;font-weight:800;" />
+              <button type="button" class="btn btn-sm" data-delete-acc-confirm style="background:#dc2626;color:#fff;border-color:#991b1b;">Xác nhận xóa</button>
+            </div>
+            <div data-delete-acc-msg style="font-size:12.5px;font-weight:700;margin-top:6px;color:#991b1b;"></div>
+          </div>
         </div>
       </div>
     `;
@@ -1508,15 +1502,35 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     });
 
     backdrop.querySelector('[data-open-credits]')?.addEventListener('click', () => openAboutModal());
+    backdrop.querySelectorAll<HTMLElement>('[data-set-legal]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openLegalModal(btn.dataset.setLegal as LegalDocKind);
+      });
+    });
+    const delBox = backdrop.querySelector('[data-delete-acc-box]') as HTMLElement | null;
+    const delMsg = backdrop.querySelector('[data-delete-acc-msg]') as HTMLElement | null;
+    backdrop.querySelector('[data-delete-acc-open]')?.addEventListener('click', () => {
+      if (delBox) delBox.hidden = !delBox.hidden;
+    });
+    backdrop.querySelector('[data-delete-acc-confirm]')?.addEventListener('click', async () => {
+      const inp = backdrop.querySelector('[data-delete-acc-input]') as HTMLInputElement | null;
+      if ((inp?.value ?? '').trim().toUpperCase() !== 'XOA') {
+        if (delMsg) delMsg.textContent = 'Vui lòng gõ chính xác chữ XOA để xác nhận.';
+        return;
+      }
+      if (delMsg) delMsg.textContent = 'Đang xóa tài khoản và dữ liệu đám mây…';
+      const res = await deleteCurrentAccount();
+      if (res.ok) {
+        closeModal();
+        progress = await ensureProgress();
+        render();
+      } else if (delMsg) {
+        delMsg.textContent = res.error ?? 'Chưa xóa được tài khoản.';
+      }
+    });
   };
 
   render();
-  void shouldAutoEnable3D().then((ok) => {
-    if (ok && !profileDisposed && profileStageMode === '2d') {
-      profileStageMode = '3d';
-      render();
-    }
-  });
   try {
     if (sessionStorage.getItem('baobao-open-settings')) {
       sessionStorage.removeItem('baobao-open-settings');
@@ -1537,7 +1551,6 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   };
   window.addEventListener('baobao-account-changed', onAccountChanged);
   return () => {
-    profileDisposed = true;
     window.removeEventListener('baobao-open-settings', onOpenSettings);
     window.removeEventListener('baobao-account-changed', onAccountChanged);
     profileStage3d?.dispose();

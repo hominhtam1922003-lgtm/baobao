@@ -17,10 +17,22 @@ import {
   type SrsCardRecord,
   type WardrobeSlot,
 } from './db';
-import { DEFAULT_WARDROBE, getOwnedItemIds, getShopItem, resolveWardrobe } from './shopCatalog';
+import { DEFAULT_WARDROBE, getItemJadePrice, getOwnedItemIds, getShopItem, resolveWardrobe } from './shopCatalog';
 import * as cloudSync from './cloudSync';
 import { isGuest } from './cloudSync';
 import { redeemGiftWithServer, validateShopPurchaseWithServer } from './shopApi';
+import {
+  checkinPassWithServer,
+  claimPassRewardWithServer,
+  spendJadeWithServer,
+  type ServerBillingWallet,
+} from './billingApi';
+import {
+  getCurrentSeasonId,
+  getTodayYmdVn,
+  PASS_XP_PER_LEVEL,
+  SEASON_PASS_TIERS,
+} from './seasonPass';
 
 export type { SrsCardRecord };
 export type QueueFilter = 'due' | 'weak' | 'story' | 'writing' | 'all';
@@ -518,6 +530,13 @@ export async function buyShopItem(
   }
   const item = getShopItem(itemId);
   if (!item) return { ok: false, error: 'Không tìm thấy vật phẩm.', progress: cur };
+  if (item.exclusiveSource === 'monthly-pass') {
+    return {
+      ok: false,
+      error: 'Món này là quà độc quyền Sổ Mùa (Pass Tháng) — mở mục Sổ Mùa để nhận nhé!',
+      progress: cur,
+    };
+  }
 
   const owned = getOwnedItemIds(cur);
   if (owned.has(item.id)) {
@@ -830,11 +849,18 @@ export async function recordStudyActivity(opts: {
     skillXp[opts.skill] += xpEarned;
   }
 
+  const curSeason = getCurrentSeasonId(Date.now());
+  const basePassXp = cur.passSeasonId === curSeason ? (cur.passXp ?? 0) : 0;
+
   const next: ProgressRecord = {
     ...cur,
     xp: nextXp,
     coins: nextCoins,
     totalCoinsEarned: nextTotalCoins,
+    passSeasonId: curSeason,
+    passXp: basePassXp + xpEarned,
+    passClaimedFree: cur.passSeasonId === curSeason ? cur.passClaimedFree : [],
+    passClaimedPaid: cur.passSeasonId === curSeason ? cur.passClaimedPaid : [],
     dailyXp: nextDaily,
     dailyXpDate: today,
     dailyGoalClaimedDate,
@@ -852,4 +878,276 @@ export async function recordStudyActivity(opts: {
   };
   await db.put('progress', next);
   return next;
+}
+
+/** Đồng bộ số dư Ngọc Tre & trạng thái Sổ Mùa chính chủ từ Cloudflare Worker vào IndexedDB. */
+export async function syncWalletIntoProgress(
+  wallet: ServerBillingWallet,
+  seasonId = getCurrentSeasonId(),
+): Promise<ProgressRecord> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const serverFree = Array.isArray(wallet.claimedFree?.[seasonId]) ? wallet.claimedFree[seasonId] : [];
+  const serverPaid = Array.isArray(wallet.claimedPaid?.[seasonId]) ? wallet.claimedPaid[seasonId] : [];
+  const mergedFree = Array.from(
+    new Set([...(cur.passSeasonId === seasonId ? (cur.passClaimedFree ?? []) : []), ...serverFree])
+  ).sort((a, b) => a - b);
+  const mergedPaid = Array.from(
+    new Set([...(cur.passSeasonId === seasonId ? (cur.passClaimedPaid ?? []) : []), ...serverPaid])
+  ).sort((a, b) => a - b);
+  const mergedCheckins = Array.from(
+    new Set([...(cur.passCheckinDates ?? []), ...(wallet.checkinDates ?? [])])
+  ).slice(-60);
+
+  const next: ProgressRecord = {
+    ...cur,
+    jadeCoins: Math.max(0, Math.floor(wallet.jadeCoins ?? 0)),
+    studyPassUntil: wallet.studyPassUntil ?? cur.studyPassUntil,
+    passSeasonId: seasonId,
+    passClaimedFree: mergedFree,
+    passClaimedPaid: mergedPaid,
+    passCheckinDates: mergedCheckins,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return next;
+}
+
+/** Mua nhanh vật phẩm Huyền thoại bằng Ngọc Tre (trừ trực tiếp từ sổ cái server — không cho trừ cục bộ giả). */
+export async function buyShopItemWithJade(
+  itemId: string,
+): Promise<{ ok: boolean; error?: string; progress: ProgressRecord }> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  if (isGuest()) {
+    return { ok: false, error: 'Bạn ơi, đăng nhập để dùng Ngọc Tre nhé!', progress: cur };
+  }
+  const item = getShopItem(itemId);
+  if (!item) return { ok: false, error: 'Không tìm thấy vật phẩm.', progress: cur };
+  const jadeCost = getItemJadePrice(item.id);
+  if (!jadeCost) return { ok: false, error: 'Vật phẩm này không hỗ trợ mở bằng Ngọc Tre.', progress: cur };
+
+  const owned = getOwnedItemIds(cur);
+  if (owned.has(item.id)) {
+    const updated = await equipWardrobeItem(item.slot, item.id);
+    return { ok: true, progress: updated };
+  }
+
+  const idToken = await getSignedInIdToken();
+  if (!idToken) {
+    return { ok: false, error: 'Cần kết nối tài khoản để xác thực Ngọc Tre trên máy chủ.', progress: cur };
+  }
+
+  const res = await spendJadeWithServer(idToken, item.id);
+  if (!res.ok && res.error !== 'already-owned') {
+    const err =
+      res.error === 'insufficient-jade'
+        ? `Cần ${jadeCost} Ngọc Tre để mở nhanh món này — bạn có thể nạp ở mục Sổ Mùa hoặc tích Xu Tre miễn phí nhé!`
+        : res.error === 'unauthorized'
+          ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+          : 'Chưa kết nối được sổ cái Ngọc Tre trên máy chủ. Vui lòng thử lại sau!';
+    return { ok: false, error: err, progress: cur };
+  }
+
+  owned.add(item.id);
+  const wardrobe: BaoWardrobe = { ...resolveWardrobe(cur), [item.slot]: item.id };
+  const next: ProgressRecord = {
+    ...cur,
+    jadeCoins: typeof res.jadeCoins === 'number' ? res.jadeCoins : Math.max(0, (cur.jadeCoins ?? 0) - jadeCost),
+    ownedItems: Array.from(owned),
+    wardrobe,
+    shopReceipts: appendShopReceipt(cur.shopReceipts, res.receipt),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return { ok: true, progress: next };
+}
+
+/** Nhận quà 1 mốc Sổ Mùa (hàng Miễn phí hoặc hàng Pass Tháng). */
+export async function claimSeasonPassTier(
+  level: number,
+  track: 'free' | 'paid',
+  serverBonusXp = 0,
+): Promise<{
+  ok: boolean;
+  error?: string;
+  rewardText?: string;
+  progress: ProgressRecord;
+}> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  if (isGuest()) {
+    return { ok: false, error: 'Đăng nhập để nhận quà Sổ Mùa nhé!', progress: cur };
+  }
+  const seasonId = getCurrentSeasonId();
+  const tier = SEASON_PASS_TIERS.find((t) => t.level === level);
+  if (!tier) return { ok: false, error: 'Không tìm thấy mốc quà này.', progress: cur };
+
+  const passXp = (cur.passSeasonId === seasonId ? (cur.passXp ?? 0) : 0) + serverBonusXp;
+  if (passXp < level * PASS_XP_PER_LEVEL) {
+    return { ok: false, error: `Cần đạt cấp ${level} (${level * PASS_XP_PER_LEVEL} XP mùa) để mở mốc này!`, progress: cur };
+  }
+
+  const claimedList =
+    cur.passSeasonId === seasonId
+      ? (track === 'paid' ? (cur.passClaimedPaid ?? []) : (cur.passClaimedFree ?? []))
+      : [];
+  if (claimedList.includes(level)) {
+    return { ok: false, error: 'Bạn đã nhận mốc quà này rồi!', progress: cur };
+  }
+
+  const reward = track === 'paid' ? tier.paid : tier.free;
+  const idToken = await getSignedInIdToken();
+
+  let rewardXu = reward.xu ?? 0;
+  let rewardJade = reward.jade ?? 0;
+  let rewardFreezes = reward.freezes ?? 0;
+  let rewardItemId: string | null = reward.itemId ?? null;
+  let nextJade = cur.jadeCoins ?? 0;
+  let receipt: string | undefined;
+
+  if (idToken) {
+    const serverRes = await claimPassRewardWithServer({
+      idToken,
+      seasonId,
+      level,
+      track,
+      passXp: cur.passSeasonId === seasonId ? (cur.passXp ?? 0) : 0,
+    });
+    if (serverRes.mode === 'server') {
+      if (!serverRes.ok) {
+        const msg =
+          serverRes.error === 'pass-required'
+            ? 'Mốc này thuộc hàng Pass Tháng — mở khóa Pass Tháng để nhận nhé!'
+            : serverRes.error === 'already-claimed'
+              ? 'Bạn đã nhận mốc quà này rồi!'
+              : 'Chưa xác thực được nhận quà trên máy chủ.';
+        return { ok: false, error: msg, progress: cur };
+      }
+      rewardXu = serverRes.rewardXu ?? rewardXu;
+      rewardJade = serverRes.rewardJade ?? rewardJade;
+      rewardFreezes = serverRes.rewardFreezes ?? rewardFreezes;
+      rewardItemId = serverRes.rewardItemId ?? rewardItemId;
+      if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
+      receipt = serverRes.receipt;
+    } else if (track === 'paid') {
+      const activePass = !!cur.studyPassUntil && Date.parse(cur.studyPassUntil) > Date.now();
+      if (!activePass) {
+        return { ok: false, error: 'Mở khóa Pass Tháng để nhận hàng quà đặc biệt này nhé!', progress: cur };
+      }
+    }
+  } else if (track === 'paid') {
+    return { ok: false, error: 'Cần kết nối tài khoản để nhận quà Pass Tháng.', progress: cur };
+  }
+
+  const owned = getOwnedItemIds(cur);
+  const wardrobe = resolveWardrobe(cur);
+  if (rewardItemId) {
+    owned.add(rewardItemId);
+    const spec = getShopItem(rewardItemId);
+    if (spec) wardrobe[spec.slot] = rewardItemId;
+  }
+
+  const nextFree =
+    track === 'free'
+      ? Array.from(new Set([...claimedList, level])).sort((a, b) => a - b)
+      : (cur.passSeasonId === seasonId ? (cur.passClaimedFree ?? []) : []);
+  const nextPaid =
+    track === 'paid'
+      ? Array.from(new Set([...claimedList, level])).sort((a, b) => a - b)
+      : (cur.passSeasonId === seasonId ? (cur.passClaimedPaid ?? []) : []);
+
+  const balance = getCoins(cur);
+  const next: ProgressRecord = {
+    ...cur,
+    coins: balance + rewardXu,
+    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
+    jadeCoins: Math.max(nextJade, (cur.jadeCoins ?? 0) + (idToken ? 0 : rewardJade)),
+    freezesLeft: cur.freezesLeft + rewardFreezes,
+    ownedItems: Array.from(owned),
+    wardrobe,
+    passSeasonId: seasonId,
+    passClaimedFree: nextFree,
+    passClaimedPaid: nextPaid,
+    shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+
+  const parts: string[] = [];
+  if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre`);
+  if (rewardFreezes > 0) parts.push(`+${rewardFreezes} Đóng băng`);
+  if (rewardItemId) {
+    const it = getShopItem(rewardItemId);
+    parts.push(`🎁 ${it ? it.nameVi : rewardItemId}`);
+  }
+  return { ok: true, rewardText: parts.join(', '), progress: next };
+}
+
+/** Điểm danh Sổ Mùa hàng ngày (1 chạm/ngày): tặng Xu Tre + 30 XP Mùa (+ Ngọc Tre cho chủ Pass Tháng). */
+export async function checkinSeasonPassDaily(): Promise<{
+  ok: boolean;
+  error?: string;
+  rewardText?: string;
+  progress: ProgressRecord;
+}> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  if (isGuest()) {
+    return { ok: false, error: 'Đăng nhập để điểm danh nhận quà mỗi ngày nhé!', progress: cur };
+  }
+  const ymd = getTodayYmdVn();
+  const seasonId = getCurrentSeasonId();
+  const dates = cur.passCheckinDates ?? [];
+  if (dates.includes(ymd)) {
+    return { ok: false, error: 'Hôm nay bạn đã điểm danh Sổ Mùa rồi! Quay lại ngày mai nhé.', progress: cur };
+  }
+
+  let rewardXu = 15;
+  let rewardJade = 0;
+  let rewardPassXp = 30;
+  let nextJade = cur.jadeCoins ?? 0;
+  let receipt: string | undefined;
+
+  const idToken = await getSignedInIdToken();
+  if (idToken) {
+    const serverRes = await checkinPassWithServer(idToken);
+    if (serverRes.mode === 'server') {
+      if (!serverRes.ok) {
+        return {
+          ok: false,
+          error:
+            serverRes.error === 'already-checked-in'
+              ? 'Hôm nay bạn đã điểm danh rồi!'
+              : 'Chưa kết nối được máy chủ điểm danh.',
+          progress: cur,
+        };
+      }
+      rewardXu = serverRes.rewardXu ?? rewardXu;
+      rewardJade = serverRes.rewardJade ?? rewardJade;
+      rewardPassXp = serverRes.rewardPassXp ?? rewardPassXp;
+      if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
+      receipt = serverRes.receipt;
+    }
+  }
+
+  const balance = getCoins(cur);
+  const basePassXp = cur.passSeasonId === seasonId ? (cur.passXp ?? 0) : 0;
+  const next: ProgressRecord = {
+    ...cur,
+    coins: balance + rewardXu,
+    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
+    jadeCoins: nextJade,
+    passSeasonId: seasonId,
+    passXp: basePassXp + rewardPassXp,
+    passCheckinDates: [...dates, ymd].slice(-60),
+    shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+
+  const parts = [`+${rewardXu} Xu Tre`, `+${rewardPassXp} XP Mùa`];
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre (Pass)`);
+  return { ok: true, rewardText: parts.join(', '), progress: next };
 }

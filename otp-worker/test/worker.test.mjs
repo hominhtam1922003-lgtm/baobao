@@ -8,6 +8,13 @@ import {
   TURNSTILE_SITEVERIFY_URL,
   buildMail,
   generateCode,
+  handleBillingCreateOrder,
+  handleBillingGetWallet,
+  handleBillingOrderStatus,
+  handleBillingSpendJade,
+  handlePassCheckin,
+  handlePassClaim,
+  handlePayOsWebhook,
   handleSendCode,
   handleShopGetReceipts,
   handleShopRedeemGift,
@@ -18,6 +25,7 @@ import {
   isValidEmail,
   normalizeEmail,
   resetFirebaseJwksCacheForTests,
+  signPayOsData,
   signShopReceipt,
   signVerifyToken,
   timingSafeEqual,
@@ -612,5 +620,150 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     // Biên lai giả mạo bị từ chối
     const forged = await signShopReceipt('wrong-secret', { kind: 'gift', rewardXu: 99999 });
     expect(await verifyShopReceipt(SECRET, forged)).toBeNull();
+  });
+
+  it('Billing + PayOS Webhook + Pass Tháng + Ngọc Tre: xác thực chữ ký, chống cộng đúp, nhận quà 2 hàng và trừ Ngọc chính chủ', async () => {
+    const kv = makeKv();
+    const env = {
+      ...makeEnv(kv),
+      PAYOS_CLIENT_ID: 'cid_test',
+      PAYOS_API_KEY: 'apikey_test',
+      PAYOS_CHECKSUM_KEY: 'checksum_secret_payos_test_123456',
+    };
+    const nowMs = Date.UTC(2026, 11, 1, 10, 0, 0); // 2026-12-01 17:00 VN -> season 2026-12
+    const tok = await signTestFirebaseJwt({ sub: 'buyer_01', iat: Math.floor(nowMs / 1000) - 60, exp: Math.floor(nowMs / 1000) + 3600 });
+
+    const fetchCombo = vi.fn(async (url) => {
+      if (String(url).includes('securetoken')) {
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => 'public, max-age=3600' },
+          json: async () => ({ keys: [publicJwk] }),
+        };
+      }
+      // Mock PayOS v2 create payment request
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: '00',
+          desc: 'success',
+          data: {
+            qrCode: '000201010212...',
+            checkoutUrl: 'https://pay.payos.vn/web/demo123',
+            accountNumber: '1234567890',
+            accountName: 'YUBAO',
+            bin: '970422',
+          },
+        }),
+      };
+    });
+
+    // 1. Chưa mua Pass -> chặn nhận hàng Pass (403 pass-required)
+    const blockedPaid = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 3, track: 'paid', passXp: 300 }, tok),
+      env,
+      nowMs,
+      fetchCombo,
+    );
+    expect(blockedPaid.status).toBe(403);
+    expect((await blockedPaid.json()).error).toBe('pass-required');
+
+    // 2. Tạo đơn mua Pass Tháng (59.000đ) qua PayOS
+    const ordRes = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'pass-monthly' }, tok),
+      env,
+      nowMs,
+      fetchCombo,
+    );
+    expect(ordRes.status).toBe(200);
+    const ord = await ordRes.json();
+    expect(ord.ok).toBe(true);
+    expect(ord.amountVnd).toBe(59000);
+    expect(ord.orderCode).toBeGreaterThan(0);
+
+    // 3. Webhook giả chữ ký -> 401 invalid-signature
+    const badHook = await handlePayOsWebhook(
+      makeAuthReq({ code: '00', data: { orderCode: ord.orderCode, amount: 59000 }, signature: '0'.repeat(64) }, null),
+      env,
+      nowMs + 1000,
+    );
+    expect(badHook.status).toBe(401);
+
+    // 4. Webhook đúng chữ ký PayOS -> mở Pass Tháng + tặng ngay 60 Ngọc Tre
+    const hookData = { orderCode: ord.orderCode, amount: 59000, code: '00' };
+    const goodSig = await signPayOsData(env.PAYOS_CHECKSUM_KEY, hookData);
+    const okHook = await handlePayOsWebhook(
+      makeAuthReq({ code: '00', data: hookData, signature: goodSig }, null),
+      env,
+      nowMs + 2000,
+    );
+    expect(okHook.status).toBe(200);
+    expect((await okHook.json()).jadeAdded).toBe(60);
+
+    // 5. Gửi lại cùng webhook lần 2 -> idempotent, KHÔNG cộng đúp Ngọc Tre
+    const dupHook = await handlePayOsWebhook(
+      makeAuthReq({ code: '00', data: hookData, signature: goodSig }, null),
+      env,
+      nowMs + 3000,
+    );
+    expect(dupHook.status).toBe(200);
+    expect((await dupHook.json()).duplicate).toBe(true);
+
+    // 6. Kiểm tra trạng thái đơn hàng + ví trên server
+    const stRes = await handleBillingOrderStatus(
+      new Request(`https://otp.yubao.online/billing/order-status?orderCode=${ord.orderCode}`, {
+        method: 'GET',
+        headers: { Origin: 'https://yubao.online', Authorization: `Bearer ${tok}` },
+      }),
+      env,
+      nowMs + 4000,
+      fetchCombo,
+    );
+    expect(stRes.status).toBe(200);
+    const stBody = await stRes.json();
+    expect(stBody.status).toBe('paid');
+    expect(stBody.wallet.jadeCoins).toBe(60);
+
+    // 7. Điểm danh hàng ngày (chủ Pass được +25 Xu, +5 Ngọc, +30 XP Mùa) -> lần 2 bị chặn 409
+    const ck1 = await handlePassCheckin(makeAuthReq({}, tok), env, nowMs + 5000, fetchCombo);
+    expect(ck1.status).toBe(200);
+    const ckBody = await ck1.json();
+    expect(ckBody.rewardXu).toBe(25);
+    expect(ckBody.rewardJade).toBe(5);
+    expect(ckBody.wallet.jadeCoins).toBe(65);
+    const ck2 = await handlePassCheckin(makeAuthReq({}, tok), env, nowMs + 6000, fetchCombo);
+    expect(ck2.status).toBe(409);
+
+    // 8. Nhận mốc 3 hàng Pass Tháng -> nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
+    const claim3 = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 3, track: 'paid', passXp: 240 }, tok),
+      env,
+      nowMs + 7000,
+      fetchCombo,
+    );
+    expect(claim3.status).toBe(200);
+    const c3 = await claim3.json();
+    expect(c3.rewardItemId).toBe('moon-boots');
+    expect(c3.rewardJade).toBe(20);
+    expect(c3.wallet.jadeCoins).toBe(85);
+
+    // 9. Dùng Ngọc Tre trên sổ cái server mở nhanh 'crown' (45 Ngọc) -> còn 40 Ngọc
+    const spendOk = await handleBillingSpendJade(
+      makeAuthReq({ itemId: 'crown' }, tok),
+      env,
+      nowMs + 8000,
+      fetchCombo,
+    );
+    expect(spendOk.status).toBe(200);
+    expect((await spendOk.json()).jadeCoins).toBe(40);
+
+    // 10. Đọc ví tổng kết xác nhận jadeCoins = 40 và passActive = true
+    const wRes = await handleBillingGetWallet(makeAuthReq(null, tok, 'GET'), env, nowMs + 9000, fetchCombo);
+    expect(wRes.status).toBe(200);
+    const wBody = await wRes.json();
+    expect(wBody.passActive).toBe(true);
+    expect(wBody.wallet.jadeCoins).toBe(40);
   });
 });

@@ -30,7 +30,11 @@ ALLOWED_ORIGINS = "https://yubao.online,http://localhost:5173"
 binding = "OTP_KV"
 id = "<KV_NAMESPACE_ID_CUA_BAN>"
 
-# Secrets (KHÔNG khai ở đây — chạy 3 lệnh sau khi deploy):
+# Secrets (KHÔNG khai ở đây — chạy các lệnh sau khi deploy):
 #   npx wrangler secret put RESEND_API_KEY
 #   npx wrangler secret put HMAC_SECRET
 #   npx wrangler secret put TURNSTILE_SECRET_KEY   # secret key của Turnstile widget
+#   # Tùy chọn — bật thanh toán VietQR tự động qua PayOS (https://my.payos.vn):
+#   npx wrangler secret put PAYOS_CLIENT_ID
+#   npx wrangler secret put PAYOS_API_KEY
+#   npx wrangler secret put PAYOS_CHECKSUM_KEY
