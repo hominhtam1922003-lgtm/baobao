@@ -28,11 +28,47 @@ const cache = {
   curriculum: null as CurriculumMeta | null,
   curriculumFile: null as string | null,
   radicals: null as RadicalsBundle | null,
-  wordsByStage: new Map<number, WordItem[]>(),
-  lessonsByStage: new Map<number, LessonItem[]>(),
-  readingsByStage: new Map<number, ReadingItem[]>(),
+  track: null as CurriculumTrack | null,
+  wordsByStage: new Map<string, WordItem[]>(),
+  lessonsByStage: new Map<string, LessonItem[]>(),
+  readingsByStage: new Map<string, ReadingItem[]>(),
   wordIndex: new Map<string, WordItem>(),
 };
+
+/** Tầng giáo trình hiện hành của người học (settings.track). */
+export async function currentTrack(): Promise<CurriculumTrack> {
+  const settings = await ensureSettings().catch(() => null);
+  return settings?.track ?? 'co-ban';
+}
+
+/**
+ * Thư mục dữ liệu stage theo tầng. 'co-ban' dùng đường gốc
+ * content/stage-<n>; hai tầng mới nằm dưới content/tracks/<track>/
+ * để tuyệt đối không ghi đè dữ liệu của giáo trình Cơ bản.
+ */
+export function stageDirForTrack(
+  track: CurriculumTrack | null | undefined,
+  stage: number
+): string {
+  if (track === 'nang-cao' || track === 'bct') {
+    return `content/tracks/${track}/stage-${stage}`;
+  }
+  return `content/stage-${stage}`;
+}
+
+/**
+ * Đồng bộ cache theo tầng: người học đổi tầng thì xoá toàn bộ cache
+ * stage + wordIndex, tránh học tiếp nội dung của tầng cũ từ cache.
+ */
+function syncTrack(track: CurriculumTrack): void {
+  if (cache.track !== track) {
+    cache.track = track;
+    cache.wordsByStage.clear();
+    cache.lessonsByStage.clear();
+    cache.readingsByStage.clear();
+    cache.wordIndex.clear();
+  }
+}
 
 async function fetchJson<T>(relPath: string): Promise<T> {
   const res = await fetch(`${base}${relPath}`);
@@ -47,8 +83,9 @@ export async function loadCurriculum(): Promise<CurriculumMeta> {
   // từ popup giới thiệu sau đăng nhập). Đổi tầng thì nạp lại file của
   // tầng mới; file tầng chưa tồn tại (nội dung chưa sản xuất) thì
   // quay về giáo trình cơ bản thay vì báo lỗi.
-  const settings = await ensureSettings().catch(() => null);
-  const file = curriculumFileForTrack(settings?.track);
+  const track = await currentTrack();
+  syncTrack(track);
+  const file = curriculumFileForTrack(track);
   if (cache.curriculum && cache.curriculumFile === file) {
     return cache.curriculum;
   }
@@ -72,31 +109,57 @@ export async function loadRadicals(): Promise<RadicalsBundle> {
 }
 
 export async function loadStageWords(stage = 1): Promise<WordItem[]> {
-  if (!cache.wordsByStage.has(stage)) {
-    const words = await fetchJson<WordItem[]>(`content/stage-${stage}/words.json`);
-    cache.wordsByStage.set(stage, words);
+  const track = await currentTrack();
+  syncTrack(track);
+  const key = `${track}:${stage}`;
+  if (!cache.wordsByStage.has(key)) {
+    const baseWords = await fetchJson<WordItem[]>(`content/stage-${stage}/words.json`);
+    let words = baseWords;
+    if (track !== 'co-ban') {
+      // Ngân hàng từ của tầng mới = vốn Cơ bản + từ mới của tầng
+      // (đúng mô hình ngân sách từ đã kiểm). Từ dạy lại trùng hanzi:
+      // thẻ của TẦNG HIỆN TẠI thắng (ví dụ/cách dùng theo trình độ).
+      const trackWords = await fetchJson<WordItem[]>(
+        `${stageDirForTrack(track, stage)}/words.json`
+      );
+      const trackByHanzi = new Map(trackWords.map((w) => [w.hanzi, w]));
+      const baseHanzi = new Set(baseWords.map((w) => w.hanzi));
+      words = baseWords.map((w) => trackByHanzi.get(w.hanzi) ?? w);
+      words.push(...trackWords.filter((w) => !baseHanzi.has(w.hanzi)));
+    }
+    cache.wordsByStage.set(key, words);
     for (const w of words) {
       cache.wordIndex.set(w.hanzi, w);
       cache.wordIndex.set(w.id, w);
     }
   }
-  return cache.wordsByStage.get(stage)!;
+  return cache.wordsByStage.get(key)!;
 }
 
 export async function loadStageLessons(stage = 1): Promise<LessonItem[]> {
-  if (!cache.lessonsByStage.has(stage)) {
-    const lessons = await fetchJson<LessonItem[]>(`content/stage-${stage}/lessons.json`);
-    cache.lessonsByStage.set(stage, lessons);
+  const track = await currentTrack();
+  syncTrack(track);
+  const key = `${track}:${stage}`;
+  if (!cache.lessonsByStage.has(key)) {
+    const lessons = await fetchJson<LessonItem[]>(
+      `${stageDirForTrack(track, stage)}/lessons.json`
+    );
+    cache.lessonsByStage.set(key, lessons);
   }
-  return cache.lessonsByStage.get(stage)!;
+  return cache.lessonsByStage.get(key)!;
 }
 
 export async function loadStageReadings(stage = 1): Promise<ReadingItem[]> {
-  if (!cache.readingsByStage.has(stage)) {
-    const readings = await fetchJson<ReadingItem[]>(`content/stage-${stage}/readings.json`);
-    cache.readingsByStage.set(stage, readings);
+  const track = await currentTrack();
+  syncTrack(track);
+  const key = `${track}:${stage}`;
+  if (!cache.readingsByStage.has(key)) {
+    const readings = await fetchJson<ReadingItem[]>(
+      `${stageDirForTrack(track, stage)}/readings.json`
+    );
+    cache.readingsByStage.set(key, readings);
   }
-  return cache.readingsByStage.get(stage)!;
+  return cache.readingsByStage.get(key)!;
 }
 
 export function resolveStageForTopic(topicId: number): number {
@@ -106,7 +169,21 @@ export function resolveStageForTopic(topicId: number): number {
   return 4;
 }
 
+/**
+ * Bỏ tiền tố tầng (nc-/bc-) khỏi id để dùng chung logic stage của
+ * bản gốc. Id tầng mới: nc-t14-giao-tiep, nc-stage-2-test,
+ * r-nc-t9, story-nc-c2 (tương tự bc-). Không bỏ tiền tố thì mọi id
+ * của 2 tầng mới rơi hết về stage 1.
+ */
+export function stripTrackPrefix(id: string): string {
+  return id
+    .replace(/^story-(nc|bc)-/, 'story-')
+    .replace(/^r-(nc|bc)-/, 'r-')
+    .replace(/^(nc|bc)-/, '');
+}
+
 export function resolveStageForLessonId(lessonId: string): number {
+  lessonId = stripTrackPrefix(lessonId);
   const stageMatch = /^stage-(\d+)-test$/.exec(lessonId);
   if (stageMatch) {
     return Math.min(4, Math.max(1, Number(stageMatch[1])));
@@ -119,6 +196,7 @@ export function resolveStageForLessonId(lessonId: string): number {
 }
 
 export function resolveStageForReadingId(readingId: string): number {
+  readingId = stripTrackPrefix(readingId);
   const storyMatch = /^story-c(\d+)$/.exec(readingId);
   if (storyMatch) {
     return Math.min(4, Math.max(1, Number(storyMatch[1])));
@@ -153,13 +231,20 @@ export function collectStageAssetUrls(
   lessons: LessonItem[],
   readings: ReadingItem[]
 ): string[] {
+  // Gói tải trước phải theo TẦNG đang học: file giáo trình của tầng +
+  // thư mục stage của tầng; tầng ≠ co-ban còn cần words.json Cơ bản
+  // của stage tương ứng vì ngân hàng từ là bản GỘP.
+  const track = cache.track ?? 'co-ban';
   const urls = new Set<string>([
-    `${base}content/curriculum.json`,
+    `${base}${curriculumFileForTrack(track)}`,
     `${base}content/radicals.json`,
-    `${base}content/stage-${stage}/words.json`,
-    `${base}content/stage-${stage}/lessons.json`,
-    `${base}content/stage-${stage}/readings.json`,
+    `${base}${stageDirForTrack(track, stage)}/words.json`,
+    `${base}${stageDirForTrack(track, stage)}/lessons.json`,
+    `${base}${stageDirForTrack(track, stage)}/readings.json`,
   ]);
+  if (track !== 'co-ban') {
+    urls.add(`${base}content/stage-${stage}/words.json`);
+  }
 
   const addRel = (rel?: string) => {
     if (rel) urls.add(`${base}${rel.replace(/^\//, '')}`);

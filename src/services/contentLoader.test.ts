@@ -4,6 +4,8 @@ import {
   resolveStageForLessonId,
   resolveStageForReadingId,
   resolveStageForTopic,
+  stageDirForTrack,
+  stripTrackPrefix,
 } from './contentLoader';
 
 describe('curriculumFileForTrack — ánh xạ tầng giáo trình → file', () => {
@@ -50,5 +52,46 @@ describe('contentLoader stage resolution across 28 topics, 4 stories, and 4 stag
     expect(resolveStageForReadingId('story-c2')).toBe(2);
     expect(resolveStageForReadingId('story-c3')).toBe(3);
     expect(resolveStageForReadingId('story-c4')).toBe(4);
+  });
+});
+
+describe('id của 2 tầng mới (tiền tố nc-/bc-) — bẫy rơi về stage 1', () => {
+  it('stripTrackPrefix bỏ đúng tiền tố ở mọi vị trí', () => {
+    expect(stripTrackPrefix('nc-t14-giao-tiep')).toBe('t14-giao-tiep');
+    expect(stripTrackPrefix('bc-stage-1-test')).toBe('stage-1-test');
+    expect(stripTrackPrefix('r-nc-t9')).toBe('r-t9');
+    expect(stripTrackPrefix('story-bc-c4')).toBe('story-c4');
+    expect(stripTrackPrefix('t9-nghe')).toBe('t9-nghe');
+    expect(stripTrackPrefix('r-t9')).toBe('r-t9');
+  });
+
+  it('resolveStageForLessonId nhận id tầng mới', () => {
+    expect(resolveStageForLessonId('nc-t14-giao-tiep')).toBe(2);
+    expect(resolveStageForLessonId('bc-t27-giao-tiep')).toBe(4);
+    expect(resolveStageForLessonId('nc-stage-3-test')).toBe(3);
+    expect(resolveStageForLessonId('bc-stage-1-test')).toBe(1);
+    expect(resolveStageForLessonId('nc-t9-nghe')).toBe(2);
+    expect(resolveStageForLessonId('bc-t17-viet')).toBe(3);
+  });
+
+  it('resolveStageForReadingId nhận id tầng mới', () => {
+    expect(resolveStageForReadingId('r-nc-t9')).toBe(2);
+    expect(resolveStageForReadingId('r-bc-t27')).toBe(4);
+    expect(resolveStageForReadingId('story-nc-c2')).toBe(2);
+    expect(resolveStageForReadingId('story-bc-c4')).toBe(4);
+  });
+});
+
+describe('stageDirForTrack — thư mục stage theo tầng', () => {
+  it('co-ban dùng đường gốc, 2 tầng mới nằm dưới content/tracks/', () => {
+    for (const stage of [1, 2, 3, 4]) {
+      expect(stageDirForTrack('co-ban', stage)).toBe(`content/stage-${stage}`);
+      expect(stageDirForTrack('nang-cao', stage)).toBe(
+        `content/tracks/nang-cao/stage-${stage}`
+      );
+      expect(stageDirForTrack('bct', stage)).toBe(`content/tracks/bct/stage-${stage}`);
+    }
+    expect(stageDirForTrack(undefined, 2)).toBe('content/stage-2');
+    expect(stageDirForTrack(null, 3)).toBe('content/stage-3');
   });
 });
