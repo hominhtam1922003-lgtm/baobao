@@ -39,6 +39,10 @@ export interface ServerBillingWallet {
   claimedPaid: Record<string, number[]>;
   checkinDates: string[];
   passBonusXp: Record<string, number>;
+  /** EXP VIP tích luỹ phía server (nạp 1.000đ = 1 EXP, cộng dồn qua các đơn đã trả). */
+  vipExp: number;
+  /** Các mốc VIP (1..8) đã nhận quà phía server — chống nhận trùng xuyên thiết bị. */
+  claimedVipLevels: number[];
   orders: BillingOrderSummary[];
   updatedAt: number;
 }
@@ -52,6 +56,9 @@ export interface WalletFetchResult {
   sepayEnabled?: boolean;
   activeGateway?: 'payos' | 'sepay' | null;
   passActive?: boolean;
+  /** EXP VIP hiệu dụng + cấp VIP hiện tại (Worker trả thêm ở cấp ngoài của /billing/wallet). */
+  vipExp?: number;
+  vipLevel?: number;
   wallet?: ServerBillingWallet;
   error?: string;
 }
@@ -109,6 +116,19 @@ export interface PassClaimResult {
   error?: string;
 }
 
+export interface VipClaimResult {
+  ok: boolean;
+  level?: number;
+  rewardXu?: number;
+  rewardJade?: number;
+  rewardFreezes?: number;
+  vipExp?: number;
+  vipLevel?: number;
+  wallet?: ServerBillingWallet;
+  receipt?: string;
+  error?: string;
+}
+
 export interface PassCheckinResult {
   mode: 'server' | 'local-fallback';
   ok: boolean;
@@ -161,6 +181,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled?: boolean;
       activeGateway?: 'payos' | 'sepay' | null;
       passActive?: boolean;
+      vipExp?: number;
+      vipLevel?: number;
       wallet?: ServerBillingWallet;
       error?: string;
     };
@@ -173,6 +195,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled: !!data.sepayEnabled,
       activeGateway: data.activeGateway ?? (data.payosEnabled ? 'payos' : data.sepayEnabled ? 'sepay' : null),
       passActive: !!data.passActive,
+      vipExp: data.vipExp,
+      vipLevel: data.vipLevel,
       wallet: data.wallet,
       error: data.error,
     };
@@ -299,6 +323,26 @@ export async function claimPassRewardWithServer(params: {
       ok: params.track === 'free',
       error: params.track === 'paid' ? 'network-error' : undefined,
     };
+  }
+}
+
+export async function claimVipRewardWithServer(
+  idToken: string,
+  level: number,
+): Promise<VipClaimResult> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { ok: false, error: 'unauthorized' };
+  }
+  try {
+    const res = await callBilling('/billing/vip/claim', {
+      method: 'POST',
+      idToken,
+      body: { level },
+    });
+    const data = (await res.json()) as VipClaimResult;
+    return { ...data, ok: !!data.ok };
+  } catch {
+    return { ok: false, error: 'network-error' };
   }
 }
 
