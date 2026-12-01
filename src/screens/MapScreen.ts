@@ -472,6 +472,37 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     mapImg.addEventListener('load', onMapLoad);
     disposers.push(() => mapImg.removeEventListener('load', onMapLoad));
   }
+
+  // Pulse của ghim "đang tới": chỉ chạy khi ghim nằm trong khung nhìn
+  // và tab đang hiện — trước đây animation chạy thường trực khiến
+  // compositor không được nghỉ kể cả khi ghim ở ngoài màn hình.
+  const currentWrap = pinWraps.find((w) => w.querySelector('.journey-pin.is-current'));
+  if (currentWrap) {
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((en) => {
+            currentWrap.classList.toggle('pulse-live', en.isIntersecting && !document.hidden);
+          });
+        },
+        { threshold: 0.2 },
+      );
+      io.observe(currentWrap);
+      disposers.push(() => io.disconnect());
+      const onVisPulse = () => {
+        if (document.hidden) {
+          currentWrap.classList.remove('pulse-live');
+        } else {
+          io.unobserve(currentWrap);
+          io.observe(currentWrap);
+        }
+      };
+      document.addEventListener('visibilitychange', onVisPulse);
+      disposers.push(() => document.removeEventListener('visibilitychange', onVisPulse));
+    } else {
+      currentWrap.classList.add('pulse-live');
+    }
+  }
   const onWinResize = () => positionAllPops();
   window.addEventListener('resize', onWinResize);
   disposers.push(() => window.removeEventListener('resize', onWinResize));

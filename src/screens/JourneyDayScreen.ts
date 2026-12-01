@@ -63,14 +63,10 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
   const prev = nodes[node.day - 2];
   const next = nodes[node.day];
 
-  const body = renderAppShell({
-    root,
-    activeTab: 'map',
-    title: `Ngày ${node.day}/36 · ${node.place.name}`,
-    progress,
-    settings,
-  });
-
+  // LƯU Ý HIỆU NĂNG/CLS: renderAppShell PHẢI gọi sau khi mọi dữ liệu
+  // (kể cả gói chặng) đã sẵn sàng và ngay trước body.innerHTML — trước
+  // đây shell (có footer) được sơn ra trong lúc chờ loadStageBundle,
+  // nội dung về sau đẩy footer xuống gây CLS ~0,56 ở màn này.
   let detailHtml = '';
   let startHref = '#/review';
   let startLabel = 'Bắt đầu ôn tập →';
@@ -155,6 +151,14 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
     startHref = '#/review';
     startLabel = 'Bắt đầu ôn tập →';
   }
+
+  const body = renderAppShell({
+    root,
+    activeTab: 'map',
+    title: `Ngày ${node.day}/36 · ${node.place.name}`,
+    progress,
+    settings,
+  });
 
   body.innerHTML = `
     <div style="margin-bottom:14px;">

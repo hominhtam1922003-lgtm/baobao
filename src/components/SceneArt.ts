@@ -1,4 +1,4 @@
-import { sceneUrl, type JourneyPlace } from '../data/journey';
+import { sceneThumbUrl, sceneUrl, type JourneyPlace } from '../data/journey';
 import { escapeHtml } from '../utils/html';
 
 /**
@@ -23,9 +23,12 @@ export function sceneArtHtml(
   ]
     .filter(Boolean)
     .join(' ');
+  // Ô nhỏ (dòng ngày 58px, popup ghim ~252px) dùng bản thu nhỏ 256px —
+  // bản đầy đủ 1440×960 chỉ dành cho khung lớn (hero, màn ngày).
+  const url = opts.mini || opts.pop ? sceneThumbUrl(place) : sceneUrl(place);
   return `<span class="${cls}">
     <span class="scene-art-ph" aria-hidden="true"><span class="scene-art-pin">📍</span><span class="scene-art-name">${escapeHtml(place.name)}</span></span>
-    <img class="scene-art-img" data-scene-img src="${sceneUrl(place)}" alt="${escapeHtml(opts.alt ?? '')}" loading="lazy" />
+    <img class="scene-art-img" data-scene-img src="${url}" alt="${escapeHtml(opts.alt ?? '')}" loading="lazy" />
   </span>`;
 }
 

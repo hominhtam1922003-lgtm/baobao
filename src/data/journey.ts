@@ -303,6 +303,13 @@ export function sceneUrl(place: JourneyPlace): string {
   return `${base}scenes/${place.sceneSlug}.webp`;
 }
 
+/** Bản thu nhỏ 256px của ảnh cảnh — dùng cho ô nhỏ (dòng ngày, popup ghim)
+ * để khỏi tải/giải nén bản 1440×960. File sinh bằng tools/make_thumbs.py;
+ * địa điểm chưa có ảnh gốc thì bản thu nhỏ cũng không có → placeholder lo. */
+export function sceneThumbUrl(place: JourneyPlace): string {
+  return `${base}scenes/thumbs/${place.sceneSlug}.webp`;
+}
+
 /** Câu giới thiệu đầu tiên của địa điểm, cắt gọn cho popup xem trước trên bản đồ. */
 export function placeIntroShort(place: JourneyPlace): string {
   const end = place.intro.indexOf('. ');

@@ -161,3 +161,10 @@ export const EMPTY_BG: Record<string, true> = {
 export function isEmptyBg(id: string): boolean {
   return EMPTY_BG[id] === true;
 }
+
+/** Đường dẫn bản thu nhỏ 208×208 của một lớp phụ kiện (layers/thumbs/…)
+ * — chỉ dùng cho thẻ món ở Tiệm (hiển thị 104px); sân khấu vẫn dùng
+ * lớp gốc 640×640. Sinh bằng tools/make_thumbs.py. */
+export function layerThumbPath(layerPath: string): string {
+  return layerPath.replace('layers/', 'layers/thumbs/');
+}

@@ -492,6 +492,13 @@ button.chip {
   flex-direction: column;
   align-items: center;
   gap: 6px;
+  /* Tối ưu cuộn: thẻ ngoài màn hình hoãn vẽ toàn bộ (layout/paint) —
+     lưới 70 thẻ không còn phải sơn hết khi mở Tiệm/cuộn. Bóng rút
+     xuống 1 lớp mờ nhỏ: hàng chục thẻ cùng mang bóng blur 34px là
+     chi phí paint lớn khi cuộn; giữ nguyên lớp "lip" cứng đất nặn. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+  box-shadow: 0 5px 0 rgba(61, 54, 84, 0.055), 0 10px 18px -12px rgba(61, 54, 84, 0.16);
 }
 
 .shop-item-card:hover {
@@ -840,6 +847,9 @@ html.reduced-motion *::after {
 .bao-photo-img {
   display: block;
   height: auto;
+  /* Giữ chỗ vuông 1:1 (ảnh gốc 640×640) — trước đây chỉ có width nên
+     chiều cao bằng 0 cho tới khi ảnh về, đẩy nội dung bên dưới (CLS). */
+  aspect-ratio: 1 / 1;
   object-fit: contain;
   border: none;
   border-radius: 0;
@@ -1117,11 +1127,15 @@ html.reduced-motion *::after {
   background: #F7EBD9;
 }
 
-/* Ảnh giữ nguyên tỉ lệ gốc để toạ độ % của ghim luôn khớp ảnh */
+/* Ảnh giữ nguyên tỉ lệ gốc để toạ độ % của ghim luôn khớp ảnh.
+   aspect-ratio giữ chỗ sẵn theo đúng tỉ lệ 1920×1280 — trước đây
+   height:auto khiến khung bản đồ cao 0 cho tới khi ảnh về, nội dung
+   bên dưới bị đẩy xuống (CLS trang chủ). */
 .journey-map > img {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 2;
 }
 
 /* Chú thích dạng pill kính mờ đè lên góc bản đồ */
@@ -1231,15 +1245,22 @@ html.reduced-motion *::after {
   will-change: transform;
 }
 
-/* Vòng pulse lan toả quanh ghim đang tới (không animate transform của ghim để giữ đúng vị trí) */
+/* Vòng pulse lan toả quanh ghim đang tới (không animate transform của ghim để giữ đúng vị trí).
+   Animation CHỈ chạy khi wrap có .pulse-live (ghim trong khung nhìn + tab đang
+   hiện — MapScreen gắn bằng IntersectionObserver); ngoài ra vòng đứng yên ở
+   trạng thái ẩn để compositor được nghỉ. */
 .journey-pin.is-current::after {
   content: '';
   position: absolute;
   inset: -3px;
   border-radius: 999px;
   border: 3px solid var(--comm);
-  animation: pinPulse 1.8s ease-out infinite;
+  opacity: 0;
   pointer-events: none;
+}
+
+.journey-pin-wrap.pulse-live .journey-pin.is-current::after {
+  animation: pinPulse 1.8s ease-out infinite;
 }
 
 @keyframes pinPulse {
@@ -1582,6 +1603,13 @@ html.reduced-motion *::after {
 .journey-leg {
   padding: 18px 20px;
   margin-bottom: 16px;
+  /* Tối ưu cuộn trang chủ: cả khối chặng ngoài màn hình hoãn vẽ;
+     bóng rút 1 lớp mờ như thẻ Tiệm (xem .shop-item-card). Kích thước
+     ước lượng 560px = khoảng giữa chiều cao thật đã đo (500–614px ở
+     khung 390px); từ lần vẽ đầu, trình duyệt tự nhớ số thật (auto). */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 560px;
+  box-shadow: 0 5px 0 rgba(61, 54, 84, 0.055), 0 10px 18px -12px rgba(61, 54, 84, 0.16);
 }
 
 .journey-leg-head {

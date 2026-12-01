@@ -179,7 +179,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
             ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
             <div style="flex:1;">
-              <input type="text" data-learner-name value="${escapeHtml(settings.learnerName)}" aria-label="Tên người học" style="font-size:20px;font-weight:800;border:1.5px solid var(--border);border-radius:12px;padding:4px 10px;width:100%;max-width:200px;background:var(--bg);" />
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:20px;font-weight:800;">${escapeHtml(settings.learnerName)}</span>
+                <button type="button" class="btn btn-sm btn-soft" data-open-rename>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
+              </div>
               <div style="font-size:14px;font-weight:700;color:var(--ink-muted);margin-top:4px;">Nhà du hành cấp ${levelNum} · 🎋 ${coins} Xu Tre</div>
               <div class="progress-track" style="height:10px;margin-top:6px;">
                 <div class="progress-fill" style="--p:${levelPct / 100};background:var(--review);"></div>
@@ -323,10 +326,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       render();
     });
 
-    body.querySelector<HTMLInputElement>('[data-learner-name]')?.addEventListener('change', async (e) => {
-      const name = (e.currentTarget as HTMLInputElement).value.trim() || 'Bạn mới';
-      settings = await saveSettings({ learnerName: name });
-      render();
+    // Tên KHÔNG sửa trực tiếp ở thẻ hồ sơ nữa — đổi tên chỉ qua mục
+    // "Tên của bạn" trong Cài đặt (tốn 99 Xu Tre, đi qua planNameChange /
+    // renameLearner). Nút này mở đúng modal Cài đặt, mục đổi tên nằm
+    // ngay đầu modal. Đường lưu tên miễn phí duy nhất còn lại là popup
+    // onboarding lúc mới đăng nhập (theo thiết kế).
+    body.querySelector('[data-open-rename]')?.addEventListener('click', () => {
+      openSettingsModal();
     });
 
     body.querySelectorAll<HTMLElement>('[data-equip-acc]').forEach((b) => {
