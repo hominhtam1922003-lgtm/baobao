@@ -4,10 +4,12 @@ const WORKER_BASE = TURNSTILE_VERIFY_ENDPOINT.replace(/\/verify-turnstile\/?$/, 
 
 export interface BillingOrderSummary {
   orderCode: number;
+  transferCode?: string;
   productId: string;
   labelVi: string;
   amountVnd: number;
   status: 'pending' | 'paid';
+  provider?: string;
   createdAt: number;
   paidAt?: number | null;
   receipt?: string;
@@ -31,6 +33,8 @@ export interface WalletFetchResult {
   seasonId?: string;
   todayVn?: string;
   payosEnabled?: boolean;
+  sepayEnabled?: boolean;
+  activeGateway?: 'payos' | 'sepay' | null;
   passActive?: boolean;
   wallet?: ServerBillingWallet;
   error?: string;
@@ -39,11 +43,15 @@ export interface WalletFetchResult {
 export interface CreateOrderResult {
   ok: boolean;
   error?: string;
+  gateway?: 'payos' | 'sepay';
   orderCode?: number;
+  transferCode?: string;
   amountVnd?: number;
   description?: string;
+  expiresAt?: number;
   qrCode?: string;
   checkoutUrl?: string;
+  bankName?: string;
   accountNumber?: string;
   accountName?: string;
   bin?: string;
@@ -52,6 +60,8 @@ export interface CreateOrderResult {
 export interface OrderStatusResult {
   ok: boolean;
   status?: 'pending' | 'paid';
+  transferCode?: string | null;
+  provider?: string | null;
   productId?: string;
   wallet?: ServerBillingWallet;
   error?: string;
@@ -125,6 +135,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       seasonId?: string;
       todayVn?: string;
       payosEnabled?: boolean;
+      sepayEnabled?: boolean;
+      activeGateway?: 'payos' | 'sepay' | null;
       passActive?: boolean;
       wallet?: ServerBillingWallet;
       error?: string;
@@ -135,6 +147,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       seasonId: data.seasonId,
       todayVn: data.todayVn,
       payosEnabled: !!data.payosEnabled,
+      sepayEnabled: !!data.sepayEnabled,
+      activeGateway: data.activeGateway ?? (data.payosEnabled ? 'payos' : data.sepayEnabled ? 'sepay' : null),
       passActive: !!data.passActive,
       wallet: data.wallet,
       error: data.error,

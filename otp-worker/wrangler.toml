@@ -34,7 +34,11 @@ id = "<KV_NAMESPACE_ID_CUA_BAN>"
 #   npx wrangler secret put RESEND_API_KEY
 #   npx wrangler secret put HMAC_SECRET
 #   npx wrangler secret put TURNSTILE_SECRET_KEY   # secret key của Turnstile widget
-#   # Tùy chọn — bật thanh toán VietQR tự động qua PayOS (https://my.payos.vn):
+#   # Nguồn chính thức 1 (Miễn phí gói Free cho MB Bank cá nhân) — SePay.vn:
+#   npx wrangler secret put SEPAY_API_KEY
+#   # Nguồn chính thức 2 — PayOS (https://my.payos.vn, liên kết MB Bank):
 #   npx wrangler secret put PAYOS_CLIENT_ID
 #   npx wrangler secret put PAYOS_API_KEY
 #   npx wrangler secret put PAYOS_CHECKSUM_KEY
+#   # Tùy chọn — khóa duyệt tay đơn hàng nếu khách quên ghi mã giao dịch:
+#   npx wrangler secret put ADMIN_SECRET

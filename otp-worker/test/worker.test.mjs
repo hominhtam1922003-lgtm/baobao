@@ -7,7 +7,9 @@ import {
   MAX_ATTEMPTS,
   TURNSTILE_SITEVERIFY_URL,
   buildMail,
+  extractTransferCode,
   generateCode,
+  handleAdminConfirmOrder,
   handleBillingCreateOrder,
   handleBillingGetWallet,
   handleBillingOrderStatus,
@@ -15,6 +17,7 @@ import {
   handlePassCheckin,
   handlePassClaim,
   handlePayOsWebhook,
+  handleSePayWebhook,
   handleSendCode,
   handleShopGetReceipts,
   handleShopRedeemGift,
@@ -765,5 +768,173 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const wBody = await wRes.json();
     expect(wBody.passActive).toBe(true);
     expect(wBody.wallet.jadeCoins).toBe(40);
+  });
+
+  it('SePay MB Bank chính thức: chặn tạo đơn khi chưa cấu hình, tự sinh ID YUBAOxxxxxx, quét webhook SePay và chống cộng đúp', async () => {
+    const kv = makeKv();
+    const nowMs = Date.UTC(2026, 11, 1, 12, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'sepay_buyer_01',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Chưa bật SEPAY_API_KEY và PAYOS_* -> chặn tạo đơn (503) để người dùng không chuyển nhầm khi chưa bật đối soát
+    const envNoGateway = makeEnv(kv);
+    const blocked = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'jade-150' }, tok),
+      envNoGateway,
+      nowMs,
+      jwksFetch,
+    );
+    expect(blocked.status).toBe(503);
+    expect((await blocked.json()).error).toBe('payment-gateway-not-configured');
+
+    // 2. Bật SEPAY_API_KEY -> tạo đơn MB Bank (970422 / 0866688454) kèm mã giao dịch YUBAOxxxxxx
+    const envSePay = { ...makeEnv(kv), SEPAY_API_KEY: 'sepay_live_key_123456', ADMIN_SECRET: 'admin_secret_987654' };
+    const ordRes = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'jade-150' }, tok),
+      envSePay,
+      nowMs,
+      jwksFetch,
+    );
+    expect(ordRes.status).toBe(200);
+    const ord = await ordRes.json();
+    expect(ord.ok).toBe(true);
+    expect(ord.gateway).toBe('sepay');
+    expect(ord.bin).toBe('970422');
+    expect(ord.accountNumber).toBe('0866688454');
+    expect(ord.accountName).toBe('HO MINH TAM');
+    expect(ord.transferCode).toMatch(/^YUBAO\d{6}$/);
+    expect(extractTransferCode(`Chuyen tien   ${ord.transferCode.toLowerCase()}  FT26335`)).toBe(ord.transferCode);
+
+    // 3. Sai API key SePay -> 401
+    const badAuth = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey wrong_key' },
+        body: JSON.stringify({ transferType: 'in', transferAmount: 59000, content: ord.transferCode }),
+      }),
+      envSePay,
+      nowMs + 1000,
+    );
+    expect(badAuth.status).toBe(401);
+
+    // 4. Giao dịch tiền ra (out) hoặc sai STK -> bỏ qua an toàn (200 ignored)
+    const outTx = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_live_key_123456' },
+        body: JSON.stringify({ transferType: 'out', accountNumber: '0866688454', transferAmount: 59000, content: ord.transferCode }),
+      }),
+      envSePay,
+      nowMs + 1500,
+    );
+    expect((await outTx.json()).ignored).toBe(true);
+
+    const wrongAcc = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_live_key_123456' },
+        body: JSON.stringify({ transferType: 'in', accountNumber: '9999999999', transferAmount: 59000, content: ord.transferCode }),
+      }),
+      envSePay,
+      nowMs + 1600,
+    );
+    expect((await wrongAcc.json()).ignored).toBe(true);
+
+    // 5. Thiếu tiền -> 400 amount-mismatch
+    const lowAmt = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_live_key_123456' },
+        body: JSON.stringify({ transferType: 'in', accountNumber: '0866688454', transferAmount: 20000, content: ord.transferCode }),
+      }),
+      envSePay,
+      nowMs + 1800,
+    );
+    expect(lowAmt.status).toBe(400);
+    expect((await lowAmt.json()).error).toBe('amount-mismatch');
+
+    // 6. Webhook SePay hợp lệ (nội dung chuyển khoản thực tế từ MB Bank / MoMo) -> cộng 120 Ngọc Tre
+    const okSePay = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_live_key_123456' },
+        body: JSON.stringify({
+          id: 9912345,
+          gateway: 'MBBank',
+          accountNumber: '0866688454',
+          transferType: 'in',
+          transferAmount: 59000,
+          content: `MBVCB.123456789.MOMO ${ord.transferCode.slice(0, 5)} ${ord.transferCode.slice(5)}.CT tu MOMO`,
+          referenceCode: 'FT26335001234',
+        }),
+      }),
+      envSePay,
+      nowMs + 2000,
+    );
+    expect(okSePay.status).toBe(200);
+    const okBody = await okSePay.json();
+    expect(okBody.ok).toBe(true);
+    expect(okBody.provider).toBe('sepay');
+    expect(okBody.jadeAdded).toBe(150);
+
+    // 7. SePay gửi lặp webhook -> duplicate: true, không cộng đúp
+    const dupSePay = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_live_key_123456' },
+        body: JSON.stringify({
+          id: 9912345,
+          accountNumber: '0866688454',
+          transferType: 'in',
+          transferAmount: 59000,
+          content: ord.transferCode,
+        }),
+      }),
+      envSePay,
+      nowMs + 2500,
+    );
+    expect((await dupSePay.json()).duplicate).toBe(true);
+
+    // 8. Admin confirm dự phòng cho đơn thứ 2 (khi khách quên ghi mã giao dịch)
+    const ord2Res = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'jade-60' }, tok),
+      envSePay,
+      nowMs + 3000,
+      jwksFetch,
+    );
+    const ord2 = await ord2Res.json();
+    const badAdmin = await handleAdminConfirmOrder(
+      new Request('https://otp.yubao.online/billing/admin/confirm-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': 'wrong' },
+        body: JSON.stringify({ transferCode: ord2.transferCode }),
+      }),
+      envSePay,
+      nowMs + 3500,
+    );
+    expect(badAdmin.status).toBe(401);
+
+    const okAdmin = await handleAdminConfirmOrder(
+      new Request('https://otp.yubao.online/billing/admin/confirm-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': 'admin_secret_987654' },
+        body: JSON.stringify({ transferCode: ord2.transferCode, note: 'khach quen ghi ma' }),
+      }),
+      envSePay,
+      nowMs + 4000,
+    );
+    expect(okAdmin.status).toBe(200);
+    expect((await okAdmin.json()).jadeAdded).toBe(60);
+
+    // Tổng số dư trên ví server: 150 + 60 = 210 Ngọc Tre
+    const wRes = await handleBillingGetWallet(makeAuthReq(null, tok, 'GET'), envSePay, nowMs + 5000, jwksFetch);
+    const wBody = await wRes.json();
+    expect(wBody.sepayEnabled).toBe(true);
+    expect(wBody.activeGateway).toBe('sepay');
+    expect(wBody.wallet.jadeCoins).toBe(210);
   });
 });

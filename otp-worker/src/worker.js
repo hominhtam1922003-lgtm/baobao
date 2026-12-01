@@ -1007,12 +1007,155 @@ export async function verifyPayOsWebhookSignature(checksumKey, payload) {
   return timingSafeEqual(sig, expected);
 }
 
+const DEFAULT_BANK_RECEIVER = Object.freeze({
+  bin: '970422',
+  bankName: 'MB Bank',
+  accountNumber: '0866688454',
+  accountName: 'HO MINH TAM',
+});
+
+function getBankReceiver(env) {
+  return {
+    bin: String(env?.BANK_BIN || DEFAULT_BANK_RECEIVER.bin).trim(),
+    bankName: String(env?.BANK_NAME || DEFAULT_BANK_RECEIVER.bankName).trim(),
+    accountNumber: String(env?.BANK_ACCOUNT_NO || DEFAULT_BANK_RECEIVER.accountNumber).trim(),
+    accountName: String(env?.BANK_ACCOUNT_NAME || DEFAULT_BANK_RECEIVER.accountName).trim(),
+  };
+}
+
 function generateOrderCode(nowMs) {
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   const rand = (buf[0] % 900) + 100;
   // PayOS orderCode là số nguyên dương <= 9007199254740991
   return Math.floor(nowMs / 1000) * 1000 + rand;
+}
+
+/** Sinh mã nội dung chuyển khoản duy nhất (vd: YUBAO847291) an toàn với mọi ngân hàng & app MoMo quét VietQR. */
+export function generateTransferCode() {
+  return `YUBAO${generateCode()}`;
+}
+
+/** Tách mã giao dịch YUBAOxxxxxx từ nội dung chuyển khoản trả về bởi webhook chính thức. */
+export function extractTransferCode(rawText) {
+  if (typeof rawText !== 'string' || !rawText) return null;
+  const m = /\bYUBAO[\s_-]*(\d{6})\b/i.exec(rawText);
+  return m ? `YUBAO${m[1]}` : null;
+}
+
+function extractAuthTokenFromHeaders(request, headerNames) {
+  for (const name of headerNames) {
+    const raw = request.headers.get(name);
+    if (!raw) continue;
+    const trimmed = raw.trim();
+    const m = /^(?:Bearer|Apikey|ApiKey|Token)\s+(.+)$/i.exec(trimmed);
+    return (m ? m[1] : trimmed).trim();
+  }
+  return '';
+}
+
+/**
+ * Chốt đơn thanh toán hợp lệ trên sổ cái `OTP_KV` (dùng chung cho PayOS, SePay & Admin confirm).
+ * Đảm bảo khóa chống cộng trùng (`billing:paid:<orderCode>`), cộng Ngọc Tre / bật Sổ Mùa và ký biên lai HMAC.
+ */
+async function fulfillBillingOrder({ env, order, paidAmount, provider, externalRef = null, nowMs = Date.now() }) {
+  const orderCode = String(order.orderCode);
+  const paidLockKey = `billing:paid:${orderCode}`;
+  if (await env.OTP_KV.get(paidLockKey)) {
+    return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
+  }
+
+  const product = BILLING_PRODUCTS[order.productId];
+  if (!product) {
+    return { status: 400, body: { ok: false, error: 'unknown-product' } };
+  }
+  if (paidAmount < product.amountVnd) {
+    return {
+      status: 400,
+      body: { ok: false, error: 'amount-mismatch', required: product.amountVnd, received: paidAmount },
+    };
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
+  const issuedAt = Math.floor(nowMs / 1000);
+  let jadeAdded = 0;
+
+  if (product.kind === 'jade') {
+    jadeAdded = product.jadeAmount;
+    wallet.jadeCoins += jadeAdded;
+  } else if (product.kind === 'pass') {
+    jadeAdded = product.bonusJade || 0;
+    wallet.jadeCoins += jadeAdded;
+    const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
+    wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
+    wallet.passSeasons[order.seasonId || getSeasonIdVn(nowMs)] = true;
+  }
+
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'billing',
+    uid: order.uid,
+    orderCode: Number(orderCode),
+    transferCode: order.transferCode || null,
+    productId: product.id,
+    amountVnd: paidAmount,
+    jadeAdded,
+    provider,
+    externalRef,
+    iat: issuedAt,
+  });
+
+  order.status = 'paid';
+  order.paidAt = issuedAt;
+  order.provider = provider;
+  order.externalRef = externalRef;
+  order.receipt = receipt;
+  await env.OTP_KV.put(
+    paidLockKey,
+    JSON.stringify({ orderCode, transferCode: order.transferCode || null, uid: order.uid, provider, iat: issuedAt, receipt }),
+  );
+  await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order));
+
+  const idx = wallet.orders.findIndex((o) => String(o.orderCode) === orderCode);
+  if (idx >= 0) {
+    wallet.orders[idx] = { ...wallet.orders[idx], status: 'paid', paidAt: issuedAt, provider, receipt };
+  } else {
+    wallet.orders.push({
+      orderCode: Number(orderCode),
+      transferCode: order.transferCode || undefined,
+      productId: product.id,
+      labelVi: product.labelVi,
+      amountVnd: paidAmount,
+      status: 'paid',
+      provider,
+      createdAt: order.createdAt,
+      paidAt: issuedAt,
+      receipt,
+    });
+  }
+  await saveBillingWallet(env.OTP_KV, order.uid, wallet, nowMs);
+  await appendShopReceiptKv(env.OTP_KV, order.uid, {
+    kind: 'billing',
+    orderCode: Number(orderCode),
+    transferCode: order.transferCode || null,
+    productId: product.id,
+    amountVnd: paidAmount,
+    jadeAdded,
+    provider,
+    iat: issuedAt,
+    receipt,
+  });
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      orderCode: Number(orderCode),
+      transferCode: order.transferCode || null,
+      provider,
+      jadeAdded,
+      receipt,
+    },
+  };
 }
 
 /** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng và lịch sử đơn hàng chính chủ từ KV. */
@@ -1032,18 +1175,26 @@ export async function handleBillingGetWallet(
   const seasonId = getSeasonIdVn(nowMs);
   const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
   const payosEnabled = Boolean(env.PAYOS_CLIENT_ID && env.PAYOS_API_KEY && env.PAYOS_CHECKSUM_KEY);
+  const sepayEnabled = Boolean(env.SEPAY_API_KEY);
+  const activeGateway = payosEnabled ? 'payos' : sepayEnabled ? 'sepay' : null;
   return jsonResponse(request, env, 200, {
     ok: true,
     uid: caller.uid,
     seasonId,
     todayVn: getYmdVn(nowMs),
     payosEnabled,
+    sepayEnabled,
+    activeGateway,
     passActive: isPassActiveForSeason(wallet, seasonId, nowMs),
     wallet,
   });
 }
 
-/** Tạo đơn hàng VietQR qua PayOS cho gói Ngọc Tre hoặc Sổ Mùa (Pass Tháng). */
+/**
+ * Tạo đơn hàng VietQR chính thức cho MB Bank (qua PayOS hoặc SePay) kèm ID giao dịch duy nhất (`YUBAOxxxxxx`).
+ * Chặn tạo đơn (503) nếu Worker chưa cấu hình nguồn đối soát chính thức (PayOS hoặc SePay)
+ * để tránh người dùng chuyển khoản khi hệ thống chưa bật webhook tự động.
+ */
 export async function handleBillingCreateOrder(
   request,
   env,
@@ -1064,7 +1215,9 @@ export async function handleBillingCreateOrder(
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-product' });
   }
 
-  if (!env.PAYOS_CLIENT_ID || !env.PAYOS_API_KEY || !env.PAYOS_CHECKSUM_KEY) {
+  const payosEnabled = Boolean(env.PAYOS_CLIENT_ID && env.PAYOS_API_KEY && env.PAYOS_CHECKSUM_KEY);
+  const sepayEnabled = Boolean(env.SEPAY_API_KEY);
+  if (!payosEnabled && !sepayEnabled) {
     return jsonResponse(request, env, 503, {
       ok: false,
       error: 'payment-gateway-not-configured',
@@ -1073,91 +1226,123 @@ export async function handleBillingCreateOrder(
   }
 
   const orderCode = generateOrderCode(nowMs);
+  const transferCode = generateTransferCode();
   const seasonId = getSeasonIdVn(nowMs);
-  const description = `YUBAO ${orderCode}`.slice(0, 25);
-  const origin = request.headers.get('Origin') || 'https://yubao.online';
-  const returnUrl = `${origin}/#/pass?paid=${orderCode}`;
-  const cancelUrl = `${origin}/#/pass?cancel=${orderCode}`;
+  const createdAt = Math.floor(nowMs / 1000);
+  const expiresAt = createdAt + 15 * 60;
+  const bank = getBankReceiver(env);
 
-  const signature = await signPayOsData(env.PAYOS_CHECKSUM_KEY, {
-    amount: product.amountVnd,
-    cancelUrl,
-    description,
-    orderCode,
-    returnUrl,
-  });
+  let gateway = 'sepay';
+  let qrCode = '';
+  let checkoutUrl = '';
+  let accountNumber = bank.accountNumber;
+  let accountName = bank.accountName;
+  let bin = bank.bin;
+  const description = transferCode;
 
-  const payosPayload = {
-    orderCode,
-    amount: product.amountVnd,
-    description,
-    items: [{ name: product.name, quantity: 1, price: product.amountVnd }],
-    returnUrl,
-    cancelUrl,
-    expiredAt: Math.floor(nowMs / 1000) + 15 * 60,
-    signature,
-  };
+  if (payosEnabled) {
+    const origin = request.headers.get('Origin') || 'https://yubao.online';
+    const returnUrl = `${origin}/#/pass?paid=${orderCode}`;
+    const cancelUrl = `${origin}/#/pass?cancel=${orderCode}`;
 
-  let payosRes;
-  try {
-    const res = await fetchImpl('https://api-merchant.payos.vn/v2/payment-requests', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-client-id': env.PAYOS_CLIENT_ID,
-        'x-api-key': env.PAYOS_API_KEY,
-      },
-      body: JSON.stringify(payosPayload),
+    const signature = await signPayOsData(env.PAYOS_CHECKSUM_KEY, {
+      amount: product.amountVnd,
+      cancelUrl,
+      description,
+      orderCode,
+      returnUrl,
     });
-    payosRes = await res.json();
-  } catch {
-    return jsonResponse(request, env, 502, { ok: false, error: 'payos-unreachable' });
-  }
 
-  if (!payosRes || payosRes.code !== '00' || !payosRes.data) {
-    return jsonResponse(request, env, 502, {
-      ok: false,
-      error: 'payos-rejected',
-      detail: payosRes?.desc || 'unknown',
-    });
+    const payosPayload = {
+      orderCode,
+      amount: product.amountVnd,
+      description,
+      items: [{ name: product.name, quantity: 1, price: product.amountVnd }],
+      returnUrl,
+      cancelUrl,
+      expiredAt: expiresAt,
+      signature,
+    };
+
+    let payosRes;
+    try {
+      const res = await fetchImpl('https://api-merchant.payos.vn/v2/payment-requests', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-client-id': env.PAYOS_CLIENT_ID,
+          'x-api-key': env.PAYOS_API_KEY,
+        },
+        body: JSON.stringify(payosPayload),
+      });
+      payosRes = await res.json();
+    } catch {
+      return jsonResponse(request, env, 502, { ok: false, error: 'payos-unreachable' });
+    }
+
+    if (!payosRes || payosRes.code !== '00' || !payosRes.data) {
+      return jsonResponse(request, env, 502, {
+        ok: false,
+        error: 'payos-rejected',
+        detail: payosRes?.desc || 'unknown',
+      });
+    }
+
+    gateway = 'payos';
+    qrCode = payosRes.data.qrCode || '';
+    checkoutUrl = payosRes.data.checkoutUrl || '';
+    accountNumber = payosRes.data.accountNumber || bank.accountNumber;
+    accountName = payosRes.data.accountName || bank.accountName;
+    bin = payosRes.data.bin || bank.bin;
   }
 
   const orderRecord = {
     orderCode,
+    transferCode,
     uid: caller.uid,
     productId: product.id,
     labelVi: product.labelVi,
     amountVnd: product.amountVnd,
     seasonId,
+    gateway,
     status: 'pending',
-    createdAt: Math.floor(nowMs / 1000),
+    createdAt,
+    expiresAt,
     paidAt: null,
   };
   await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(orderRecord), {
+    expirationTtl: 86400 * 7,
+  });
+  await env.OTP_KV.put(`billing:code:${transferCode}`, String(orderCode), {
     expirationTtl: 86400 * 7,
   });
 
   const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
   wallet.orders.push({
     orderCode,
+    transferCode,
     productId: product.id,
     labelVi: product.labelVi,
     amountVnd: product.amountVnd,
     status: 'pending',
-    createdAt: orderRecord.createdAt,
+    createdAt,
   });
   await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
 
   return jsonResponse(request, env, 200, {
     ok: true,
+    gateway,
     orderCode,
+    transferCode,
     amountVnd: product.amountVnd,
     description,
-    qrCode: payosRes.data.qrCode || '',
-    checkoutUrl: payosRes.data.checkoutUrl || '',
-    accountNumber: payosRes.data.accountNumber || '',
-    accountName: payosRes.data.accountName || '',
-    bin: payosRes.data.bin || '',
+    expiresAt,
+    qrCode,
+    checkoutUrl,
+    bankName: bank.bankName,
+    accountNumber,
+    accountName,
+    bin,
   });
 }
 
@@ -1192,9 +1377,11 @@ export async function handleBillingOrderStatus(
   return jsonResponse(request, env, 200, {
     ok: true,
     orderCode: Number(orderCode),
+    transferCode: order.transferCode || null,
     status: order.status,
     productId: order.productId,
     paidAt: order.paidAt,
+    provider: order.provider || null,
     wallet,
   });
 }
@@ -1222,82 +1409,114 @@ export async function handlePayOsWebhook(request, env, nowMs = Date.now()) {
     return jsonResponse(request, env, 200, { ok: true, ignored: true });
   }
 
-  const paidLockKey = `billing:paid:${orderCode}`;
-  if (await env.OTP_KV.get(paidLockKey)) {
-    return jsonResponse(request, env, 200, { ok: true, duplicate: true });
-  }
-
   const rawOrder = await env.OTP_KV.get(`billing:order:${orderCode}`);
   if (!rawOrder) {
     return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
   }
   const order = JSON.parse(rawOrder);
-  const product = BILLING_PRODUCTS[order.productId];
-  if (!product) {
-    return jsonResponse(request, env, 400, { ok: false, error: 'unknown-product' });
-  }
-  if (paidAmount < product.amountVnd) {
-    return jsonResponse(request, env, 400, { ok: false, error: 'amount-mismatch' });
-  }
-
-  const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
-  const issuedAt = Math.floor(nowMs / 1000);
-  let jadeAdded = 0;
-
-  if (product.kind === 'jade') {
-    jadeAdded = product.jadeAmount;
-    wallet.jadeCoins += jadeAdded;
-  } else if (product.kind === 'pass') {
-    jadeAdded = product.bonusJade || 0;
-    wallet.jadeCoins += jadeAdded;
-    const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
-    wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
-    wallet.passSeasons[order.seasonId || getSeasonIdVn(nowMs)] = true;
-  }
-
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'billing',
-    uid: order.uid,
-    orderCode: Number(orderCode),
-    productId: product.id,
-    amountVnd: paidAmount,
-    jadeAdded,
-    iat: issuedAt,
+  const result = await fulfillBillingOrder({
+    env,
+    order,
+    paidAmount,
+    provider: 'payos',
+    externalRef: String(data.reference || data.paymentLinkId || orderCode),
+    nowMs,
   });
+  return jsonResponse(request, env, result.status, result.body);
+}
 
-  order.status = 'paid';
-  order.paidAt = issuedAt;
-  order.receipt = receipt;
-  await env.OTP_KV.put(paidLockKey, JSON.stringify({ orderCode, uid: order.uid, iat: issuedAt, receipt }));
-  await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order));
-
-  const idx = wallet.orders.findIndex((o) => String(o.orderCode) === orderCode);
-  if (idx >= 0) {
-    wallet.orders[idx] = { ...wallet.orders[idx], status: 'paid', paidAt: issuedAt, receipt };
-  } else {
-    wallet.orders.push({
-      orderCode: Number(orderCode),
-      productId: product.id,
-      labelVi: product.labelVi,
-      amountVnd: paidAmount,
-      status: 'paid',
-      createdAt: order.createdAt,
-      paidAt: issuedAt,
-      receipt,
-    });
+/**
+ * Webhook chính thức từ SePay.vn (đối tác kết nối API biến động số dư chính thức với MB Bank):
+ * - Xác thực `Authorization: Apikey <SEPAY_API_KEY>`.
+ * - Chỉ xử lý giao dịch tiền vào (`transferType === 'in'`) vào đúng số tài khoản MB Bank đã cấu hình.
+ * - Tự quét mã `YUBAOxxxxxx` trong `code` / `content` / `description`, đối chiếu số tiền và chốt đơn.
+ */
+export async function handleSePayWebhook(request, env, nowMs = Date.now()) {
+  if (!env || !env.OTP_KV || !env.SEPAY_API_KEY || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
   }
-  await saveBillingWallet(env.OTP_KV, order.uid, wallet, nowMs);
-  await appendShopReceiptKv(env.OTP_KV, order.uid, {
-    kind: 'billing',
-    orderCode: Number(orderCode),
-    productId: product.id,
-    amountVnd: paidAmount,
-    jadeAdded,
-    iat: issuedAt,
-    receipt,
-  });
+  const token = extractAuthTokenFromHeaders(request, ['Authorization', 'X-Api-Key']);
+  if (!token || !timingSafeEqual(token, String(env.SEPAY_API_KEY).trim())) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'invalid-api-key' });
+  }
 
-  return jsonResponse(request, env, 200, { ok: true, orderCode: Number(orderCode), jadeAdded, receipt });
+  const payload = await readJson(request);
+  if (!payload || typeof payload !== 'object') {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-payload' });
+  }
+  const transferType = String(payload.transferType ?? '').toLowerCase();
+  if (transferType && transferType !== 'in') {
+    return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'not-incoming' });
+  }
+
+  const bank = getBankReceiver(env);
+  if (payload.accountNumber) {
+    const incomingAcc = String(payload.accountNumber).replace(/\s+/g, '');
+    if (incomingAcc && incomingAcc !== bank.accountNumber) {
+      return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'account-mismatch' });
+    }
+  }
+
+  const rawText = [payload.code, payload.content, payload.description].filter(Boolean).join(' ');
+  const transferCode = extractTransferCode(rawText);
+  if (!transferCode) {
+    return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'no-transfer-code' });
+  }
+
+  const orderCode = await env.OTP_KV.get(`billing:code:${transferCode}`);
+  if (!orderCode) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found', transferCode });
+  }
+  const rawOrder = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  if (!rawOrder) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found', transferCode });
+  }
+  const order = JSON.parse(rawOrder);
+  const paidAmount = Math.floor(Number(payload.transferAmount ?? payload.amount ?? 0));
+  const result = await fulfillBillingOrder({
+    env,
+    order,
+    paidAmount,
+    provider: 'sepay',
+    externalRef: String(payload.referenceCode || payload.id || transferCode),
+    nowMs,
+  });
+  return jsonResponse(request, env, result.status, result.body);
+}
+
+/** Endpoint chủ shop duyệt đơn thủ công (khi khách chuyển khoản quên ghi mã ID giao dịch). */
+export async function handleAdminConfirmOrder(request, env, nowMs = Date.now()) {
+  if (!env || !env.OTP_KV || !env.ADMIN_SECRET || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const providedSecret = extractAuthTokenFromHeaders(request, ['X-Admin-Secret', 'Authorization']);
+  if (!providedSecret || !timingSafeEqual(providedSecret, String(env.ADMIN_SECRET).trim())) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  let orderCode = String(body?.orderCode ?? '').trim();
+  const transferCode = extractTransferCode(String(body?.transferCode ?? ''));
+  if (!orderCode && transferCode) {
+    orderCode = String((await env.OTP_KV.get(`billing:code:${transferCode}`)) || '');
+  }
+  if (!orderCode) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'missing-order-identifier' });
+  }
+  const rawOrder = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  if (!rawOrder) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
+  const order = JSON.parse(rawOrder);
+  const paidAmount = Math.floor(Number(body?.amountVnd || order.amountVnd));
+  const result = await fulfillBillingOrder({
+    env,
+    order,
+    paidAmount,
+    provider: 'admin-confirm',
+    externalRef: String(body?.note || `admin:${orderCode}`),
+    nowMs,
+  });
+  return jsonResponse(request, env, result.status, result.body);
 }
 
 /**
@@ -1575,6 +1794,12 @@ export default {
     }
     if (url.pathname === '/billing/webhook/payos' && request.method === 'POST') {
       return handlePayOsWebhook(request, env);
+    }
+    if (url.pathname === '/billing/webhook/sepay' && request.method === 'POST') {
+      return handleSePayWebhook(request, env);
+    }
+    if (url.pathname === '/billing/admin/confirm-order' && request.method === 'POST') {
+      return handleAdminConfirmOrder(request, env);
     }
     if (url.pathname === '/billing/spend-jade' && request.method === 'POST') {
       return handleBillingSpendJade(request, env);

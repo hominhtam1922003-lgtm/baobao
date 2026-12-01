@@ -49,6 +49,7 @@ import {
   getCoins,
   syncWalletIntoProgress,
 } from '../services/srsEngine';
+import { buildDynamicVietQrPayload, renderQrSvg } from '../services/vietqr';
 import { escapeHtml } from '../utils/html';
 
 type PassTab = 'pass' | 'topup' | 'perks';
@@ -76,7 +77,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
   const settings = await ensureSettings();
   let activeTab: PassTab = 'pass';
   let wallet: ServerBillingWallet | null = null;
-  let payosEnabled = false;
+  let activeGateway: 'payos' | 'sepay' | null = null;
   let toastMsg = '';
   let toastOk = true;
   let toastTimer: number | null = null;
@@ -86,9 +87,11 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
   let disposed = false;
 
   // Payment QR modal state
-  let activeOrder: (CreateOrderResult & { pack: BillingPackSpec }) | null = null;
+  let activeOrder: (CreateOrderResult & { pack: BillingPackSpec; qrSvg: string }) | null = null;
   let orderPollTimer: number | null = null;
+  let countdownTimer: number | null = null;
   let creatingOrderId: string | null = null;
+  let checkingOrderNow = false;
 
   const setToast = (msg: string, ok = true) => {
     toastMsg = msg;
@@ -105,6 +108,18 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
       window.clearInterval(orderPollTimer);
       orderPollTimer = null;
     }
+    if (countdownTimer) {
+      window.clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+  };
+
+  const formatCountdown = (expiresAtSec?: number): string => {
+    if (!expiresAtSec) return '15:00';
+    const rem = Math.max(0, expiresAtSec - Math.floor(Date.now() / 1000));
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    return `${mm}:${ss}`;
   };
 
   const syncServerWallet = async () => {
@@ -115,36 +130,54 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     if (disposed) return;
     if (res.ok && res.wallet) {
       wallet = res.wallet;
-      payosEnabled = !!res.payosEnabled;
+      activeGateway = res.activeGateway ?? (res.payosEnabled ? 'payos' : res.sepayEnabled ? 'sepay' : null);
       progress = await syncWalletIntoProgress(res.wallet, res.seasonId);
       if (!disposed) render();
     }
   };
 
+  const pollOrderOnce = async (orderCode: number, pack: BillingPackSpec, manual = false): Promise<boolean> => {
+    const idToken = await getFirebaseIdToken();
+    if (!idToken || disposed) return false;
+    const st = await pollBillingOrderStatus(idToken, orderCode);
+    if (disposed) return false;
+    if (st.ok && st.status === 'paid') {
+      stopOrderPolling();
+      if (st.wallet) {
+        wallet = st.wallet;
+        progress = await syncWalletIntoProgress(st.wallet);
+      }
+      activeOrder = null;
+      audioService.playSfx('coin');
+      if (!settings.reducedMotion) {
+        confetti({ particleCount: 90, spread: 85, origin: { y: 0.6 } });
+      }
+      setToast(`🎉 Thanh toán thành công "${pack.titleVi}"! Quyền lợi đã được cộng ngay!`, true);
+      render();
+      return true;
+    }
+    if (manual) {
+      setToast('Chưa ghi nhận tiền vào MB Bank — nếu bạn vừa chuyển, chờ thêm 3–5 giây rồi bấm lại nhé!', true);
+      render();
+    }
+    return false;
+  };
+
   const startOrderPolling = (orderCode: number, pack: BillingPackSpec) => {
     stopOrderPolling();
     orderPollTimer = window.setInterval(() => {
-      void (async () => {
-        const idToken = await getFirebaseIdToken();
-        if (!idToken || disposed) return;
-        const st = await pollBillingOrderStatus(idToken, orderCode);
-        if (disposed) return;
-        if (st.ok && st.status === 'paid') {
-          stopOrderPolling();
-          if (st.wallet) {
-            wallet = st.wallet;
-            progress = await syncWalletIntoProgress(st.wallet);
-          }
-          activeOrder = null;
-          audioService.playSfx('coin');
-          if (!settings.reducedMotion) {
-            confetti({ particleCount: 90, spread: 85, origin: { y: 0.6 } });
-          }
-          setToast(`🎉 Thanh toán thành công "${pack.titleVi}"! Quyền lợi đã được cộng ngay!`, true);
-          render();
-        }
-      })();
-    }, 3500);
+      void pollOrderOnce(orderCode, pack, false);
+    }, 3000);
+    countdownTimer = window.setInterval(() => {
+      if (!activeOrder || disposed) {
+        stopOrderPolling();
+        return;
+      }
+      const el = root.querySelector<HTMLElement>('[data-order-countdown]');
+      if (el) {
+        el.textContent = formatCountdown(activeOrder.expiresAt);
+      }
+    }, 1000);
   };
 
   const render = () => {
@@ -347,13 +380,19 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         <section class="clay-card" style="padding:18px 20px;margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <div>
-              <h3 style="margin:0;font-size:18px;font-weight:800;">💎 Nạp Ngọc Tre & Gói Pass Tháng qua VietQR (PayOS)</h3>
+              <h3 style="margin:0;font-size:18px;font-weight:800;">💎 Nạp Ngọc Tre & Gói Pass Tháng qua VietQR (MB Bank)</h3>
               <p style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
-                Chuyển khoản QR tự động cộng Ngọc Tre vào sổ cái máy chủ trong 3–10 giây. Hỗ trợ mọi ngân hàng VN & ví điện tử.
+                Quét bằng mọi app Ngân hàng VN hoặc ví MoMo / ZaloPay. Mỗi đơn tự gán ID giao dịch riêng và tự cộng Ngọc Tre vào sổ cái máy chủ sau 3–10 giây.
               </p>
             </div>
-            <span class="chip" style="background:${payosEnabled ? 'var(--read-soft)' : 'var(--review-soft)'};font-size:12px;">
-              ${payosEnabled ? '🟢 Cổng PayOS VietQR đang bật' : '🟡 PayOS sẵn sàng (chờ cấu hình khóa API trên Worker)'}
+            <span class="chip" style="background:${activeGateway ? 'var(--read-soft)' : 'var(--review-soft)'};font-size:12px;">
+              ${
+                activeGateway === 'payos'
+                  ? '🟢 Tự động đối soát VietQR (PayOS — MB Bank)'
+                  : activeGateway === 'sepay'
+                    ? '🟢 Tự động đối soát VietQR (SePay — MB Bank)'
+                    : '🟡 Sẵn sàng nhận VietQR (chờ bật khóa SePay hoặc PayOS trên Worker)'
+              }
             </span>
           </div>
 
@@ -389,7 +428,9 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
                     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:var(--bg);border:1.5px solid var(--border);font-size:13px;">
                       <div>
                         <strong>${escapeHtml(o.labelVi)}</strong>
-                        <div style="font-size:12px;color:var(--ink-muted);">Mã đơn #${o.orderCode} · ${formatVnd(o.amountVnd)}</div>
+                        <div style="font-size:12px;color:var(--ink-muted);">
+                          ${o.transferCode ? `Mã GD <code>${escapeHtml(o.transferCode)}</code> — ` : ''}Đơn #${o.orderCode} — ${formatVnd(o.amountVnd)}
+                        </div>
                       </div>
                       <span class="chip" style="font-size:12px;background:${o.status === 'paid' ? 'var(--read-soft)' : 'var(--review-soft)'};">
                         ${o.status === 'paid' ? '✅ Đã thanh toán' : '⏳ Chờ chuyển khoản'}
@@ -438,31 +479,56 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         activeOrder
           ? `
         <div class="modal-backdrop" data-close-qr-backdrop role="dialog" aria-modal="true" aria-label="Thanh toán VietQR">
-          <div class="clay-card modal-card qr-pay-modal" style="max-width:440px;width:92vw;padding:20px;text-align:center;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <strong style="font-size:16px;">💳 Thanh toán VietQR (PayOS)</strong>
+          <div class="clay-card modal-card qr-pay-modal" style="max-width:450px;width:92vw;padding:20px;text-align:center;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:16px;">💳 Quét VietQR (${activeOrder.gateway === 'payos' ? 'PayOS' : 'SePay'} — ${escapeHtml(activeOrder.bankName || 'MB Bank')})</strong>
               <button type="button" class="btn btn-sm btn-soft" data-close-qr aria-label="Đóng">✕</button>
             </div>
-            <div style="font-size:14px;font-weight:800;margin-bottom:4px;">${escapeHtml(activeOrder.pack.titleVi)}</div>
-            <div style="font-size:22px;font-weight:900;color:var(--comm-ink);margin-bottom:12px;">${formatVnd(activeOrder.amountVnd ?? activeOrder.pack.amountVnd)}</div>
+            <div style="font-size:12px;color:var(--ink-muted);margin-bottom:8px;">
+              Mở app Ngân hàng hoặc ví <b>MoMo / ZaloPay</b> để quét mã bên dưới (đã điền sẵn số tiền & mã giao dịch)
+            </div>
+            <div style="font-size:14px;font-weight:800;margin-bottom:2px;">${escapeHtml(activeOrder.pack.titleVi)}</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;">
+              <span style="font-size:22px;font-weight:900;color:var(--comm-ink);">${formatVnd(activeOrder.amountVnd ?? activeOrder.pack.amountVnd)}</span>
+              <span class="chip" style="font-size:11.5px;padding:3px 8px;background:var(--review-soft);">⏱ <span data-order-countdown>${formatCountdown(activeOrder.expiresAt)}</span></span>
+            </div>
             ${
-              activeOrder.bin && activeOrder.accountNumber
-                ? `<img src="https://img.vietqr.io/image/${encodeURIComponent(activeOrder.bin)}-${encodeURIComponent(activeOrder.accountNumber)}-compact2.png?amount=${encodeURIComponent(String(activeOrder.amountVnd ?? activeOrder.pack.amountVnd))}&addInfo=${encodeURIComponent(activeOrder.description ?? '')}&accountName=${encodeURIComponent(activeOrder.accountName ?? '')}" alt="Mã VietQR chuyển khoản" style="width:230px;height:230px;object-fit:contain;border-radius:14px;border:2px solid var(--border);margin:0 auto 10px;display:block;background:#fff;" />`
+              activeOrder.qrSvg
+                ? `<div style="width:236px;height:236px;margin:0 auto 10px;padding:6px;border-radius:16px;border:2px solid var(--border);background:#fff;display:flex;align-items:center;justify-content:center;">${activeOrder.qrSvg}</div>`
                 : ''
             }
-            <div style="text-align:left;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.6;">
-              <div><b>Mã đơn:</b> #${activeOrder.orderCode}</div>
-              ${activeOrder.accountName ? `<div><b>Chủ TK:</b> ${escapeHtml(activeOrder.accountName)}</div>` : ''}
-              ${activeOrder.accountNumber ? `<div><b>Số TK:</b> ${escapeHtml(activeOrder.accountNumber)}</div>` : ''}
-              <div><b>Nội dung CK:</b> <code>${escapeHtml(activeOrder.description ?? '')}</code></div>
+            <div style="text-align:left;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;font-size:12.5px;margin-bottom:10px;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span><b>Ngân hàng:</b> ${escapeHtml(activeOrder.bankName || 'MB Bank')}</span>
+                <span><b>Chủ TK:</b> ${escapeHtml(activeOrder.accountName || 'HO MINH TAM')}</span>
+              </div>
+              ${
+                activeOrder.accountNumber
+                  ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <span><b>Số TK:</b> <code>${escapeHtml(activeOrder.accountNumber)}</code></span>
+                      <button type="button" class="btn btn-sm btn-soft" style="padding:2px 8px;font-size:11.5px;" data-copy-text="${escapeHtml(activeOrder.accountNumber)}">Sao chép</button>
+                    </div>`
+                  : ''
+              }
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <span><b>Số tiền:</b> <code>${activeOrder.amountVnd ?? activeOrder.pack.amountVnd}</code> đ</span>
+                <button type="button" class="btn btn-sm btn-soft" style="padding:2px 8px;font-size:11.5px;" data-copy-text="${activeOrder.amountVnd ?? activeOrder.pack.amountVnd}">Sao chép</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;background:#FFF8E6;border:1.5px dashed #F59F00;">
+                <span><b>Mã GD (bắt buộc):</b> <code style="font-weight:900;font-size:14px;color:#D9480F;">${escapeHtml(activeOrder.transferCode ?? activeOrder.description ?? '')}</code></span>
+                <button type="button" class="btn btn-sm btn-comm" style="padding:3px 9px;font-size:11.5px;" data-copy-text="${escapeHtml(activeOrder.transferCode ?? activeOrder.description ?? '')}">Sao chép mã</button>
+              </div>
             </div>
-            <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:12px;">
-              ⏳ Hệ thống đang tự kiểm tra thanh toán mỗi 3 giây — giữ cửa sổ này mở sau khi chuyển khoản nhé!
+            <div style="font-size:12px;color:var(--ink-muted);margin-bottom:12px;">
+              🔄 Hệ thống đang tự quét giao dịch mỗi 3 giây — giữ đúng nội dung <b>${escapeHtml(activeOrder.transferCode ?? activeOrder.description ?? '')}</b> để tự động cộng ngay!
             </div>
             <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button type="button" class="btn btn-read btn-sm" data-check-order-now ${checkingOrderNow ? 'disabled' : ''}>
+                ${checkingOrderNow ? 'Đang kiểm tra…' : 'Tôi đã chuyển — Quét ngay'}
+              </button>
               ${
                 activeOrder.checkoutUrl
-                  ? `<a href="${escapeHtml(activeOrder.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-comm btn-sm">Mở trang thanh toán PayOS ↗</a>`
+                  ? `<a href="${escapeHtml(activeOrder.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-comm btn-sm">Trang PayOS ↗</a>`
                   : ''
               }
               <button type="button" class="btn btn-soft btn-sm" data-close-qr>Đóng</button>
@@ -587,11 +653,31 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         const res = await createBillingOrder(idToken, pack.id);
         creatingOrderId = null;
         if (res.ok && res.orderCode) {
-          activeOrder = { ...res, pack };
+          const qrPayload =
+            res.qrCode && res.qrCode.trim()
+              ? res.qrCode.trim()
+              : res.bin && res.accountNumber
+                ? buildDynamicVietQrPayload({
+                    bin: res.bin,
+                    accountNumber: res.accountNumber,
+                    amountVnd: res.amountVnd ?? pack.amountVnd,
+                    transferCode: res.transferCode ?? res.description ?? `YUBAO${res.orderCode}`,
+                  })
+                : '';
+          let qrSvg = '';
+          if (qrPayload) {
+            try {
+              qrSvg = await renderQrSvg(qrPayload);
+            } catch {
+              qrSvg = '';
+            }
+          }
+          if (disposed) return;
+          activeOrder = { ...res, pack, qrSvg };
           startOrderPolling(res.orderCode, pack);
         } else if (res.error === 'payment-gateway-not-configured' || res.error === 'worker-not-updated') {
           setToast(
-            'Cổng VietQR PayOS đã sẵn sàng trong code — chỉ cần thêm 3 khóa PAYOS trên Cloudflare Worker để bắt đầu nhận thanh toán thật!',
+            'Cổng VietQR MB Bank đã sẵn sàng — hãy thêm SEPAY_API_KEY (SePay miễn phí) hoặc 3 khóa PAYOS trên Cloudflare Worker để bật đối soát tự động!',
             false
           );
         } else {
@@ -599,6 +685,37 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         }
         render();
       });
+    });
+
+    body.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const value = btn.dataset.copyText || '';
+        if (!value) return;
+        try {
+          await navigator.clipboard.writeText(value);
+          const orig = btn.textContent || 'Sao chép';
+          btn.textContent = '✓ Đã chép';
+          audioService.playSfx('pop');
+          window.setTimeout(() => {
+            if (!disposed) btn.textContent = orig;
+          }, 1600);
+        } catch {
+          setToast(`Hãy sao chép thủ công: ${value}`, true);
+          render();
+        }
+      });
+    });
+
+    body.querySelector<HTMLButtonElement>('[data-check-order-now]')?.addEventListener('click', async () => {
+      if (!activeOrder?.orderCode || checkingOrderNow) return;
+      checkingOrderNow = true;
+      render();
+      try {
+        await pollOrderOnce(activeOrder.orderCode, activeOrder.pack, true);
+      } finally {
+        checkingOrderNow = false;
+        if (!disposed) render();
+      }
     });
 
     body.querySelectorAll('[data-close-qr]').forEach((el) => {
