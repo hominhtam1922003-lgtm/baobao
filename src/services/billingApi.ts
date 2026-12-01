@@ -17,6 +17,8 @@ export interface BillingOrderSummary {
 
 export interface ServerBillingWallet {
   jadeCoins: number;
+  vipExp?: number;
+  claimedVipLevels?: number[];
   studyPassUntil: string | null;
   passSeasons: Record<string, boolean>;
   claimedFree: Record<string, number[]>;
@@ -36,7 +38,23 @@ export interface WalletFetchResult {
   sepayEnabled?: boolean;
   activeGateway?: 'payos' | 'sepay' | null;
   passActive?: boolean;
+  vipExp?: number;
+  vipLevel?: number;
   wallet?: ServerBillingWallet;
+  error?: string;
+}
+
+export interface VipClaimResult {
+  mode: 'server' | 'offline';
+  ok: boolean;
+  level?: number;
+  rewardXu?: number;
+  rewardJade?: number;
+  rewardFreezes?: number;
+  vipExp?: number;
+  vipLevel?: number;
+  wallet?: ServerBillingWallet;
+  receipt?: string;
   error?: string;
 }
 
@@ -138,6 +156,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled?: boolean;
       activeGateway?: 'payos' | 'sepay' | null;
       passActive?: boolean;
+      vipExp?: number;
+      vipLevel?: number;
       wallet?: ServerBillingWallet;
       error?: string;
     };
@@ -150,6 +170,8 @@ export async function fetchBillingWallet(idToken: string): Promise<WalletFetchRe
       sepayEnabled: !!data.sepayEnabled,
       activeGateway: data.activeGateway ?? (data.payosEnabled ? 'payos' : data.sepayEnabled ? 'sepay' : null),
       passActive: !!data.passActive,
+      vipExp: typeof data.vipExp === 'number' ? data.vipExp : undefined,
+      vipLevel: typeof data.vipLevel === 'number' ? data.vipLevel : undefined,
       wallet: data.wallet,
       error: data.error,
     };
@@ -276,5 +298,25 @@ export async function checkinPassWithServer(idToken: string): Promise<PassChecki
     return { mode: 'server', ...data, ok: !!data.ok };
   } catch {
     return { mode: 'local-fallback', ok: true };
+  }
+}
+
+export async function claimVipRewardWithServer(idToken: string, level: number): Promise<VipClaimResult> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { mode: 'offline', ok: false, error: 'unauthorized' };
+  }
+  try {
+    const res = await callBilling('/billing/vip/claim', {
+      method: 'POST',
+      idToken,
+      body: { level },
+    });
+    if (res.status === 404 || res.status >= 500) {
+      return { mode: 'offline', ok: false, error: 'worker-unavailable' };
+    }
+    const data = (await res.json()) as Omit<VipClaimResult, 'mode'>;
+    return { mode: 'server', ...data, ok: !!data.ok };
+  } catch {
+    return { mode: 'offline', ok: false, error: 'network-error' };
   }
 }

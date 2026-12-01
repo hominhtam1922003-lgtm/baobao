@@ -24,6 +24,7 @@ import { redeemGiftWithServer, validateShopPurchaseWithServer } from './shopApi'
 import {
   checkinPassWithServer,
   claimPassRewardWithServer,
+  claimVipRewardWithServer,
   spendJadeWithServer,
   type ServerBillingWallet,
 } from './billingApi';
@@ -33,6 +34,7 @@ import {
   PASS_XP_PER_LEVEL,
   SEASON_PASS_TIERS,
 } from './seasonPass';
+import { computeVipProgress, getVipXuBonusPct, VIP_TIERS } from './vip';
 
 export type { SrsCardRecord };
 export type QueueFilter = 'due' | 'weak' | 'story' | 'writing' | 'all';
@@ -805,9 +807,9 @@ export async function recordStudyActivity(opts: {
   const prevDaily = cur.dailyXpDate === today ? (cur.dailyXp ?? 0) : 0;
   const nextDaily = prevDaily + xpEarned;
 
-  // Virtual currency (Xu Tre) calculation
+  // Virtual currency (Xu Tre) calculation + VIP bonus (+5%..+40% khi học thật)
   const isFirstCompletion = Boolean(opts.completedLessonId && !cur.completedLessons.includes(opts.completedLessonId));
-  const baseCoins = guest
+  const rawBaseCoins = guest
     ? 0
     : typeof opts.coinsEarned === 'number'
       ? opts.coinsEarned
@@ -816,6 +818,8 @@ export async function recordStudyActivity(opts: {
           ? 40
           : 20
         : Math.max(5, Math.round(xpEarned * 0.8));
+  const vipBonusPct = !guest && rawBaseCoins > 0 ? getVipXuBonusPct(cur.vipExp ?? 0, cur.jadeCoins ?? 0) : 0;
+  const baseCoins = vipBonusPct > 0 ? Math.round(rawBaseCoins * (1 + vipBonusPct / 100)) : rawBaseCoins;
 
   const goalXp = settings.dailyGoalMinutes * 4;
   let dailyGoalBonus = 0;
@@ -916,9 +920,17 @@ export async function syncWalletIntoProgress(
     new Set([...(cur.passCheckinDates ?? []), ...(wallet.checkinDates ?? [])])
   ).slice(-60);
 
+  const mergedVipClaimed = Array.from(
+    new Set([...(cur.vipClaimedLevels ?? []), ...(wallet.claimedVipLevels ?? [])])
+  ).sort((a, b) => a - b);
+  const nextJade = Math.max(0, Math.floor(wallet.jadeCoins ?? 0));
+  const nextVipExp = Math.max(cur.vipExp ?? 0, Math.floor(wallet.vipExp ?? 0), nextJade);
+
   const next: ProgressRecord = {
     ...cur,
-    jadeCoins: Math.max(0, Math.floor(wallet.jadeCoins ?? 0)),
+    jadeCoins: nextJade,
+    vipExp: nextVipExp,
+    vipClaimedLevels: mergedVipClaimed,
     studyPassUntil: wallet.studyPassUntil ?? cur.studyPassUntil,
     passSeasonId: seasonId,
     passClaimedFree: mergedFree,
@@ -1166,5 +1178,77 @@ export async function checkinSeasonPassDaily(): Promise<{
 
   const parts = [`+${rewardXu} Xu Tre`, `+${rewardPassXp} XP Mùa`];
   if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre (Pass)`);
+  return { ok: true, rewardText: parts.join(', '), progress: next };
+}
+
+/** Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..8). */
+export async function claimVipTierReward(level: number): Promise<{
+  ok: boolean;
+  error?: string;
+  rewardText?: string;
+  progress: ProgressRecord;
+}> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  if (isGuest()) {
+    return { ok: false, error: 'Đăng nhập để nhận quà VIP nhé!', progress: cur };
+  }
+  const tier = VIP_TIERS.find((t) => t.level === level);
+  if (!tier) return { ok: false, error: 'Không tìm thấy mốc VIP này.', progress: cur };
+
+  const claimed = cur.vipClaimedLevels ?? [];
+  if (claimed.includes(level)) {
+    return { ok: false, error: `Bạn đã nhận quà VIP ${level} rồi!`, progress: cur };
+  }
+
+  const vipProg = computeVipProgress(cur.vipExp ?? 0, cur.jadeCoins ?? 0);
+  if (vipProg.effectiveExp < tier.minExp) {
+    return {
+      ok: false,
+      error: `Cần đạt ${tier.minExp} EXP VIP (hoặc ${tier.minExp} Ngọc Tre) để mở khóa VIP ${level}!`,
+      progress: cur,
+    };
+  }
+
+  const idToken = await getSignedInIdToken();
+  if (!idToken) {
+    return { ok: false, error: 'Vui lòng đăng nhập lại để nhận quà VIP.', progress: cur };
+  }
+
+  const serverRes = await claimVipRewardWithServer(idToken, level);
+  if (!serverRes.ok) {
+    const err =
+      serverRes.error === 'already-claimed'
+        ? `Bạn đã nhận quà VIP ${level} rồi!`
+        : serverRes.error === 'vip-level-not-reached'
+          ? `Bạn chưa đủ EXP VIP cho mốc VIP ${level}.`
+          : 'Chưa nhận được quà VIP lúc này. Bạn thử lại sau nhé!';
+    return { ok: false, error: err, progress: cur };
+  }
+
+  const rewardXu = serverRes.rewardXu ?? tier.reward.xu;
+  const rewardJade = serverRes.rewardJade ?? tier.reward.jade;
+  const rewardFreezes = serverRes.rewardFreezes ?? tier.reward.freezes;
+  const balance = getCoins(cur);
+  const nextJade = serverRes.wallet ? serverRes.wallet.jadeCoins : (cur.jadeCoins ?? 0) + rewardJade;
+  const nextVipExp = Math.max(cur.vipExp ?? 0, serverRes.vipExp ?? 0, nextJade);
+
+  const next: ProgressRecord = {
+    ...cur,
+    coins: balance + rewardXu,
+    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
+    jadeCoins: nextJade,
+    vipExp: nextVipExp,
+    freezesLeft: cur.freezesLeft + rewardFreezes,
+    vipClaimedLevels: Array.from(new Set([...claimed, level])).sort((a, b) => a - b),
+    shopReceipts: appendShopReceipt(cur.shopReceipts, serverRes.receipt),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+
+  const parts: string[] = [];
+  if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre`);
+  if (rewardFreezes > 0) parts.push(`+${rewardFreezes} Đóng băng`);
   return { ok: true, rewardText: parts.join(', '), progress: next };
 }

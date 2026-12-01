@@ -500,6 +500,17 @@ export const BILLING_PRODUCTS = Object.freeze({
     labelVi: 'Sổ Mùa / Pass Tháng (30 ngày)',
     amountVnd: 59000,
     bonusJade: 60,
+    bonusLevels: 0,
+    durationDays: 30,
+  },
+  'pass-vvip': {
+    id: 'pass-vvip',
+    kind: 'pass',
+    name: 'So VVIP Yubao (+20 cap)',
+    labelVi: 'Sổ VVIP Siêu Tốc (+20 Cấp Sổ Mùa)',
+    amountVnd: 149000,
+    bonusJade: 150,
+    bonusLevels: 20,
     durationDays: 30,
   },
   'jade-60': {
@@ -538,24 +549,85 @@ export const BILLING_PRODUCTS = Object.freeze({
 
 export const PASS_XP_PER_LEVEL = 80;
 
-/** 15 mốc Sổ Mùa (Hàng trên: Miễn phí | Hàng dưới: Pass Tháng — trọn bộ 5 món 3D Set Nguyệt Thần). */
+/** 40 mốc Sổ Mùa (Hàng trên: Miễn phí | Hàng dưới: Pass Tháng / Sổ VVIP — 5 món 3D Set Nguyệt Thần + 4 món đồ 3D thường). */
 export const SEASON_PASS_TIERS = Object.freeze([
-  { level: 1, free: { xu: 30 }, paid: { xu: 60, jade: 15 } },
-  { level: 2, free: { xu: 35 }, paid: { xu: 70, jade: 15 } },
-  { level: 3, free: { xu: 40 }, paid: { jade: 20, itemId: 'moon-boots' } },
-  { level: 4, free: { xu: 40 }, paid: { xu: 80, jade: 15 } },
-  { level: 5, free: { jade: 10 }, paid: { xu: 90, jade: 20 } },
-  { level: 6, free: { xu: 45 }, paid: { jade: 20, itemId: 'moon-glasses' } },
-  { level: 7, free: { xu: 50 }, paid: { xu: 100, jade: 15 } },
-  { level: 8, free: { freezes: 1 }, paid: { xu: 100, freezes: 1 } },
-  { level: 9, free: { xu: 55 }, paid: { jade: 25, itemId: 'moon-staff' } },
-  { level: 10, free: { jade: 10 }, paid: { xu: 120, jade: 25 } },
-  { level: 11, free: { xu: 60 }, paid: { xu: 130, jade: 20 } },
-  { level: 12, free: { xu: 65 }, paid: { jade: 25, itemId: 'moon-robe' } },
-  { level: 13, free: { xu: 70 }, paid: { xu: 150, jade: 20 } },
-  { level: 14, free: { xu: 90 }, paid: { xu: 180, freezes: 1 } },
-  { level: 15, free: { xu: 100, jade: 10 }, paid: { xu: 220, jade: 25, itemId: 'moon-crown' } },
+  { level: 1, free: { xu: 30 }, paid: { xu: 60, jade: 10 } },
+  { level: 2, free: { xu: 30 }, paid: { xu: 65, jade: 10 } },
+  { level: 3, free: { xu: 35 }, paid: { xu: 70, jade: 15 } },
+  { level: 4, free: { xu: 35 }, paid: { xu: 75, jade: 15 } },
+  { level: 5, free: { jade: 10 }, paid: { jade: 20, itemId: 'moon-boots' } },
+  { level: 6, free: { xu: 40 }, paid: { xu: 80, jade: 15 } },
+  { level: 7, free: { xu: 40 }, paid: { xu: 85, jade: 15 } },
+  { level: 8, free: { freezes: 1 }, paid: { xu: 90, freezes: 1 } },
+  { level: 9, free: { xu: 45 }, paid: { xu: 95, jade: 15 } },
+  { level: 10, free: { jade: 10 }, paid: { xu: 80, itemId: 'boba-tea' } },
+  { level: 11, free: { xu: 45 }, paid: { xu: 100, jade: 15 } },
+  { level: 12, free: { xu: 50 }, paid: { xu: 100, jade: 20 } },
+  { level: 13, free: { xu: 50 }, paid: { xu: 110, jade: 15 } },
+  { level: 14, free: { xu: 55 }, paid: { xu: 110, freezes: 1 } },
+  { level: 15, free: { jade: 10 }, paid: { jade: 25, itemId: 'moon-glasses' } },
+  { level: 16, free: { xu: 55 }, paid: { xu: 120, jade: 15 } },
+  { level: 17, free: { xu: 60 }, paid: { xu: 120, jade: 20 } },
+  { level: 18, free: { xu: 60 }, paid: { xu: 130, jade: 15 } },
+  { level: 19, free: { xu: 65 }, paid: { xu: 130, jade: 20 } },
+  { level: 20, free: { jade: 10 }, paid: { xu: 100, itemId: 'red-sneakers' } },
+  { level: 21, free: { xu: 65 }, paid: { xu: 140, jade: 20 } },
+  { level: 22, free: { freezes: 1 }, paid: { xu: 140, freezes: 1 } },
+  { level: 23, free: { xu: 70 }, paid: { xu: 150, jade: 20 } },
+  { level: 24, free: { xu: 70 }, paid: { xu: 150, jade: 20 } },
+  { level: 25, free: { jade: 15 }, paid: { jade: 25, itemId: 'moon-staff' } },
+  { level: 26, free: { xu: 75 }, paid: { xu: 160, jade: 20 } },
+  { level: 27, free: { xu: 75 }, paid: { xu: 160, jade: 25 } },
+  { level: 28, free: { xu: 80 }, paid: { xu: 170, jade: 20 } },
+  { level: 29, free: { xu: 80 }, paid: { xu: 170, freezes: 1 } },
+  { level: 30, free: { jade: 15 }, paid: { xu: 120, itemId: 'bamboo-hat' } },
+  { level: 31, free: { xu: 85 }, paid: { xu: 180, jade: 25 } },
+  { level: 32, free: { xu: 85 }, paid: { xu: 180, jade: 25 } },
+  { level: 33, free: { xu: 90 }, paid: { xu: 190, jade: 25 } },
+  { level: 34, free: { freezes: 1 }, paid: { xu: 190, freezes: 1 } },
+  { level: 35, free: { jade: 15 }, paid: { jade: 30, itemId: 'moon-robe' } },
+  { level: 36, free: { xu: 95 }, paid: { xu: 200, jade: 25 } },
+  { level: 37, free: { xu: 95 }, paid: { xu: 210, jade: 25 } },
+  { level: 38, free: { xu: 100 }, paid: { xu: 150, itemId: 'xe-may' } },
+  { level: 39, free: { xu: 110 }, paid: { xu: 240, jade: 30 } },
+  { level: 40, free: { xu: 150, jade: 20 }, paid: { xu: 300, jade: 40, itemId: 'moon-crown' } },
 ]);
+
+/** 8 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre & mua Sổ Mùa — hoặc đủ số Ngọc Tre tương ứng). */
+export const VIP_TIERS = Object.freeze([
+  { level: 1, minExp: 29, xuBonusPct: 5, reward: { xu: 120, jade: 10, freezes: 0 } },
+  { level: 2, minExp: 59, xuBonusPct: 10, reward: { xu: 200, jade: 20, freezes: 1 } },
+  { level: 3, minExp: 150, xuBonusPct: 15, reward: { xu: 350, jade: 35, freezes: 1 } },
+  { level: 4, minExp: 300, xuBonusPct: 20, reward: { xu: 550, jade: 60, freezes: 2 } },
+  { level: 5, minExp: 600, xuBonusPct: 25, reward: { xu: 850, jade: 100, freezes: 2 } },
+  { level: 6, minExp: 1000, xuBonusPct: 30, reward: { xu: 1200, jade: 150, freezes: 3 } },
+  { level: 7, minExp: 1800, xuBonusPct: 35, reward: { xu: 1800, jade: 220, freezes: 4 } },
+  { level: 8, minExp: 3000, xuBonusPct: 40, reward: { xu: 3000, jade: 350, freezes: 5 } },
+]);
+
+export function computeEffectiveVipExp(wallet) {
+  if (!wallet || typeof wallet !== 'object') return 0;
+  const storedExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0));
+  const jade = Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0));
+  const paidOrdersExp = Array.isArray(wallet.orders)
+    ? wallet.orders.reduce((sum, o) => {
+        if (o && o.status === 'paid') {
+          return sum + Math.max(0, Math.floor(Number(o.amountVnd || 0) / 1000));
+        }
+        return sum;
+      }, 0)
+    : 0;
+  return Math.max(storedExp, paidOrdersExp, jade);
+}
+
+export function computeVipLevelFromExp(effectiveExp) {
+  const exp = Math.max(0, Math.floor(Number(effectiveExp) || 0));
+  let level = 0;
+  for (const tier of VIP_TIERS) {
+    if (exp >= tier.minExp) level = tier.level;
+  }
+  return level;
+}
 
 /** Bảng giá Ngọc Tre mở nhanh một số món Huyền thoại (trừ trực tiếp từ sổ cái KV trên server). */
 export const JADE_SHOP_PRICES = Object.freeze({
@@ -924,6 +996,8 @@ export function getYmdVn(nowMs = Date.now()) {
 function defaultWallet(nowMs = Date.now()) {
   return {
     jadeCoins: 0,
+    vipExp: 0,
+    claimedVipLevels: [],
     studyPassUntil: null,
     passSeasons: {},
     claimedFree: {},
@@ -945,6 +1019,10 @@ async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
           ...defaultWallet(nowMs),
           ...parsed,
           jadeCoins: Math.max(0, Math.floor(Number(parsed.jadeCoins) || 0)),
+          vipExp: Math.max(0, Math.floor(Number(parsed.vipExp) || 0)),
+          claimedVipLevels: Array.isArray(parsed.claimedVipLevels)
+            ? parsed.claimedVipLevels.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
+            : [],
           passSeasons: parsed.passSeasons && typeof parsed.passSeasons === 'object' ? parsed.passSeasons : {},
           claimedFree: parsed.claimedFree && typeof parsed.claimedFree === 'object' ? parsed.claimedFree : {},
           claimedPaid: parsed.claimedPaid && typeof parsed.claimedPaid === 'object' ? parsed.claimedPaid : {},
@@ -964,6 +1042,10 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
   const next = {
     ...wallet,
     jadeCoins: Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0)),
+    vipExp: Math.max(0, Math.floor(Number(wallet.vipExp) || 0)),
+    claimedVipLevels: Array.from(new Set((wallet.claimedVipLevels || []).map((n) => Number(n))))
+      .filter((n) => Number.isInteger(n) && n >= 1)
+      .sort((a, b) => a - b),
     checkinDates: (wallet.checkinDates || []).slice(-60),
     orders: (wallet.orders || []).slice(-30),
     updatedAt: Math.floor(nowMs / 1000),
@@ -1079,6 +1161,8 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
   const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
   const issuedAt = Math.floor(nowMs / 1000);
   let jadeAdded = 0;
+  let passLevelsAdded = 0;
+  const vipExpAdded = Math.max(1, Math.floor(paidAmount / 1000));
 
   if (product.kind === 'jade') {
     jadeAdded = product.jadeAmount;
@@ -1088,8 +1172,15 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
     wallet.jadeCoins += jadeAdded;
     const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
     wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
-    wallet.passSeasons[order.seasonId || getSeasonIdVn(nowMs)] = true;
+    const targetSeason = order.seasonId || getSeasonIdVn(nowMs);
+    wallet.passSeasons[targetSeason] = true;
+    passLevelsAdded = Math.max(0, Math.floor(Number(product.bonusLevels) || 0));
+    if (passLevelsAdded > 0) {
+      wallet.passBonusXp[targetSeason] =
+        Number(wallet.passBonusXp[targetSeason] || 0) + passLevelsAdded * PASS_XP_PER_LEVEL;
+    }
   }
+  wallet.vipExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0)) + vipExpAdded;
 
   const receipt = await signShopReceipt(env.HMAC_SECRET, {
     kind: 'billing',
@@ -1099,6 +1190,8 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
     productId: product.id,
     amountVnd: paidAmount,
     jadeAdded,
+    passLevelsAdded,
+    vipExpAdded,
     provider,
     externalRef,
     iat: issuedAt,
@@ -1153,12 +1246,16 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
       transferCode: order.transferCode || null,
       provider,
       jadeAdded,
+      passLevelsAdded,
+      vipExpAdded,
+      vipExp: computeEffectiveVipExp(wallet),
+      vipLevel: computeVipLevelFromExp(computeEffectiveVipExp(wallet)),
       receipt,
     },
   };
 }
 
-/** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng và lịch sử đơn hàng chính chủ từ KV. */
+/** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng, cấp VIP và lịch sử đơn hàng chính chủ từ KV. */
 export async function handleBillingGetWallet(
   request,
   env,
@@ -1174,6 +1271,8 @@ export async function handleBillingGetWallet(
   }
   const seasonId = getSeasonIdVn(nowMs);
   const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const effectiveVipExp = computeEffectiveVipExp(wallet);
+  wallet.vipExp = Math.max(wallet.vipExp, effectiveVipExp);
   const payosEnabled = Boolean(env.PAYOS_CLIENT_ID && env.PAYOS_API_KEY && env.PAYOS_CHECKSUM_KEY);
   const sepayEnabled = Boolean(env.SEPAY_API_KEY);
   const activeGateway = payosEnabled ? 'payos' : sepayEnabled ? 'sepay' : null;
@@ -1186,6 +1285,8 @@ export async function handleBillingGetWallet(
     sepayEnabled,
     activeGateway,
     passActive: isPassActiveForSeason(wallet, seasonId, nowMs),
+    vipExp: effectiveVipExp,
+    vipLevel: computeVipLevelFromExp(effectiveVipExp),
     wallet,
   });
 }
@@ -1754,6 +1855,95 @@ export async function handlePassCheckin(
   });
 }
 
+/**
+ * Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..8).
+ * Xác thực điểm VIP trực tiếp từ sổ cái server (`Math.max(vipExp từ đơn nạp, số Ngọc Tre hiện có)`).
+ */
+export async function handleVipClaim(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const level = Number(body?.level);
+  const tier = VIP_TIERS.find((t) => t.level === level);
+  if (!tier) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-vip-tier' });
+  }
+
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const effectiveExp = computeEffectiveVipExp(wallet);
+  if (effectiveExp < tier.minExp) {
+    return jsonResponse(request, env, 400, {
+      ok: false,
+      error: 'vip-level-not-reached',
+      requiredExp: tier.minExp,
+      currentExp: effectiveExp,
+    });
+  }
+
+  const claimKey = `billing:vip:${caller.uid}:${level}`;
+  if (await env.OTP_KV.get(claimKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
+  }
+
+  const rewardXu = Number(tier.reward.xu || 0);
+  const rewardJade = Number(tier.reward.jade || 0);
+  const rewardFreezes = Number(tier.reward.freezes || 0);
+
+  wallet.vipExp = Math.max(wallet.vipExp, effectiveExp);
+  if (rewardJade > 0) {
+    wallet.jadeCoins += rewardJade;
+  }
+  const claimed = Array.isArray(wallet.claimedVipLevels) ? wallet.claimedVipLevels.slice() : [];
+  if (!claimed.includes(level)) claimed.push(level);
+  wallet.claimedVipLevels = claimed.sort((a, b) => a - b);
+
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'vip-claim',
+    uid: caller.uid,
+    level,
+    rewardXu,
+    rewardJade,
+    rewardFreezes,
+    iat: issuedAt,
+  });
+
+  await env.OTP_KV.put(claimKey, JSON.stringify({ level, iat: issuedAt, receipt }));
+  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+    kind: 'vip-claim',
+    level,
+    rewardXu,
+    rewardJade,
+    rewardFreezes,
+    iat: issuedAt,
+    receipt,
+  });
+
+  const nextExp = computeEffectiveVipExp(wallet);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    level,
+    rewardXu,
+    rewardJade,
+    rewardFreezes,
+    vipExp: nextExp,
+    vipLevel: computeVipLevelFromExp(nextExp),
+    wallet,
+    receipt,
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -1809,6 +1999,9 @@ export default {
     }
     if (url.pathname === '/billing/pass/checkin' && request.method === 'POST') {
       return handlePassCheckin(request, env);
+    }
+    if (url.pathname === '/billing/vip/claim' && request.method === 'POST') {
+      return handleVipClaim(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

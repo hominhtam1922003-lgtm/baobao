@@ -24,6 +24,7 @@ import {
   handleShopValidatePurchase,
   handleVerifyCode,
   handleVerifyTurnstile,
+  handleVipClaim,
   hashCode,
   isValidEmail,
   normalizeEmail,
@@ -739,18 +740,18 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const ck2 = await handlePassCheckin(makeAuthReq({}, tok), env, nowMs + 6000, fetchCombo);
     expect(ck2.status).toBe(409);
 
-    // 8. Nhận mốc 3 hàng Pass Tháng -> nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
-    const claim3 = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 3, track: 'paid', passXp: 240 }, tok),
+    // 8. Nhận mốc 5 hàng Pass Tháng -> nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
+    const claim5 = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'paid', passXp: 400 }, tok),
       env,
       nowMs + 7000,
       fetchCombo,
     );
-    expect(claim3.status).toBe(200);
-    const c3 = await claim3.json();
-    expect(c3.rewardItemId).toBe('moon-boots');
-    expect(c3.rewardJade).toBe(20);
-    expect(c3.wallet.jadeCoins).toBe(85);
+    expect(claim5.status).toBe(200);
+    const c5 = await claim5.json();
+    expect(c5.rewardItemId).toBe('moon-boots');
+    expect(c5.rewardJade).toBe(20);
+    expect(c5.wallet.jadeCoins).toBe(85);
 
     // 9. Dùng Ngọc Tre trên sổ cái server mở nhanh 'crown' (45 Ngọc) -> còn 40 Ngọc
     const spendOk = await handleBillingSpendJade(
@@ -936,5 +937,73 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(wBody.sepayEnabled).toBe(true);
     expect(wBody.activeGateway).toBe('sepay');
     expect(wBody.wallet.jadeCoins).toBe(210);
+  });
+
+  it('Sổ VVIP (+20 cấp ngay) + Hệ thống VIP 8 mốc: cộng thẳng +1.600 XP mùa, +149 EXP VIP, nhận quà VIP 1..3 và chống nhận trùng', async () => {
+    const kv = makeKv();
+    const env = { ...makeEnv(kv), SEPAY_API_KEY: 'sepay_vvip_key_999' };
+    const nowMs = Date.UTC(2026, 11, 1, 14, 0, 0); // 2026-12
+    const tok = await signTestFirebaseJwt({
+      sub: 'vvip_buyer_01',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Tạo đơn mua Sổ VVIP (149.000đ) và chốt qua SePay
+    const ordRes = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'pass-vvip' }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(ordRes.status).toBe(200);
+    const ord = await ordRes.json();
+    expect(ord.amountVnd).toBe(149000);
+
+    const hookRes = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_vvip_key_999' },
+        body: JSON.stringify({
+          id: 777001,
+          accountNumber: '0866688454',
+          transferType: 'in',
+          transferAmount: 149000,
+          content: ord.transferCode,
+        }),
+      }),
+      env,
+      nowMs + 1000,
+    );
+    expect(hookRes.status).toBe(200);
+    const hookBody = await hookRes.json();
+    expect(hookBody.jadeAdded).toBe(150);
+    expect(hookBody.passLevelsAdded).toBe(20);
+    expect(hookBody.vipExpAdded).toBe(149);
+    // Đủ 150 Ngọc Tre -> chạm mốc VIP 3 ngay lập tức (effectiveVipExp = max(149, 150) = 150)!
+    expect(hookBody.vipLevel).toBe(3);
+
+    // 2. Nhảy thẳng cấp 20 (passBonusXp = 1600) -> nhận được ngay mốc 20 hàng Pass (red-sneakers) dù passXp học = 0!
+    const claim20 = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 20, track: 'paid', passXp: 0 }, tok),
+      env,
+      nowMs + 2000,
+      jwksFetch,
+    );
+    expect(claim20.status).toBe(200);
+    expect((await claim20.json()).rewardItemId).toBe('red-sneakers');
+
+    // 3. Nhận quà VIP 1 (+120 Xu, +10 Ngọc), VIP 2 (+200 Xu, +20 Ngọc, +1 Đóng băng) -> chặn nhận lặp VIP 1 (409) & chặn VIP 4 (400)
+    const v1 = await handleVipClaim(makeAuthReq({ level: 1 }, tok), env, nowMs + 3000, jwksFetch);
+    expect(v1.status).toBe(200);
+    expect((await v1.json())).toMatchObject({ ok: true, rewardXu: 120, rewardJade: 10 });
+
+    const v1Dup = await handleVipClaim(makeAuthReq({ level: 1 }, tok), env, nowMs + 3500, jwksFetch);
+    expect(v1Dup.status).toBe(409);
+
+    const v4Blocked = await handleVipClaim(makeAuthReq({ level: 4 }, tok), env, nowMs + 4000, jwksFetch);
+    expect(v4Blocked.status).toBe(400);
+    expect((await v4Blocked.json()).error).toBe('vip-level-not-reached');
   });
 });

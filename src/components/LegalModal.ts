@@ -17,7 +17,7 @@ const DOCS: Record<LegalDocKind, { title: string; updated: string; sections: { h
       },
       {
         heading: '3. Quyền xóa dữ liệu vĩnh viễn',
-        body: 'Bạn có toàn quyền xuất bản sao lưu JSON hoặc bấm "Xóa tài khoản vĩnh viễn" bất kỳ lúc nào ngay trong Hồ sơ → Cài đặt. Khi xóa, toàn bộ tiến độ đồng bộ trên Firestore và tài khoản đăng nhập sẽ được gỡ bỏ.',
+        body: 'Bạn có toàn quyền xuất bản sao lưu JSON hoặc bấm "Xóa tài khoản vĩnh viễn" bất kỳ lúc nào ngay trong Hồ sơ → Cài đặt. Khi xóa, toàn bộ tiến độ đồng bộ trên hệ thống đám mây và tài khoản đăng nhập sẽ được gỡ bỏ.',
       },
     ],
   },
@@ -44,8 +44,8 @@ const DOCS: Record<LegalDocKind, { title: string; updated: string; sections: { h
     updated: 'Cập nhật: 2026',
     sections: [
       {
-        heading: '1. Thanh toán an toàn qua VietQR / PayOS',
-        body: 'Mọi giao dịch trên web sử dụng mã VietQR kèm mã đơn hàng duy nhất. Hệ thống chỉ cộng Ngọc Tre hoặc kích hoạt Sổ Mùa sau khi nhận được xác nhận webhook có chữ ký số từ cổng thanh toán (thường sau 3–10 giây).',
+        heading: '1. Thanh toán an toàn qua VietQR',
+        body: 'Mọi giao dịch trên web sử dụng mã VietQR kèm mã giao dịch duy nhất. Hệ thống tự động cộng Ngọc Tre hoặc kích hoạt Sổ Mùa ngay sau khi nhận được xác nhận chuyển khoản thành công từ ngân hàng (thường sau 3–10 giây).',
       },
       {
         heading: '2. Xử lý sự cố & hoàn tiền',

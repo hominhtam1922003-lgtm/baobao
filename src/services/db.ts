@@ -58,6 +58,10 @@ export interface ProgressRecord {
   coins?: number;
   /** Ngọc Tre (tiền tệ cao cấp cho đồ Huyền thoại / Study Pass ở giai đoạn thương mại). */
   jadeCoins?: number;
+  /** Điểm EXP VIP tích lũy (1.000đ nạp = 1 EXP VIP hoặc quy đổi từ Ngọc Tre). */
+  vipExp?: number;
+  /** Các mốc quà lên cấp VIP (1..8) đã nhận. */
+  vipClaimedLevels?: number[];
   /** Hạn hiệu lực Study Pass / Pass Tháng 30 ngày (ISO date string). */
   studyPassUntil?: string;
   /** Mã mùa Sổ Mùa hiện tại (`YYYY-MM` giờ VN). */

@@ -109,7 +109,7 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
   const hud = document.createElement('div');
   hud.className = 'bao-3d-hud';
   hud.innerHTML = `
-    <span class="bao-3d-badge" data-bao3d-badge title="Kéo ngang để xoay 360 độ">✨ 3D 360°</span>
+    <span aria-hidden="true"></span>
     <div class="bao-3d-actions">
       <button type="button" class="bao-3d-icon-btn" data-bao3d-reset aria-label="Đặt lại góc nhìn Bao" title="Đặt lại góc nhìn">↻</button>
       <button type="button" class="bao-3d-icon-btn" data-bao3d-photo aria-label="Chụp ảnh Bao khoe bạn bè" title="Chụp ảnh Photo Booth">📸</button>
@@ -180,12 +180,6 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
             reducedMotion: opts.reducedMotion,
             interactive: opts.interactive,
             onTap: opts.onTap,
-            onReady: (info) => {
-              const badge = hud.querySelector<HTMLElement>('[data-bao3d-badge]');
-              if (!badge) return;
-              badge.textContent = info.hasSkeleton ? '✨ 3D Master' : '✨ 3D Pop Mart';
-              badge.title = 'Đang chạy model thật public/models/bao-master.glb';
-            },
           });
         } catch {
           renderFallback(false);

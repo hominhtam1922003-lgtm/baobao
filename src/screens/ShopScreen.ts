@@ -8,6 +8,7 @@ import {
   type Bao3DStageHandle,
 } from '../components/Bao3DStage';
 import { renderBaoSvg, type BaoMood } from '../components/BaoMascot';
+import { jadeIconSvg } from '../components/CurrencyIcons';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { getBao3DSpec, has3DSupport } from '../services/bao3d/catalog3d';
@@ -235,7 +236,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-bottom:10px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="chip coin-chip" style="font-size:14px;">🎋 ${coins} Xu</span>
-              <a href="#/pass" class="chip jade-chip" style="font-size:14px;text-decoration:none;" title="Vào Sổ Mùa & Nạp Ngọc Tre">💎 ${getJadeCoins(progress)} Ngọc</a>
+              <a href="#/pass" class="chip jade-chip" style="font-size:14px;text-decoration:none;" title="Vào Sổ Mùa & Nạp Ngọc Tre">${jadeIconSvg(16)} ${getJadeCoins(progress)} Ngọc</a>
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <a href="#/pass" class="btn btn-sm btn-review" style="padding:4px 10px;font-size:12px;">🎟️ Sổ Mùa</a>
@@ -376,7 +377,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                                       </button>
                                       ${
                                         getItemJadePrice(item.id)
-                                          ? `<button type="button" class="btn btn-sm btn-soft" data-buy-jade="${item.id}" title="Mở nhanh bằng Ngọc Tre" style="padding:4px 8px;border-color:#7209b7;color:#4a148c;">💎 ${getItemJadePrice(item.id)}</button>`
+                                          ? `<button type="button" class="btn btn-sm btn-soft" data-buy-jade="${item.id}" title="Mở nhanh bằng Ngọc Tre" style="padding:4px 8px;border-color:#10b981;color:#065f46;background:#ecfdf5;">${jadeIconSvg(14)} ${getItemJadePrice(item.id)}</button>`
                                           : ''
                                       }`
                              }
@@ -560,7 +561,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           refreshPreviewFocus();
           previewMood = 'celebrate';
           audioService.playSfx('coin');
-          setToast(`💎 Đã mở khóa "${item.nameVi}" bằng Ngọc Tre cho Bao!`, true);
+          setToast(`Đã mở khóa "${item.nameVi}" bằng Ngọc Tre cho Bao!`, true);
           if (!settings.reducedMotion) {
             confetti({ particleCount: 60, spread: 75, origin: { y: 0.65 } });
           }

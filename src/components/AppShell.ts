@@ -2,8 +2,10 @@ import type { ProgressRecord, SettingsRecord } from '../services/db';
 import { getJadeCoins } from '../services/shopApi';
 import { resolveWardrobe, SHOP_CATALOG } from '../services/shopCatalog';
 import { getCoins, getTodayXp } from '../services/srsEngine';
+import { computeVipProgress, renderVipBadgeHtml } from '../services/vip';
 import { escapeHtml } from '../utils/html';
 import { renderBaoSvg } from './BaoMascot';
+import { jadeIconSvg } from './CurrencyIcons';
 import { iconSvg, type IconName } from './Icons';
 import { openLegalModal, type LegalDocKind } from './LegalModal';
 
@@ -35,6 +37,7 @@ export function renderAppShell(opts: {
   const pct = Math.min(100, Math.round((todayXp / Math.max(1, goalXp)) * 100));
   const coins = getCoins(opts.progress);
   const jade = getJadeCoins(opts.progress);
+  const vip = computeVipProgress(opts.progress.vipExp ?? 0, jade);
   const wardrobe = resolveWardrobe(opts.progress);
 
   opts.root.innerHTML = `
@@ -73,9 +76,14 @@ export function renderAppShell(opts: {
               <a href="#/shop" class="chip coin-chip" title="Xu Tre dùng để mua trang phục & phụ kiện cho Bao" style="text-decoration:none;">
                 🎋 ${coins} Xu
               </a>
-              <a href="#/pass" class="chip jade-chip" title="Ngọc Tre & Sổ Mùa (Pass Tháng)" style="text-decoration:none;">
-                💎 ${jade} Ngọc
+              <a href="#/pass" class="chip jade-chip" title="Ngọc Tre & Sổ Mùa" style="text-decoration:none;">
+                ${jadeIconSvg(16)} ${jade} Ngọc
               </a>
+              ${
+                vip.level > 0
+                  ? `<a href="#/pass" style="text-decoration:none;" title="Đặc quyền VIP ${vip.level} (+${vip.xuBonusPct}% Xu Tre học bài)">${renderVipBadgeHtml(vip.level, true)}</a>`
+                  : ''
+              }
               <span class="chip" title="Chuỗi ngày học liên tiếp" style="background:var(--write-soft);border-color:var(--write);">
                 ${iconSvg('flame', 16)} ${escapeHtml(opts.progress.streak)} ngày
               </span>
