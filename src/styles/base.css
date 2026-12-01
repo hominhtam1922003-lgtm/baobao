@@ -2449,6 +2449,118 @@ html.reduced-motion *::after {
   background: linear-gradient(135deg, #10b981, #059669);
 }
 
+/* Huy hiệu & khung VIP nổi bật theo từng cấp (VIP 0 -> VIP 8) */
+.vip-badge,
+.vip-crest {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  font-family: inherit;
+  line-height: 1.15;
+}
+
+.vip-crest {
+  cursor: pointer;
+  padding: 5px 12px 5px 9px;
+  font-size: 12.5px;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+
+.vip-crest:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+.vip-crest.vip-lv-0 {
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  color: #92400e;
+  border-color: #f59e0b;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.16);
+}
+
+.vip-crest-emblem {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.vip-crest-main strong {
+  font-weight: 900;
+}
+
+.vip-crest-bonus,
+.vip-crest-cta {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.vip-crest.vip-lv-0 .vip-crest-cta {
+  background: #f59e0b;
+  color: #ffffff;
+  border-color: #d97706;
+}
+
+.vip-crest.vip-lv-12,
+.vip-badge.vip-lv-12,
+.vip-crest.vip-lv-13,
+.vip-badge.vip-lv-13,
+.vip-crest.vip-lv-14,
+.vip-badge.vip-lv-14,
+.vip-crest.vip-lv-15,
+.vip-badge.vip-lv-15 {
+  box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.5), 0 4px 24px rgba(245, 158, 11, 0.7) !important;
+}
+
+.vip-badge.is-shimmer::after,
+.vip-crest.is-shimmer::after {
+  content: '';
+  position: absolute;
+  top: -40%;
+  left: -70%;
+  width: 48%;
+  height: 180%;
+  background: linear-gradient(105deg, transparent 20%, rgba(255, 255, 255, 0.48) 50%, transparent 80%);
+  transform: skewX(-20deg);
+  animation: vipShimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.vip-badge.is-prismatic,
+.vip-crest.is-prismatic {
+  background-size: 220% 220% !important;
+  animation: vipRainbow 4.5s ease infinite;
+}
+
+@keyframes vipShimmer {
+  0% { left: -70%; }
+  45%, 100% { left: 135%; }
+}
+
+@keyframes vipRainbow {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vip-badge.is-shimmer::after,
+  .vip-crest.is-shimmer::after,
+  .vip-badge.is-prismatic,
+  .vip-crest.is-prismatic {
+    animation: none;
+  }
+}
+
 .pass-hero {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);

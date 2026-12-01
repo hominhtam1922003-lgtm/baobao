@@ -21,15 +21,14 @@ import { audioService } from '../services/audioPlayer';
 import type { ProgressRecord } from '../services/db';
 import { exportBackupJson, importBackupJson } from '../services/progressBackup';
 import { getOwnedItemIds, resolveWardrobe, SHOP_CATALOG } from '../services/shopCatalog';
+import { getJadeCoins } from '../services/shopApi';
+import { computeVipProgress, renderVipProfileCrestHtml } from '../services/vip';
 import {
-  BAO_ACCESSORIES,
   BAO_BADGES,
   checkAchievements,
   ensureProgress,
   ensureSettings,
-  equipAccessory,
   evaluateBadges,
-  evaluateUnlockedAccessories,
   getCoins,
   markMilestoneCelebrated,
   noteFriendCount,
@@ -260,8 +259,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
 
     const wardrobe = resolveWardrobe(progress);
     const coins = getCoins(progress);
+    const vipProg = computeVipProgress(progress.vipExp ?? 0, getJadeCoins(progress));
     const ownedCount = getOwnedItemIds(progress).size;
-    const unlockedSet = new Set([...progress.unlockedAccessories, ...evaluateUnlockedAccessories(progress.xp)]);
     const earnedBadges = new Set([
       ...progress.badges,
       ...evaluateBadges({
@@ -309,7 +308,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                 <span style="font-size:20px;font-weight:800;">${escapeHtml(settings.learnerName)}</span>
                 <button type="button" class="btn btn-sm btn-soft" data-open-rename>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
               </div>
-              <div style="font-size:14px;font-weight:700;color:var(--ink-muted);margin-top:4px;">Nhà du hành cấp ${levelNum} · 🎋 ${coins} Xu Tre</div>
+              <div style="margin-top:6px;">
+                ${renderVipProfileCrestHtml(vipProg)}
+              </div>
+              <div style="font-size:14px;font-weight:700;color:var(--ink-muted);margin-top:5px;">Nhà du hành cấp ${levelNum} · 🎋 ${coins} Xu Tre</div>
               <div class="progress-track" style="height:10px;margin-top:6px;">
                 <div class="progress-fill" style="--p:${levelPct / 100};background:var(--review);"></div>
               </div>
@@ -352,26 +354,15 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               { icon: '🧊', label: 'Đóng băng còn', value: String(progress.freezesLeft) },
             ].map((t) => `<div style="padding:10px 6px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);text-align:center;"><div style="font-size:19px;">${t.icon}</div><div style="font-size:17px;font-weight:800;line-height:1.15;">${t.value}</div><div style="font-size:11px;font-weight:700;color:var(--ink-muted);">${t.label}</div></div>`).join('')}
           </div>
-          <div style="margin-bottom:12px;">
+          <div>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-              <div style="font-weight:800;font-size:13px;color:var(--ink-muted);">🏡 Sân 3D của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
-              <a href="#/pass" class="btn btn-sm btn-review" style="padding:3px 10px;font-size:12px;">🎟️ Sổ Mùa & Nạp</a>
+              <div style="font-weight:800;font-size:13.5px;color:var(--ink-muted);">🏡 Sân 3D của Bao — nhà, xe, cảnh và trang phục của bạn</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a href="#/shop" class="btn btn-sm btn-soft" style="padding:3px 10px;font-size:12px;">🛍️ Phối đồ</a>
+                <a href="#/pass" class="btn btn-sm btn-review" style="padding:3px 10px;font-size:12px;">🎟️ Sổ Mùa & Nạp</a>
+              </div>
             </div>
             <div data-profile-bao-3d style="width:100%;"></div>
-          </div>
-          <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">Đồ mở khóa theo mốc XP (${unlockedSet.size + 1}/${BAO_ACCESSORIES.length}):</div>
-          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
-            ${BAO_ACCESSORIES.map((acc) => {
-              const unlocked = acc.id === 'none' || unlockedSet.has(acc.id);
-              const equipped = progress.equippedAccessory === acc.id;
-              return `<button type="button" class="btn btn-sm ${equipped ? 'btn-review' : 'btn-soft'}" data-equip-acc="${acc.id}" ${!unlocked ? 'disabled' : ''} title="${escapeHtml(acc.desc)}" style="justify-content:flex-start;padding:6px 10px;text-align:left;min-height:54px;">
-                ${renderBaoSvg({ mood: 'happy', size: 36, accessory: acc.id })}
-                <span style="display:flex;flex-direction:column;line-height:1.2;">
-                  <span style="font-size:13px;">${escapeHtml(acc.label)}</span>
-                  <span style="font-size:11px;color:${equipped ? 'var(--ink)' : 'var(--ink-muted)'};font-weight:600;">${equipped ? 'Đang mặc' : unlocked ? 'Sẵn sàng' : `Mở ở ${acc.reqXp} XP`}</span>
-                </span>
-              </button>`;
-            }).join('')}
           </div>
         </section>
 
@@ -484,8 +475,9 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (host3d) {
       const chromas = loadSavedChromas();
       if (!profileStage3d) {
+        const courtyardHeight = typeof window !== 'undefined' && window.innerWidth <= 640 ? 320 : 400;
         profileStage3d = createBao3DStage({
-          height: 240,
+          height: courtyardHeight,
           wardrobe,
           mood: 'happy',
           chromas,
@@ -507,16 +499,19 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       b.addEventListener('click', () => openShowcasePicker());
     });
 
-    body.querySelector('[data-open-rename]')?.addEventListener('click', () => {
-      openSettingsModal();
+    body.querySelectorAll<HTMLElement>('[data-open-vip]').forEach((b) => {
+      b.addEventListener('click', () => {
+        try {
+          sessionStorage.setItem('baobao-pass-tab', 'vip');
+        } catch {
+          // ignore
+        }
+        window.location.hash = '#/pass';
+      });
     });
 
-    body.querySelectorAll<HTMLElement>('[data-equip-acc]').forEach((b) => {
-      b.addEventListener('click', async () => {
-        progress = await equipAccessory(b.dataset.equipAcc as ProgressRecord['equippedAccessory']);
-        audioService.playSfx('pop');
-        render();
-      });
+    body.querySelector('[data-open-rename]')?.addEventListener('click', () => {
+      openSettingsModal();
     });
 
     body.querySelector('[data-use-freeze]')?.addEventListener('click', async () => {
@@ -836,7 +831,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           const host = backdrop.querySelector('[data-friend-3d-host]');
           if (host) {
             friendModalStage3d = createBao3DStage({
-              height: 260,
+              height: 340,
               wardrobe: friendWardrobe,
               mood: 'happy',
               reducedMotion: settings.reducedMotion,

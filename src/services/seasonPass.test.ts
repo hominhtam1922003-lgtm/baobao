@@ -29,8 +29,8 @@ describe('seasonPass & VIP parity & progression', () => {
     }
     expect(BILLING_PRODUCTS['pass-vvip'].bonusLevels).toBe(20);
 
-    expect(VIP_TIERS).toHaveLength(8);
-    expect(WORKER_VIP_TIERS).toHaveLength(8);
+    expect(VIP_TIERS).toHaveLength(15);
+    expect(WORKER_VIP_TIERS).toHaveLength(15);
     for (let i = 0; i < VIP_TIERS.length; i++) {
       expect(VIP_TIERS[i].level).toBe(WORKER_VIP_TIERS[i].level);
       expect(VIP_TIERS[i].minExp).toBe(WORKER_VIP_TIERS[i].minExp);
@@ -70,7 +70,7 @@ describe('seasonPass & VIP parity & progression', () => {
     expect(computeVipProgress(59, 0)).toMatchObject({ level: 2, xuBonusPct: 10 });
     // Hoặc đủ Ngọc Tre tích lũy (150 Ngọc -> VIP 3)
     expect(computeVipProgress(0, 150)).toMatchObject({ level: 3, xuBonusPct: 15 });
-    // Max VIP 8
-    expect(computeVipProgress(5000, 0)).toMatchObject({ level: 8, xuBonusPct: 40, nextTier: null });
+    // Max VIP 15
+    expect(computeVipProgress(25000, 0)).toMatchObject({ level: 15, xuBonusPct: 80, nextTier: null });
   });
 });

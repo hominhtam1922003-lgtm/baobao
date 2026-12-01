@@ -91,6 +91,15 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
   let progress = await ensureProgress();
   const settings = await ensureSettings();
   let activeTab: PassTab = 'pass';
+  try {
+    const requestedTab = sessionStorage.getItem('baobao-pass-tab');
+    if (requestedTab === 'vip' || requestedTab === 'topup' || requestedTab === 'perks' || requestedTab === 'pass') {
+      activeTab = requestedTab;
+    }
+    sessionStorage.removeItem('baobao-pass-tab');
+  } catch {
+    // ignore
+  }
   let wallet: ServerBillingWallet | null = null;
   let toastMsg = '';
   let toastOk = true;

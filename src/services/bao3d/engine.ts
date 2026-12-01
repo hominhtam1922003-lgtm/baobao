@@ -544,13 +544,13 @@ export class Bao3DController {
     }
 
     if (slot === 'nha') {
-      // Luôn đặt mặt tiền của nhà lùi hẳn sau z = -0.92 để KHÔNG BAO GIỜ đụng vào Bao hoặc xe/thuyền
-      const frontClearZ = -0.92 - normSize.z * 0.5;
+      // Sân 3D mở rộng: đẩy mặt tiền nhà lùi sau z = -1.08 để sân trước rộng rãi cho Bao, xe và cảnh nền
+      const frontClearZ = -1.08 - normSize.z * 0.5;
       wrapper.position.set(0, 0, frontClearZ);
     } else if (slot === 'xe') {
-      // Đặt xe/thuyền ở sân trước bên trái, tách rõ khỏi tay Bao và tách xa mặt tiền nhà phía sau
-      const leftClearX = -Math.max(0.86, 0.46 + normSize.x * 0.5);
-      wrapper.position.set(leftClearX, 0, 0.22);
+      // Đặt xe/thuyền rộng thoáng ở sân trước bên trái, tách hẳn khỏi tay Bao và mặt tiền nhà
+      const leftClearX = -Math.max(1.02, 0.54 + normSize.x * 0.5);
+      wrapper.position.set(leftClearX, 0, 0.28);
     } else if (fit?.position) {
       wrapper.position.set(fit.position[0], fit.position[1], fit.position[2]);
     }
@@ -704,11 +704,30 @@ export class Bao3DController {
 
     const hasSideShowcase = !!mountedXe || !!mountedOutfit?.isStandee;
     const hasRoom = !!this.mountedSlots.get('nha');
+    const hasScenery = !!this.mountedSlots.get('bg');
 
-    const targetZ = hasRoom && hasSideShowcase ? 4.05 : hasRoom ? 3.55 : hasSideShowcase ? 3.15 : 2.55;
-    const targetY = hasRoom && hasSideShowcase ? 1.06 : hasRoom ? 0.96 : hasSideShowcase ? 0.84 : 0.72;
-    this.camera.position.set(hasSideShowcase ? -0.14 : 0, targetY, targetZ);
-    this.camera.lookAt(hasSideShowcase ? -0.14 : 0, hasRoom ? 0.52 : 0.50, hasRoom ? -0.18 : 0);
+    const targetZ =
+      hasRoom && hasSideShowcase
+        ? 4.65
+        : hasRoom
+          ? 4.05
+          : hasSideShowcase
+            ? 3.55
+            : hasScenery
+              ? 3.05
+              : 2.65;
+    const targetY =
+      hasRoom && hasSideShowcase
+        ? 1.16
+        : hasRoom
+          ? 1.04
+          : hasSideShowcase
+            ? 0.90
+            : hasScenery
+              ? 0.80
+              : 0.72;
+    this.camera.position.set(hasSideShowcase ? -0.16 : 0, targetY, targetZ);
+    this.camera.lookAt(hasSideShowcase ? -0.16 : 0, hasRoom ? 0.54 : 0.50, hasRoom ? -0.22 : 0);
     this.shadowDisc.visible = !hasRoom;
   }
 
