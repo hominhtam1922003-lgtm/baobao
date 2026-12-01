@@ -593,16 +593,23 @@ export const SEASON_PASS_TIERS = Object.freeze([
   { level: 40, free: { xu: 150, jade: 20 }, paid: { xu: 300, jade: 40, itemId: 'moon-crown' } },
 ]);
 
-/** 8 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre & mua Sổ Mùa — hoặc đủ số Ngọc Tre tương ứng). */
+/** 15 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre, Pass Tháng & Sổ VVIP — hoặc đủ số Ngọc Tre tương ứng). */
 export const VIP_TIERS = Object.freeze([
   { level: 1, minExp: 29, xuBonusPct: 5, reward: { xu: 120, jade: 10, freezes: 0 } },
   { level: 2, minExp: 59, xuBonusPct: 10, reward: { xu: 200, jade: 20, freezes: 1 } },
-  { level: 3, minExp: 150, xuBonusPct: 15, reward: { xu: 350, jade: 35, freezes: 1 } },
-  { level: 4, minExp: 300, xuBonusPct: 20, reward: { xu: 550, jade: 60, freezes: 2 } },
-  { level: 5, minExp: 600, xuBonusPct: 25, reward: { xu: 850, jade: 100, freezes: 2 } },
-  { level: 6, minExp: 1000, xuBonusPct: 30, reward: { xu: 1200, jade: 150, freezes: 3 } },
-  { level: 7, minExp: 1800, xuBonusPct: 35, reward: { xu: 1800, jade: 220, freezes: 4 } },
-  { level: 8, minExp: 3000, xuBonusPct: 40, reward: { xu: 3000, jade: 350, freezes: 5 } },
+  { level: 3, minExp: 150, xuBonusPct: 15, reward: { xu: 300, jade: 35, freezes: 1 } },
+  { level: 4, minExp: 300, xuBonusPct: 20, reward: { xu: 450, jade: 55, freezes: 2 } },
+  { level: 5, minExp: 500, xuBonusPct: 25, reward: { xu: 650, jade: 80, freezes: 2 } },
+  { level: 6, minExp: 800, xuBonusPct: 30, reward: { xu: 900, jade: 110, freezes: 3 } },
+  { level: 7, minExp: 1200, xuBonusPct: 35, reward: { xu: 1200, jade: 150, freezes: 3 } },
+  { level: 8, minExp: 1800, xuBonusPct: 40, reward: { xu: 1500, jade: 200, freezes: 4 } },
+  { level: 9, minExp: 2500, xuBonusPct: 45, reward: { xu: 1900, jade: 260, freezes: 4 } },
+  { level: 10, minExp: 3500, xuBonusPct: 50, reward: { xu: 2400, jade: 330, freezes: 5 } },
+  { level: 11, minExp: 5000, xuBonusPct: 55, reward: { xu: 3000, jade: 420, freezes: 5 } },
+  { level: 12, minExp: 7000, xuBonusPct: 60, reward: { xu: 3800, jade: 520, freezes: 6 } },
+  { level: 13, minExp: 10000, xuBonusPct: 65, reward: { xu: 4800, jade: 650, freezes: 7 } },
+  { level: 14, minExp: 15000, xuBonusPct: 72, reward: { xu: 6000, jade: 850, freezes: 8 } },
+  { level: 15, minExp: 22000, xuBonusPct: 80, reward: { xu: 8000, jade: 1200, freezes: 10 } },
 ]);
 
 export function computeEffectiveVipExp(wallet) {
