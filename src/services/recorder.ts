@@ -4,6 +4,28 @@ export interface ShadowRecorder {
   stop: () => Promise<string | null>;
 }
 
+/**
+ * Định dạng thu âm ưu tiên theo khả năng PHÁT LẠI của chính trình duyệt:
+ * Safari/iPhone chỉ phát được audio/mp4. Bản cũ không chọn định dạng lúc
+ * thu rồi dán nhãn mặc định 'audio/webm' cho dữ liệu MP4 → file thu xong
+ * bấm "Nghe lại" không ra tiếng trên iPhone. Nay chọn tường minh định
+ * dạng đầu tiên trình duyệt hỗ trợ và dán nhãn blob đúng định dạng đó.
+ */
+const MIME_CANDIDATES = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+
+function pickMimeType(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return undefined;
+  }
+  return MIME_CANDIDATES.find((m) => {
+    try {
+      return MediaRecorder.isTypeSupported(m);
+    } catch {
+      return false;
+    }
+  });
+}
+
 export function createShadowRecorder(): ShadowRecorder {
   const supported =
     typeof navigator !== 'undefined' &&
@@ -13,6 +35,7 @@ export function createShadowRecorder(): ShadowRecorder {
   let recorder: MediaRecorder | null = null;
   let stream: MediaStream | null = null;
   let chunks: BlobPart[] = [];
+  let chosenMime: string | undefined;
 
   return {
     supported,
@@ -21,7 +44,12 @@ export function createShadowRecorder(): ShadowRecorder {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         chunks = [];
-        recorder = new MediaRecorder(stream);
+        chosenMime = pickMimeType();
+        try {
+          recorder = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime }) : new MediaRecorder(stream);
+        } catch {
+          recorder = new MediaRecorder(stream);
+        }
         recorder.ondataavailable = (ev) => {
           if (ev.data.size > 0) chunks.push(ev.data);
         };
@@ -37,14 +65,15 @@ export function createShadowRecorder(): ShadowRecorder {
           resolve(null);
           return;
         }
-        recorder.onstop = () => {
-          const blob = new Blob(chunks, { type: recorder?.mimeType || 'audio/webm' });
+        const rec = recorder;
+        rec.onstop = () => {
+          const blob = new Blob(chunks, { type: rec.mimeType || chosenMime || 'audio/mp4' });
           stream?.getTracks().forEach((t) => t.stop());
           stream = null;
           recorder = null;
           resolve(URL.createObjectURL(blob));
         };
-        recorder.stop();
+        rec.stop();
       });
     },
   };

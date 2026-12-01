@@ -7,9 +7,9 @@ import type { LessonItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 
 /**
- * Luyện nói — trung tâm shadowing: chọn một bài hội thoại, nghe câu mẫu,
- * nói theo và được chấm điểm phát âm từng chữ ngay trong màn hình Hội thoại
- * (máy không hỗ trợ nhận dạng giọng nói thì rơi về thu âm nghe lại đối chiếu).
+ * Luyện nói — trung tâm shadowing: chọn một bài hội thoại, vào màn Hội
+ * thoại nghe câu mẫu, thu âm giọng mình đọc theo rồi nghe lại đối chiếu
+ * với mẫu. Một luồng duy nhất, chạy được trên mọi máy kể cả iPhone.
  */
 export async function renderSpeakingScreen(root: HTMLElement): Promise<() => void> {
   const [progress, settings, s1, s2, s3, s4] = await Promise.all([
@@ -63,11 +63,11 @@ export async function renderSpeakingScreen(root: HTMLElement): Promise<() => voi
         ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
         <div style="flex:1;min-width:240px;">
           <h2 style="margin:0 0 6px;font-size:24px;">🗣️ Luyện nói cùng Bao</h2>
-          <p style="margin:0 0 12px;color:var(--ink-muted);font-size:15px;">Nghe câu mẫu, nói theo rồi để máy chấm điểm phát âm từng chữ và chỉ chỗ sai cho bạn sửa (máy nào chưa hỗ trợ chấm tự động thì thu âm nghe lại đối chiếu như cũ). Có ${total} bài hội thoại đang chờ bạn.</p>
+          <p style="margin:0 0 12px;color:var(--ink-muted);font-size:15px;">Nghe câu mẫu, thu âm giọng bạn đọc theo, rồi nghe lại và tự so với mẫu — cách luyện nói chắc nhất, chạy được trên mọi máy. Có ${total} bài hội thoại đang chờ bạn.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <span class="chip" style="background:var(--surface);">1 · 🔊 Nghe mẫu</span>
-            <span class="chip" style="background:var(--surface);">2 · 🎙️ Nói theo</span>
-            <span class="chip" style="background:var(--surface);">3 · 🎯 Chấm điểm & sửa lỗi</span>
+            <span class="chip" style="background:var(--surface);">2 · 🎙️ Thu âm đọc theo</span>
+            <span class="chip" style="background:var(--surface);">3 · ▶️ Nghe lại & so mẫu</span>
           </div>
         </div>
       </div>
