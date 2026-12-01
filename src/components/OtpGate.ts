@@ -1,3 +1,4 @@
+import { signOutUser } from '../services/cloudSync';
 import {
   isOtpConfigured,
   markOtpVerified,
@@ -18,16 +19,67 @@ import {
  * - Worker CHƯA cấu hình: hiện rõ "Hệ thống mã xác nhận đang được bật"
  *   và chừa nút rơi về cách xác nhận bằng link (dự phòng) — không im lặng.
  * - Đóng giữa chừng không sao: tài khoản đã tạo, vào Hồ sơ làm nốt sau.
+ * - Nút QUAY LẠI theo ngữ cảnh (xem OtpGateContext): mở ngay sau
+ *   ĐĂNG KÝ mà quay lại = đăng xuất tài khoản vừa tạo (thường là do
+ *   gõ sai email — mã đã bay tới địa chỉ sai) rồi caller mở lại form
+ *   đăng ký; mở từ Hồ sơ = chỉ đóng màn hình, TUYỆT ĐỐI không đăng xuất.
  */
+
+/** Ngữ cảnh mở màn hình mã — quyết định hành vi nút quay lại. */
+export type OtpGateContext = 'register' | 'profile';
 
 export interface OtpGateOptions {
   email: string;
+  /**
+   * Ngữ cảnh mở màn hình: 'register' = mở ngay sau khi đăng ký
+   * (quay lại sẽ ĐĂNG XUẤT tài khoản vừa tạo + mở lại form đăng ký);
+   * 'profile' (mặc định) = mở từ Hồ sơ cho tài khoản có sẵn
+   * (quay lại chỉ đóng màn hình, không đăng xuất).
+   */
+  context?: OtpGateContext;
+  /** Gọi sau khi bấm quay lại và màn hình mã đã đóng (vd mở lại form đăng ký). */
+  onBack?: () => void;
   /** Gọi khi đã xác minh + ghi cờ xong. */
   onVerified?: () => void;
   /** Gọi khi người dùng chọn cách dự phòng: xác nhận bằng link trong thư. */
   onFallbackLink?: () => void;
   /** Gọi khi đóng màn hình mà chưa xác minh. */
   onClose?: () => void;
+}
+
+/** Chữ trên nút quay lại theo ngữ cảnh. */
+export function otpBackLabel(context: OtpGateContext | undefined): string {
+  return context === 'register' ? '← Nhập sai email? Quay lại sửa' : '← Quay lại';
+}
+
+export interface OtpBackDeps {
+  signOut: () => Promise<void>;
+  close: () => void;
+  onBack?: () => void;
+}
+
+/**
+ * Điều phối nút quay lại — tách hàm + tiêm phụ thuộc để test được:
+ * - 'register': ĐĂNG XUẤT tài khoản vừa tạo trước (lỗi đăng xuất
+ *   cũng không chặn đường quay lại), rồi đóng màn hình mã, rồi mới
+ *   gọi onBack (caller mở lại form đăng ký trong trạng thái đã
+ *   đăng xuất — hệ ngăn dữ liệu tự lật về khách).
+ * - 'profile' / không rõ: chỉ đóng + onBack, KHÔNG đăng xuất.
+ */
+export async function runOtpBack(
+  context: OtpGateContext | undefined,
+  deps: OtpBackDeps,
+): Promise<void> {
+  if (context === 'register') {
+    try {
+      await deps.signOut();
+    } catch {
+      // Đăng xuất lỗi (mất mạng…) thì vẫn cho quay lại sửa email —
+      // không để người dùng kẹt ở màn hình mã vì một lỗi phụ.
+    }
+  }
+  deps.close();
+  deps.onBack?.();
 }
 
 let otpEl: HTMLElement | null = null;
@@ -62,6 +114,7 @@ export function openOtpGate(opts: OtpGateOptions): void {
           : `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Hệ thống mã xác nhận đang được bật — tạm thời chưa gửi mã số được. Bạn vẫn xác nhận được bằng <strong>link trong thư</strong> như trước nhé.</p>`
       }
       <div data-otp-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-ink);"></div>
+      <button type="button" class="btn btn-soft" data-otp-back style="width:100%;margin-top:10px;">${otpBackLabel(opts.context)}</button>
       ${
         opts.onFallbackLink
           ? `<div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
@@ -210,6 +263,13 @@ export function openOtpGate(opts: OtpGateOptions): void {
     if (inp) inp.value = inp.value.replace(/\D/g, '').slice(0, 6);
   });
   resendBtn()?.addEventListener('click', () => void doSend(true));
+  backdrop.querySelector('[data-otp-back]')?.addEventListener('click', () => {
+    void runOtpBack(opts.context, {
+      signOut: signOutUser,
+      close: closeOtpGate,
+      onBack: opts.onBack,
+    });
+  });
   backdrop.querySelector('[data-otp-fallback]')?.addEventListener('click', () => {
     closeOtpGate();
     opts.onFallbackLink?.();

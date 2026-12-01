@@ -800,6 +800,14 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             // Link trong thư là đường dự phòng (nút trong màn hình mã).
             openOtpGate({
               email,
+              context: 'register',
+              // Quay lại sửa email: OtpGate đã đăng xuất tài khoản
+              // sai trước khi gọi onBack — chuyển box về form đăng
+              // ký (trạng thái lúc này đã là signed-out) để nhập lại.
+              onBack: () => {
+                boxView = 'register';
+                paint(getSyncState());
+              },
               onVerified: () => paint(getSyncState()),
               onFallbackLink: () => openVerifyModal(email, sent),
             });

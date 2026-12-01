@@ -90,6 +90,11 @@ let gateEl: HTMLElement | null = null;
 // vì hộp thoại link như luồng đăng nhập thường.
 let pendingOtpEmail: string | null = null;
 
+// Khung hiển thị khi cổng mở lần tới: 'register' khi người dùng
+// QUAY LẠI từ màn hình nhập mã sau đăng ký (gõ sai email — OtpGate
+// đã đăng xuất tài khoản sai) → mở thẳng form đăng ký để sửa email.
+let gateStartView: 'main' | 'register' = 'main';
+
 // Khoá cuộn trang nền khi cổng đang mở: vuốt trên cổng không kéo
 // được trang phía sau, lớp phủ đứng yên phủ kín viewport. Phải
 // khoá CẢ html lẫn body — chỉ khoá body thì Chrome vẫn cho cuộn
@@ -251,12 +256,13 @@ function openGate(): void {
     }
   };
 
-  backdrop.querySelector('[data-gate-register]')?.addEventListener('click', () => {
+  const showRegView = () => {
     if (mainView) mainView.hidden = true;
     if (regView) regView.hidden = false;
     note('');
     void mountRegTurnstile();
-  });
+  };
+  backdrop.querySelector('[data-gate-register]')?.addEventListener('click', showRegView);
   backdrop.querySelector('[data-reg-back]')?.addEventListener('click', () => {
     if (regView) regView.hidden = true;
     if (mainView) mainView.hidden = false;
@@ -330,6 +336,12 @@ function openGate(): void {
     setVisitMode('guest');
     closeGate();
   });
+  // Mở lại sau khi quay về từ màn hình nhập mã (sai email): vào
+  // thẳng form đăng ký thay vì khung đăng nhập.
+  if (gateStartView === 'register') {
+    gateStartView = 'main';
+    showRegView();
+  }
 }
 
 // Sau đăng ký: mở màn hình NHẬP MÃ 6 SỐ (luồng chính). Trong màn
@@ -338,6 +350,13 @@ function openOtpAfterRegister(email: string): void {
   closeGate();
   openOtpGate({
     email,
+    context: 'register',
+    // Quay lại sửa email: OtpGate đã đăng xuất tài khoản sai trước
+    // khi gọi onBack — mở lại cổng ngay ở form đăng ký.
+    onBack: () => {
+      gateStartView = 'register';
+      openGate();
+    },
     onFallbackLink: () => openVerifyGate(email),
   });
 }
