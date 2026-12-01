@@ -10,6 +10,7 @@ import {
 } from '../services/cloudSync';
 import { isTurnstileConfigured } from '../services/firebaseConfig';
 import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
+import { getOtpVerifiedFlag } from '../services/otp';
 import { openOtpGate } from './OtpGate';
 
 /**
@@ -407,14 +408,30 @@ export function initLoginGate(): void {
       // tại cổng chào) — đăng nhập ở Hồ sơ thì nhắc ngay trong Hồ sơ.
       if (gateEl) {
         if (s.user.emailVerified === false) {
-          // Vừa đăng ký tại cổng → luồng MÃ SỐ; đăng nhập thường mà
-          // chưa xác minh → hộp thoại link như trước.
+          // Vừa đăng ký tại cổng → luồng MÃ SỐ.
           if (pendingOtpEmail) {
             const em = pendingOtpEmail;
             pendingOtpEmail = null;
             openOtpAfterRegister(em);
           } else {
-            openVerifyGate(s.user.email ?? '');
+            // Đăng nhập lại: đã xác minh bằng MÃ SỐ rồi thì thôi —
+            // cờ otpVerifications mới là bằng chứng, Firebase
+            // emailVerified vẫn false vì người học không bấm link.
+            // Chưa có cờ → mở màn hình MÃ SỐ (luồng chính, giống Hồ
+            // sơ), trong đó có nút rơi về cách bấm link.
+            const em = s.user.email ?? '';
+            void (async () => {
+              const flagged = await getOtpVerifiedFlag().catch(() => false);
+              if (!gateEl) return;
+              if (flagged) closeGate();
+              else {
+                closeGate();
+                openOtpGate({
+                  email: em,
+                  onFallbackLink: () => openVerifyGate(em),
+                });
+              }
+            })();
           }
         } else closeGate();
       }
