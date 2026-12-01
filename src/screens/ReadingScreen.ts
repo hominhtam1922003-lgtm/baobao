@@ -21,6 +21,7 @@ import {
 } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
 
 export async function renderReadingScreen(root: HTMLElement, readingId: string): Promise<() => void> {
   requestPersistentStorage();
@@ -181,14 +182,16 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                     <div style="padding:16px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);">
                       <div style="font-weight:800;margin-bottom:10px;">Câu ${qi + 1}: ${escapeHtml(q.q)}</div>
                       <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                        ${q.options
-                          .map((opt, oi) => {
+                        ${shuffledOrder(q, q.options.length)
+                          .map((origI, dispI) => {
+                            const opt = q.options[origI];
+                            const oi = origI;
                             let cls = 'btn-soft';
                             if (chosen !== undefined) {
                               if (oi === q.answer) cls = 'btn-read';
                               else if (oi === chosen) cls = 'btn-comm';
                             }
-                            return `<button type="button" class="btn btn-sm ${cls}" data-q-id="${escapeHtml(q.id)}" data-q-opt="${oi}">[${oi + 1}] ${escapeHtml(opt)}</button>`;
+                            return `<button type="button" class="btn btn-sm ${cls}" data-q-id="${escapeHtml(q.id)}" data-q-opt="${oi}">[${dispI + 1}] ${escapeHtml(opt)}</button>`;
                           })
                           .join('')}
                       </div>
@@ -409,7 +412,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
         if (n >= 1 && n <= 4) {
           const nextQ = reading.questions.find((q) => !selectedAnswers.has(q.id));
           if (nextQ && n <= nextQ.options.length) {
-            answerQuestion(nextQ.id, n - 1);
+            answerQuestion(nextQ.id, shuffledOrder(nextQ, nextQ.options.length)[n - 1]);
           }
         }
       }
