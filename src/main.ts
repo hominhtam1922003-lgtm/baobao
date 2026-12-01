@@ -14,8 +14,10 @@ import { startRouter } from './router';
 import { initCloud } from './services/cloudSync';
 import { initLoginGate } from './components/LoginGate';
 import { initOnboardingGate } from './components/OnboardingGate';
+import { initAchievementToasts } from './components/AchievementToasts';
 
 registerPwa();
+initAchievementToasts();
 
 // Firebase (~949 KB JS) NẠP TRỄ: trước đây initCloud() chạy ngay lúc
 // khởi động nên mọi lần mở app — kể cả khách không đăng nhập — đều

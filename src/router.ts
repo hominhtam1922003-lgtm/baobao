@@ -1,3 +1,4 @@
+import { renderAchievementsScreen } from './screens/AchievementsScreen';
 import { renderDemo3DScreen } from './screens/Demo3DScreen';
 import { renderDesignScreen } from './screens/DesignScreen';
 import { renderDialogueScreen } from './screens/DialogueScreen';
@@ -60,6 +61,8 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         currentCleanup = await renderShopScreen(root);
       } else if (parts[0] === 'pass') {
         currentCleanup = await renderPassScreen(root);
+      } else if (parts[0] === 'achievements') {
+        currentCleanup = await renderAchievementsScreen(root);
       } else if (parts[0] === 'profile') {
         currentCleanup = await renderProfileScreen(root);
       } else if (parts[0] === 'design') {

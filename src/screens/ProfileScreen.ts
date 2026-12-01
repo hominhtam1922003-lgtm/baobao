@@ -6,8 +6,17 @@ import {
   type Bao3DStageHandle,
 } from '../components/Bao3DStage';
 import { renderBaoSvg } from '../components/BaoMascot';
+import { achievementBadgeHtml } from '../components/AchievementBadge';
 import { iconSvg } from '../components/Icons';
 import { openLegalModal, type LegalDocKind } from '../components/LegalModal';
+import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_BY_ID,
+  achievementView,
+  arrangeShowcase,
+  buildAchievementStats,
+  getCurriculaSync,
+} from '../services/achievements';
 import { audioService } from '../services/audioPlayer';
 import type { ProgressRecord } from '../services/db';
 import { exportBackupJson, importBackupJson } from '../services/progressBackup';
@@ -15,6 +24,7 @@ import { getOwnedItemIds, resolveWardrobe, SHOP_CATALOG } from '../services/shop
 import {
   BAO_ACCESSORIES,
   BAO_BADGES,
+  checkAchievements,
   ensureProgress,
   ensureSettings,
   equipAccessory,
@@ -22,11 +32,13 @@ import {
   evaluateUnlockedAccessories,
   getCoins,
   markMilestoneCelebrated,
+  noteFriendCount,
   NAME_CHANGE_COST,
   planNameChange,
   redeemGiftCode,
   renameLearner,
   saveSettings,
+  setShowcaseBadges,
   todayIsoDate,
   useStreakFreeze,
 } from '../services/srsEngine';
@@ -80,7 +92,9 @@ export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; redu
 }
 
 export async function renderProfileScreen(root: HTMLElement): Promise<() => void> {
-  let progress = await ensureProgress();
+  // Mở Hồ sơ cũng là điểm ngắt tự nhiên: nạp meta 3 tầng + đánh giá lại
+  // thành tựu để showcase/số huy hiệu luôn mới nhất.
+  let progress = await checkAchievements();
   let settings = await ensureSettings();
   let modalEl: HTMLElement | null = null;
   let cloudUnsub: (() => void) | null = null;
@@ -112,6 +126,99 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     modalEl = null;
     setKey(null);
   };
+
+  // ---------- Bộ chọn huy hiệu trưng bày (showcase) ----------
+  // Ghim tối đa 3 huy hiệu ĐÃ MỞ. Huy hiệu khoá: chạm vào chỉ xem điều
+  // kiện (không ghim được) — đúng đặc tả V3.
+  const openShowcasePicker = () => {
+    closeModal();
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    document.body.appendChild(backdrop);
+    modalEl = backdrop;
+
+    const paintPicker = (detailId?: string) => {
+      if (!backdrop.isConnected) return;
+      const unlocked = new Set(progress.unlockedAchievements ?? []);
+      const pinned = progress.showcaseBadges ?? [];
+
+      if (detailId) {
+        const def = ACHIEVEMENT_BY_ID.get(detailId);
+        if (!def) return;
+        const stats = buildAchievementStats(progress, getCurriculaSync(), unlocked.size);
+        const view = achievementView(def, stats, unlocked);
+        const reward = { 1: '+10 XP · +10 Xu Tre', 2: '+25 XP · +30 Xu Tre', 3: '+50 XP · +80 Xu Tre', 4: '+150 XP · +250 Xu Tre', 5: '+500 XP · +1.000 Xu Tre' }[def.tier];
+        backdrop.innerHTML = `
+          <div class="clay-card modal-sheet ach-picker" role="dialog" aria-modal="true" aria-label="Điều kiện huy hiệu ${escapeHtml(def.name)}">
+            <button type="button" class="btn btn-sm btn-soft" data-picker-back>‹ Quay lại</button>
+            <div style="text-align:center;margin-top:10px;">
+              ${achievementBadgeHtml(def, { unlocked: false, size: 96 })}
+              <h2 style="margin:8px 0 4px;font-size:19px;color:#A08B7D;">${escapeHtml(def.name)}</h2>
+              <p style="margin:0 0 6px;font-size:13.5px;color:var(--ink-muted);">${escapeHtml(def.condition)}</p>
+              ${view.state === 'in-progress' ? `<div class="progress-track" style="max-width:280px;margin:8px auto;"><div class="progress-fill" style="width:${Math.round(view.ratio * 100)}%;"></div></div><div style="font-size:13px;font-weight:700;">Đang dở · ${view.current}/${def.threshold}${def.unit ? ` ${escapeHtml(def.unit)}` : ''}</div>` : ''}
+              <div style="font-size:13px;font-weight:700;color:var(--ink-muted);margin:10px 0;">${reward} — nhận khi mở khoá</div>
+              <button type="button" class="ach-pin-locked" disabled>🔒 Đạt thành tựu để ghim</button>
+            </div>
+          </div>`;
+        backdrop.querySelector('[data-picker-back]')?.addEventListener('click', () => paintPicker());
+        return;
+      }
+
+      backdrop.innerHTML = `
+        <div class="clay-card modal-sheet ach-picker" role="dialog" aria-modal="true" aria-label="Chọn huy hiệu trưng bày">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <h2 style="margin:0;font-size:19px;">Chọn huy hiệu trưng bày</h2>
+            <span class="chip">${pinned.length}/3 ô</span>
+            <button type="button" class="btn btn-sm btn-soft" data-picker-close aria-label="Đóng">✕</button>
+          </div>
+          <p style="margin:8px 0 4px;font-size:13px;color:var(--ink-muted);">Chạm huy hiệu đã mở để ghim/bỏ ghim. Huy hiệu đang khoá chỉ xem được điều kiện.</p>
+          <div data-picker-msg style="min-height:18px;font-size:13px;font-weight:700;color:var(--comm-lip);"></div>
+          <div class="ach-picker-grid">
+            ${ACHIEVEMENTS.map((def) => {
+              const isU = unlocked.has(def.id);
+              const isP = pinned.includes(def.id);
+              return `<button type="button" class="ach-picker-cell${isU ? '' : ' is-locked-cell'}" data-picker-cell="${def.id}">
+                ${achievementBadgeHtml(def, { unlocked: isU, size: 50 })}
+                <span class="ach-picker-name">${escapeHtml(def.name)}</span>
+                ${isP ? '<span class="ach-picker-check">✓ Đang ghim</span>' : `<span class="ach-picker-tier">T${def.tier}</span>`}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>`;
+      backdrop.querySelector('[data-picker-close]')?.addEventListener('click', closeModal);
+      backdrop.querySelectorAll<HTMLElement>('[data-picker-cell]').forEach((b) => {
+        b.addEventListener('click', async () => {
+          const id = b.dataset.pickerCell!;
+          if (!unlocked.has(id)) {
+            paintPicker(id);
+            return;
+          }
+          const cur = progress.showcaseBadges ?? [];
+          if (cur.includes(id)) {
+            progress = await setShowcaseBadges(cur.filter((x) => x !== id));
+          } else if (cur.length >= 3) {
+            const msg = backdrop.querySelector('[data-picker-msg]');
+            if (msg) msg.textContent = 'Đã đủ 3 ô — bỏ ghim một huy hiệu trước nhé.';
+            return;
+          } else {
+            progress = await setShowcaseBadges([...cur, id]);
+          }
+          audioService.playSfx('pop');
+          paintPicker();
+          render();
+        });
+      });
+    };
+
+    paintPicker();
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    setKey((ev) => {
+      if (ev.key === 'Escape') closeModal();
+    });
+  };
+
 
   const render = () => {
     if (profileStage3d && profileStage3d.element.parentNode) {
@@ -170,6 +277,12 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       (m) => progress.streak >= m && !(progress.celebratedMilestones ?? []).includes(m)
     );
 
+    // Thành tựu V3: showcase ghim dưới tên (T5 tự vào ô giữa + phát sáng).
+    const achUnlocked = new Set(progress.unlockedAchievements ?? []);
+    const showcaseDisplay = arrangeShowcase(
+      (progress.showcaseBadges ?? []).filter((id) => achUnlocked.has(id)),
+    );
+
     body.innerHTML = `
       ${
         activeMilestone
@@ -201,6 +314,27 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                 <div class="progress-fill" style="--p:${levelPct / 100};background:var(--review);"></div>
               </div>
               <div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">${progress.xp} XP (${levelPct}/100 lên cấp ${levelNum + 1})</div>
+            </div>
+          </div>
+          <div class="pf-showcase">
+            <div class="pf-showcase-head">
+              <span class="pf-showcase-label">HUY HIỆU TRƯNG BÀY</span>
+              <span class="chip" style="background:var(--review-soft);border-color:var(--review);">★ ${achUnlocked.size} thành tựu đã mở</span>
+            </div>
+            <div class="pf-showcase-slots">
+              ${[0, 1, 2]
+                .map((i) => {
+                  const id = showcaseDisplay[i];
+                  const def = id ? ACHIEVEMENT_BY_ID.get(id) : undefined;
+                  return def
+                    ? `<button type="button" class="pf-showcase-slot" data-open-showcase title="${escapeHtml(def.name)}">${achievementBadgeHtml(def, { unlocked: true, size: 58 })}</button>`
+                    : `<button type="button" class="pf-showcase-slot is-empty" data-open-showcase aria-label="Ô trống — chạm để ghim huy hiệu">+</button>`;
+                })
+                .join('')}
+            </div>
+            <div class="pf-showcase-actions">
+              <button type="button" class="btn btn-sm btn-soft" data-open-showcase>Đổi huy hiệu ›</button>
+              <a href="#/achievements" class="btn btn-sm btn-review">🏆 Thành tựu (${achUnlocked.size}/${ACHIEVEMENTS.length})</a>
             </div>
           </div>
           <div style="padding:12px 14px;border-radius:16px;background:linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
@@ -289,6 +423,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         <!-- 4. Thành tích (12 huy hiệu) -->
         <section class="clay-card pf-ach" style="padding:22px;">
           <h2 style="margin:0 0 12px;font-size:19px;">Thành tích (${earnedBadges.size}/${BAO_BADGES.length})</h2>
+          <a href="#/achievements" class="ach-profile-entry">
+            <span>🏆 <strong>Thành tích mới: ${achUnlocked.size}/${ACHIEVEMENTS.length} huy hiệu</strong> · 11 nhóm · 5 tầng · mở khoá nhận XP + Xu Tre</span>
+            <span class="ach-profile-entry-arrow">Mở panel →</span>
+          </a>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
             ${BAO_BADGES.map((b) => {
               const earned = earnedBadges.has(b.id);
@@ -365,6 +503,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     // renameLearner). Nút này mở đúng modal Cài đặt, mục đổi tên nằm
     // ngay đầu modal. Đường lưu tên miễn phí duy nhất còn lại là popup
     // onboarding lúc mới đăng nhập (theo thiết kế).
+    body.querySelectorAll<HTMLElement>('[data-open-showcase]').forEach((b) => {
+      b.addEventListener('click', () => openShowcasePicker());
+    });
+
     body.querySelector('[data-open-rename]')?.addEventListener('click', () => {
       openSettingsModal();
     });
@@ -420,6 +562,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         listOutgoingRequests(user),
       ]);
       friendsData = { uid: user.uid, friendId, friends, incoming, outgoing };
+      // Ghi nhận số bạn cho thành tựu Bạn bè (mở khoá thì toast tự nảy ở
+      // điểm ngắt — lỗi ở đây không được chặn luồng bạn bè).
+      void noteFriendCount(friends.length)
+        .then((p) => {
+          progress = p;
+        })
+        .catch(() => {});
     };
 
     const paint = (s: SyncState) => {
@@ -536,6 +685,16 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                 <div>
                   <div style="font-weight:800;font-size:14px;">${escapeHtml(fr.name)}</div>
                   <div style="font-size:12px;color:var(--ink-muted);">ID ${escapeHtml(formatFriendId(fr.friendId))} · ${escapeHtml(statLine(fr))}</div>
+                  ${
+                    (fr.showcase && fr.showcase.length > 0) || typeof fr.badgeCount === 'number'
+                      ? `<div class="pf-friend-badges">${(fr.showcase ?? [])
+                          .map((id) => {
+                            const d = ACHIEVEMENT_BY_ID.get(id);
+                            return d ? achievementBadgeHtml(d, { unlocked: true, size: 30 }) : '';
+                          })
+                          .join('')}${typeof fr.badgeCount === 'number' ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">★ ${fr.badgeCount}</span>` : ''}</div>`
+                      : ''
+                  }
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   <button type="button" class="btn btn-sm btn-review" data-friend-visit="${escapeHtml(fr.uid)}">🐼 Ghé thăm Bao 3D</button>

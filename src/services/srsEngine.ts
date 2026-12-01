@@ -18,6 +18,14 @@ import {
   type WardrobeSlot,
 } from './db';
 import { DEFAULT_WARDROBE, getItemJadePrice, getOwnedItemIds, getShopItem, resolveWardrobe } from './shopCatalog';
+import {
+  ACHIEVEMENT_BY_ID,
+  TIER_REWARDS,
+  buildAchievementStats,
+  evaluateAchievements,
+  getCurriculaSync,
+  loadAllCurricula,
+} from './achievements';
 import * as cloudSync from './cloudSync';
 import { isGuest } from './cloudSync';
 import { redeemGiftWithServer, validateShopPurchaseWithServer } from './shopApi';
@@ -248,6 +256,27 @@ export function createDefaultProgress(now = new Date()): ProgressRecord {
     ownedItems: [],
     wardrobe: { ...DEFAULT_WARDROBE },
     badges: [],
+    unlockedAchievements: [],
+    celebratedAchievements: [],
+    showcaseBadges: [],
+    listeningCorrect: 0,
+    writingCorrect: 0,
+    speakingBest: 0,
+    speakingHighCount: 0,
+    xuEarnedTotal: 20,
+    xuSpentTotal: 0,
+    peakCoins: 20,
+    comebackCount: 0,
+    perfectDayCount: 0,
+    perfectDayKindsDate: '',
+    perfectDayKinds: [],
+    perfectDayCountedDate: '',
+    dailyGoalMetCount: 0,
+    nightSessions: 0,
+    lastNightSessionDate: '',
+    earlySessions: 0,
+    lastEarlySessionDate: '',
+    friendCount: 0,
     skillXp: { giaoTiep: 0, doc: 0, nghe: 0, viet: 0 },
     updatedAt: now.toISOString(),
   };
@@ -356,10 +385,63 @@ export async function renameLearner(
   return { ok: true, progress: next, settings: nextSettings };
 }
 
+/**
+ * Bù các trường thành tựu V3 cho bản ghi cũ — migration an toàn: chỉ điền
+ * khi trường đang thiếu (undefined), không đụng dữ liệu đã có.
+ */
+export function withAchievementDefaults(p: ProgressRecord): { progress: ProgressRecord; changed: boolean } {
+  const next: ProgressRecord = { ...p };
+  let changed = false;
+  const fillNum = (key: 'listeningCorrect' | 'writingCorrect' | 'speakingBest' | 'speakingHighCount' | 'xuSpentTotal' | 'comebackCount' | 'perfectDayCount' | 'dailyGoalMetCount' | 'nightSessions' | 'earlySessions' | 'friendCount') => {
+    if (typeof next[key] !== 'number') {
+      next[key] = 0;
+      changed = true;
+    }
+  };
+  const fillStr = (key: 'perfectDayKindsDate' | 'perfectDayCountedDate' | 'lastNightSessionDate' | 'lastEarlySessionDate') => {
+    if (typeof next[key] !== 'string') {
+      next[key] = '';
+      changed = true;
+    }
+  };
+  if (!Array.isArray(next.unlockedAchievements)) { next.unlockedAchievements = []; changed = true; }
+  if (!Array.isArray(next.celebratedAchievements)) { next.celebratedAchievements = []; changed = true; }
+  if (!Array.isArray(next.showcaseBadges)) { next.showcaseBadges = []; changed = true; }
+  if (!Array.isArray(next.perfectDayKinds)) { next.perfectDayKinds = []; changed = true; }
+  fillNum('listeningCorrect');
+  fillNum('writingCorrect');
+  fillNum('speakingBest');
+  fillNum('speakingHighCount');
+  fillNum('xuSpentTotal');
+  fillNum('comebackCount');
+  fillNum('perfectDayCount');
+  fillNum('dailyGoalMetCount');
+  fillNum('nightSessions');
+  fillNum('earlySessions');
+  fillNum('friendCount');
+  fillStr('perfectDayKindsDate');
+  fillStr('perfectDayCountedDate');
+  fillStr('lastNightSessionDate');
+  fillStr('lastEarlySessionDate');
+  if (typeof next.xuEarnedTotal !== 'number') {
+    next.xuEarnedTotal = p.totalCoinsEarned ?? getCoins(p);
+    changed = true;
+  }
+  if (typeof next.peakCoins !== 'number') {
+    next.peakCoins = getCoins(p);
+    changed = true;
+  }
+  return { progress: next, changed };
+}
+
 export async function ensureProgress(): Promise<ProgressRecord> {
   const db = await getDb();
   const existing = await db.get('progress', 'main');
-  if (existing) return existing;
+  if (existing) {
+    const { progress, changed } = withAchievementDefaults(existing);
+    if (changed) await db.put('progress', progress);
+    return progress;
+  }
   const fresh = createDefaultProgress();
   await db.put('progress', fresh);
   return fresh;
@@ -431,6 +513,15 @@ export async function commitReview(record: SrsCardRecord, rating: ReviewRating, 
       }),
     ])
   );
+  // Thành tựu V3: lượt ôn cũng là điểm ghi nhận — đánh giá trên bản ghi
+  // sắp lưu (totalReviews đã tăng) để huy hiệu Ôn tập mở đúng lúc.
+  const prospective: ProgressRecord = {
+    ...curProg,
+    totalReviews: nextReviews,
+    badges: mergedBadges,
+    updatedAt: now.toISOString(),
+  };
+  const applied = applyAchievements(prospective, { guest: isGuest() });
   const tx = db.transaction(['cards', 'reviewLog', 'progress'], 'readwrite');
   await tx.objectStore('cards').put(updatedCard);
   await tx.objectStore('reviewLog').add({
@@ -441,13 +532,9 @@ export async function commitReview(record: SrsCardRecord, rating: ReviewRating, 
     reviewedAt: now.toISOString(),
     elapsedMs,
   });
-  await tx.objectStore('progress').put({
-    ...curProg,
-    totalReviews: nextReviews,
-    badges: mergedBadges,
-    updatedAt: now.toISOString(),
-  });
+  await tx.objectStore('progress').put(applied.progress);
   await tx.done;
+  emitAchievementsUnlocked(applied.newlyUnlocked);
   return updatedCard;
 }
 
@@ -513,7 +600,7 @@ export async function passLessons(lessonIds: string[]): Promise<ProgressRecord> 
   let progress = await ensureProgress();
   for (const id of lessonIds) {
     if (!progress.completedLessons.includes(id)) {
-      progress = await recordStudyActivity({ xpEarned: 0, coinsEarned: 0, completedLessonId: id });
+      progress = await recordStudyActivity({ xpEarned: 0, coinsEarned: 0, completedLessonId: id, skipAchievements: true });
     }
   }
   return progress;
@@ -598,6 +685,7 @@ export async function buyShopItem(
   const next: ProgressRecord = {
     ...cur,
     coins: nextCoins,
+    xuSpentTotal: (cur.xuSpentTotal ?? 0) + item.price,
     ownedItems: Array.from(owned),
     wardrobe,
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
@@ -669,10 +757,13 @@ export async function redeemGiftCode(
     if (getShopItem(itemId)) owned.add(itemId);
   }
   const balance = getCoins(cur);
+  const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + amount;
   const next: ProgressRecord = {
     ...cur,
     coins: balance + amount,
-    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + amount,
+    totalCoinsEarned: nextTotalEarned,
+    xuEarnedTotal: nextTotalEarned,
+    peakCoins: Math.max(cur.peakCoins ?? 0, balance + amount),
     ownedItems: Array.from(owned),
     redeemedCodes: [...redeemed, code],
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
@@ -782,6 +873,147 @@ export async function setStoryBookmark(readingId: string, step = 1): Promise<voi
   await db.put('progress', next);
 }
 
+// ── THÀNH TỰU V3 — engine mở khoá ────────────────────────────────────────
+// srsEngine KHÔNG import tầng giao diện: khi có huy hiệu mới, nó bắn sự
+// kiện window 'yubao:achievements-unlocked'; lớp toast toàn cục
+// (components/AchievementToasts) lắng nghe và chỉ hiện ở điểm ngắt tự nhiên.
+
+export const ACHIEVEMENTS_UNLOCKED_EVENT = 'yubao:achievements-unlocked';
+
+function emitAchievementsUnlocked(ids: string[]): void {
+  if (ids.length === 0) return;
+  try {
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(ACHIEVEMENTS_UNLOCKED_EVENT, { detail: { ids } }));
+    }
+  } catch {
+    /* môi trường không có window (unit test) — bỏ qua */
+  }
+}
+
+export interface AchievementApplyResult {
+  progress: ProgressRecord;
+  newlyUnlocked: string[];
+}
+
+/**
+ * Đánh giá thành tựu trên một bản ghi SẮP ghi (chưa lưu DB): mở khoá mọi
+ * huy hiệu đủ điều kiện và cộng thưởng theo tầng qua đúng đường Xu/XP hiện
+ * có (coins + totalCoinsEarned + xuEarnedTotal — KHÔNG cộng dailyXp).
+ * Chạy vòng lặp tới điểm cố định: thưởng XP vừa cộng có thể mở tiếp huy
+ * hiệu XP, và huy hiệu vừa mở được tính vào "mở N thành tựu khác" (meta).
+ * KHÁCH: bỏ qua toàn bộ — không mở khoá, không thưởng, không toast.
+ */
+export function applyAchievements(cur: ProgressRecord, opts: { guest: boolean }): AchievementApplyResult {
+  if (opts.guest) return { progress: cur, newlyUnlocked: [] };
+  const curricula = getCurriculaSync();
+  const unlocked = new Set(cur.unlockedAchievements ?? []);
+  const newly: string[] = [];
+  let xp = cur.xp;
+  let coins = getCoins(cur);
+  let totalEarned = cur.totalCoinsEarned ?? coins;
+  let working: ProgressRecord = {
+    ...cur,
+    xp,
+    coins,
+    totalCoinsEarned: totalEarned,
+    xuEarnedTotal: totalEarned,
+    peakCoins: Math.max(cur.peakCoins ?? 0, coins),
+  };
+  for (let round = 0; round < 12; round += 1) {
+    const stats = buildAchievementStats(working, curricula, unlocked.size);
+    const fresh = evaluateAchievements(stats, unlocked);
+    if (fresh.length === 0) break;
+    for (const a of fresh) {
+      unlocked.add(a.id);
+      newly.push(a.id);
+      const reward = TIER_REWARDS[a.tier];
+      xp += reward.xp;
+      coins += reward.coins;
+      totalEarned += reward.coins;
+    }
+    working = {
+      ...working,
+      xp,
+      coins,
+      totalCoinsEarned: totalEarned,
+      xuEarnedTotal: totalEarned,
+      peakCoins: Math.max(working.peakCoins ?? 0, coins),
+      unlockedAchievements: Array.from(unlocked),
+    };
+  }
+  if (newly.length === 0) return { progress: cur, newlyUnlocked: [] };
+  return { progress: working, newlyUnlocked: newly };
+}
+
+/** Đánh dấu các thành tựu đã hiện toast ăn mừng (mỗi cái ăn mừng đúng 1 lần). */
+export async function markAchievementsCelebrated(ids: string[]): Promise<ProgressRecord> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const celebrated = new Set(cur.celebratedAchievements ?? []);
+  let changed = false;
+  for (const id of ids) {
+    if (ACHIEVEMENT_BY_ID.has(id) && !celebrated.has(id)) {
+      celebrated.add(id);
+      changed = true;
+    }
+  }
+  if (!changed) return cur;
+  const next: ProgressRecord = {
+    ...cur,
+    celebratedAchievements: Array.from(celebrated),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return next;
+}
+
+/**
+ * Ghim showcase: tối đa 3 huy hiệu, CHỈ huy hiệu ĐÃ MỞ mới ghim được —
+ * id khoá/chưa mở bị loại ở tầng xử lý này (giao diện cũng không cho chọn).
+ */
+export async function setShowcaseBadges(ids: string[]): Promise<ProgressRecord> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const unlocked = new Set(cur.unlockedAchievements ?? []);
+  const clean: string[] = [];
+  for (const id of ids) {
+    if (unlocked.has(id) && ACHIEVEMENT_BY_ID.has(id) && !clean.includes(id)) clean.push(id);
+    if (clean.length >= 3) break;
+  }
+  const next: ProgressRecord = { ...cur, showcaseBadges: clean, updatedAt: new Date().toISOString() };
+  await db.put('progress', next);
+  return next;
+}
+
+/** Ghi nhận số bạn bè hiện tại (ProfileScreen gọi sau khi nạp danh sách bạn). */
+export async function noteFriendCount(count: number): Promise<ProgressRecord> {
+  const cur = await ensureProgress();
+  const base: ProgressRecord = { ...cur, friendCount: Math.max(0, Math.floor(count) || 0) };
+  const { progress, newlyUnlocked } = applyAchievements(base, { guest: isGuest() });
+  const db = await getDb();
+  const next: ProgressRecord = { ...progress, updatedAt: new Date().toISOString() };
+  await db.put('progress', next);
+  emitAchievementsUnlocked(newlyUnlocked);
+  return next;
+}
+
+/**
+ * Nạp meta cả 3 tầng rồi đánh giá lại toàn bộ thành tựu — panel Thành tựu
+ * và Hồ sơ gọi khi mở, để huy hiệu hành trình/tầng (cần meta) mở đúng lúc.
+ */
+export async function checkAchievements(): Promise<ProgressRecord> {
+  await loadAllCurricula().catch(() => undefined);
+  const cur = await ensureProgress();
+  const { progress, newlyUnlocked } = applyAchievements(cur, { guest: isGuest() });
+  if (newlyUnlocked.length === 0) return cur;
+  const db = await getDb();
+  const next: ProgressRecord = { ...progress, updatedAt: new Date().toISOString() };
+  await db.put('progress', next);
+  emitAchievementsUnlocked(newlyUnlocked);
+  return next;
+}
+
 export async function recordStudyActivity(opts: {
   xpEarned: number;
   coinsEarned?: number;
@@ -789,6 +1021,12 @@ export async function recordStudyActivity(opts: {
   completedLessonId?: string;
   completedStoryId?: string;
   lessonRatio?: number;
+  /** Số câu nghe trả lời đúng trong phiên vừa học (ListeningScreen đếm). */
+  listeningCorrectAdd?: number;
+  /** Số chữ Hán viết xong quiz trong phiên vừa học (WritingScreen đếm, dedupe theo chữ). */
+  writingCorrectAdd?: number;
+  /** Bỏ qua đánh giá thành tựu (nút Pass khôi phục tiến độ — im lặng, không thưởng). */
+  skipAchievements?: boolean;
 }): Promise<ProgressRecord> {
   const db = await getDb();
   const [cur, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
@@ -799,6 +1037,14 @@ export async function recordStudyActivity(opts: {
   const guest = isGuest();
   const xpEarned = guest ? 0 : opts.xpEarned;
   const today = todayIsoDate();
+  // Quay lại sau kỳ nghỉ dài: ngày học gần nhất cách hôm nay ≥ 7 ngày
+  // (bộ đếm cho thành tựu "Bao tái xuất / Bao không bỏ cuộc").
+  const prevLastActive = cur.activeDates.length ? cur.activeDates[cur.activeDates.length - 1] : undefined;
+  let comebackCount = cur.comebackCount ?? 0;
+  if (prevLastActive && prevLastActive < today) {
+    const gapDays = Math.round((Date.parse(today) - Date.parse(prevLastActive)) / 86400000);
+    if (gapDays >= 7) comebackCount += 1;
+  }
   const dates = Array.from(new Set([...cur.activeDates, today])).sort();
   const frozenDates = cur.frozenDates ?? [];
   const streak = computeStreak(dates, new Date(), frozenDates);
@@ -820,9 +1066,11 @@ export async function recordStudyActivity(opts: {
   const goalXp = settings.dailyGoalMinutes * 4;
   let dailyGoalBonus = 0;
   let dailyGoalClaimedDate = cur.dailyGoalClaimedDate;
+  let dailyGoalMetCount = cur.dailyGoalMetCount ?? 0;
   if (!guest && nextDaily >= goalXp && cur.dailyGoalClaimedDate !== today) {
     dailyGoalBonus = 40;
     dailyGoalClaimedDate = today;
+    dailyGoalMetCount += 1;
   }
 
   const prevCoins = getCoins(cur);
@@ -869,6 +1117,34 @@ export async function recordStudyActivity(opts: {
   const curSeason = getCurrentSeasonId(Date.now());
   const basePassXp = cur.passSeasonId === curSeason ? (cur.passXp ?? 0) : 0;
 
+  // ── Bộ đếm thành tựu V3 ──────────────────────────────────────────────
+  // Ngày hoàn hảo: gom loại bài đã học trong ngày (từ vựng/hội thoại ·
+  // đọc · nghe · viết); đủ 4 loại thì tính 1 ngày hoàn hảo (1 lần/ngày).
+  const KIND_BY_SKILL: Record<string, string> = { giaoTiep: 'vocab', doc: 'read', nghe: 'listen', viet: 'write' };
+  const perfectDayKinds = cur.perfectDayKindsDate === today ? [...(cur.perfectDayKinds ?? [])] : [];
+  const kindOfToday = opts.skill ? KIND_BY_SKILL[opts.skill] : undefined;
+  if (kindOfToday && !perfectDayKinds.includes(kindOfToday)) perfectDayKinds.push(kindOfToday);
+  let perfectDayCount = cur.perfectDayCount ?? 0;
+  let perfectDayCountedDate = cur.perfectDayCountedDate ?? '';
+  if (perfectDayKinds.length >= 4 && perfectDayCountedDate !== today) {
+    perfectDayCount += 1;
+    perfectDayCountedDate = today;
+  }
+  // Phiên học đêm (≥ 23h) / sáng sớm (< 6h) — tối đa 1 lần mỗi ngày.
+  const hourNow = new Date().getHours();
+  let nightSessions = cur.nightSessions ?? 0;
+  let lastNightSessionDate = cur.lastNightSessionDate ?? '';
+  if (hourNow >= 23 && lastNightSessionDate !== today) {
+    nightSessions += 1;
+    lastNightSessionDate = today;
+  }
+  let earlySessions = cur.earlySessions ?? 0;
+  let lastEarlySessionDate = cur.lastEarlySessionDate ?? '';
+  if (hourNow < 6 && lastEarlySessionDate !== today) {
+    earlySessions += 1;
+    lastEarlySessionDate = today;
+  }
+
   const next: ProgressRecord = {
     ...cur,
     xp: nextXp,
@@ -878,6 +1154,20 @@ export async function recordStudyActivity(opts: {
     passXp: basePassXp + xpEarned,
     passClaimedFree: cur.passSeasonId === curSeason ? cur.passClaimedFree : [],
     passClaimedPaid: cur.passSeasonId === curSeason ? cur.passClaimedPaid : [],
+    xuEarnedTotal: nextTotalCoins,
+    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
+    listeningCorrect: (cur.listeningCorrect ?? 0) + Math.max(0, Math.floor(opts.listeningCorrectAdd ?? 0)),
+    writingCorrect: (cur.writingCorrect ?? 0) + Math.max(0, Math.floor(opts.writingCorrectAdd ?? 0)),
+    comebackCount,
+    perfectDayCount,
+    perfectDayKindsDate: today,
+    perfectDayKinds,
+    perfectDayCountedDate,
+    dailyGoalMetCount,
+    nightSessions,
+    lastNightSessionDate,
+    earlySessions,
+    lastEarlySessionDate,
     dailyXp: nextDaily,
     dailyXpDate: today,
     dailyGoalClaimedDate,
@@ -893,8 +1183,18 @@ export async function recordStudyActivity(opts: {
     skillXp,
     updatedAt: new Date().toISOString(),
   };
-  await db.put('progress', next);
-  return next;
+  // Đánh giá thành tựu V3 ở điểm trung tâm: mở khoá + cộng thưởng ngay
+  // trong cùng bản ghi sắp lưu. Nút Pass (skipAchievements) khôi phục
+  // tiến độ im lặng — không mở khoá/không thưởng tại đây; huy hiệu tương
+  // ứng sẽ mở ở hoạt động học thật kế tiếp hoặc khi mở panel Thành tựu.
+  if (opts.skipAchievements) {
+    await db.put('progress', next);
+    return next;
+  }
+  const applied = applyAchievements(next, { guest });
+  await db.put('progress', applied.progress);
+  emitAchievementsUnlocked(applied.newlyUnlocked);
+  return applied.progress;
 }
 
 /** Đồng bộ số dư Ngọc Tre & trạng thái Sổ Mùa chính chủ từ Cloudflare Worker vào IndexedDB. */

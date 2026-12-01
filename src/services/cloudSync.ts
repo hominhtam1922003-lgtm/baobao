@@ -333,6 +333,58 @@ export async function signOutUser(): Promise<void> {
   await authMod.signOut(auth);
 }
 
+/**
+ * Xóa vĩnh viễn tài khoản hiện tại (yêu cầu bắt buộc của Google Play / Apple App Store & bảo mật dữ liệu):
+ * - Dọn tài liệu Firestore thuộc chính chủ (`users/{uid}/chunks/*`, `users/{uid}`, `friendIds/{uid}`).
+ * - Xóa tài khoản khỏi Firebase Auth (nếu phiên đăng nhập quá cũ, Firebase sẽ báo `auth/requires-recent-login`).
+ * - Dọn sạch dữ liệu cục bộ trên máy.
+ */
+export async function deleteCurrentAccount(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { auth, db } = await ensureFirebase();
+    const u = auth.currentUser;
+    if (!u) return { ok: false, error: 'Bạn chưa đăng nhập tài khoản nào.' };
+    const uid = u.uid;
+    const fs = await import('firebase/firestore');
+    const authMod = await import('firebase/auth');
+
+    // 1. Dọn các chunk sao lưu + meta của user
+    try {
+      const metaSnap = await fs.getDoc(fs.doc(db, 'users', uid));
+      const chunkCount = metaSnap.exists() ? Number((metaSnap.data() as { chunks?: number }).chunks ?? 0) : 0;
+      for (let i = 0; i < Math.min(chunkCount, 50); i++) {
+        await fs.deleteDoc(fs.doc(db, 'users', uid, 'chunks', String(i))).catch(() => {});
+      }
+      await fs.deleteDoc(fs.doc(db, 'users', uid)).catch(() => {});
+      await fs.deleteDoc(fs.doc(db, 'friendIds', uid)).catch(() => {});
+    } catch {
+      // Vẫn tiếp tục xóa Auth user ngay cả khi 1 doc phụ đã trống
+    }
+
+    // 2. Xóa tài khoản Firebase Auth
+    await authMod.deleteUser(u);
+
+    // 3. Dọn trạng thái cục bộ
+    await clearLiveState().catch(() => {});
+    setActiveOwner(GUEST_OWNER);
+    currentUser = null;
+    lastUid = null;
+    stopAutoSync();
+    setState({ kind: 'signed-out' });
+    notifyAccountChanged();
+    return { ok: true };
+  } catch (e) {
+    const code = (e as { code?: string })?.code ?? '';
+    if (code === 'auth/requires-recent-login') {
+      return {
+        ok: false,
+        error: 'Vì lý do bảo mật, bạn hãy đăng xuất rồi đăng nhập lại trước khi bấm Xóa tài khoản nhé.',
+      };
+    }
+    return { ok: false, error: errMsg(e) };
+  }
+}
+
 // ---------- Đồng bộ dữ liệu ----------
 
 interface CloudMeta {

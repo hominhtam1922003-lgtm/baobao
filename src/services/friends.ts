@@ -70,6 +70,10 @@ export interface PublicProfile {
   streak: number;
   level: number;
   wardrobe?: Partial<BaoWardrobe>;
+  /** Huy hiệu ghim trưng bày (chỉ id ĐÃ MỞ, tối đa 3) — bạn bè thấy ở Hồ sơ. */
+  showcase?: string[];
+  /** Tổng số thành tựu đã mở khoá. */
+  badgeCount?: number;
   updatedAt: string;
 }
 
@@ -94,6 +98,8 @@ export interface FriendEntry {
   streak: number;
   level: number;
   wardrobe?: Partial<BaoWardrobe>;
+  showcase?: string[];
+  badgeCount?: number;
   since: string;
 }
 
@@ -110,18 +116,30 @@ async function fs() {
   return import('firebase/firestore');
 }
 
-async function myStats(
-  user: CloudUser,
-): Promise<{ name: string; xp: number; streak: number; level: number; wardrobe: BaoWardrobe }> {
+async function myStats(user: CloudUser): Promise<{
+  name: string;
+  xp: number;
+  streak: number;
+  level: number;
+  wardrobe: BaoWardrobe;
+  showcase: string[];
+  badgeCount: number;
+}> {
   const [progress, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
   const emailName = user.email ? user.email.split('@')[0] : '';
   const name = settings.learnerName?.trim() || user.displayName || emailName || 'Bạn học Yubao';
+  // Showcase công khai CHỈ chứa huy hiệu đã mở (lọc lại ở đây cho chắc,
+  // kể cả khi dữ liệu ghim trong máy có id lạ).
+  const unlocked = new Set(progress.unlockedAchievements ?? []);
+  const showcase = (progress.showcaseBadges ?? []).filter((id) => unlocked.has(id)).slice(0, 3);
   return {
     name,
     xp: progress.xp,
     streak: progress.streak,
     level: Math.floor(progress.xp / 100) + 1,
     wardrobe: resolveWardrobe(progress),
+    showcase,
+    badgeCount: unlocked.size,
   };
 }
 
@@ -143,7 +161,19 @@ export async function ensureMyFriendId(user: CloudUser): Promise<string> {
       await f.runTransaction(db, async (tx) => {
         const taken = await tx.get(profileRef);
         if (taken.exists()) throw new Error('taken');
-        const profile: PublicProfile = { friendId: candidate, uid: user.uid, ...stats, updatedAt: new Date().toISOString() };
+        // Tạo hồ sơ lần đầu CHỈ ghi trường cơ bản — showcase/badgeCount do
+        // publishMyProfile bổ sung sau, để rules cũ chưa có 2 trường này
+        // cũng không chặn được việc tạo Friend ID.
+        const profile: PublicProfile = {
+          friendId: candidate,
+          uid: user.uid,
+          name: stats.name,
+          xp: stats.xp,
+          streak: stats.streak,
+          level: stats.level,
+          wardrobe: stats.wardrobe,
+          updatedAt: new Date().toISOString(),
+        };
         tx.set(profileRef, profile);
         tx.set(linkRef, { friendId: candidate });
       });
@@ -162,11 +192,32 @@ export async function publishMyProfile(user: CloudUser): Promise<string> {
   const db = await getCloudFirestore();
   const f = await fs();
   const stats = await myStats(user);
-  await f.setDoc(
-    f.doc(db, 'publicProfiles', friendId),
-    { friendId, uid: user.uid, ...stats, updatedAt: new Date().toISOString() } satisfies PublicProfile,
-    { merge: true },
-  );
+  const ref = f.doc(db, 'publicProfiles', friendId);
+  try {
+    await f.setDoc(
+      ref,
+      { friendId, uid: user.uid, ...stats, updatedAt: new Date().toISOString() } satisfies PublicProfile,
+      { merge: true },
+    );
+  } catch {
+    // Rules trên máy chủ chưa cho ghi showcase/badgeCount (bản rules cũ):
+    // lùi về ghi các trường cơ bản — bạn bè vẫn thấy tên/XP/tủ đồ, chỉ
+    // thiếu huy hiệu trưng bày; tuyệt đối không để lỗi này sập luồng bạn bè.
+    await f.setDoc(
+      ref,
+      {
+        friendId,
+        uid: user.uid,
+        name: stats.name,
+        xp: stats.xp,
+        streak: stats.streak,
+        level: stats.level,
+        wardrobe: stats.wardrobe,
+        updatedAt: new Date().toISOString(),
+      } satisfies PublicProfile,
+      { merge: true },
+    );
+  }
   return friendId;
 }
 
@@ -304,7 +355,15 @@ export async function acceptFriendRequest(me: CloudUser, pairId: string): Promis
   if (req.toUid !== me.uid || req.status !== 'pending') throw new Error('Lời mời này không chờ bạn duyệt.');
   const now = new Date().toISOString();
   // Số liệu mới nhất của phía kia từ hồ sơ công khai (có thì dùng).
-  let otherStats: { name: string; xp: number; streak: number; level: number; wardrobe?: Partial<BaoWardrobe> } = {
+  let otherStats: {
+    name: string;
+    xp: number;
+    streak: number;
+    level: number;
+    wardrobe?: Partial<BaoWardrobe>;
+    showcase?: string[];
+    badgeCount?: number;
+  } = {
     name: req.fromName,
     xp: 0,
     streak: 0,
@@ -320,6 +379,8 @@ export async function acceptFriendRequest(me: CloudUser, pairId: string): Promis
         streak: p.streak,
         level: p.level,
         ...(p.wardrobe ? { wardrobe: p.wardrobe } : {}),
+        ...(Array.isArray(p.showcase) ? { showcase: p.showcase } : {}),
+        ...(typeof p.badgeCount === 'number' ? { badgeCount: p.badgeCount } : {}),
       };
     }
   } catch {
@@ -374,6 +435,8 @@ export async function listFriends(me: CloudUser): Promise<FriendEntry[]> {
           e.streak = p.streak;
           e.level = p.level;
           if (p.wardrobe) e.wardrobe = p.wardrobe;
+          if (Array.isArray(p.showcase)) e.showcase = p.showcase;
+          if (typeof p.badgeCount === 'number') e.badgeCount = p.badgeCount;
         }
       } catch {
         // giữ số liệu đã lưu trong danh sách

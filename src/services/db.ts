@@ -93,6 +93,48 @@ export interface ProgressRecord {
   ownedItems?: string[];
   wardrobe?: BaoWardrobe;
   badges: string[];
+  // ── Thành tựu V3 (109 huy hiệu) — mọi trường đều optional để bản ghi cũ
+  // không vỡ; srsEngine.ensureProgress tự bù giá trị mặc định khi thiếu.
+  /** Id các thành tựu ĐÃ mở khoá (hệ mới, tách khỏi `badges` cũ). */
+  unlockedAchievements?: string[];
+  /** Id các thành tựu đã hiện toast ăn mừng (mỗi cái ăn mừng đúng 1 lần). */
+  celebratedAchievements?: string[];
+  /** Tối đa 3 huy hiệu ĐÃ MỞ được ghim trưng bày dưới tên ở Hồ sơ. */
+  showcaseBadges?: string[];
+  /** Số câu nghe trả lời ĐÚNG tích luỹ (ListeningScreen cộng theo phiên). */
+  listeningCorrect?: number;
+  /** Số chữ Hán viết hoàn thành quiz tích luỹ (WritingScreen cộng, dedupe theo chữ/phiên). */
+  writingCorrect?: number;
+  /** Điểm nói cao nhất từng đạt (0–100). Chưa có màn chấm điểm nói đang chạy → giữ 0. */
+  speakingBest?: number;
+  /** Số lượt nói đạt ≥ 80 điểm. Chưa có nguồn dữ liệu thật → giữ 0. */
+  speakingHighCount?: number;
+  /** Tổng Xu Tre đã KIẾM được — gương của totalCoinsEarned (cập nhật cùng lúc). */
+  xuEarnedTotal?: number;
+  /** Tổng Xu Tre đã TIÊU ở Tiệm (cộng giá món mỗi lần mua thật). */
+  xuSpentTotal?: number;
+  /** Số dư Xu Tre cao nhất từng chạm tới (cho thành tựu "Bao két sắt"). */
+  peakCoins?: number;
+  /** Số lần quay lại học sau khi nghỉ ≥ 7 ngày. */
+  comebackCount?: number;
+  /** Số ngày "hoàn hảo": học đủ 4 loại bài (từ vựng/hội thoại · đọc · nghe · viết) trong 1 ngày. */
+  perfectDayCount?: number;
+  /** Ngày đang gom các loại bài cho "ngày hoàn hảo" (ISO date). */
+  perfectDayKindsDate?: string;
+  /** Các loại bài đã học trong perfectDayKindsDate: 'vocab' | 'read' | 'listen' | 'write'. */
+  perfectDayKinds?: string[];
+  /** Ngày đã được tính perfectDayCount (chống cộng trùng trong cùng ngày). */
+  perfectDayCountedDate?: string;
+  /** Số ngày đã đạt mục tiêu XP ngày (đếm lần nhận thưởng mục tiêu ngày). */
+  dailyGoalMetCount?: number;
+  /** Số phiên học đêm (bắt đầu ≥ 23h, tối đa 1 lần/ngày). */
+  nightSessions?: number;
+  lastNightSessionDate?: string;
+  /** Số phiên học sáng sớm (bắt đầu < 6h, tối đa 1 lần/ngày). */
+  earlySessions?: number;
+  lastEarlySessionDate?: string;
+  /** Số bạn bè hiện tại (ProfileScreen ghi nhận mỗi lần nạp danh sách bạn). */
+  friendCount?: number;
   skillXp: {
     giaoTiep: number;
     doc: number;

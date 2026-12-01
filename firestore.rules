@@ -66,6 +66,10 @@ service cloud.firestore {
     }
 
     // ---- Hồ sơ công khai tối thiểu theo Friend ID ----
+    // showcase (tối đa 3 id huy hiệu ĐÃ MỞ) + badgeCount (tổng thành tựu
+    // đã mở) là trường KHÔNG bắt buộc — có thì phải đúng kiểu/giới hạn.
+    // Client chịu được rules cũ (chưa có 2 trường này): ghi lỗi thì tự
+    // lùi về ghi trường cơ bản (xem publishMyProfile trong friends.ts).
     match /publicProfiles/{friendId} {
       allow read: if signedIn();
       allow create: if signedIn()
@@ -73,14 +77,22 @@ service cloud.firestore {
         && request.resource.data.friendId == friendId
         && request.resource.data.xp is int && request.resource.data.xp >= 0
         && request.resource.data.streak is int && request.resource.data.streak >= 0
-        && request.resource.data.level is int && request.resource.data.level >= 1;
+        && request.resource.data.level is int && request.resource.data.level >= 1
+        && (!('showcase' in request.resource.data)
+            || (request.resource.data.showcase is list && request.resource.data.showcase.size() <= 3))
+        && (!('badgeCount' in request.resource.data)
+            || (request.resource.data.badgeCount is int && request.resource.data.badgeCount >= 0));
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.friendId == friendId
         && request.resource.data.xp is int && request.resource.data.xp >= 0
         && request.resource.data.streak is int && request.resource.data.streak >= 0
-        && request.resource.data.level is int && request.resource.data.level >= 1;
+        && request.resource.data.level is int && request.resource.data.level >= 1
+        && (!('showcase' in request.resource.data)
+            || (request.resource.data.showcase is list && request.resource.data.showcase.size() <= 3))
+        && (!('badgeCount' in request.resource.data)
+            || (request.resource.data.badgeCount is int && request.resource.data.badgeCount >= 0));
       allow delete: if false;
     }
 
