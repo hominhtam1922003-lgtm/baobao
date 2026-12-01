@@ -1,4 +1,4 @@
-import { exportBackupJson, importBackupJson } from './progressBackup';
+import { exportBackupJson, importBackupJson, mergeBackupJson } from './progressBackup';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig';
 import {
   GUEST_OWNER,
@@ -18,8 +18,10 @@ import {
  *   đóng gói bằng chính định dạng sao lưu của app, chia nhỏ thành
  *   từng đoạn ~700KB trong users/{uid}/chunks để không vướng giới
  *   hạn 1MB mỗi tài liệu Firestore.
- * - Quy tắc xung đột khi đăng nhập: bản nào có XP cao hơn thắng;
- *   hoà XP thì bản trên mây thắng nếu máy này gần như mới.
+ * - Quy tắc xung đột khi đăng nhập: GỘP hai bản (mergeBackupJson) —
+ *   tiến độ đã đạt được ở bất kỳ phía nào cũng không bao giờ mất.
+ *   (Bản cũ so XP rồi đè toàn bộ đã làm mất các thay đổi 0-XP như
+ *   nút Pass — sửa 01/12/2026.)
  * Firebase được nạp động — app vẫn chạy bình thường khi chưa cấu
  * hình hoặc mất mạng.
  */
@@ -331,58 +333,6 @@ export async function signOutUser(): Promise<void> {
   await authMod.signOut(auth);
 }
 
-/**
- * Xóa vĩnh viễn tài khoản hiện tại (yêu cầu bắt buộc của Google Play / Apple App Store & bảo mật dữ liệu):
- * - Dọn tài liệu Firestore thuộc chính chủ (`users/{uid}/chunks/*`, `users/{uid}`, `friendIds/{uid}`).
- * - Xóa tài khoản khỏi Firebase Auth (nếu phiên đăng nhập quá cũ, Firebase sẽ báo `auth/requires-recent-login`).
- * - Dọn sạch dữ liệu cục bộ trên máy.
- */
-export async function deleteCurrentAccount(): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const { auth, db } = await ensureFirebase();
-    const u = auth.currentUser;
-    if (!u) return { ok: false, error: 'Bạn chưa đăng nhập tài khoản nào.' };
-    const uid = u.uid;
-    const fs = await import('firebase/firestore');
-    const authMod = await import('firebase/auth');
-
-    // 1. Dọn các chunk sao lưu + meta của user
-    try {
-      const metaSnap = await fs.getDoc(fs.doc(db, 'users', uid));
-      const chunkCount = metaSnap.exists() ? Number((metaSnap.data() as { chunks?: number }).chunks ?? 0) : 0;
-      for (let i = 0; i < Math.min(chunkCount, 50); i++) {
-        await fs.deleteDoc(fs.doc(db, 'users', uid, 'chunks', String(i))).catch(() => {});
-      }
-      await fs.deleteDoc(fs.doc(db, 'users', uid)).catch(() => {});
-      await fs.deleteDoc(fs.doc(db, 'friendIds', uid)).catch(() => {});
-    } catch {
-      // Vẫn tiếp tục xóa Auth user ngay cả khi 1 doc phụ đã trống
-    }
-
-    // 2. Xóa tài khoản Firebase Auth
-    await authMod.deleteUser(u);
-
-    // 3. Dọn trạng thái cục bộ
-    await clearLiveState().catch(() => {});
-    setActiveOwner(GUEST_OWNER);
-    currentUser = null;
-    lastUid = null;
-    stopAutoSync();
-    setState({ kind: 'signed-out' });
-    notifyAccountChanged();
-    return { ok: true };
-  } catch (e) {
-    const code = (e as { code?: string })?.code ?? '';
-    if (code === 'auth/requires-recent-login') {
-      return {
-        ok: false,
-        error: 'Vì lý do bảo mật, bạn hãy đăng xuất rồi đăng nhập lại trước khi bấm Xóa tài khoản nhé.',
-      };
-    }
-    return { ok: false, error: errMsg(e) };
-  }
-}
-
 // ---------- Đồng bộ dữ liệu ----------
 
 interface CloudMeta {
@@ -482,19 +432,24 @@ async function syncOnSignIn(uid: string): Promise<string> {
     await uploadBackup(uid, localJson, localXp(localJson));
     return 'Đã đẩy dữ liệu trên máy này lên mây lần đầu.';
   }
-  const xpLocal = localXp(localJson);
-  if (xpLocal > meta.xp) {
-    await uploadBackup(uid, localJson, xpLocal);
-    return 'Dữ liệu trên máy này mới hơn — đã đẩy lên mây.';
-  }
   const cloudJson = await downloadBackup(uid, meta);
-  if (cloudJson === localJson) {
+  if (!cloudJson || cloudJson === localJson) {
     lastSyncedJson = localJson;
     return 'Dữ liệu đã khớp với bản trên mây.';
   }
-  const res = await importBackupJson(cloudJson);
-  if (!res.ok) throw new Error(res.error ?? 'Không đọc được dữ liệu trên mây.');
-  lastSyncedJson = cloudJson;
+  // GỘP thay vì ĐÈ: bản gộp giữ mọi tiến độ của cả hai phía (bài đã
+  // xong, Xu/XP lấy max…) nên thay đổi 0-XP như nút Pass không còn
+  // bị bản mây cũ xoá mất sau khi tải lại trang.
+  const merged = mergeBackupJson(localJson, cloudJson);
+  if (merged !== localJson) {
+    const res = await importBackupJson(merged);
+    if (!res.ok) throw new Error(res.error ?? 'Không đọc được dữ liệu trên mây.');
+  }
+  lastSyncedJson = merged;
+  if (merged !== cloudJson) {
+    await uploadBackup(uid, merged, localXp(merged));
+    return 'Đã gộp dữ liệu trên máy này với bản trên mây.';
+  }
   return 'Đã tải dữ liệu từ mây về máy này.';
 }
 
