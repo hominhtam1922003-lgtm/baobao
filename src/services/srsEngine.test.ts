@@ -185,16 +185,18 @@ describe('srsEngine seam', () => {
       completedLessonId: 't1-giao-tiep',
     });
     // Starts with 20 welcome coins + 145 lesson coins + 40 daily goal bonus (40 XP meets 10m*4 goal) = 205
-    expect(getCoins(afterLesson)).toBe(205);
+    // + 30 Xu thưởng thành tựu V3: bài đầu tiên mở 3 huy hiệu T1 (Bước chân
+    // đầu tiên · Bao mở lời · Bao có mục tiêu), mỗi cái +10 Xu → 235.
+    expect(getCoins(afterLesson)).toBe(235);
 
     const buyHat = await buyShopItem('bamboo-hat'); // 50 coins
     expect(buyHat.ok).toBe(true);
-    expect(getCoins(buyHat.progress)).toBe(155);
+    expect(getCoins(buyHat.progress)).toBe(185);
     expect(resolveWardrobe(buyHat.progress).hat).toBe('bamboo-hat');
 
     const buyBoba = await buyShopItem('boba-tea'); // 100 coins
     expect(buyBoba.ok).toBe(true);
-    expect(getCoins(buyBoba.progress)).toBe(55);
+    expect(getCoins(buyBoba.progress)).toBe(85);
     // Both hat AND prop are equipped simultaneously!
     const w = resolveWardrobe(buyBoba.progress);
     expect(w.hat).toBe('bamboo-hat');

@@ -85,9 +85,12 @@ describe('chặn tích lũy cho khách (chưa đăng nhập)', () => {
       skill: 'nghe',
       completedLessonId: 't1-nghe',
     });
-    expect(next.xp).toBe(50);
-    // 20 khởi điểm + 30 Xu bài + 40 thưởng đạt mục tiêu ngày (50 XP ≥ 40) = 90.
-    expect(getCoins(next)).toBe(90);
+    // 50 XP bài + 20 XP thưởng thành tựu V3 (mở 2 huy hiệu T1: Bước chân
+    // đầu tiên + Bao có mục tiêu — mỗi cái +10 XP).
+    expect(next.xp).toBe(70);
+    // 20 khởi điểm + 30 Xu bài + 40 thưởng đạt mục tiêu ngày (50 XP ≥ 40)
+    // + 20 Xu thưởng 2 huy hiệu T1 = 110.
+    expect(getCoins(next)).toBe(110);
     expect(next.skillXp.nghe).toBe(50);
 
     const buy = await buyShopItem('rattan-slippers');

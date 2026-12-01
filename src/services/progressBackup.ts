@@ -120,3 +120,196 @@ export async function importBackupJson(rawJson: string): Promise<{ ok: boolean; 
   await tx.done;
   return { ok: true };
 }
+
+// ── GỘP hai bản sao lưu khi đồng bộ mây ─────────────────────────────────
+// Bài học 01/12/2026: cơ chế cũ so XP rồi tải bản mây ĐÈ TOÀN BỘ bản máy.
+// Mọi thay đổi 0-XP (điển hình: nút Pass khôi phục tiến độ) hoà XP với bản
+// mây cũ → bị đè mất ngay ở lần tải lại trang sau đó. Từ nay đồng bộ luôn
+// GỘP: trường tiến độ đơn điệu (bài đã xong, bộ đếm…) lấy HỢP/MAX của cả
+// hai bản — đã học xong thì không bao giờ mất; trường tuỳ chọn/cấu hình
+// lấy theo bản ghi có updatedAt mới hơn.
+
+type AnyRecord = Record<string, unknown>;
+
+function asPayload(raw: string): BackupPayload | null {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return validateBackup(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function unionStrings(a: unknown, b: unknown): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const v of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (typeof v === 'string' && !seen.has(v)) {
+      seen.add(v);
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function unionNumbers(a: unknown, b: unknown): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (const v of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (typeof v === 'number' && !seen.has(v)) {
+      seen.add(v);
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function maxNum(a: unknown, b: unknown): number {
+  const x = typeof a === 'number' && Number.isFinite(a) ? a : 0;
+  const y = typeof b === 'number' && Number.isFinite(b) ? b : 0;
+  return Math.max(x, y);
+}
+
+function maxRecord(a: unknown, b: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  const keys = new Set([
+    ...Object.keys((a as AnyRecord) ?? {}),
+    ...Object.keys((b as AnyRecord) ?? {}),
+  ]);
+  for (const k of keys) {
+    out[k] = maxNum((a as AnyRecord)?.[k], (b as AnyRecord)?.[k]);
+  }
+  return out;
+}
+
+const UNION_FIELDS = [
+  'completedLessons',
+  'completedStories',
+  'redeemedCodes',
+  'activeDates',
+  'frozenDates',
+  'unlockedAccessories',
+  'ownedItems',
+  'badges',
+  'unlockedAchievements',
+  'celebratedAchievements',
+  'shopReceipts',
+] as const;
+
+const MAX_FIELDS = [
+  'xp',
+  'coins',
+  'jadeCoins',
+  'totalCoinsEarned',
+  'xuEarnedTotal',
+  'xuSpentTotal',
+  'peakCoins',
+  'totalReviews',
+  'listeningCorrect',
+  'writingCorrect',
+  'speakingBest',
+  'speakingHighCount',
+  'comebackCount',
+  'perfectDayCount',
+  'dailyGoalMetCount',
+  'nightSessions',
+  'earlySessions',
+  'friendCount',
+  'bestStreak',
+  'freezesLeft',
+] as const;
+
+function mergeProgress(a: ProgressRecord, b: ProgressRecord): ProgressRecord {
+  const ra = a as unknown as AnyRecord;
+  const rb = b as unknown as AnyRecord;
+  // "Winner" cho trường tuỳ chọn = bản có updatedAt mới hơn (hoà thì XP cao hơn).
+  const aTime = typeof ra.updatedAt === 'string' ? ra.updatedAt : '';
+  const bTime = typeof rb.updatedAt === 'string' ? rb.updatedAt : '';
+  const winner = aTime !== bTime ? (aTime > bTime ? ra : rb) : maxNum(ra.xp, 0) >= maxNum(rb.xp, 0) ? ra : rb;
+  const merged: AnyRecord = { ...winner };
+
+  for (const f of UNION_FIELDS) merged[f] = unionStrings(ra[f], rb[f]);
+  merged.celebratedMilestones = unionNumbers(ra.celebratedMilestones, rb.celebratedMilestones);
+  for (const f of MAX_FIELDS) merged[f] = maxNum(ra[f], rb[f]);
+  merged.skillXp = maxRecord(ra.skillXp, rb.skillXp);
+  merged.lessonProgress = maxRecord(ra.lessonProgress, rb.lessonProgress);
+  merged.storyBookmarks = maxRecord(ra.storyBookmarks, rb.storyBookmarks);
+  merged.updatedAt = aTime > bTime ? aTime : bTime;
+
+  // dailyXp: cùng ngày thì lấy max; khác ngày thì lấy của ngày mới hơn.
+  const aDate = typeof ra.dailyXpDate === 'string' ? ra.dailyXpDate : '';
+  const bDate = typeof rb.dailyXpDate === 'string' ? rb.dailyXpDate : '';
+  if (aDate && bDate && aDate !== bDate) {
+    const src = aDate > bDate ? ra : rb;
+    merged.dailyXp = src.dailyXp;
+    merged.dailyXpDate = src.dailyXpDate;
+  } else {
+    merged.dailyXp = maxNum(ra.dailyXp, rb.dailyXp);
+    merged.dailyXpDate = aDate || bDate;
+  }
+
+  // Huy hiệu ghim: giữ của winner nhưng chỉ cái đã mở (trong hợp nhất).
+  if (Array.isArray(merged.showcaseBadges)) {
+    const unlocked = new Set(merged.unlockedAchievements as string[]);
+    merged.showcaseBadges = (merged.showcaseBadges as string[]).filter((id) => unlocked.has(id)).slice(0, 3);
+  }
+
+  return merged as unknown as ProgressRecord;
+}
+
+function mergeByKey<T extends { key: string; updatedAt?: string }>(a: T[], b: T[]): T[] {
+  const byKey = new Map<string, T>();
+  for (const item of [...b, ...a]) {
+    const prev = byKey.get(item.key);
+    if (!prev || (item.updatedAt ?? '') >= (prev.updatedAt ?? '')) byKey.set(item.key, item);
+  }
+  return [...byKey.values()];
+}
+
+/** Nhật ký ôn tập: key là key của THẺ (không duy nhất) — hợp nhất theo
+ * định danh từng lượt ôn để không nuốt mất lượt nào của cả hai phía. */
+function mergeReviewLog(a: ReviewLogRecord[], b: ReviewLogRecord[]): ReviewLogRecord[] {
+  const seen = new Set<string>();
+  const out: ReviewLogRecord[] = [];
+  for (const r of [...a, ...b]) {
+    const id = `${r.key}|${r.reviewedAt}|${r.rating}|${r.state}|${r.elapsedMs}`;
+    if (!seen.has(id)) {
+      seen.add(id);
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+function mergeSettings(a: SettingsRecord[], b: SettingsRecord[]): SettingsRecord[] {
+  const pick = (arr: SettingsRecord[]) => arr.find((s) => s.id === 'user');
+  const sa = pick(a);
+  const sb = pick(b);
+  if (!sa) return b;
+  if (!sb) return a;
+  const ta = (sa as unknown as AnyRecord).updatedAt as string | undefined;
+  const tb = (sb as unknown as AnyRecord).updatedAt as string | undefined;
+  return [(ta ?? '') >= (tb ?? '') ? sa : sb];
+}
+
+/** Gộp hai bản sao lưu JSON thành một bản không mất tiến độ của cả hai phía. */
+export function mergeBackupJson(localJson: string, cloudJson: string): string {
+  const local = asPayload(localJson);
+  const cloud = asPayload(cloudJson);
+  if (!local) return cloudJson;
+  if (!cloud) return localJson;
+
+  const lp = local.stores.progress[0];
+  const cp = cloud.stores.progress[0];
+  const merged: BackupPayload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    stores: {
+      cards: mergeByKey(local.stores.cards, cloud.stores.cards),
+      reviewLog: mergeReviewLog(local.stores.reviewLog, cloud.stores.reviewLog),
+      progress: lp && cp ? [mergeProgress(lp, cp)] : local.stores.progress.length ? local.stores.progress : cloud.stores.progress,
+      settings: mergeSettings(local.stores.settings, cloud.stores.settings),
+    },
+  };
+  return JSON.stringify(merged, null, 2);
+}

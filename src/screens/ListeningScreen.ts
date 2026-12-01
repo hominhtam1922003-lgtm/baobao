@@ -49,6 +49,10 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
   let tilePool: string[] = [...(exercises[0].tiles ?? [])];
   let feedback: { ok: boolean; msg: string } | null = null;
   let completed = false;
+  // Đếm câu nghe ĐÚNG cho thành tựu Kỹ năng nghe — mỗi câu chỉ tính 1 lần
+  // trong phiên (kể cả khi quay lại câu cũ), cộng qua recordStudyActivity.
+  let correctCount = 0;
+  const countedCorrectIdx = new Set<number>();
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
@@ -83,7 +87,7 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
     if (nextIdx >= exercises.length) {
       completed = true;
       audioService.playSfx('coin');
-      recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'nghe', completedLessonId: lesson.id });
+      recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'nghe', completedLessonId: lesson.id, listeningCorrectAdd: correctCount });
       render();
       return;
     }
@@ -96,6 +100,10 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
   const checkAnswer = (userVal: string, expected: string) => {
     const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, '');
     const ok = norm(userVal) === norm(expected);
+    if (ok && !feedback && !countedCorrectIdx.has(idx)) {
+      countedCorrectIdx.add(idx);
+      correctCount += 1;
+    }
     audioService.playSfx(ok ? 'ok' : 'err');
     if (!ok) {
       playCurrent(true);

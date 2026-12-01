@@ -57,6 +57,9 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
   let strokeProgress = 'Sẵn sàng viết nét đầu';
   let errorHint = '';
   let charDone = false;
+  // Chữ đã viết xong quiz trong phiên — dedupe theo chữ (mỗi chữ qua 3 mức
+  // học lại vẫn chỉ tính 1) cho thành tựu Kỹ năng viết.
+  const writtenChars = new Set<string>();
   let quizMode = false;
   let quizResult: { ok: boolean; picked: string } | null = null;
   let finishedAll = false;
@@ -155,6 +158,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
       onComplete() {
         audioService.playSfx('ok');
         charDone = true;
+        writtenChars.add(ch);
         if (!settings.reducedMotion) {
           confetti({ particleCount: 28, spread: 50, colors: ['#FF9600', '#FFC531'], origin: { y: 0.7 } });
         }
@@ -400,7 +404,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
       } else {
         finishedAll = true;
         audioService.playSfx('coin');
-        await recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'viet', completedLessonId: lesson.id });
+        await recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'viet', completedLessonId: lesson.id, writingCorrectAdd: writtenChars.size });
         render();
       }
     };
