@@ -314,7 +314,7 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
   {
     id: 'red-sneakers', slot: 'shoes', nameVi: 'Giày thể thao đỏ', nameZh: '红色运动鞋', pinyin: 'hóng sè yùn dòng xié',
-    descVi: 'Đôi giày thể thao đỏ rực — chạy khắp 36 địa điểm không biết mỏi!', price: 130, rarity: 'de-thuong', tagColor: 'var(--vocab)',
+    descVi: 'Đôi giày thể thao đỏ rực — chạy khắp 34 địa điểm không biết mỏi!', price: 130, rarity: 'de-thuong', tagColor: 'var(--vocab)',
   },
   {
     id: 'kungfu-cloth-shoes', slot: 'shoes', nameVi: 'Giày vải Kung Fu', nameZh: '布鞋', pinyin: 'bù xié',

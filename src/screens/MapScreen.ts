@@ -9,6 +9,7 @@ import {
   buildJourney,
   completedTopicIds,
   currentNode,
+  isJourneyComplete,
   isNodeDone,
   JOURNEY_LEGS,
   MAP_IMAGE_URL,
@@ -66,6 +67,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   const nodes = buildJourney(curriculum);
   const doneTopicIds = completedTopicIds(curriculum, completedSet);
   const current = currentNode(nodes, completedSet);
+  const journeyDone = isJourneyComplete(nodes, completedSet);
 
   const stageCompletionRatio = (st: StageMeta): number => {
     const ids = st.topics.flatMap((t) => t.lessonIds);
@@ -140,7 +142,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         <div class="journey-pop" role="dialog" aria-label="Thông tin ${escapeHtml(label)}">
           <div class="journey-pop-media">${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh ${node.place.name}`, pop: true })}</div>
           <div class="journey-pop-body">
-            <div class="journey-pop-title">Ngày ${node.day}/36 · ${escapeHtml(node.place.name)}</div>
+            <div class="journey-pop-title">Ngày ${node.day}/34 · ${escapeHtml(node.place.name)}</div>
             <div class="journey-pop-meta">${escapeHtml(node.legTitle)}<br />${topicLine}</div>
             <p class="journey-pop-intro">${escapeHtml(placeIntroShort(node.place))}</p>
             <div class="journey-pop-foot">
@@ -281,41 +283,59 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         </div>
         <div class="hero-main">
           <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
-          <h2 class="hero-title">Hành trình 36 ngày vòng quanh Trung Quốc</h2>
+          <h2 class="hero-title">Hành trình 34 ngày vòng quanh Trung Quốc</h2>
           <div class="hero-chips">
-            <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${current.day}/36 · Chặng ${current.legIndex + 1}/8</span>
+            ${journeyDone
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🏁 Đã hoàn thành 34/34 ngày</span>`
+              : `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${current.day}/34 · Chặng ${current.legIndex + 1}/8</span>`}
             <span class="chip" style="background:var(--read-soft);border-color:var(--read);">✓ Đã xong ${doneTopicIds.size}/28 chủ đề</span>
             <span class="chip coin-chip">🎋 ${coins} Xu Tre</span>
           </div>
-          <p class="hero-next-line">
+          ${journeyDone
+            ? `<p class="hero-next-line">
+            🎉 Bạn đã đi hết 34 ngày — từ Quảng Châu tới Lhasa!
+            Tiếp theo: giữ lửa bằng Ôn tập nhanh mỗi ngày — thẻ nào đến hạn, Bao sẽ nhắc bạn.
+          </p>`
+            : `<p class="hero-next-line">
             Tiếp theo: <strong style="color:var(--ink);">Ngày ${current.day} — ${escapeHtml(current.place.name)}</strong>
             ${current.kind === 'topic' ? `· Chủ đề ${current.topic?.id ?? ''}: ${escapeHtml(current.topic?.title ?? '')}` : '· Ngày ôn tập củng cố kiến thức'}
-          </p>
+          </p>`}
           <div class="hero-cta">
-            <a href="#/day/${current.day}" class="btn btn-comm btn-lg" data-journey-start>Tới Ngày ${current.day} →</a>
+            ${journeyDone
+              ? `<a href="#/review/quick" class="btn btn-comm btn-lg" data-journey-start>⚡ Ôn tập nhanh →</a>`
+              : `<a href="#/day/${current.day}" class="btn btn-comm btn-lg" data-journey-start>Tới Ngày ${current.day} →</a>`}
             <a href="#/shop" class="btn btn-review">🛍️ Tiệm Bao</a>
             <a href="#/review" class="btn btn-soft">Ôn tập (${dueCount})</a>
           </div>
         </div>
-        <a class="hero-next" href="#/day/${current.day}">
+        ${journeyDone
+          ? `<a class="hero-next" href="#/review/quick">
           <div class="hero-next-media">${sceneArtHtml(current.place, current.legIndex, { alt: `Cảnh 3D ${current.place.name}` })}</div>
           <div class="hero-next-body">
-            <div class="hero-next-kicker">📍 Điểm đến tiếp theo · Ngày ${current.day}/36</div>
+            <div class="hero-next-kicker">🏁 ĐÃ VỀ ĐÍCH · LHASA</div>
+            <div class="hero-next-name">Bạn đã hoàn thành hành trình!</div>
+            <div class="hero-next-sub">34 ngày · 34 địa điểm · 28 chủ đề tiếng Trung — từ lời chào đầu tiên ở Quảng Châu tới tình huống khẩn cấp ở Lhasa, bạn đã đi hết một vòng Trung Quốc cùng Bao.</div>
+          </div>
+        </a>`
+          : `<a class="hero-next" href="#/day/${current.day}">
+          <div class="hero-next-media">${sceneArtHtml(current.place, current.legIndex, { alt: `Cảnh 3D ${current.place.name}` })}</div>
+          <div class="hero-next-body">
+            <div class="hero-next-kicker">📍 Điểm đến tiếp theo · Ngày ${current.day}/34</div>
             <div class="hero-next-name">${escapeHtml(current.place.name)}</div>
             <div class="hero-next-sub">${heroNextSub}</div>
           </div>
-        </a>
+        </a>`}
       </div>
     </section>
 
-    <!-- Bản đồ hành trình 36 ngày -->
+    <!-- Bản đồ hành trình 34 ngày -->
     <section class="clay-card journey-map-card">
       <div class="journey-map-head">
         <h2>🗺️ Bản đồ hành trình</h2>
-        <span class="chip" style="background:var(--listen-soft);border-color:var(--listen);">36 ngày · 8 chặng</span>
+        <span class="chip" style="background:var(--listen-soft);border-color:var(--listen);">34 ngày · 8 chặng</span>
       </div>
       <div class="journey-map">
-        <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 36 ngày của Bao" />
+        <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 34 ngày của Bao" />
         <div class="journey-pop-backdrop" aria-hidden="true"></div>
         ${nodes.map(pinHtml).join('')}
         <div class="journey-legend" aria-hidden="true">
@@ -399,6 +419,19 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   body.querySelector('[data-journey-start]')?.addEventListener('click', () => {
     requestPersistentStorage();
   });
+
+  // Ăn mừng hoàn thành hành trình: confetti đúng 1 lần mỗi phiên mở web
+  // (cờ sessionStorage, không lưu thêm trường DB nào).
+  if (journeyDone && !settings.reducedMotion) {
+    try {
+      if (!sessionStorage.getItem('baobao-journey-celebrated')) {
+        sessionStorage.setItem('baobao-journey-celebrated', '1');
+        confetti({ particleCount: 90, spread: 75, origin: { y: 0.3 } });
+      }
+    } catch {
+      /* sessionStorage không khả dụng — bỏ qua màn ăn mừng */
+    }
+  }
 
   // Popup thông tin ghim: hover do CSS lo; chạm/bấm thì bật-tắt trạng thái mở
   const pinWraps = Array.from(body.querySelectorAll<HTMLElement>('[data-pin-wrap]'));

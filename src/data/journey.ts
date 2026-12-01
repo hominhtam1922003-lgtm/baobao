@@ -24,11 +24,11 @@ export interface JourneyLeg {
 }
 
 /**
- * Hành trình 36 ngày / 8 chặng qua Trung Quốc (Nam → Bắc → Tây, đích Bắc Kinh).
+ * Hành trình 34 ngày / 8 chặng qua Trung Quốc (Nam → Bắc → Tây, đích Lhasa).
  * Thứ tự địa điểm do bản thiết kế đã duyệt chốt. Vị trí ghim: tính từ KINH/VĨ ĐỘ
  * THẬT của từng nơi (fit tuyến tính lên 10 điểm neo đo trên ảnh), rồi nắn theo
  * hình vẽ để mỗi ghim nằm đúng vùng tỉnh/thành của nó (34 đơn vị cấp tỉnh);
- * ghim 25 nằm trên dải tường thành, cụm Bắc Kinh (24/35/36) lệch tam giác ±1,6%.
+ * ghim 25 nằm trên dải tường thành; ghim 24 (Bắc Kinh).
  */
 export const JOURNEY_LEGS: JourneyLeg[] = [
   {
@@ -205,25 +205,19 @@ export const JOURNEY_LEGS: JourneyLeg[] = [
         name: 'Lhasa', x: 15.5, y: 30.5, sceneSlug: 'lhasa',
         intro: 'Lhasa là thành phố linh thiêng trên nóc nhà thế giới, nơi có cung điện Potala trắng đỏ uy nghi và chùa Đại Chiêu tấp nập người hành hương. Ở chặng đường cao và xa nhất hành trình, học cách nhờ giúp đỡ và xử lý tình huống khẩn cấp là bài học thiết thực nhất.',
       },
-      {
-        name: 'Bắc Kinh ôn tập', x: 63.6, y: 31.3, sceneSlug: 'bac-kinh',
-        intro: 'Trở lại Bắc Kinh — nơi có Tử Cấm Thành và Vạn Lý Trường Thành — để khép lại vòng hành trình khắp Trung Quốc. Đây là ngày ôn tập toàn bộ 28 chủ đề đã học, từ lời chào đầu tiên ở Quảng Châu đến những tình huống khó ở Lhasa.',
-      },
-      {
-        name: 'Bắc Kinh hoàn thành', x: 66.4, y: 31.3, sceneSlug: 'bac-kinh',
-        intro: 'Bắc Kinh — điểm đích của hành trình 36 ngày, với Tử Cấm Thành và Vạn Lý Trường Thành chứng kiến cả chặng đường đã qua: 36 địa điểm, 28 chủ đề tiếng Trung và biết bao câu chuyện. Hôm nay là ngày hoàn thành — ôn lại lần cuối và sẵn sàng dùng tiếng Trung trong những chuyến đi thật sắp tới!',
-      },
     ],
   },
 ];
 
 /**
  * Số nút ÔN TẬP ở cuối mỗi chặng; các nút còn lại trong chặng là nút chủ đề.
- * Tổng: 28 nút chủ đề (gắn 28 chủ đề thật theo thứ tự) + 8 nút ôn tập = 36 ngày.
+ * Tổng: 28 nút chủ đề (gắn 28 chủ đề thật theo thứ tự) + 6 nút ôn tập = 34 ngày.
  * Chặng 6 chỉ có 3 địa điểm nên không có nút ôn tập riêng; ôn tập của chặng 6
  * nằm ở nút ôn tập đầu Chặng 7 (bao quát mọi chủ đề đã học tới đó).
+ * Chặng 8 không còn nút ôn riêng — vai trò ôn tổng kết do chế độ Ôn tập nhanh
+ * (mở sau khi hoàn thành ngày 34) đảm nhiệm.
  */
-const LEG_REVIEW_COUNT = [1, 1, 1, 1, 1, 0, 1, 2];
+const LEG_REVIEW_COUNT = [1, 1, 1, 1, 1, 0, 1, 0];
 
 export interface JourneyNode {
   day: number;
@@ -292,7 +286,16 @@ export function isNodeDone(node: JourneyNode, completed: Set<string>, doneTopicI
   return isReviewNodeDone(node, doneTopicIds);
 }
 
-/** Ngày hiện tại = nút chủ đề đầu tiên chưa hoàn thành; xong hết thì là ngày 36. */
+/** Đã hoàn thành toàn bộ hành trình khi MỌI nút chủ đề đều xong.
+ * Đây là nguồn sự thật duy nhất cho trạng thái hoàn thành — mọi màn hình
+ * dùng chung hàm này, không tự suy diễn lại. */
+export function isJourneyComplete(nodes: JourneyNode[], completed: Set<string>): boolean {
+  return nodes.every(
+    (n) => n.kind !== 'topic' || (n.topic ? isTopicComplete(n.topic, completed) : false),
+  );
+}
+
+/** Ngày hiện tại = nút chủ đề đầu tiên chưa hoàn thành; xong hết thì là ngày 34 (Lhasa). */
 export function currentNode(nodes: JourneyNode[], completed: Set<string>): JourneyNode {
   const next = nodes.find((n) => n.kind === 'topic' && n.topic && !isTopicComplete(n.topic, completed));
   return next ?? nodes[nodes.length - 1];

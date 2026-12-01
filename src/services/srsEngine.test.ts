@@ -102,6 +102,28 @@ describe('srsEngine seam', () => {
     expect(filterQueue(all, 'writing', twoMinLater).map((c) => c.key)).toEqual(['w3::writing']);
   });
 
+  it("filterQueue 'all' (Ôn tập nhanh) trả về mọi thẻ, không lọc hạn, không đột biến mảng gốc", () => {
+    const dueVocab = createOrGetCard(
+      { itemId: 'w1', facet: 'vocab', hanzi: '茶', pinyin: 'chá', meaningVi: 'trà' },
+      fixedNow
+    );
+    const futureCard = createOrGetCard(
+      { itemId: 'w3', facet: 'writing', hanzi: '我', pinyin: 'wǒ', meaningVi: 'tôi' },
+      fixedNow
+    );
+    futureCard.card.due = new Date('2027-01-01T00:00:00.000Z');
+
+    const all = [dueVocab, futureCard];
+    const snapshot = [...all];
+    const result = filterQueue(all, 'all', fixedNow);
+
+    expect(result).toHaveLength(all.length);
+    expect(new Set(result.map((c) => c.key))).toEqual(new Set(all.map((c) => c.key)));
+    // Mảng gốc nguyên vẹn (cả thứ tự lẫn phần tử) — bản sao mới được trả về.
+    expect(all).toEqual(snapshot);
+    expect(result).not.toBe(all);
+  });
+
   it('initializes progress with 2 streak freezes and zero Hearts/Energy', () => {
     const p = createDefaultProgress(fixedNow);
     expect(p.freezesLeft).toBe(2);

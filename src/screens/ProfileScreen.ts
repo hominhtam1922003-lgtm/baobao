@@ -1081,8 +1081,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           </div>
         </div>
 
-        <h3 style="margin:0 0 6px;font-size:15px;">🗺️ Hành trình 36 ngày</h3>
-        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Bản đồ Trung Quốc với <strong>36 địa điểm thật</strong> chia 8 chặng, đi từ Quảng Châu, Quế Lâm lên Thành Đô, Tây An, Hàng Châu, Thượng Hải… và về đích ở Bắc Kinh cùng Vạn Lý Trường Thành. Mỗi ngày mở một địa điểm, học một bài; ôn tập thông minh sẽ nhắc lại đúng những từ bạn hay quên.</p>
+        <h3 style="margin:0 0 6px;font-size:15px;">🗺️ Hành trình 34 ngày</h3>
+        <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Bản đồ Trung Quốc với <strong>34 địa điểm thật</strong> chia 8 chặng, đi từ Quảng Châu, Quế Lâm lên Thành Đô, Tây An, Hàng Châu, Thượng Hải… và về đích ở Lhasa trên nóc nhà thế giới. Mỗi ngày mở một địa điểm, học một bài; học xong ngày cuối, chế độ Ôn tập nhanh sẽ giúp bạn lướt lại toàn bộ những gì đã học để nhớ thật lâu.</p>
 
         <h3 style="margin:0 0 6px;font-size:15px;">🎋 Tiệm của Bao & Xu Tre</h3>
         <p style="margin:0 0 14px;font-size:14px;line-height:1.65;">Học chăm là có <strong>Xu Tre</strong> để sắm đồ trong Tiệm: 70 món gồm mũ, kính, quần áo, giày, đồ cầm tay, xe và nhà. Món nào mua xong cũng <strong>mặc và gắn được thật lên Bao</strong> — phối nhiều món cùng lúc, hiện ở khắp nơi: bản đồ, bài học và hồ sơ.</p>

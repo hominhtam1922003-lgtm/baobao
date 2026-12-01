@@ -55,8 +55,10 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
   ]);
 
   const nodes = buildJourney(curriculum);
+  // Link cũ #/day/35, #/day/36 (trước đợt rút hành trình) hoặc số gõ tay quá
+  // lớn: về ngày cuối (điểm đích mới) thay vì nhảy về ngày 1 gây khó hiểu.
   const node: JourneyNode =
-    nodes.find((n) => n.day === dayParam) ?? nodes[0];
+    nodes.find((n) => n.day === dayParam) ?? nodes[nodes.length - 1];
   const completedSet = new Set(progress.completedLessons);
   const doneTopicIds = completedTopicIds(curriculum, completedSet);
   const done = isNodeDone(node, completedSet, doneTopicIds);
@@ -155,7 +157,7 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
   const body = renderAppShell({
     root,
     activeTab: 'map',
-    title: `Ngày ${node.day}/36 · ${node.place.name}`,
+    title: `Ngày ${node.day}/34 · ${node.place.name}`,
     progress,
     settings,
   });
@@ -170,7 +172,7 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
         ${sceneArtHtml(node.place, node.legIndex, { alt: `Cảnh 3D ${node.place.name}` })}
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-        <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${node.day}/36</span>
+        <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${node.day}/34</span>
         <span class="chip" style="background:var(--listen-soft);border-color:var(--listen);">${escapeHtml(node.legTitle)}</span>
         <span class="chip">${node.kind === 'topic' ? `Chủ đề ${node.topic?.id ?? ''}` : 'Ôn tập'}</span>
         ${done ? `<span class="chip" style="background:var(--read-soft);border-color:var(--read);">✓ Đã hoàn thành</span>` : ''}
@@ -196,6 +198,18 @@ export async function renderJourneyDayScreen(root: HTMLElement, dayParam: number
     </div>
 
     ${detailHtml}
+
+    ${node.day === 34 && done ? `
+    <section class="clay-card" style="padding:20px 22px;margin-bottom:18px;background:var(--review-soft);border-color:var(--review);">
+      <h3 style="margin:2px 0 6px;font-size:21px;font-weight:800;">🏁 Bạn đã hoàn thành hành trình!</h3>
+      <p style="margin:0 0 10px;color:var(--ink-muted);font-size:15px;">Ngày 34 ở Lhasa là điểm dừng cuối cùng. Bạn đã đi qua 34 địa điểm, học trọn 28 chủ đề tiếng Trung cùng Bao — từ chào hỏi, gọi món, hỏi đường đến xử lý tình huống khẩn cấp trên nóc nhà thế giới.</p>
+      <p style="margin:0 0 16px;color:var(--ink-muted);font-size:15px;">Hành trình kết thúc, thói quen thì chưa: bật Ôn tập nhanh để lướt lại toàn bộ từ vựng, mẫu câu và chữ viết đã học — nhớ lâu là nhờ ôn đều.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="#/review/quick" class="btn btn-comm btn-lg">⚡ Bắt đầu Ôn tập nhanh →</a>
+        <a href="#/" class="btn btn-soft btn-lg">← Về bản đồ hành trình</a>
+      </div>
+    </section>
+    ` : ''}
   `;
 
   const baoScope = body.querySelector('[data-day-bao]');

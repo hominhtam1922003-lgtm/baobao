@@ -53,7 +53,7 @@ export async function startRouter(root: HTMLElement): Promise<void> {
       } else if (parts[0] === 'stage-test') {
         currentCleanup = await renderStageTestScreen(root, parts[1] ?? 'stage-1-test');
       } else if (parts[0] === 'review') {
-        currentCleanup = await renderReviewScreen(root);
+        currentCleanup = await renderReviewScreen(root, { quick: parts[1] === 'quick' });
       } else if (parts[0] === 'shop') {
         currentCleanup = await renderShopScreen(root);
       } else if (parts[0] === 'profile') {

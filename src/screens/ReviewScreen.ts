@@ -19,7 +19,10 @@ import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { ReviewRating } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 
-export async function renderReviewScreen(root: HTMLElement): Promise<() => void> {
+export async function renderReviewScreen(
+  root: HTMLElement,
+  opts?: { quick?: boolean },
+): Promise<() => void> {
   const [progress, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
   const wardrobe = resolveWardrobe(progress);
 
@@ -33,7 +36,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
     settings,
   });
 
-  let filter: QueueFilter = 'due';
+  let filter: QueueFilter = opts?.quick ? 'all' : 'due';
   let queue: SrsCardRecord[] = filterQueue(cards, filter);
   let idx = 0;
   let flipped = false;
@@ -53,6 +56,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
     weak: filterQueue(cards, 'weak').length,
     story: filterQueue(cards, 'story').length,
     writing: filterQueue(cards, 'writing').length,
+    all: cards.length,
   });
 
   const render = () => {
@@ -65,6 +69,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
       { id: 'weak', label: 'Từ yếu', count: counts.weak },
       { id: 'story', label: 'Từ trong truyện', count: counts.story },
       { id: 'writing', label: 'Chữ viết yếu', count: counts.writing },
+      { id: 'all', label: '⚡ Tất cả đã học', count: counts.all },
     ];
 
     const filterHtml = `
@@ -88,7 +93,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
             <h2 style="margin:10px 0 6px;">${reviewedCount > 0 ? `🎉 Xong phiên ôn tập (${reviewedCount} thẻ)!` : 'Chưa có thẻ đến hạn ở nhóm này'}</h2>
             ${reviewedCount > 0 ? `<div style="margin:8px 0;">${isGuest() ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>` : `<span class="chip coin-chip">🎋 +${reviewedCount * 5} Xu Tre đã cộng vào ví!</span>`}</div>` : ''}
             <p style="margin:0 0 18px;color:var(--ink-muted);">
-              ${reviewedCount > 0 ? 'Trí nhớ dài hạn vừa được củng cố theo thuật toán lặp ngắt quãng.' : 'Bạn có thể chuyển sang nhóm lọc khác hoặc học thêm bài mới trên Bản đồ.'}
+              ${reviewedCount > 0 ? 'Trí nhớ dài hạn vừa được củng cố theo thuật toán lặp ngắt quãng.' : filter === 'all' ? 'Bạn chưa có thẻ nào — hãy học bài đầu tiên trên Bản đồ hành trình nhé!' : 'Bạn có thể chuyển sang nhóm lọc khác hoặc học thêm bài mới trên Bản đồ.'}
             </p>
             <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
               ${counts.weak > 0 ? `<button type="button" class="btn btn-review" data-extra-weak>Ôn thêm 5 thẻ yếu</button>` : ''}
@@ -134,6 +139,15 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
     body.innerHTML = `
       <div style="max-width:680px;margin:0 auto;">
         ${filterHtml}
+
+        ${
+          opts?.quick
+            ? `<div class="clay-card" style="padding:14px 18px;margin-bottom:14px;background:var(--review-soft);border-color:var(--review);">
+                 <strong>⚡ Ôn tập nhanh</strong>
+                 <div style="font-size:14px;color:var(--ink-muted);margin-top:2px;">Lướt lại toàn bộ ${cards.length} thẻ đã học — không chờ đến hạn. Chạm vào thẻ để lật, chấm như thường để Bao xếp lại lịch ôn cho bạn.</div>
+               </div>`
+            : ''
+        }
 
         ${
           streakInSession > 0 && streakInSession % 10 === 0

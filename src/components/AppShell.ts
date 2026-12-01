@@ -89,9 +89,9 @@ export function renderAppShell(opts: {
               <img src="bao/bao-clay.webp" alt="Bao" style="width:58px;height:58px;object-fit:contain;flex:none;" />
               <div style="flex:1;min-width:230px;">
                 <div style="font-weight:800;font-size:16px;">Yubao — Học tiếng Trung vui cùng Bao 🐼</div>
-                <p style="margin:5px 0 10px;font-size:13.5px;color:var(--ink-muted);line-height:1.6;">Trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: theo Bao đi hết hành trình 36 ngày vòng quanh Trung Quốc, học đủ nghe — nói — đọc — viết, ôn tập thông minh theo trí nhớ và kiếm Xu Tre sắm đồ cho Bao.</p>
+                <p style="margin:5px 0 10px;font-size:13.5px;color:var(--ink-muted);line-height:1.6;">Trang web học tiếng Trung giao tiếp & đọc hiểu cho người Việt: theo Bao đi hết hành trình 34 ngày vòng quanh Trung Quốc, học đủ nghe — nói — đọc — viết, ôn tập thông minh theo trí nhớ và kiếm Xu Tre sắm đồ cho Bao.</p>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;">
-                  <span style="padding:4px 10px;border-radius:999px;background:var(--read-soft);border:1.5px solid var(--read);">🗺️ 36 ngày · 36 địa điểm</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--read-soft);border:1.5px solid var(--read);">🗺️ 34 ngày · 34 địa điểm</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--comm-soft);border:1.5px solid var(--comm);">📚 4 kỹ năng</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm 70 món đồ</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--listen-soft);border:1.5px solid var(--listen);">☁️ Đồng bộ theo tài khoản</span>

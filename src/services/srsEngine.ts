@@ -21,7 +21,7 @@ import { DEFAULT_WARDROBE, getOwnedItemIds, getShopItem, resolveWardrobe } from 
 import { isGuest } from './cloudSync';
 
 export type { SrsCardRecord };
-export type QueueFilter = 'due' | 'weak' | 'story' | 'writing';
+export type QueueFilter = 'due' | 'weak' | 'story' | 'writing' | 'all';
 
 const params = generatorParameters({
   request_retention: 0.9,
@@ -132,6 +132,16 @@ export function isWeakCard(record: SrsCardRecord): boolean {
 }
 
 export function filterQueue(cards: SrsCardRecord[], filter: QueueFilter, now = new Date()): SrsCardRecord[] {
+  if (filter === 'all') {
+    // Ôn tập nhanh: MỌI thẻ đã học (thẻ chỉ tồn tại khi đã học bài tương ứng),
+    // trộn ngẫu nhiên trên bản sao — không sort theo hạn, không đột biến gốc.
+    const shuffled = [...cards];
+    for (let i = shuffled.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
   const nowMs = now.getTime();
   return cards
     .filter((rec) => {
