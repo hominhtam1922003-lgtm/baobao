@@ -13,6 +13,7 @@ import { registerPwa } from './services/pwa';
 import { startRouter } from './router';
 import { initCloud } from './services/cloudSync';
 import { initLoginGate } from './components/LoginGate';
+import { initOnboardingGate } from './components/OnboardingGate';
 
 registerPwa();
 void initCloud();
@@ -22,3 +23,4 @@ if (app) {
   startRouter(app);
 }
 initLoginGate();
+initOnboardingGate();

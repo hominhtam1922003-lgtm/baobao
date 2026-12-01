@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { OtpError, createOtpClient, isOtpConfigured, otpErrorVi } from './otp';
+import {
+  OtpError,
+  createOtpClient,
+  isOtpConfigured,
+  otpErrorVi,
+  shouldShowLinkVerifyWarning,
+} from './otp';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -146,5 +152,18 @@ describe('otpErrorVi — dịch lỗi sang tiếng Việt', () => {
     const s = otpErrorVi(new OtpError('resend-limit', { retryAfterSeconds: 1500 }));
     expect(s).toContain('gửi lại');
     expect(s).toContain('25 phút');
+  });
+});
+
+describe('shouldShowLinkVerifyWarning — cảnh báo link chỉ hiện khi chưa xác minh cả 2 đường', () => {
+  it('emailVerified=false + đã có cờ OTP → KHÔNG hiện (đã xác minh bằng mã số)', () => {
+    expect(shouldShowLinkVerifyWarning(false, true)).toBe(false);
+  });
+  it('emailVerified=false + chưa có cờ OTP → hiện', () => {
+    expect(shouldShowLinkVerifyWarning(false, false)).toBe(true);
+  });
+  it('emailVerified=true → không hiện bất kể cờ OTP', () => {
+    expect(shouldShowLinkVerifyWarning(true, true)).toBe(false);
+    expect(shouldShowLinkVerifyWarning(true, false)).toBe(false);
   });
 });

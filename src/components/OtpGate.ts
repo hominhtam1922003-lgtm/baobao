@@ -23,6 +23,10 @@ import {
  *   ĐĂNG KÝ mà quay lại = đăng xuất tài khoản vừa tạo (thường là do
  *   gõ sai email — mã đã bay tới địa chỉ sai) rồi caller mở lại form
  *   đăng ký; mở từ Hồ sơ = chỉ đóng màn hình, TUYỆT ĐỐI không đăng xuất.
+ * - Riêng ngữ cảnh HỒ SƠ còn có LỐI THOÁT SAI EMAIL (khi caller
+ *   truyền onWrongEmail): tài khoản có sẵn nhưng mang email sai từ
+ *   lúc đăng ký → link riêng có xác nhận tại chỗ, bấm Đồng ý mới
+ *   đăng xuất + mở form đăng ký (xem runOtpWrongEmail).
  */
 
 /** Ngữ cảnh mở màn hình mã — quyết định hành vi nút quay lại. */
@@ -39,6 +43,17 @@ export interface OtpGateOptions {
   context?: OtpGateContext;
   /** Gọi sau khi bấm quay lại và màn hình mã đã đóng (vd mở lại form đăng ký). */
   onBack?: () => void;
+  /**
+   * Lối thoát SAI EMAIL cho ngữ cảnh 'profile': người dùng đăng ký
+   * bằng email sai (gõ thừa/thiếu chữ) nên tài khoản hiện tại mang
+   * email không nhận được mã — nút Quay lại thường chỉ đóng màn
+   * hình, không sửa được gì. Khi caller truyền callback này, màn
+   * hình mã hiện thêm link "Nhập sai email khi đăng ký? Đăng xuất &
+   * đăng ký lại" (có xác nhận tại chỗ): đăng xuất tài khoản sai →
+   * đóng màn hình → callback mở form đăng ký. Không truyền thì
+   * không hiện link.
+   */
+  onWrongEmail?: () => void;
   /** Gọi khi đã xác minh + ghi cờ xong. */
   onVerified?: () => void;
   /** Gọi khi người dùng chọn cách dự phòng: xác nhận bằng link trong thư. */
@@ -50,6 +65,21 @@ export interface OtpGateOptions {
 /** Chữ trên nút quay lại theo ngữ cảnh. */
 export function otpBackLabel(context: OtpGateContext | undefined): string {
   return context === 'register' ? '← Nhập sai email? Quay lại sửa' : '← Quay lại';
+}
+
+/** Chữ của link lối thoát sai email (ngữ cảnh profile). */
+export const OTP_WRONG_EMAIL_LABEL = 'Nhập sai email khi đăng ký? Đăng xuất & đăng ký lại';
+
+/**
+ * Link lối thoát sai email chỉ hiện ở ngữ cảnh HỒ SƠ (không phải
+ * 'register' — ở đó nút Quay lại đã làm đúng việc này) và chỉ khi
+ * caller có truyền đường mở lại form đăng ký.
+ */
+export function otpWrongEmailVisible(
+  context: OtpGateContext | undefined,
+  onWrongEmail: unknown
+): boolean {
+  return context !== 'register' && typeof onWrongEmail === 'function';
 }
 
 export interface OtpBackDeps {
@@ -80,6 +110,30 @@ export async function runOtpBack(
   }
   deps.close();
   deps.onBack?.();
+}
+
+export interface OtpWrongEmailDeps {
+  signOut: () => Promise<void>;
+  close: () => void;
+  onWrongEmail?: () => void;
+}
+
+/**
+ * Điều phối lối thoát SAI EMAIL (ngữ cảnh profile) — tách hàm +
+ * tiêm phụ thuộc để test: ĐĂNG XUẤT tài khoản mang email sai trước
+ * (lỗi đăng xuất cũng không chặn — không để người dùng kẹt), rồi
+ * đóng màn hình mã, rồi caller mở form đăng ký trong trạng thái đã
+ * đăng xuất. Khác hẳn nút Quay lại thường ở profile: nút đó TUYỆT
+ * ĐỐI không đăng xuất; chỉ lối thoát có xác nhận này mới đăng xuất.
+ */
+export async function runOtpWrongEmail(deps: OtpWrongEmailDeps): Promise<void> {
+  try {
+    await deps.signOut();
+  } catch {
+    // Đăng xuất lỗi (mất mạng…) vẫn đóng màn hình + mở form đăng ký.
+  }
+  deps.close();
+  deps.onWrongEmail?.();
 }
 
 let otpEl: HTMLElement | null = null;
@@ -115,6 +169,20 @@ export function openOtpGate(opts: OtpGateOptions): void {
       }
       <div data-otp-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-ink);"></div>
       <button type="button" class="btn btn-soft" data-otp-back style="width:100%;margin-top:10px;">${otpBackLabel(opts.context)}</button>
+      ${
+        otpWrongEmailVisible(opts.context, opts.onWrongEmail)
+          ? `<div data-otp-wrong style="margin-top:6px;">
+               <button type="button" data-otp-wrong-link style="background:none;border:none;padding:10px 8px;min-height:44px;font-size:13px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">${OTP_WRONG_EMAIL_LABEL}</button>
+               <div data-otp-wrong-confirm hidden style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);text-align:left;">
+                 <p style="margin:0 0 8px;font-size:13px;">Bạn sẽ <strong>đăng xuất khỏi tài khoản ${opts.email}</strong> và đăng ký lại bằng email đúng. Tiến độ gắn với tài khoản sai này sẽ không dùng nữa.</p>
+                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                   <button type="button" class="btn btn-sm btn-review" data-otp-wrong-yes>Đăng xuất &amp; đăng ký lại</button>
+                   <button type="button" class="btn btn-sm btn-soft" data-otp-wrong-no>Huỷ</button>
+                 </div>
+               </div>
+             </div>`
+          : ''
+      }
       ${
         opts.onFallbackLink
           ? `<div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
@@ -268,6 +336,26 @@ export function openOtpGate(opts: OtpGateOptions): void {
       signOut: signOutUser,
       close: closeOtpGate,
       onBack: opts.onBack,
+    });
+  });
+  // Lối thoát SAI EMAIL (chỉ ngữ cảnh profile + caller có truyền
+  // onWrongEmail): bấm link → hiện xác nhận tại chỗ; Đồng ý mới
+  // đăng xuất + đóng màn hình + mở form đăng ký.
+  const wrongLink = backdrop.querySelector('[data-otp-wrong-link]') as HTMLElement | null;
+  const wrongConfirm = backdrop.querySelector('[data-otp-wrong-confirm]') as HTMLElement | null;
+  wrongLink?.addEventListener('click', () => {
+    if (wrongConfirm) wrongConfirm.hidden = false;
+    wrongLink.style.display = 'none';
+  });
+  backdrop.querySelector('[data-otp-wrong-no]')?.addEventListener('click', () => {
+    if (wrongConfirm) wrongConfirm.hidden = true;
+    if (wrongLink) wrongLink.style.display = '';
+  });
+  backdrop.querySelector('[data-otp-wrong-yes]')?.addEventListener('click', () => {
+    void runOtpWrongEmail({
+      signOut: signOutUser,
+      close: closeOtpGate,
+      onWrongEmail: opts.onWrongEmail,
     });
   });
   backdrop.querySelector('[data-otp-fallback]')?.addEventListener('click', () => {

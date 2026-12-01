@@ -1,9 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  curriculumFileForTrack,
   resolveStageForLessonId,
   resolveStageForReadingId,
   resolveStageForTopic,
 } from './contentLoader';
+
+describe('curriculumFileForTrack — ánh xạ tầng giáo trình → file', () => {
+  it('mỗi tầng một file riêng', () => {
+    expect(curriculumFileForTrack('co-ban')).toBe('content/curriculum.json');
+    expect(curriculumFileForTrack('nang-cao')).toBe('content/curriculum-nang-cao.json');
+    expect(curriculumFileForTrack('bct')).toBe('content/curriculum-bct.json');
+  });
+
+  it('chưa rõ tầng → file cơ bản', () => {
+    expect(curriculumFileForTrack(undefined)).toBe('content/curriculum.json');
+    expect(curriculumFileForTrack(null)).toBe('content/curriculum.json');
+  });
+});
 
 describe('contentLoader stage resolution across 28 topics, 4 stories, and 4 stage tests', () => {
   it('maps topics 1-28 to stages 1-4 accurately', () => {

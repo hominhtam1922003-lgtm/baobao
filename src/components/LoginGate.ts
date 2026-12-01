@@ -447,6 +447,13 @@ export function initLoginGate(): void {
                 closeGate();
                 openOtpGate({
                   email: em,
+                  // Lối thoát sai email: OtpGate đăng xuất tài khoản
+                  // sai rồi gọi callback này — mở lại cổng ngay ở
+                  // form đăng ký để đăng ký lại bằng email đúng.
+                  onWrongEmail: () => {
+                    gateStartView = 'register';
+                    openGate();
+                  },
                   onFallbackLink: () => openVerifyGate(em),
                 });
               }

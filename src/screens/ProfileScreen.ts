@@ -17,7 +17,10 @@ import {
   evaluateUnlockedAccessories,
   getCoins,
   markMilestoneCelebrated,
+  NAME_CHANGE_COST,
+  planNameChange,
   redeemGiftCode,
+  renameLearner,
   saveSettings,
   todayIsoDate,
   useStreakFreeze,
@@ -46,6 +49,7 @@ import {
   listIncomingRequests,
   listOutgoingRequests,
   publishMyProfile,
+  refreshMyPublicProfile,
   removeFriend,
   sendFriendRequest,
   type FriendEntry,
@@ -59,7 +63,7 @@ import {
   type TurnstileHandle,
 } from '../services/turnstile';
 import { openOtpGate } from '../components/OtpGate';
-import { getOtpVerifiedFlag } from '../services/otp';
+import { getOtpVerifiedFlag, shouldShowLinkVerifyWarning } from '../services/otp';
 
 export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; reducedMotion: boolean; sfxEnabled: boolean }) {
   const html = document.documentElement;
@@ -628,7 +632,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     return msg;
   };
 
-  const cloudBoxHtml = (s: SyncState): string => {
+  const cloudBoxHtml = (s: SyncState, otpVerified = false): string => {
     if (s.kind === 'unconfigured')
       return '<p style="margin:0;font-size:14px;color:var(--ink-muted);">Chế độ đám mây chưa được bật trên bản này. Dữ liệu hiện chỉ lưu trên máy này.</p>';
     if (s.kind === 'loading')
@@ -651,8 +655,8 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (s.kind === 'ready')
       return `
         <p style="margin:0 0 6px;font-size:14px;">✅ Đang đăng nhập: <strong>${escapeHtml(s.user.email ?? s.user.displayName ?? '')}</strong></p>
-        ${s.user.emailVerified === false ? `
-        <div style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);margin:0 0 10px;">
+        ${shouldShowLinkVerifyWarning(s.user.emailVerified !== false, otpVerified) ? `
+        <div data-link-verify-warning style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);margin:0 0 10px;">
           <p style="margin:0 0 8px;font-size:13px;">⚠️ Email chưa được xác nhận. Mở hộp thư và bấm vào link trong thư xác nhận của Yubao (kiểm tra cả mục Spam) để hoàn tất nhé.</p>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-review" data-cloud-verify-check>Đã xác minh xong — kiểm tra lại</button>
@@ -681,6 +685,12 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     // đăng nhập): email + mật khẩu + nhập lại mật khẩu + Turnstile.
     let boxView: 'main' | 'register' = 'main';
     let regTurnstile: TurnstileHandle | null = null;
+    // Cờ xác minh bằng MÃ SỐ gần nhất đã biết — paint đồng bộ dùng
+    // bản nhớ này để quyết định hộp cảnh báo link (paintOtpBox nạp
+    // cờ thật bất đồng bộ rồi cập nhật bản nhớ + gỡ cảnh báo nếu đã
+    // lỡ vẽ; nhờ vậy các lần paint lại sau sự kiện không mọc lại
+    // cảnh báo link cho tài khoản đã xác minh bằng mã).
+    let otpVerifiedCache = false;
     const registerBoxHtml = () => `
       <div data-reg-form>
         <p style="margin:0 0 10px;font-size:15px;font-weight:800;">Đăng ký tài khoản mới ✉️</p>
@@ -697,12 +707,26 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
         </div>
       </div>`;
+    // Sau khi đăng xuất (lối thoát sai email / quay lại từ màn hình
+    // mã sau đăng ký): chuyển box tài khoản về FORM ĐĂNG KÝ và vẽ
+    // lại theo trạng thái hiện tại (lúc này đã là signed-out).
+    const goRegisterForm = () => {
+      boxView = 'register';
+      paint(getSyncState());
+    };
     // Ô xác minh bằng MÃ SỐ trong box tài khoản (nhánh ready): có cờ
     // rồi thì báo đã xác minh; chưa có thì nút mở màn hình nhập mã.
     const paintOtpBox = async (email: string, emailVerified: boolean) => {
       const slot = box.querySelector<HTMLElement>('[data-otp-box]');
       if (!slot) return;
       const flagged = await getOtpVerifiedFlag().catch(() => false);
+      otpVerifiedCache = flagged;
+      if (flagged) {
+        // Đã xác minh bằng mã số → gỡ hộp cảnh báo đường LINK nếu
+        // lượt paint đồng bộ trước đó đã vẽ nó (chỉ nhìn
+        // emailVerified của Firebase là chưa đủ — cùng lỗi v57).
+        box.querySelector('[data-link-verify-warning]')?.remove();
+      }
       if (!slot.isConnected) return;
       if (flagged) {
         slot.innerHTML =
@@ -717,13 +741,44 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               : 'gửi mã 6 số về hộp thư rồi nhập ngay trong app, không cần bấm link trong thư.'
           }</p>
           <button type="button" class="btn btn-sm btn-review" data-otp-open>Gửi mã &amp; nhập mã</button>
+          <div data-otp-wrongbox>
+            <button type="button" data-otp-wrong-link style="background:none;border:none;padding:8px 4px;min-height:44px;font-size:12.5px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">Sai email? Đăng xuất &amp; đăng ký lại</button>
+            <div data-otp-wrong-confirm hidden style="margin-top:4px;">
+              <p style="margin:0 0 8px;font-size:12.5px;">Bạn sẽ <strong>đăng xuất khỏi tài khoản ${escapeHtml(email)}</strong> và đăng ký lại bằng email đúng. Tiến độ gắn với tài khoản sai này sẽ không dùng nữa.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-review" data-otp-wrong-yes>Đăng xuất &amp; đăng ký lại</button>
+                <button type="button" class="btn btn-sm btn-soft" data-otp-wrong-no>Huỷ</button>
+              </div>
+            </div>
+          </div>
         </div>`;
       slot.querySelector('[data-otp-open]')?.addEventListener('click', () => {
         openOtpGate({
           email,
           onVerified: () => paint(getSyncState()),
+          onWrongEmail: goRegisterForm,
           onFallbackLink: () => openVerifyModal(email),
         });
+      });
+      // Lối thoát SAI EMAIL ngay trong box: bấm link → xác nhận tại
+      // chỗ → đăng xuất tài khoản sai → về form đăng ký.
+      const wrongLink = slot.querySelector('[data-otp-wrong-link]') as HTMLElement | null;
+      const wrongConfirm = slot.querySelector('[data-otp-wrong-confirm]') as HTMLElement | null;
+      wrongLink?.addEventListener('click', () => {
+        if (wrongConfirm) wrongConfirm.hidden = false;
+        wrongLink.style.display = 'none';
+      });
+      slot.querySelector('[data-otp-wrong-no]')?.addEventListener('click', () => {
+        if (wrongConfirm) wrongConfirm.hidden = true;
+        if (wrongLink) wrongLink.style.display = '';
+      });
+      slot.querySelector('[data-otp-wrong-yes]')?.addEventListener('click', async () => {
+        try {
+          await signOutUser();
+        } catch {
+          // Đăng xuất lỗi vẫn đưa về form đăng ký — không kẹt người dùng.
+        }
+        goRegisterForm();
       });
     };
     const paint = (s: SyncState) => {
@@ -804,10 +859,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               // Quay lại sửa email: OtpGate đã đăng xuất tài khoản
               // sai trước khi gọi onBack — chuyển box về form đăng
               // ký (trạng thái lúc này đã là signed-out) để nhập lại.
-              onBack: () => {
-                boxView = 'register';
-                paint(getSyncState());
-              },
+              onBack: goRegisterForm,
               onVerified: () => paint(getSyncState()),
               onFallbackLink: () => openVerifyModal(email, sent),
             });
@@ -817,7 +869,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         });
         return;
       }
-      box.innerHTML = cloudBoxHtml(s);
+      box.innerHTML = cloudBoxHtml(s, otpVerifiedCache);
       const msg = () => box.querySelector('[data-cloud-msg]') as HTMLElement | null;
       const fail = (e: unknown) => {
         const m = msg();
@@ -910,6 +962,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             openOtpGate({
               email: em,
               onVerified: () => paint(getSyncState()),
+              onWrongEmail: goRegisterForm,
               onFallbackLink: () => openVerifyModal(em),
             });
           }
@@ -1069,7 +1122,22 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <button type="button" class="btn btn-sm btn-soft" data-set-close aria-label="Đóng cài đặt">${iconSvg('close', 16)}</button>
         </div>
 
-        <h3 style="margin:0 0 10px;font-size:15px;">☁️ Tài khoản & Lưu trữ đám mây</h3>
+        <h3 style="margin:0 0 10px;font-size:15px;">👤 Tên của bạn</h3>
+        <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-muted);">Tên hiện tại: <strong data-rename-current style="color:var(--ink);">${escapeHtml(settings.learnerName)}</strong> · 🎋 <span data-rename-balance>${getCoins(progress)}</span> Xu Tre. Đổi tên tốn ${NAME_CHANGE_COST} Xu Tre mỗi lần.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" data-rename-input placeholder="Nhập tên mới…" aria-label="Tên mới" autocomplete="off" maxlength="40" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <button type="button" class="btn btn-review" data-rename-btn>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
+        </div>
+        <div data-rename-confirm hidden style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--review-soft);border:1.5px solid var(--review);">
+          <p data-rename-confirm-text style="margin:0 0 8px;font-size:13.5px;font-weight:700;"></p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-review" data-rename-yes>Đồng ý đổi tên</button>
+            <button type="button" class="btn btn-sm btn-soft" data-rename-no>Huỷ</button>
+          </div>
+        </div>
+        <div data-rename-msg style="font-size:13px;font-weight:700;margin-top:8px;"></div>
+
+        <h3 style="margin:20px 0 10px;font-size:15px;">☁️ Tài khoản & Lưu trữ đám mây</h3>
         <div data-cloud-box></div>
 
         <h3 style="margin:20px 0 8px;font-size:15px;">🎁 Mã quà tặng</h3>
@@ -1131,6 +1199,69 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     });
 
     wireCloudBox(backdrop);
+
+    // ---- Đổi tên tốn 99 Xu Tre: bấm Đổi tên → kiểm trước bằng
+    // planNameChange (rỗng/trùng/thiếu Xu báo ngay, không trừ) →
+    // hiện xác nhận tại chỗ → Đồng ý mới gọi renameLearner trừ tiền.
+    const renameMsg = backdrop.querySelector('[data-rename-msg]') as HTMLElement | null;
+    const renameConfirm = backdrop.querySelector('[data-rename-confirm]') as HTMLElement | null;
+    const renameConfirmText = backdrop.querySelector(
+      '[data-rename-confirm-text]'
+    ) as HTMLElement | null;
+    const setRenameMsg = (text: string, ok = false) => {
+      if (renameMsg) {
+        renameMsg.style.color = ok ? 'var(--read-ink)' : 'var(--comm-ink)';
+        renameMsg.textContent = text;
+      }
+    };
+    let pendingRename = '';
+    backdrop.querySelector('[data-rename-btn]')?.addEventListener('click', () => {
+      const input = backdrop.querySelector('[data-rename-input]') as HTMLInputElement | null;
+      const raw = input?.value ?? '';
+      const plan = planNameChange(settings.learnerName, raw, getCoins(progress));
+      if (!plan.ok) {
+        pendingRename = '';
+        if (renameConfirm) renameConfirm.hidden = true;
+        setRenameMsg(plan.error ?? 'Chưa đổi được tên.');
+        return;
+      }
+      pendingRename = raw.trim();
+      setRenameMsg('');
+      if (renameConfirmText) {
+        renameConfirmText.textContent = `Đổi tên thành "${pendingRename}" tốn ${NAME_CHANGE_COST} Xu Tre?`;
+      }
+      if (renameConfirm) renameConfirm.hidden = false;
+    });
+    backdrop.querySelector('[data-rename-no]')?.addEventListener('click', () => {
+      pendingRename = '';
+      if (renameConfirm) renameConfirm.hidden = true;
+    });
+    backdrop.querySelector('[data-rename-yes]')?.addEventListener('click', async () => {
+      if (!pendingRename) return;
+      const res = await renameLearner(pendingRename);
+      if (renameConfirm) renameConfirm.hidden = true;
+      if (res.ok) {
+        progress = res.progress;
+        if (res.settings) settings = res.settings;
+        pendingRename = '';
+        // Tên mới lên hồ sơ công khai Bạn bè (no-op nếu chưa đăng nhập).
+        void refreshMyPublicProfile().catch(() => {});
+        audioService.playSfx('ok');
+        render();
+        const cur = backdrop.querySelector('[data-rename-current]') as HTMLElement | null;
+        if (cur) cur.textContent = settings.learnerName;
+        const bal = backdrop.querySelector('[data-rename-balance]') as HTMLElement | null;
+        if (bal) bal.textContent = String(getCoins(progress));
+        const input = backdrop.querySelector('[data-rename-input]') as HTMLInputElement | null;
+        if (input) input.value = '';
+        setRenameMsg(
+          `🎉 Đã đổi tên thành "${settings.learnerName}" (−${NAME_CHANGE_COST} Xu Tre).`,
+          true
+        );
+      } else {
+        setRenameMsg(res.error ?? 'Chưa đổi được tên.');
+      }
+    });
 
     const refresh = async (save: () => Promise<void>) => {
       await save();

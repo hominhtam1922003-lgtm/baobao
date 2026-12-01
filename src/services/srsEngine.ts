@@ -243,8 +243,93 @@ export function createDefaultSettings(now = new Date()): SettingsRecord {
     sfxEnabled: true,
     reducedMotion: false,
     hanziSize: 'md',
+    onboarding: null,
+    track: 'co-ban',
     updatedAt: now.toISOString(),
   };
+}
+
+/**
+ * Kế hoạch trừ Xu Tre khỏi ví — hàm thuần dùng CHUNG cho mọi đường
+ * tiêu Xu (Tiệm mua đồ, đổi tên…): đủ tiền mới trừ, số dư sau trừ
+ * tính sẵn để caller ghi thẳng vào progress.
+ */
+export function planCoinSpend(
+  balance: number,
+  amount: number
+): { ok: boolean; balanceAfter: number } {
+  if (balance < amount) return { ok: false, balanceAfter: balance };
+  return { ok: true, balanceAfter: balance - amount };
+}
+
+/** Phí đổi tên trong Cài đặt (Xu Tre). */
+export const NAME_CHANGE_COST = 99;
+
+export interface NameChangePlan {
+  ok: boolean;
+  /** Có trừ Xu hay không — chỉ true khi đổi tên thật sự diễn ra. */
+  charge: boolean;
+  balanceAfter: number;
+  error?: string;
+}
+
+/**
+ * Tính trước một lần đổi tên — hàm thuần để test: tên rỗng / trùng
+ * tên cũ / thiếu Xu đều KHÔNG trừ tiền và báo lý do rõ ràng.
+ */
+export function planNameChange(
+  currentName: string,
+  newNameRaw: string,
+  balance: number,
+  cost: number = NAME_CHANGE_COST
+): NameChangePlan {
+  const newName = newNameRaw.trim();
+  if (!newName) {
+    return { ok: false, charge: false, balanceAfter: balance, error: 'Hãy nhập tên mới nhé.' };
+  }
+  if (newName === currentName.trim()) {
+    return {
+      ok: false,
+      charge: false,
+      balanceAfter: balance,
+      error: 'Tên mới trùng tên hiện tại — không cần đổi đâu.',
+    };
+  }
+  const spend = planCoinSpend(balance, cost);
+  if (!spend.ok) {
+    return {
+      ok: false,
+      charge: false,
+      balanceAfter: balance,
+      error: `Chưa đủ Xu Tre (cần ${cost}, bạn đang có ${balance}). Học thêm để kiếm Xu nhé!`,
+    };
+  }
+  return { ok: true, charge: true, balanceAfter: spend.balanceAfter };
+}
+
+/**
+ * Đổi tên người học — tốn NAME_CHANGE_COST Xu Tre, trừ qua đúng cơ
+ * chế ví mà Tiệm đang dùng (planCoinSpend + ghi progress). Chỉ trừ
+ * đúng 1 lần khi đổi thật; mọi trường hợp từ chối đều giữ nguyên ví
+ * và tên. Tên mới lưu qua saveSettings như cơ chế tên hiện có.
+ */
+export async function renameLearner(
+  newNameRaw: string
+): Promise<{ ok: boolean; error?: string; progress: ProgressRecord; settings?: SettingsRecord }> {
+  const db = await getDb();
+  const [cur, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
+  const plan = planNameChange(settings.learnerName, newNameRaw, getCoins(cur));
+  if (!plan.ok) {
+    return { ok: false, error: plan.error, progress: cur };
+  }
+  const next: ProgressRecord = {
+    ...cur,
+    coins: plan.balanceAfter,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  const nextSettings = await saveSettings({ learnerName: newNameRaw.trim() });
+  return { ok: true, progress: next, settings: nextSettings };
 }
 
 export async function ensureProgress(): Promise<ProgressRecord> {
@@ -413,7 +498,8 @@ export async function buyShopItem(
   }
 
   const balance = getCoins(cur);
-  if (balance < item.price) {
+  const spend = planCoinSpend(balance, item.price);
+  if (!spend.ok) {
     return {
       ok: false,
       error: `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`,
@@ -425,7 +511,7 @@ export async function buyShopItem(
   const wardrobe: BaoWardrobe = { ...resolveWardrobe(cur), [item.slot]: item.id };
   const next: ProgressRecord = {
     ...cur,
-    coins: balance - item.price,
+    coins: spend.balanceAfter,
     ownedItems: Array.from(owned),
     wardrobe,
     updatedAt: new Date().toISOString(),

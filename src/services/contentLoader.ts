@@ -1,4 +1,6 @@
 import type { CurriculumMeta, LessonItem, ReadingItem, WordItem } from '../types/curriculum';
+import type { CurriculumTrack } from './db';
+import { ensureSettings } from './srsEngine';
 
 export interface RadicalsBundle {
   radicals: Record<string, { radical: string; meaning: string; chars: string[] }>;
@@ -7,8 +9,24 @@ export interface RadicalsBundle {
 
 const base = import.meta.env.BASE_URL;
 
+/** File giáo trình mặc định — tầng 'co-ban' và đường quay về khi file tầng chưa có. */
+export const DEFAULT_CURRICULUM_FILE = 'content/curriculum.json';
+
+/**
+ * Ánh xạ TẦNG GIÁO TRÌNH → file giáo trình. Mỗi tầng là một bộ giáo
+ * trình riêng phù hợp trình độ + mục tiêu của người học. File của
+ * tầng 'nang-cao'/'bct' do đợt sản xuất nội dung riêng tạo ra; khi
+ * file chưa tồn tại, loadCurriculum tự quay về file cơ bản.
+ */
+export function curriculumFileForTrack(track: CurriculumTrack | null | undefined): string {
+  if (track === 'nang-cao') return 'content/curriculum-nang-cao.json';
+  if (track === 'bct') return 'content/curriculum-bct.json';
+  return DEFAULT_CURRICULUM_FILE;
+}
+
 const cache = {
   curriculum: null as CurriculumMeta | null,
+  curriculumFile: null as string | null,
   radicals: null as RadicalsBundle | null,
   wordsByStage: new Map<number, WordItem[]>(),
   lessonsByStage: new Map<number, LessonItem[]>(),
@@ -25,10 +43,25 @@ async function fetchJson<T>(relPath: string): Promise<T> {
 }
 
 export async function loadCurriculum(): Promise<CurriculumMeta> {
-  if (!cache.curriculum) {
-    cache.curriculum = await fetchJson<CurriculumMeta>('content/curriculum.json');
+  // Giáo trình nạp theo TẦNG của người học (settings.track — suy ra
+  // từ popup giới thiệu sau đăng nhập). Đổi tầng thì nạp lại file của
+  // tầng mới; file tầng chưa tồn tại (nội dung chưa sản xuất) thì
+  // quay về giáo trình cơ bản thay vì báo lỗi.
+  const settings = await ensureSettings().catch(() => null);
+  const file = curriculumFileForTrack(settings?.track);
+  if (cache.curriculum && cache.curriculumFile === file) {
+    return cache.curriculum;
   }
-  return cache.curriculum;
+  let meta: CurriculumMeta;
+  try {
+    meta = await fetchJson<CurriculumMeta>(file);
+  } catch {
+    if (file === DEFAULT_CURRICULUM_FILE) throw new Error('Không tải được giáo trình.');
+    meta = await fetchJson<CurriculumMeta>(DEFAULT_CURRICULUM_FILE);
+  }
+  cache.curriculum = meta;
+  cache.curriculumFile = file;
+  return meta;
 }
 
 export async function loadRadicals(): Promise<RadicalsBundle> {

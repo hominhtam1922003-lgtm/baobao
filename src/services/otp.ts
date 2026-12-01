@@ -163,6 +163,21 @@ async function fs() {
   return import('firebase/firestore');
 }
 
+/**
+ * Hộp cảnh báo "email chưa được xác nhận — bấm LINK trong thư" có
+ * nên hiện không? Chỉ hiện khi Firebase chưa thấy xác minh link VÀ
+ * tài khoản cũng chưa có cờ xác minh bằng MÃ SỐ. Đã xác minh bằng
+ * mã rồi thì coi như đã xác minh — không dọa bằng đường link nữa.
+ * (Cùng họ lỗi với bản vá v57 ở cổng đăng nhập: chỉ nhìn
+ * emailVerified của Firebase mà quên cờ OTP.)
+ */
+export function shouldShowLinkVerifyWarning(
+  emailVerified: boolean,
+  otpVerified: boolean
+): boolean {
+  return !emailVerified && !otpVerified;
+}
+
 /** Tài khoản đang đăng nhập đã có cờ "xác minh bằng mã" chưa? */
 export async function getOtpVerifiedFlag(): Promise<boolean> {
   const user = getCurrentCloudUser();

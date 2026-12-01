@@ -86,6 +86,29 @@ export interface ProgressRecord {
   updatedAt: string;
 }
 
+/** Trình độ người học tự khai ở popup giới thiệu sau đăng nhập. */
+export type LearnerLevel = 'chua-biet' | 'co-ban' | 'gioi';
+
+/** Mục tiêu học người học chọn ở popup giới thiệu sau đăng nhập. */
+export type LearnerGoal = 'giao-tiep' | 'luyen-thi' | 'thuong-mai';
+
+/**
+ * Tầng giáo trình: mỗi tầng là một bộ giáo trình riêng phù hợp trình
+ * độ + mục tiêu. 'co-ban' dùng content/curriculum.json hiện tại;
+ * 'nang-cao' và 'bct' có file riêng (đợt sản xuất nội dung sau — file
+ * chưa có thì contentLoader tự quay về file cơ bản).
+ */
+export type CurriculumTrack = 'co-ban' | 'nang-cao' | 'bct';
+
+/** Dữ liệu popup giới thiệu bản thân — điền 1 lần sau khi đăng nhập. */
+export interface OnboardingRecord {
+  name: string;
+  level: LearnerLevel;
+  goal: LearnerGoal;
+  track: CurriculumTrack;
+  doneAt: string;
+}
+
 export interface SettingsRecord {
   id: 'user';
   learnerName: string;
@@ -96,6 +119,10 @@ export interface SettingsRecord {
   sfxEnabled: boolean;
   reducedMotion: boolean;
   hanziSize: 'sm' | 'md' | 'lg';
+  /** Popup giới thiệu sau đăng nhập đã điền chưa — null/chưa có = chưa điền. */
+  onboarding?: OnboardingRecord | null;
+  /** Tầng giáo trình đang áp dụng (suy ra từ onboarding). Mặc định 'co-ban'. */
+  track?: CurriculumTrack;
   updatedAt: string;
 }
 
