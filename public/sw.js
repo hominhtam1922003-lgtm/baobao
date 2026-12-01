@@ -1,4 +1,41 @@
-const CACHE_NAME = 'baobao-cache-v71';
+const CACHE_NAME = 'baobao-cache-v72';
+
+// Cache riêng cho audio nghe thụ động (ngoài CACHE_STAGE): trần 400 mục,
+// tỉa kiểu LRU đơn giản theo thứ tự keys() để audio không dồn vô hạn.
+const AUDIO_CACHE_NAME = 'baobao-audio-cache-v1';
+const AUDIO_CACHE_LIMIT = 400;
+const AUDIO_EXTENSIONS = ['.mp3', '.m4a', '.ogg', '.wav', '.opus'];
+
+function isAudioPath(pathname) {
+  const lower = pathname.toLowerCase();
+  return AUDIO_EXTENSIONS.some((ext) => lower.endsWith(ext));
+}
+
+async function putAudioWithTrim(req, res) {
+  const cache = await caches.open(AUDIO_CACHE_NAME);
+  const keys = await cache.keys();
+  let excess = keys.length - (AUDIO_CACHE_LIMIT - 1);
+  for (let i = 0; excess > 0 && i < keys.length; i += 1, excess -= 1) {
+    await cache.delete(keys[i]);
+  }
+  await cache.put(req, res);
+}
+
+async function audioFirst(req) {
+  const audioCache = await caches.open(AUDIO_CACHE_NAME);
+  const hit = await audioCache.match(req);
+  if (hit) return hit;
+  // Audio đã được CACHE_STAGE chủ động tải theo chặng nằm ở CACHE_NAME: dùng
+  // luôn bản đó (không sao sang cache audio, không bị tỉa trần).
+  const mainCache = await caches.open(CACHE_NAME);
+  const staged = await mainCache.match(req);
+  if (staged) return staged;
+  const res = await fetch(req);
+  if (res && res.status === 200) {
+    await putAudioWithTrim(req, res.clone());
+  }
+  return res;
+}
 
 const APP_SHELL_FILES = [
   '',
@@ -53,7 +90,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'baobao-stage-cache-v2') {
+          if (key !== CACHE_NAME && key !== 'baobao-stage-cache-v2' && key !== AUDIO_CACHE_NAME) {
             return caches.delete(key);
           }
           return Promise.resolve();
@@ -83,6 +120,11 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('.glb')
   ) {
     event.respondWith(networkFirst(req));
+    return;
+  }
+
+  if (isAudioPath(url.pathname)) {
+    event.respondWith(audioFirst(req));
     return;
   }
 

@@ -593,23 +593,16 @@ export const SEASON_PASS_TIERS = Object.freeze([
   { level: 40, free: { xu: 150, jade: 20 }, paid: { xu: 300, jade: 40, itemId: 'moon-crown' } },
 ]);
 
-/** 15 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre, Pass Tháng & Sổ VVIP — hoặc đủ số Ngọc Tre tương ứng). */
+/** 8 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre & mua Sổ Mùa — hoặc đủ số Ngọc Tre tương ứng). */
 export const VIP_TIERS = Object.freeze([
   { level: 1, minExp: 29, xuBonusPct: 5, reward: { xu: 120, jade: 10, freezes: 0 } },
   { level: 2, minExp: 59, xuBonusPct: 10, reward: { xu: 200, jade: 20, freezes: 1 } },
-  { level: 3, minExp: 150, xuBonusPct: 15, reward: { xu: 300, jade: 35, freezes: 1 } },
-  { level: 4, minExp: 300, xuBonusPct: 20, reward: { xu: 450, jade: 55, freezes: 2 } },
-  { level: 5, minExp: 500, xuBonusPct: 25, reward: { xu: 650, jade: 80, freezes: 2 } },
-  { level: 6, minExp: 800, xuBonusPct: 30, reward: { xu: 900, jade: 110, freezes: 3 } },
-  { level: 7, minExp: 1200, xuBonusPct: 35, reward: { xu: 1200, jade: 150, freezes: 3 } },
-  { level: 8, minExp: 1800, xuBonusPct: 40, reward: { xu: 1500, jade: 200, freezes: 4 } },
-  { level: 9, minExp: 2500, xuBonusPct: 45, reward: { xu: 1900, jade: 260, freezes: 4 } },
-  { level: 10, minExp: 3500, xuBonusPct: 50, reward: { xu: 2400, jade: 330, freezes: 5 } },
-  { level: 11, minExp: 5000, xuBonusPct: 55, reward: { xu: 3000, jade: 420, freezes: 5 } },
-  { level: 12, minExp: 7000, xuBonusPct: 60, reward: { xu: 3800, jade: 520, freezes: 6 } },
-  { level: 13, minExp: 10000, xuBonusPct: 65, reward: { xu: 4800, jade: 650, freezes: 7 } },
-  { level: 14, minExp: 15000, xuBonusPct: 72, reward: { xu: 6000, jade: 850, freezes: 8 } },
-  { level: 15, minExp: 22000, xuBonusPct: 80, reward: { xu: 8000, jade: 1200, freezes: 10 } },
+  { level: 3, minExp: 150, xuBonusPct: 15, reward: { xu: 350, jade: 35, freezes: 1 } },
+  { level: 4, minExp: 300, xuBonusPct: 20, reward: { xu: 550, jade: 60, freezes: 2 } },
+  { level: 5, minExp: 600, xuBonusPct: 25, reward: { xu: 850, jade: 100, freezes: 2 } },
+  { level: 6, minExp: 1000, xuBonusPct: 30, reward: { xu: 1200, jade: 150, freezes: 3 } },
+  { level: 7, minExp: 1800, xuBonusPct: 35, reward: { xu: 1800, jade: 220, freezes: 4 } },
+  { level: 8, minExp: 3000, xuBonusPct: 40, reward: { xu: 3000, jade: 350, freezes: 5 } },
 ]);
 
 export function computeEffectiveVipExp(wallet) {
@@ -1153,6 +1146,9 @@ async function fulfillBillingOrder({ env, order, paidAmount, provider, externalR
   if (await env.OTP_KV.get(paidLockKey)) {
     return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
   }
+  if (order.status === 'cancelled') {
+    return { status: 200, body: { ok: true, ignored: true, reason: 'order-cancelled', orderCode: Number(orderCode) } };
+  }
 
   const product = BILLING_PRODUCTS[order.productId];
   if (!product) {
@@ -1434,6 +1430,7 @@ export async function handleBillingCreateOrder(
     amountVnd: product.amountVnd,
     status: 'pending',
     createdAt,
+    expiresAt,
   });
   await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
 
@@ -1490,6 +1487,64 @@ export async function handleBillingOrderStatus(
     productId: order.productId,
     paidAt: order.paidAt,
     provider: order.provider || null,
+    wallet,
+  });
+}
+
+/**
+ * Huỷ đơn chờ thanh toán (chính chủ): gỡ đơn khỏi lịch sử trong ví và đánh dấu
+ * bản ghi đơn là 'cancelled' để webhook về trễ bị bỏ qua êm (order-cancelled).
+ * Bản ghi đơn đã tự hết hạn KV vẫn dọn được mục tương ứng trong ví.
+ */
+export async function handleBillingCancelOrder(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const orderCode = String(body?.orderCode ?? '').trim();
+  if (!orderCode || !/^\d+$/.test(orderCode)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-order-code' });
+  }
+  const raw = await env.OTP_KV.get(`billing:order:${orderCode}`);
+  let recordExpired = false;
+  if (!raw) {
+    recordExpired = true;
+  } else {
+    const order = JSON.parse(raw);
+    if (order.uid !== caller.uid) {
+      return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
+    }
+    if (order.status === 'paid') {
+      return jsonResponse(request, env, 409, { ok: false, error: 'order-already-paid' });
+    }
+    if (order.status !== 'cancelled') {
+      order.status = 'cancelled';
+      order.cancelledAt = Math.floor(nowMs / 1000);
+      await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order), {
+        expirationTtl: 86400 * 7,
+      });
+    }
+  }
+  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+  const before = wallet.orders.length;
+  wallet.orders = wallet.orders.filter((o) => String(o.orderCode) !== orderCode);
+  if (wallet.orders.length !== before) {
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+  }
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    orderCode: Number(orderCode),
+    status: 'cancelled',
+    recordExpired,
     wallet,
   });
 }
@@ -1988,6 +2043,9 @@ export default {
     }
     if (url.pathname === '/billing/order-status' && request.method === 'GET') {
       return handleBillingOrderStatus(request, env);
+    }
+    if (url.pathname === '/billing/cancel-order' && request.method === 'POST') {
+      return handleBillingCancelOrder(request, env);
     }
     if (url.pathname === '/billing/webhook/payos' && request.method === 'POST') {
       return handlePayOsWebhook(request, env);
