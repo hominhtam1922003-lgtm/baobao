@@ -19,6 +19,7 @@ import {
   recordStudyActivity,
   saveSettings,
 } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { LessonItem, WordItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
@@ -172,7 +173,9 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         <div class="clay-card milestone-banner" style="padding:28px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📖 Chủ đề ${lesson.topicId} · Hành trình của Bao</span>
-            <span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu Tre</span>
+            ${isGuest()
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 Đăng nhập để nhận Xu Tre khi học xong bài</span>`
+              : `<span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu Tre</span>`}
           </div>
 
           <div style="display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:16px;">
@@ -834,12 +837,16 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         </p>
 
         <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
-          <div class="chip" style="padding:10px 18px;font-size:17px;background:var(--review-soft);border-color:var(--review);">
-            ⭐ +${totalXp} XP
-          </div>
-          <div class="chip coin-chip" style="padding:10px 18px;font-size:17px;">
-            🎋 +${totalCoins} Xu Tre ${comboBonusCoins > 0 ? `(gồm +${comboBonusCoins} thưởng Combo!)` : ''}
-          </div>
+          ${isGuest()
+            ? `<div class="chip" style="padding:10px 18px;font-size:16px;background:var(--comm-soft);border-color:var(--comm);">
+                 🔐 ${GUEST_ACCUMULATION_HINT}
+               </div>`
+            : `<div class="chip" style="padding:10px 18px;font-size:17px;background:var(--review-soft);border-color:var(--review);">
+                 ⭐ +${totalXp} XP
+               </div>
+               <div class="chip coin-chip" style="padding:10px 18px;font-size:17px;">
+                 🎋 +${totalCoins} Xu Tre ${comboBonusCoins > 0 ? `(gồm +${comboBonusCoins} thưởng Combo!)` : ''}
+               </div>`}
           ${maxCombo >= 2 ? `<div class="chip" style="padding:10px 18px;font-size:16px;background:var(--write-soft);border-color:var(--write);">🔥 Kỷ lục Combo ×${maxCombo}</div>` : ''}
         </div>
 
@@ -890,7 +897,11 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         });
         audioService.playSfx('coin');
         const balEl = shell.body.querySelector('[data-coin-balance-after]');
-        if (balEl) balEl.textContent = `Ví hiện tại: 🎋 ${getCoins(updated)} Xu Tre`;
+        if (balEl) {
+          balEl.textContent = isGuest()
+            ? 'Bài học đã được ghi nhận hoàn thành — đăng nhập để XP và Xu Tre được cộng vào ví nhé!'
+            : `Ví hiện tại: 🎋 ${getCoins(updated)} Xu Tre`;
+        }
         if (!settings.reducedMotion) {
           confetti({ particleCount: 65, spread: 75, origin: { y: 0.65 } });
         }

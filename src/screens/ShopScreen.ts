@@ -23,6 +23,7 @@ import {
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
 import { ITEM_ART, ITEM_LAYER } from '../services/itemArt';
+import { isGuest, isGuestSyncState, onSyncState } from '../services/cloudSync';
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
 
@@ -53,10 +54,61 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
     lastPreviewId = vals[vals.length - 1];
   };
   let previewMood: BaoMood = 'happy';
+  // KHOÁ TIỆM VỚI KHÁCH: khách (signed-out) chỉ thấy popup mời đăng
+  // nhập + bảng khoá, không thấy lưới món. 'loading' không tính là
+  // khách — trạng thái được cập nhật qua onSyncState bên dưới.
+  let guest = isGuest();
+  let guestPopupDismissed = false;
+  let guestPopupEl: HTMLElement | null = null;
   let quoteIdx = 0;
   let toastMsg = '';
   let toastOk = true;
   let toastTimer: number | null = null;
+
+  const closeGuestPopup = () => {
+    if (guestPopupEl) {
+      guestPopupEl.remove();
+      guestPopupEl = null;
+    }
+  };
+
+  // Điều hướng tới chỗ đăng nhập có sẵn: Hồ sơ + tự mở hộp Cài đặt
+  // (nơi chứa box tài khoản) — dùng đúng cơ chế của nút Cài đặt ở
+  // AppShell: ghi sessionStorage + phát sự kiện baobao-open-settings.
+  const goToLogin = () => {
+    closeGuestPopup();
+    try {
+      sessionStorage.setItem('baobao-open-settings', '1');
+    } catch {
+      // sessionStorage bị chặn thì vẫn còn sự kiện bên dưới
+    }
+    window.dispatchEvent(new Event('baobao-open-settings'));
+    window.location.hash = '#/profile';
+  };
+
+  const showGuestPopup = () => {
+    if (guestPopupEl || !guest) return;
+    const backdrop = document.createElement('div');
+    backdrop.className = 'modal-backdrop';
+    backdrop.style.zIndex = '90';
+    backdrop.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="shop-guest-title" style="max-width:420px;text-align:center;">
+        ${renderBaoSvg({ mood: 'wave', size: 96 })}
+        <h2 id="shop-guest-title" style="margin:10px 0 8px;font-size:22px;">Tiệm đang khoá với khách ghé thăm 🔐</h2>
+        <p style="margin:0 0 18px;color:var(--ink-muted);font-size:15px;">Bạn ơi, cần đăng nhập để tích lũy Xu Tre mua sắm cho Bao nhé! Học vẫn thoải mái, chỉ là XP và Xu Tre chỉ cộng cho tài khoản đã đăng nhập thôi.</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button type="button" class="btn btn-comm" data-guest-login>Đăng nhập ngay</button>
+          <button type="button" class="btn btn-soft" data-guest-later>Để sau</button>
+        </div>
+      </div>`;
+    backdrop.querySelector('[data-guest-login]')?.addEventListener('click', goToLogin);
+    backdrop.querySelector('[data-guest-later]')?.addEventListener('click', () => {
+      guestPopupDismissed = true;
+      closeGuestPopup();
+    });
+    document.body.appendChild(backdrop);
+    guestPopupEl = backdrop;
+  };
 
   const setToast = (msg: string, ok = true) => {
     toastMsg = msg;
@@ -84,6 +136,21 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       progress,
       settings,
     });
+
+    // KHÁCH: hiện BẢNG KHOÁ thay cho lưới món (khách không thấy món để
+    // tránh bấm mua hụt) + popup mời đăng nhập ở lần render đầu.
+    if (guest) {
+      body.innerHTML = `
+        <div class="clay-card" style="padding:36px;text-align:center;max-width:560px;margin:24px auto;">
+          ${renderBaoSvg({ mood: 'wave', size: 120 })}
+          <h2 style="margin:12px 0 8px;">🔐 Tiệm chỉ mở cho tài khoản đã đăng nhập</h2>
+          <p style="color:var(--ink-muted);margin:0 0 18px;">Bạn ơi, cần đăng nhập để tích lũy Xu Tre mua sắm cho Bao nhé! Xu Tre kiếm được khi học bài — và chỉ cộng vào ví khi bạn đã đăng nhập.</p>
+          <button type="button" class="btn btn-comm" data-guest-login>Đăng nhập ngay</button>
+        </div>`;
+      body.querySelector('[data-guest-login]')?.addEventListener('click', goToLogin);
+      if (!guestPopupDismissed) showGuestPopup();
+      return;
+    }
 
     const filteredItems: ShopItem[] = SHOP_CATALOG.filter((item) => {
       if (activeTab === 'all') return true;
@@ -297,6 +364,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
     });
 
     body.querySelector('[data-reset-wardrobe]')?.addEventListener('click', async () => {
+      if (isGuest()) { showGuestPopup(); return; }
       previewWardrobe = {};
       lastPreviewId = undefined;
       progress = await resetWardrobe();
@@ -347,6 +415,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
     body.querySelectorAll<HTMLElement>('[data-buy-item]').forEach((b) => {
       b.addEventListener('click', async () => {
+        if (isGuest()) { showGuestPopup(); return; }
         const item = SHOP_CATALOG.find((x) => x.id === b.dataset.buyItem);
         if (!item) return;
         const res = await buyShopItem(item.id);
@@ -370,6 +439,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
     body.querySelectorAll<HTMLElement>('[data-equip-item]').forEach((b) => {
       b.addEventListener('click', async () => {
+        if (isGuest()) { showGuestPopup(); return; }
         const item = SHOP_CATALOG.find((x) => x.id === b.dataset.equipItem);
         if (!item) return;
         delete previewWardrobe[item.slot];
@@ -384,7 +454,20 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   };
 
   render();
+  // Theo dõi trạng thái tài khoản trong lúc đang ở Tiệm: vừa đăng xuất
+  // (ở tab khác / hết phiên) thì khoá ngay; vừa đăng nhập xong quay
+  // lại thì mở khoá và vẽ lại lưới món như bình thường.
+  const unsubSync = onSyncState((s) => {
+    const g = isGuestSyncState(s);
+    if (g !== guest) {
+      guest = g;
+      if (!g) closeGuestPopup();
+      render();
+    }
+  });
   return () => {
+    unsubSync();
+    closeGuestPopup();
     if (toastTimer) window.clearTimeout(toastTimer);
   };
 }

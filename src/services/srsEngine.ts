@@ -18,6 +18,7 @@ import {
   type WardrobeSlot,
 } from './db';
 import { DEFAULT_WARDROBE, getOwnedItemIds, getShopItem, resolveWardrobe } from './shopCatalog';
+import { isGuest } from './cloudSync';
 
 export type { SrsCardRecord };
 export type QueueFilter = 'due' | 'weak' | 'story' | 'writing';
@@ -397,6 +398,11 @@ export async function buyShopItem(
 ): Promise<{ ok: boolean; error?: string; progress: ProgressRecord }> {
   const db = await getDb();
   const cur = await ensureProgress();
+  // Chặn cứng ở tầng xử lý: khách (chưa đăng nhập) không mua sắm được,
+  // kể cả khi giao diện Tiệm bị lách qua.
+  if (isGuest()) {
+    return { ok: false, error: 'Bạn ơi, đăng nhập để mua sắm cho Bao nhé!', progress: cur };
+  }
   const item = getShopItem(itemId);
   if (!item) return { ok: false, error: 'Không tìm thấy vật phẩm.', progress: cur };
 
@@ -444,6 +450,11 @@ export async function redeemGiftCode(
 ): Promise<{ ok: boolean; error?: string; amount?: number; progress: ProgressRecord }> {
   const db = await getDb();
   const cur = await ensureProgress();
+  // Khách không nhận Xu Tre từ mã quà. Kiểm tra TRƯỚC khi đối chiếu mã
+  // để mã không bị "đốt" oan — đăng nhập xong dùng lại mã vẫn được.
+  if (isGuest()) {
+    return { ok: false, error: 'Đăng nhập để nhận Xu Tre từ mã quà nhé!', progress: cur };
+  }
   const code = normalizeGiftCode(rawCode);
   const amount = GIFT_CODES[code];
   if (!code || typeof amount !== 'number') {
@@ -575,28 +586,35 @@ export async function recordStudyActivity(opts: {
 }): Promise<ProgressRecord> {
   const db = await getDb();
   const [cur, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
+  // KHÁCH (chưa đăng nhập): việc học vẫn được ghi nhận đầy đủ (hoàn
+  // thành bài, streak, ngày hoạt động) nhưng XP và Xu Tre cộng 0 —
+  // tích lũy chỉ dành cho tài khoản đã đăng nhập. Mọi màn hình cộng
+  // thưởng đều đi qua hàm trung tâm này nên chỉ cần chặn tại đây.
+  const guest = isGuest();
+  const xpEarned = guest ? 0 : opts.xpEarned;
   const today = todayIsoDate();
   const dates = Array.from(new Set([...cur.activeDates, today])).sort();
   const frozenDates = cur.frozenDates ?? [];
   const streak = computeStreak(dates, new Date(), frozenDates);
   const prevDaily = cur.dailyXpDate === today ? (cur.dailyXp ?? 0) : 0;
-  const nextDaily = prevDaily + opts.xpEarned;
+  const nextDaily = prevDaily + xpEarned;
 
   // Virtual currency (Xu Tre) calculation
   const isFirstCompletion = Boolean(opts.completedLessonId && !cur.completedLessons.includes(opts.completedLessonId));
-  const baseCoins =
-    typeof opts.coinsEarned === 'number'
+  const baseCoins = guest
+    ? 0
+    : typeof opts.coinsEarned === 'number'
       ? opts.coinsEarned
       : opts.completedLessonId
-      ? isFirstCompletion
-        ? 40
-        : 20
-      : Math.max(5, Math.round(opts.xpEarned * 0.8));
+        ? isFirstCompletion
+          ? 40
+          : 20
+        : Math.max(5, Math.round(xpEarned * 0.8));
 
   const goalXp = settings.dailyGoalMinutes * 4;
   let dailyGoalBonus = 0;
   let dailyGoalClaimedDate = cur.dailyGoalClaimedDate;
-  if (nextDaily >= goalXp && cur.dailyGoalClaimedDate !== today) {
+  if (!guest && nextDaily >= goalXp && cur.dailyGoalClaimedDate !== today) {
     dailyGoalBonus = 40;
     dailyGoalClaimedDate = today;
   }
@@ -606,7 +624,7 @@ export async function recordStudyActivity(opts: {
   const nextCoins = prevCoins + totalAddedCoins;
   const nextTotalCoins = (cur.totalCoinsEarned ?? prevCoins) + totalAddedCoins;
 
-  const nextXp = cur.xp + opts.xpEarned;
+  const nextXp = cur.xp + xpEarned;
   const unlocked = new Set([...cur.unlockedAccessories, ...evaluateUnlockedAccessories(nextXp)]);
   const completed = Array.from(
     new Set(opts.completedLessonId ? [...cur.completedLessons, opts.completedLessonId] : cur.completedLessons)
@@ -633,13 +651,13 @@ export async function recordStudyActivity(opts: {
 
   const skillXp = { ...cur.skillXp };
   if (opts.skill === 'all') {
-    const share = Math.round(opts.xpEarned / 4);
+    const share = Math.round(xpEarned / 4);
     skillXp.giaoTiep += share;
     skillXp.doc += share;
     skillXp.nghe += share;
     skillXp.viet += share;
   } else if (opts.skill) {
-    skillXp[opts.skill] += opts.xpEarned;
+    skillXp[opts.skill] += xpEarned;
   }
 
   const next: ProgressRecord = {

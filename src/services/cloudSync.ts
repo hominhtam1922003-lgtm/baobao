@@ -104,6 +104,26 @@ export function getSyncState(): SyncState {
   return state;
 }
 
+/**
+ * "Khách" = trạng thái signed-out: người dùng chưa đăng nhập (hoặc vừa
+ * đăng xuất — lúc đó app lật dữ liệu về ngăn khách). Các trạng thái
+ * 'loading' / 'error' / 'unconfigured' KHÔNG tính là khách để tránh
+ * khoá nhầm trong lúc đang nạp hoặc khi dịch vụ tài khoản lỗi.
+ * Khách vẫn học bình thường, nhưng không tích lũy XP / Xu Tre và
+ * không mua sắm được — xem guard ở srsEngine và khoá ở ShopScreen.
+ */
+export function isGuestSyncState(s: SyncState): boolean {
+  return s.kind === 'signed-out';
+}
+
+/** Trạng thái khách tại thời điểm gọi (đọc state hiện tại của cloudSync). */
+export function isGuest(): boolean {
+  return isGuestSyncState(state);
+}
+
+/** Dòng gợi ý chuẩn hiện cho khách ở các màn hoàn thành / khoá tính năng. */
+export const GUEST_ACCUMULATION_HINT = 'Đăng nhập để tích lũy XP và Xu Tre nhé!';
+
 /** Tài khoản đang đăng nhập (cho tính năng Bạn bè) — null nếu chưa đăng nhập. */
 export function getCurrentCloudUser(): CloudUser | null {
   return currentUser;

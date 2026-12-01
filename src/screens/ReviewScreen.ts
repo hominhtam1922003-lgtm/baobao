@@ -15,6 +15,7 @@ import {
   type QueueFilter,
   type SrsCardRecord,
 } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { ReviewRating } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 
@@ -85,7 +86,7 @@ export async function renderReviewScreen(root: HTMLElement): Promise<() => void>
           <div class="clay-card" style="padding:32px;text-align:center;">
             ${renderBaoSvg({ mood: reviewedCount > 0 ? 'celebrate' : 'happy', size: 112, wardrobe })}
             <h2 style="margin:10px 0 6px;">${reviewedCount > 0 ? `🎉 Xong phiên ôn tập (${reviewedCount} thẻ)!` : 'Chưa có thẻ đến hạn ở nhóm này'}</h2>
-            ${reviewedCount > 0 ? `<div style="margin:8px 0;"><span class="chip coin-chip">🎋 +${reviewedCount * 5} Xu Tre đã cộng vào ví!</span></div>` : ''}
+            ${reviewedCount > 0 ? `<div style="margin:8px 0;">${isGuest() ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>` : `<span class="chip coin-chip">🎋 +${reviewedCount * 5} Xu Tre đã cộng vào ví!</span>`}</div>` : ''}
             <p style="margin:0 0 18px;color:var(--ink-muted);">
               ${reviewedCount > 0 ? 'Trí nhớ dài hạn vừa được củng cố theo thuật toán lặp ngắt quãng.' : 'Bạn có thể chuyển sang nhóm lọc khác hoặc học thêm bài mới trên Bản đồ.'}
             </p>

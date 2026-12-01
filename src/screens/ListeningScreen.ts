@@ -6,6 +6,7 @@ import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../se
 import { requestPersistentStorage } from '../services/pwa';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
 import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
 
@@ -114,8 +115,10 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
           ${renderBaoSvg({ mood: 'headphones', size: 122, wardrobe })}
           <h2 style="margin:10px 0 6px;">🎧 Xong bài nghe: ${escapeHtml(lesson.title)}</h2>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 18px;">
-            <span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
-            <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>
+            ${isGuest()
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
+              : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
+                 <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>`}
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>

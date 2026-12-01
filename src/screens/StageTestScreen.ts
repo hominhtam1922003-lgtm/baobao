@@ -8,6 +8,7 @@ import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../se
 import { requestPersistentStorage } from '../services/pwa';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { StageTestItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 import { buildPinyinMap, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
@@ -167,11 +168,13 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
           ${renderBaoSvg({ mood: passed ? 'celebrate' : 'wave', size: 128, wardrobe })}
           <h2 style="margin:12px 0 6px;font-size:28px;">${passed ? `🏆 Chinh phục ${escapeHtml(testLesson.title)}!` : 'Cố thêm chút nữa nhé!'}</h2>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;">
-            <span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${earnedXp} XP</span>
-            <span class="chip coin-chip">🎋 +${earnedCoins} Xu Tre</span>
+            ${isGuest()
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
+              : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${earnedXp} XP</span>
+                 <span class="chip coin-chip">🎋 +${earnedCoins} Xu Tre</span>`}
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);font-size:16px;">
-            Bạn đạt <strong>${score}/${items.length}</strong> câu (${pct}%) · cộng đều cả 4 kỹ năng.
+            Bạn đạt <strong>${score}/${items.length}</strong> câu (${pct}%)${isGuest() ? '' : ' · cộng đều cả 4 kỹ năng'}.
             ${passed ? ` Huy hiệu Chặng ${stage} đã mở khoá!` : ' Đạt từ 75% trở lên để nhận huy hiệu hoàn thành chặng (không mất lượt thử).'}
           </p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">

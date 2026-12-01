@@ -18,6 +18,7 @@ import {
   ensureSettings,
   recordStudyActivity,
 } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
 
 const base = import.meta.env.BASE_URL;
@@ -171,8 +172,10 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
           ${renderBaoSvg({ mood: 'celebrate', size: 122, wardrobe })}
           <h2 style="margin:10px 0 6px;">✍️ Hoàn thành bài viết: ${escapeHtml(lesson.title)}</h2>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;">
-            <span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
-            <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>
+            ${isGuest()
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
+              : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
+                 <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>`}
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);">Đã thêm ${chars.length} mặt thẻ viết vào Ôn tập.</p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">

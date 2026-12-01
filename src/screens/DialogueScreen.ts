@@ -18,6 +18,7 @@ import {
 import { buildPinyinMap } from '../utils/pinyinLookup';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity, saveSettings } from '../services/srsEngine';
+import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
 
 export async function renderDialogueScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
@@ -294,8 +295,10 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                  ${renderBaoSvg({ mood: 'celebrate', size: 108, wardrobe })}
                  <h2 style="margin:8px 0 4px;">🎉 Hoàn thành hội thoại!</h2>
                  <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
-                   <span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +20 XP</span>
-                   <span class="chip coin-chip">🎋 +20 Xu Tre</span>
+                   ${isGuest()
+                     ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
+                     : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +20 XP</span>
+                        <span class="chip coin-chip">🎋 +20 Xu Tre</span>`}
                  </div>
                  <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn tự hoàn thành ${selfCorrectCount} lượt phản hồi · ${
                    scoreResults.size > 0
