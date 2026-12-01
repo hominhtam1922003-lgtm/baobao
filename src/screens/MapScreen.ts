@@ -1,7 +1,13 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
+import {
+  createBao3DStage,
+  loadSavedChromas,
+  type Bao3DStageHandle,
+} from '../components/Bao3DStage';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { baoStageLayers, renderBaoStage } from '../components/BaoStage';
+import { probeGlbAsset } from '../services/bao3d/probeGlb';
 import { resolveWardrobe } from '../services/shopCatalog';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
@@ -414,6 +420,31 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       reducedMotion: settings.reducedMotion,
       onTap: () => audioService.playSfx('pop'),
     }));
+    let mapDisposed = false;
+    let mapStage3d: Bao3DStageHandle | null = null;
+    disposers.push(() => {
+      mapDisposed = true;
+      mapStage3d?.dispose();
+      mapStage3d = null;
+    });
+    void probeGlbAsset().then((hasGlb) => {
+      if (!hasGlb || mapDisposed || !cardBaoScope.isConnected) return;
+      mapStage3d = createBao3DStage({
+        height: 190,
+        wardrobe: heroWardrobe,
+        mood: 'happy',
+        chromas: loadSavedChromas(),
+        reducedMotion: settings.reducedMotion,
+        onTap: () => audioService.playSfx('pop'),
+        getCaption: () => ({
+          zh: `第${current.day}天：${current.place.name}！`,
+          py: 'Yì qǐ lǚ xíng xué Zhōng wén!',
+          vi: `Ngày ${current.day}/36 tại ${current.place.name}`,
+        }),
+      });
+      cardBaoScope.innerHTML = '';
+      cardBaoScope.appendChild(mapStage3d.element);
+    });
   }
 
   body.querySelector('[data-journey-start]')?.addEventListener('click', () => {

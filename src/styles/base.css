@@ -2183,3 +2183,204 @@ html.reduced-motion *::after {
     font-size: 13.5px !important;
   }
 }
+
+/* ===== Bao 3D Modular Stage & Chroma Controls ===== */
+.bao-3d-shell {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 2px solid var(--border);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.bao-3d-canvas-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.bao-3d-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ink-muted);
+}
+
+.bao-3d-hud {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.bao-3d-badge {
+  background: rgba(255, 251, 243, 0.92);
+  border: 1.5px solid var(--border);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(45, 36, 26, 0.08);
+}
+
+.bao-3d-actions {
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.bao-3d-icon-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: rgba(255, 251, 243, 0.95);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(45, 36, 26, 0.12);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.bao-3d-icon-btn:hover {
+  transform: translateY(-1px);
+  background: #ffffff;
+}
+
+.bao-3d-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  background: rgba(255, 251, 243, 0.92);
+  border: 1.5px solid var(--border);
+  color: #a6263e;
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+  max-width: 92%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bao-mode-toggle {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+}
+
+.bao-mode-toggle button {
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.bao-mode-toggle button.is-active {
+  background: var(--comm);
+  color: #ffffff;
+}
+
+.bao-chroma-bar {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  text-align: left;
+}
+
+.bao-chroma-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  margin-bottom: 6px;
+}
+
+.bao-chroma-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bao-chroma-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.bao-chroma-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.bao-chroma-swatches {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bao-chroma-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(43, 37, 32, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.bao-chroma-dot:hover {
+  transform: scale(1.12);
+}
+
+.bao-chroma-dot.is-active {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--comm);
+}
+
+.shop-3d-pill {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #e1f5fe;
+  color: #0b5a8a;
+  border: 1px solid #1cb0f6;
+  line-height: 1.3;
+}

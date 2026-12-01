@@ -56,6 +56,12 @@ export interface ProgressRecord {
   id: 'main';
   xp: number;
   coins?: number;
+  /** Ngọc Tre (tiền tệ cao cấp cho đồ Huyền thoại / Study Pass ở giai đoạn thương mại). */
+  jadeCoins?: number;
+  /** Hạn hiệu lực Study Pass 30 ngày (ISO date string). */
+  studyPassUntil?: string;
+  /** Biên lai mua đồ/đổi quà đã ký HMAC từ Cloudflare Worker. */
+  shopReceipts?: string[];
   totalCoinsEarned?: number;
   redeemedCodes?: string[];
   dailyXp?: number;

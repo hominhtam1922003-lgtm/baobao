@@ -1,0 +1,16 @@
+{
+  "appId": "online.yubao.app",
+  "appName": "Yubao",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#FFF8E7",
+      "showSpinner": false
+    }
+  }
+}

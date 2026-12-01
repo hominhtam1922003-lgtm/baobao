@@ -1,0 +1,45 @@
+# Checklist Triển khai Production & Mobile App (Chi phí 0đ)
+
+Tài liệu tóm tắt các lệnh triển khai cuối cùng khi bạn sẵn sàng đẩy Yubao (kèm Bao 3D Pop Mart + Shop bảo mật) lên bản chính thức và đóng gói App Android/iOS.
+
+## 1. Cập nhật Firestore Security Rules (1 phút)
+1. Mở [Firebase Console](https://console.firebase.google.com/) -> dự án `baobao-b23ad` -> **Firestore Database > Rules**.
+2. Dán toàn bộ nội dung file `firestore.rules` (bổ sung kiểm tra chỉ số `xp >= 0`, `streak >= 0`, `level >= 1` hợp lệ trên `publicProfiles`) -> bấm **Publish**.
+
+## 2. Triển khai Cloudflare Worker Shop API (2 phút, 0đ - 100.000 req/ngày)
+Cách nhanh nhất: mở Cloudflare Dashboard -> **Workers & Pages** -> **`yubao-otp`** -> **Edit code** -> dán toàn bộ `otp-worker/src/worker.js` -> **Deploy** (hoặc dùng `npx wrangler deploy` trong `otp-worker/` sau khi điền đúng `OTP_KV` id vào `wrangler.toml`).
+
+Các endpoint sẵn sàng:
+- `GET /health`
+- `POST /send-code` & `POST /verify-code`
+- `POST /verify-turnstile`
+- `POST /shop/validate-purchase` (xác thực Firebase ID Token RS256 qua `Authorization: Bearer`, đối chiếu đủ 70/70 giá gốc, khóa mua trùng và lưu biên lai HMAC-SHA256 vào `OTP_KV`)
+- `POST /shop/redeem-gift` (xác thực Firebase ID Token RS256, khóa chống nhập trùng theo `uid` thật và lưu biên lai vào `OTP_KV`)
+- `GET /shop/receipts` (trả lại danh sách biên lai HMAC đã lưu trên `OTP_KV` cho đúng tài khoản đang gọi)
+
+*(Lưu ý kiến trúc: Xu Tre học miễn phí là tiền luyện tập offline-first trên IndexedDB. Khi mở bán bằng tiền thật — `Ngọc Tre` / `Study Pass` — số dư nạp phải được cộng trực tiếp từ webhook thanh toán PayOS / Google Play / Apple IAP vào sổ cái server, tuyệt đối không nhận từ client.)*
+
+## 3. Lưu trữ file `.glb` mở rộng trên Cloudflare R2 (khi > 10 MB, 0đ băng thông)
+1. Tạo bucket `yubao-models` trên Cloudflare R2 (Free Tier: 10 GB lưu trữ, 0đ băng thông tải ra) và bật Public URL (ví dụ `https://cdn.yubao.online/models/`).
+2. Nén mọi file `.glb` mới bằng Draco khóa UV 16-bit trước khi tải lên:
+   ```powershell
+   npx @gltf-transform/cli draco input.glb public/models/<id>.glb --method edgebreaker --quantize-position 14 --quantize-normal 10 --quantize-texcoord 16
+   ```
+3. Điền URL hoặc đường dẫn vào `glbPath` trong `src/services/bao3d/catalog3d.ts`.
+
+## 4. Gắn xương & hoạt ảnh Mixamo cho `bao-master-raw.glb` (tùy chọn, 0đ)
+Xem chi tiết tại `tools/blender/README.md`:
+1. Đưa `tools/blender/bao-master-raw.glb` qua Blender -> xuất FBX -> tải lên Adobe Mixamo lấy `Idle`, `Waving`, `Victory`, `Sitting`.
+2. Chạy `blender --background --python tools/blender/setup_bao_from_glb.py -- tools/blender/bao-mixamo.fbx`.
+3. Engine `src/services/bao3d/glbRig.ts` sẽ tự phát hiện xương + `AnimationMixer` và bật chế độ `✨ 3D Master` ngay lập tức.
+
+## 5. Đóng gói App Android / iOS từ chính web hiện tại bằng Capacitor (0đ công cụ)
+File cấu hình `capacitor.config.json` đã tạo sẵn (`appId: online.yubao.app`, `webDir: dist`). Khi sẵn sàng build app:
+```powershell
+npm run build
+npm install @capacitor/core @capacitor/cli @capacitor/android
+npx cap add android
+npx cap sync android
+npx cap open android
+```
+*(Chú ý: trên Android/iOS chỉ cần thêm plugin Google Play Billing / Apple IAP và gọi về Worker xác thực hóa đơn để cấp Ngọc Tre / Study Pass.)*

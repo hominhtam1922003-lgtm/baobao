@@ -1,5 +1,12 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
+import {
+  createBao3DStage,
+  loadSavedChromas,
+  loadStageModePreference,
+  shouldAutoEnable3D,
+  type Bao3DStageHandle,
+} from '../components/Bao3DStage';
 import { renderBaoSvg } from '../components/BaoMascot';
 import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
@@ -90,6 +97,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let friendsFound: PublicProfile | null = null;
   let friendsMsg = '';
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
+  let profileStageMode: '3d' | '2d' = loadStageModePreference();
+  let profileStage3d: Bao3DStageHandle | null = null;
+  let friendModalStage3d: Bao3DStageHandle | null = null;
+  let profileDisposed = false;
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
     if (keyHandler) document.removeEventListener('keydown', keyHandler);
@@ -98,12 +109,17 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   };
 
   const closeModal = () => {
+    friendModalStage3d?.dispose();
+    friendModalStage3d = null;
     modalEl?.remove();
     modalEl = null;
     setKey(null);
   };
 
   const render = () => {
+    if (profileStage3d && profileStage3d.element.parentNode) {
+      profileStage3d.element.remove();
+    }
     const body = renderAppShell({
       root,
       activeTab: 'profile',
@@ -206,8 +222,14 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
             ].map((t) => `<div style="padding:10px 6px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);text-align:center;"><div style="font-size:19px;">${t.icon}</div><div style="font-size:17px;font-weight:800;line-height:1.15;">${t.value}</div><div style="font-size:11px;font-weight:700;color:var(--ink-muted);">${t.label}</div></div>`).join('')}
           </div>
           <div style="margin-bottom:12px;">
-            <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">🏡 Sân của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
-            ${renderBaoStage(wardrobe, { height: 230 })}
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+              <div style="font-weight:800;font-size:13px;color:var(--ink-muted);">🏡 Sân của Bao — xe, nhà và đồ đang dùng hiện ở đây</div>
+              <div class="bao-mode-toggle" role="group" aria-label="Chế độ sân Bao">
+                <button type="button" class="${profileStageMode === '3d' ? 'is-active' : ''}" data-profile-stage-mode="3d">3D</button>
+                <button type="button" class="${profileStageMode === '2d' ? 'is-active' : ''}" data-profile-stage-mode="2d">2D</button>
+              </div>
+            </div>
+            ${profileStageMode === '3d' ? '<div data-profile-bao-3d style="width:100%;"></div>' : renderBaoStage(wardrobe, { height: 230 })}
           </div>
           <div style="font-weight:800;font-size:13px;margin-bottom:8px;color:var(--ink-muted);">Đồ mở khóa theo mốc XP (${unlockedSet.size + 1}/${BAO_ACCESSORIES.length}):</div>
           <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
@@ -324,6 +346,45 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       await markMilestoneCelebrated(m);
       progress = await ensureProgress();
       render();
+    });
+
+    if (profileStageMode === '3d') {
+      const host3d = body.querySelector('[data-profile-bao-3d]');
+      if (host3d) {
+        const chromas = loadSavedChromas();
+        if (!profileStage3d) {
+          profileStage3d = createBao3DStage({
+            height: 240,
+            wardrobe,
+            mood: 'happy',
+            chromas,
+            reducedMotion: settings.reducedMotion,
+            onTap: () => audioService.playSfx('pop'),
+          });
+        } else {
+          profileStage3d.update(wardrobe, 'happy', chromas);
+        }
+        host3d.appendChild(profileStage3d.element);
+      }
+    }
+
+    body.querySelectorAll<HTMLElement>('[data-profile-stage-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const next = b.dataset.profileStageMode === '2d' ? '2d' : '3d';
+        if (next === profileStageMode) return;
+        profileStageMode = next;
+        try {
+          localStorage.setItem('yubao-stage-mode', next);
+        } catch {
+          // ignore
+        }
+        if (next === '2d' && profileStage3d) {
+          profileStage3d.dispose();
+          profileStage3d = null;
+        }
+        audioService.playSfx('pop');
+        render();
+      });
     });
 
     // Tên KHÔNG sửa trực tiếp ở thẻ hồ sơ nữa — đổi tên chỉ qua mục
@@ -503,7 +564,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                   <div style="font-weight:800;font-size:14px;">${escapeHtml(fr.name)}</div>
                   <div style="font-size:12px;color:var(--ink-muted);">ID ${escapeHtml(formatFriendId(fr.friendId))} · ${escapeHtml(statLine(fr))}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-soft" data-friend-remove="${escapeHtml(fr.uid)}" data-friend-remove-name="${escapeHtml(fr.name)}">Xoá bạn</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-review" data-friend-visit="${escapeHtml(fr.uid)}">🐼 Ghé thăm Bao 3D</button>
+                  <button type="button" class="btn btn-sm btn-soft" data-friend-remove="${escapeHtml(fr.uid)}" data-friend-remove-name="${escapeHtml(fr.name)}">Xoá bạn</button>
+                </div>
               </div>`,
                 )
                 .join('')
@@ -607,6 +671,78 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           }),
         );
       });
+      box.querySelectorAll<HTMLElement>('[data-friend-visit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const fr = d.friends.find((x) => x.uid === b.dataset.friendVisit);
+          if (!fr) return;
+          closeModal();
+          const friendWardrobe = resolveWardrobe({ wardrobe: fr.wardrobe } as ProgressRecord);
+          let heartsSent = 0;
+
+          const backdrop = document.createElement('div');
+          backdrop.className = 'modal-backdrop';
+          backdrop.innerHTML = `
+            <div class="clay-card modal-sheet" role="dialog" aria-modal="true" aria-label="Bao 3D của ${escapeHtml(fr.name)}" style="max-width:460px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+                <div>
+                  <h2 style="margin:0;font-size:20px;">🐼 Bao của ${escapeHtml(fr.name)}</h2>
+                  <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">ID ${escapeHtml(formatFriendId(fr.friendId))} - Cấp ${fr.level} - ${fr.xp} XP - 🔥 ${fr.streak} ngày</div>
+                </div>
+                <button type="button" class="btn btn-sm btn-soft" data-close-modal aria-label="Đóng">✕</button>
+              </div>
+              <div data-friend-3d-host style="width:100%;margin-bottom:12px;"></div>
+              <div data-friend-heart-msg style="min-height:22px;text-align:center;font-size:13.5px;font-weight:700;color:var(--comm-lip);margin-bottom:10px;"></div>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+                <button type="button" class="btn btn-comm" data-friend-heart>❤️ Thả tim cho Bao</button>
+                <button type="button" class="btn btn-soft" data-close-modal>Đóng</button>
+              </div>
+            </div>
+          `;
+          document.body.appendChild(backdrop);
+          modalEl = backdrop;
+
+          const host = backdrop.querySelector('[data-friend-3d-host]');
+          if (host) {
+            friendModalStage3d = createBao3DStage({
+              height: 260,
+              wardrobe: friendWardrobe,
+              mood: 'happy',
+              reducedMotion: settings.reducedMotion,
+              onTap: () => audioService.playSfx('pop'),
+              getCaption: () => ({
+                zh: '好朋友一起学中文！',
+                py: 'Hǎo péng you yì qǐ xué Zhōng wén!',
+                vi: `Ghé thăm Bao của ${fr.name}!`,
+              }),
+            });
+            host.appendChild(friendModalStage3d.element);
+          }
+
+          backdrop.querySelector('[data-friend-heart]')?.addEventListener('click', () => {
+            heartsSent += 1;
+            audioService.playSfx('coin');
+            friendModalStage3d?.update(friendWardrobe, 'celebrate');
+            if (!settings.reducedMotion) {
+              confetti({ particleCount: 40, spread: 60, origin: { y: 0.65 } });
+            }
+            const msgEl = backdrop.querySelector('[data-friend-heart-msg]');
+            if (msgEl) {
+              msgEl.textContent = `💕 Đã gửi ${heartsSent} trái tim! 谢谢你！(Cảm ơn bạn!)`;
+            }
+          });
+
+          backdrop.addEventListener('click', (ev) => {
+            if (ev.target === backdrop) closeModal();
+          });
+          backdrop.querySelectorAll('[data-close-modal]').forEach((btn) =>
+            btn.addEventListener('click', () => closeModal()),
+          );
+          setKey((ev) => {
+            if (ev.key === 'Escape') closeModal();
+          });
+        });
+      });
+
       box.querySelectorAll<HTMLElement>('[data-friend-remove]').forEach((b) => {
         b.addEventListener('click', () => {
           const name = b.dataset.friendRemoveName ?? 'bạn này';
@@ -1375,6 +1511,12 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   };
 
   render();
+  void shouldAutoEnable3D().then((ok) => {
+    if (ok && !profileDisposed && profileStageMode === '2d') {
+      profileStageMode = '3d';
+      render();
+    }
+  });
   try {
     if (sessionStorage.getItem('baobao-open-settings')) {
       sessionStorage.removeItem('baobao-open-settings');
@@ -1395,8 +1537,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   };
   window.addEventListener('baobao-account-changed', onAccountChanged);
   return () => {
+    profileDisposed = true;
     window.removeEventListener('baobao-open-settings', onOpenSettings);
     window.removeEventListener('baobao-account-changed', onAccountChanged);
+    profileStage3d?.dispose();
+    profileStage3d = null;
     if (cloudUnsub) cloudUnsub();
     if (friendsUnsub) friendsUnsub();
     closeModal();

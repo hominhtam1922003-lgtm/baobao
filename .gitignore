@@ -33,3 +33,9 @@ data-src/*.json
 Thumbs.db
 test-results/
 playwright-report/
+
+# Raw uncompressed 3D source masters (keep locally for Blender; ship Draco GLB in public/models/)
+tools/blender/*-raw.glb
+tools/blender/*.blend
+tools/blender/*.blend1
+tools/blender/*.fbx

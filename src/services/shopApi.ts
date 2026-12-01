@@ -1,0 +1,166 @@
+import type { ProgressRecord } from './db';
+import { TURNSTILE_VERIFY_ENDPOINT } from './firebaseConfig';
+
+const WORKER_BASE = TURNSTILE_VERIFY_ENDPOINT.replace(/\/verify-turnstile\/?$/, '');
+
+export interface ServerPurchaseResult {
+  mode: 'server' | 'local-fallback';
+  ok: boolean;
+  receipt?: string;
+  nextBalance?: number;
+  error?: string;
+}
+
+export interface ServerGiftResult {
+  mode: 'server' | 'local-fallback';
+  ok: boolean;
+  rewardXu?: number;
+  rewardItems?: string[];
+  receipt?: string;
+  error?: string;
+}
+
+/** Kiểm tra xem người dùng có đang kích hoạt Study Pass (30 ngày) hay không. */
+export function isStudyPassActive(progress: ProgressRecord, nowMs = Date.now()): boolean {
+  if (!progress.studyPassUntil) return false;
+  const exp = Date.parse(progress.studyPassUntil);
+  return Number.isFinite(exp) && exp > nowMs;
+}
+
+export function getJadeCoins(progress: ProgressRecord): number {
+  return Math.max(0, Math.floor(progress.jadeCoins ?? 0));
+}
+
+async function fetchWorkerWithTimeout(
+  url: string,
+  opts: { method: 'GET' | 'POST'; idToken: string; body?: unknown },
+  timeoutMs = 4500
+): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${opts.idToken}`,
+  };
+  if (opts.method === 'POST') {
+    headers['Content-Type'] = 'application/json';
+  }
+  try {
+    return await fetch(url, {
+      method: opts.method,
+      headers,
+      body: opts.method === 'POST' ? JSON.stringify(opts.body) : undefined,
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Gọi Cloudflare Worker xác thực giao dịch mua đồ bằng Firebase ID Token (`Authorization: Bearer <token>`).
+ * Worker tự trích `uid` từ chữ ký RS256 của Google (không tin `uid` từ client) và lưu biên lai HMAC vào `OTP_KV`.
+ * Nếu offline hoặc Worker chưa bật route `/shop/validate-purchase` (404), tự hạ cấp êm sang `local-fallback`.
+ */
+export async function validateShopPurchaseWithServer(params: {
+  idToken: string;
+  itemId: string;
+  balance: number;
+}): Promise<ServerPurchaseResult> {
+  if (typeof fetch === 'undefined' || !params.idToken) {
+    return { mode: 'local-fallback', ok: true };
+  }
+  try {
+    const res = await fetchWorkerWithTimeout(`${WORKER_BASE}/shop/validate-purchase`, {
+      method: 'POST',
+      idToken: params.idToken,
+      body: { itemId: params.itemId, balance: params.balance },
+    });
+    if (res.status === 404 || res.status >= 500) {
+      return { mode: 'local-fallback', ok: true };
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      receipt?: string;
+      nextBalance?: number;
+      error?: string;
+    };
+    return {
+      mode: 'server',
+      ok: !!data.ok,
+      receipt: data.receipt,
+      nextBalance: data.nextBalance,
+      error: data.error,
+    };
+  } catch {
+    return { mode: 'local-fallback', ok: true };
+  }
+}
+
+/**
+ * Gọi Cloudflare Worker đổi mã quà tặng chính chủ bằng Firebase ID Token (chống nhập trùng trên KV).
+ */
+export async function redeemGiftWithServer(params: {
+  idToken: string;
+  code: string;
+}): Promise<ServerGiftResult> {
+  if (typeof fetch === 'undefined' || !params.idToken) {
+    return { mode: 'local-fallback', ok: true };
+  }
+  try {
+    const res = await fetchWorkerWithTimeout(`${WORKER_BASE}/shop/redeem-gift`, {
+      method: 'POST',
+      idToken: params.idToken,
+      body: { code: params.code },
+    });
+    if (res.status === 404 || res.status >= 500) {
+      return { mode: 'local-fallback', ok: true };
+    }
+    const data = (await res.json()) as {
+      ok?: boolean;
+      rewardXu?: number;
+      rewardItems?: string[];
+      receipt?: string;
+      error?: string;
+    };
+    return {
+      mode: 'server',
+      ok: !!data.ok,
+      rewardXu: data.rewardXu,
+      rewardItems: data.rewardItems,
+      receipt: data.receipt,
+      error: data.error,
+    };
+  } catch {
+    return { mode: 'local-fallback', ok: true };
+  }
+}
+
+export interface ServerReceiptEntry {
+  kind: 'purchase' | 'gift';
+  itemId?: string;
+  code?: string;
+  cost?: number;
+  rewardXu?: number;
+  iat: number;
+  receipt: string;
+}
+
+/** Đọc lịch sử biên lai HMAC đã lưu trên Cloudflare KV cho tài khoản hiện tại. */
+export async function fetchShopReceiptsFromServer(
+  idToken: string
+): Promise<{ ok: boolean; receipts: ServerReceiptEntry[] }> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { ok: false, receipts: [] };
+  }
+  try {
+    const res = await fetchWorkerWithTimeout(`${WORKER_BASE}/shop/receipts`, {
+      method: 'GET',
+      idToken,
+    });
+    if (!res.ok) return { ok: false, receipts: [] };
+    const data = (await res.json()) as { ok?: boolean; receipts?: ServerReceiptEntry[] };
+    return { ok: !!data.ok, receipts: Array.isArray(data.receipts) ? data.receipts : [] };
+  } catch {
+    return { ok: false, receipts: [] };
+  }
+}

@@ -37,6 +37,11 @@ export const TOKEN_TTL_SECONDS = 900; // token xác nhận sống 15 phút
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://yubao.online'];
 const DEFAULT_MAIL_FROM = 'Yubao <no-reply@yubao.online>';
+const DEFAULT_FIREBASE_PROJECT_ID = 'baobao-b23ad';
+const FIREBASE_JWKS_URL =
+  'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
+
+let cachedJwks = null; // { keys: JWK[], expiresAtMs: number, fetchedAtMs: number }
 
 // ---------- Tiện ích thuần (có test) ----------
 
@@ -142,7 +147,7 @@ function corsHeaders(request, env) {
   return {
     'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',
   };
@@ -400,6 +405,417 @@ export async function handleVerifyTurnstile(request, env, fetchImpl = fetch) {
   });
 }
 
+// ---------- Shop API (Giai đoạn 4 — chống gian lận Xu / Giftcode phía Server) ----------
+
+/**
+ * Bảng giá gốc phía server đồng bộ 100% đủ 70/70 món với `src/services/shopCatalog.ts`
+ * (không bao giờ tin giá client gửi lên).
+ * currency: 'xu' (Xu Tre học miễn phí) hoặc 'ngoc' (Ngọc Tre / Study Pass).
+ */
+export const SHOP_ITEM_CATALOG = Object.freeze({
+  'bamboo-hat': { price: 50, currency: 'xu' },
+  'sakura-bow': { price: 80, currency: 'xu' },
+  'tea-beret': { price: 120, currency: 'xu' },
+  'bunny-ears': { price: 150, currency: 'xu' },
+  'chef-hat': { price: 180, currency: 'xu' },
+  'explorer-cap': { price: 220, currency: 'xu' },
+  'grad-cap': { price: 270, currency: 'xu' },
+  crown: { price: 435, currency: 'xu' },
+  'red-scarf': { price: 60, currency: 'xu' },
+  'peach-hoodie': { price: 140, currency: 'xu' },
+  'mint-sweater': { price: 170, currency: 'xu' },
+  'school-uniform': { price: 225, currency: 'xu' },
+  'tang-suit': { price: 320, currency: 'xu' },
+  'bamboo-cape': { price: 400, currency: 'xu' },
+  'heart-blush': { price: 75, currency: 'xu' },
+  'round-scholar': { price: 130, currency: 'xu' },
+  'star-glasses': { price: 170, currency: 'xu' },
+  'cool-shades': { price: 230, currency: 'xu' },
+  'bamboo-shoot': { price: 45, currency: 'xu' },
+  'boba-tea': { price: 100, currency: 'xu' },
+  'lantern-pin': { price: 150, currency: 'xu' },
+  'orange-backpack': { price: 190, currency: 'xu' },
+  'paper-fan': { price: 255, currency: 'xu' },
+  'music-notes': { price: 285, currency: 'xu' },
+  'bamboo-grove': { price: 105, currency: 'xu' },
+  'boba-cafe': { price: 165, currency: 'xu' },
+  'lantern-street': { price: 260, currency: 'xu' },
+  'starry-night': { price: 375, currency: 'xu' },
+  'xe-dap': { price: 270, currency: 'xu' },
+  'xe-may': { price: 585, currency: 'xu' },
+  'xe-hoi': { price: 1170, currency: 'xu' },
+  'xe-lua': { price: 1620, currency: 'xu' },
+  'nha-tre': { price: 510, currency: 'xu' },
+  'nha-co': { price: 930, currency: 'xu' },
+  'biet-thu': { price: 2160, currency: 'xu' },
+  'lau-dai': { price: 3600, currency: 'xu' },
+  'thuyen-rong': { price: 1020, currency: 'xu' },
+  'khinh-khi-cau': { price: 1380, currency: 'xu' },
+  'tu-hop-vien': { price: 1320, currency: 'xu' },
+  'leu-mong-co': { price: 780, currency: 'xu' },
+  'panda-earmuffs': { price: 105, currency: 'xu' },
+  'tiger-hat': { price: 135, currency: 'xu' },
+  'jade-hairpin': { price: 165, currency: 'xu' },
+  'winter-fur-hat': { price: 170, currency: 'xu' },
+  'dragon-headband': { price: 195, currency: 'xu' },
+  'zhuangyuan-hat': { price: 285, currency: 'xu' },
+  'plum-sticker': { price: 60, currency: 'xu' },
+  'sleep-mask': { price: 80, currency: 'xu' },
+  'opera-mask': { price: 270, currency: 'xu' },
+  'pyjama-set': { price: 165, currency: 'xu' },
+  'sport-set': { price: 195, currency: 'xu' },
+  'kungfu-set': { price: 225, currency: 'xu' },
+  'qipao-set': { price: 310, currency: 'xu' },
+  'hanfu-set': { price: 345, currency: 'xu' },
+  'dragon-dance-set': { price: 410, currency: 'xu' },
+  tanghulu: { price: 75, currency: 'xu' },
+  'rattle-drum': { price: 90, currency: 'xu' },
+  'calligraphy-brush': { price: 120, currency: 'xu' },
+  'paper-kite': { price: 170, currency: 'xu' },
+  'oil-paper-umbrella': { price: 220, currency: 'xu' },
+  'jade-flute': { price: 280, currency: 'xu' },
+  'rattan-slippers': { price: 50, currency: 'xu' },
+  'rain-boots': { price: 100, currency: 'xu' },
+  'tiger-shoes': { price: 120, currency: 'xu' },
+  'red-sneakers': { price: 130, currency: 'xu' },
+  'kungfu-cloth-shoes': { price: 135, currency: 'xu' },
+  'embroidered-shoes': { price: 150, currency: 'xu' },
+  'west-lake-bg': { price: 230, currency: 'xu' },
+  'great-wall-bg': { price: 320, currency: 'xu' },
+  'forbidden-city-bg': { price: 360, currency: 'xu' },
+});
+
+const DEFAULT_GIFT_CODES = Object.freeze({
+  LEARNFOREVER: { rewardXu: 1000, rewardItems: [] },
+  DAYBYDAY: { rewardXu: 500, rewardItems: [] },
+  YUBAO2026: { rewardXu: 120, rewardItems: [] },
+  NIHAOBAO: { rewardXu: 80, rewardItems: ['boba-tea'] },
+});
+
+function loadGiftCodes(env) {
+  if (env && env.SHOP_GIFT_CODES_JSON) {
+    try {
+      const parsed = JSON.parse(env.SHOP_GIFT_CODES_JSON);
+      if (parsed && typeof parsed === 'object') return parsed;
+    } catch {
+      // fallback về bảng mặc định nếu JSON cấu hình lỗi
+    }
+  }
+  return DEFAULT_GIFT_CODES;
+}
+
+export async function signShopReceipt(secret, payloadObj) {
+  const payload = b64urlEncode(JSON.stringify(payloadObj));
+  const sigHex = await hmacHex(secret, `shop:${payload}`);
+  return `${payload}.${sigHex}`;
+}
+
+export async function verifyShopReceipt(secret, receipt) {
+  if (typeof receipt !== 'string' || !receipt.includes('.')) return null;
+  const [payload, sigHex] = receipt.split('.');
+  if (!payload || !sigHex) return null;
+  const expected = await hmacHex(secret, `shop:${payload}`);
+  if (!timingSafeEqual(sigHex, expected)) return null;
+  try {
+    const padded = payload.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(padded));
+  } catch {
+    return null;
+  }
+}
+
+function b64urlToBytes(segment) {
+  const norm = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = (4 - (norm.length % 4)) % 4;
+  const bin = atob(norm + '='.repeat(pad));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+function b64urlToJson(segment) {
+  try {
+    const text = new TextDecoder().decode(b64urlToBytes(segment));
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+export function resetFirebaseJwksCacheForTests() {
+  cachedJwks = null;
+}
+
+async function fetchFirebaseJwks(nowMs, fetchImpl, forceRefresh = false) {
+  if (!forceRefresh && cachedJwks && nowMs < cachedJwks.expiresAtMs) {
+    return cachedJwks.keys;
+  }
+  const res = await fetchImpl(FIREBASE_JWKS_URL);
+  if (!res || !res.ok) return null;
+  const data = await res.json();
+  if (!data || !Array.isArray(data.keys)) return null;
+  const cc = typeof res.headers?.get === 'function' ? res.headers.get('Cache-Control') || '' : '';
+  const m = /max-age=(\d+)/i.exec(cc);
+  const maxAgeSec = m ? Math.max(60, Math.min(86400, Number(m[1]))) : 3600;
+  cachedJwks = { keys: data.keys, fetchedAtMs: nowMs, expiresAtMs: nowMs + maxAgeSec * 1000 };
+  return data.keys;
+}
+
+/**
+ * Xác thực Firebase ID Token (RS256) bằng public JWK của Google qua Web Crypto.
+ * Trả `{ uid, email }` nếu chữ ký, `aud`, `iss`, `exp`, `iat`, `sub` đều hợp lệ; ngược lại trả `null`.
+ */
+export async function verifyFirebaseIdToken(
+  token,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (typeof token !== 'string') return null;
+  const parts = token.trim().split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = b64urlToJson(headerB64);
+  const payload = b64urlToJson(payloadB64);
+  if (!header || !payload) return null;
+  if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) return null;
+
+  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_FIREBASE_PROJECT_ID).trim();
+  const nowSec = Math.floor(nowMs / 1000);
+  if (payload.aud !== projectId) return null;
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) return null;
+  if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) return null;
+  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
+  if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
+  if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) return null;
+
+  let keys = await fetchFirebaseJwks(nowMs, fetchImpl, false);
+  let jwk = keys ? keys.find((k) => k && k.kid === header.kid) : null;
+  if (!jwk && (!cachedJwks || nowMs - cachedJwks.fetchedAtMs >= 60_000)) {
+    keys = await fetchFirebaseJwks(nowMs, fetchImpl, true);
+    jwk = keys ? keys.find((k) => k && k.kid === header.kid) : null;
+  }
+  if (!jwk) return null;
+
+  try {
+    const pubKey = await crypto.subtle.importKey(
+      'jwk',
+      jwk,
+      { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
+      false,
+      ['verify'],
+    );
+    const signingInput = new TextEncoder().encode(`${headerB64}.${payloadB64}`);
+    const sigBytes = b64urlToBytes(sigB64);
+    const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pubKey, sigBytes, signingInput);
+    if (!valid) return null;
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function authenticateShopCaller(request, env, nowMs, fetchImpl) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const m = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  if (!m) return null;
+  return verifyFirebaseIdToken(m[1], env, nowMs, fetchImpl);
+}
+
+async function appendShopReceiptKv(kv, uid, entry) {
+  const key = `shop:receipts:${uid}`;
+  let list = [];
+  try {
+    const raw = await kv.get(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) list = parsed;
+    }
+  } catch {
+    list = [];
+  }
+  list.push(entry);
+  if (list.length > 100) list = list.slice(-100);
+  await kv.put(key, JSON.stringify(list));
+}
+
+/**
+ * Xác thực giao dịch mua vật phẩm bằng Xu Tre:
+ * - Bắt buộc Firebase ID Token (RS256) qua `Authorization: Bearer <token>`; uid lấy từ `payload.sub`.
+ * - Chặn giả danh uid, đối chiếu đủ 70/70 giá gốc, khóa chống mua lặp và lưu biên lai HMAC trong `OTP_KV`.
+ * - Lưu ý kiến trúc: Xu Tre học miễn phí vẫn tính offline-first tại trình duyệt; với tiền nạp thật
+ *   (Ngọc Tre / Study Pass) về sau, số dư sẽ chỉ cộng từ webhook thanh toán trên server chứ không nhận từ client.
+ */
+export async function handleShopValidatePurchase(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.HMAC_SECRET || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const uid = caller.uid;
+  const body = await readJson(request);
+  const itemId = String(body?.itemId ?? '').trim();
+  const balance = Number(body?.balance);
+
+  const spec = SHOP_ITEM_CATALOG[itemId];
+  if (!spec) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-item' });
+  }
+  if (!Number.isFinite(balance) || balance < 0 || !Number.isInteger(balance)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-balance' });
+  }
+  if (balance < spec.price) {
+    return jsonResponse(request, env, 400, {
+      ok: false,
+      error: 'insufficient-funds',
+      required: spec.price,
+      currency: spec.currency,
+    });
+  }
+
+  const lockKey = `shop:own:${uid}:${itemId}`;
+  if (await env.OTP_KV.get(lockKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
+  }
+
+  const nextBalance = balance - spec.price;
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'purchase',
+    uid,
+    itemId,
+    cost: spec.price,
+    currency: spec.currency,
+    nextBalance,
+    iat: issuedAt,
+  });
+
+  await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, cost: spec.price, iat: issuedAt, receipt }));
+  await appendShopReceiptKv(env.OTP_KV, uid, {
+    kind: 'purchase',
+    itemId,
+    cost: spec.price,
+    currency: spec.currency,
+    iat: issuedAt,
+    receipt,
+  });
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    itemId,
+    cost: spec.price,
+    currency: spec.currency,
+    nextBalance,
+    receipt,
+  });
+}
+
+/**
+ * Đổi mã quà tặng chính chủ: bắt buộc Firebase ID Token (RS256), khóa chống nhập trùng theo uid thật
+ * trên `OTP_KV` và lưu biên lai HMAC trực tiếp trong `OTP_KV`.
+ */
+export async function handleShopRedeemGift(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.HMAC_SECRET || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const uid = caller.uid;
+  const body = await readJson(request);
+  const code = String(body?.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+
+  if (!code || code.length < 3 || code.length > 32) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-code' });
+  }
+
+  const catalog = loadGiftCodes(env);
+  const gift = catalog[code];
+  if (!gift) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-code' });
+  }
+
+  const redeemKey = `shop:gift:${uid}:${code}`;
+  if (await env.OTP_KV.get(redeemKey)) {
+    return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
+  }
+
+  const rewardXu = Number(gift.rewardXu || 0);
+  const rewardItems = Array.isArray(gift.rewardItems) ? gift.rewardItems : [];
+  const issuedAt = Math.floor(nowMs / 1000);
+  const receipt = await signShopReceipt(env.HMAC_SECRET, {
+    kind: 'gift',
+    uid,
+    code,
+    rewardXu,
+    rewardItems,
+    iat: issuedAt,
+  });
+
+  await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, iat: issuedAt, receipt }));
+  await appendShopReceiptKv(env.OTP_KV, uid, {
+    kind: 'gift',
+    code,
+    rewardXu,
+    rewardItems,
+    iat: issuedAt,
+    receipt,
+  });
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    code,
+    rewardXu,
+    rewardItems,
+    receipt,
+  });
+}
+
+/** Đọc lại danh sách biên lai đã ký HMAC của chính người gọi từ `OTP_KV`. */
+export async function handleShopGetReceipts(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  let receipts = [];
+  try {
+    const raw = await env.OTP_KV.get(`shop:receipts:${caller.uid}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) receipts = parsed;
+    }
+  } catch {
+    receipts = [];
+  }
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    uid: caller.uid,
+    receipts,
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -409,7 +825,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request, env) });
     }
     if (url.pathname === '/health' && request.method === 'GET') {
-      return jsonResponse(request, env, 200, { ok: true, service: 'yubao-otp' });
+      return jsonResponse(request, env, 200, { ok: true, service: 'yubao-api' });
     }
     if (url.pathname === '/send-code' && request.method === 'POST') {
       return handleSendCode(request, env);
@@ -419,6 +835,15 @@ export default {
     }
     if (url.pathname === '/verify-turnstile' && request.method === 'POST') {
       return handleVerifyTurnstile(request, env);
+    }
+    if (url.pathname === '/shop/validate-purchase' && request.method === 'POST') {
+      return handleShopValidatePurchase(request, env);
+    }
+    if (url.pathname === '/shop/redeem-gift' && request.method === 'POST') {
+      return handleShopRedeemGift(request, env);
+    }
+    if (url.pathname === '/shop/receipts' && request.method === 'GET') {
+      return handleShopGetReceipts(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

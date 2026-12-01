@@ -129,6 +129,16 @@ export function getCurrentCloudUser(): CloudUser | null {
   return currentUser;
 }
 
+/** Lấy Firebase ID Token (JWT ký RS256 bởi Google) để gọi các API có xác thực trên Worker. */
+export async function getFirebaseIdToken(): Promise<string | null> {
+  if (!fb?.auth?.currentUser) return null;
+  try {
+    return await fb.auth.currentUser.getIdToken();
+  } catch {
+    return null;
+  }
+}
+
 /** Firestore dùng chung của app (cho tính năng Bạn bè). */
 export async function getCloudFirestore(): Promise<import('firebase/firestore').Firestore> {
   const { db } = await ensureFirebase();

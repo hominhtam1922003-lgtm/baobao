@@ -70,11 +70,17 @@ service cloud.firestore {
       allow read: if signedIn();
       allow create: if signedIn()
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.friendId == friendId;
+        && request.resource.data.friendId == friendId
+        && request.resource.data.xp is int && request.resource.data.xp >= 0
+        && request.resource.data.streak is int && request.resource.data.streak >= 0
+        && request.resource.data.level is int && request.resource.data.level >= 1;
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
         && request.resource.data.uid == request.auth.uid
-        && request.resource.data.friendId == friendId;
+        && request.resource.data.friendId == friendId
+        && request.resource.data.xp is int && request.resource.data.xp >= 0
+        && request.resource.data.streak is int && request.resource.data.streak >= 0
+        && request.resource.data.level is int && request.resource.data.level >= 1;
       allow delete: if false;
     }
 

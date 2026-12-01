@@ -1,7 +1,7 @@
 // Test cho OTP Worker — chạy bằng vitest của repo gốc (`npm test` ở thư mục
 // gốc) hoặc riêng: `npx vitest run otp-worker/test/worker.test.mjs`.
 // Dùng KV giả trong bộ nhớ + fetch giả cho Resend — không gọi mạng thật.
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CODE_TTL_SECONDS,
   MAX_ATTEMPTS,
@@ -9,13 +9,20 @@ import {
   buildMail,
   generateCode,
   handleSendCode,
+  handleShopGetReceipts,
+  handleShopRedeemGift,
+  handleShopValidatePurchase,
   handleVerifyCode,
   handleVerifyTurnstile,
   hashCode,
   isValidEmail,
   normalizeEmail,
+  resetFirebaseJwksCacheForTests,
+  signShopReceipt,
   signVerifyToken,
   timingSafeEqual,
+  verifyFirebaseIdToken,
+  verifyShopReceipt,
 } from '../src/worker.js';
 
 const SECRET = 'test-secret-dai-va-ngau-nhien-0123456789';
@@ -389,5 +396,221 @@ describe('POST /verify-turnstile', () => {
     const res = await handleVerifyTurnstile(makeReq({ token: 'tok' }), turnstileEnv(), fetchDown);
     expect(res.status).toBe(502);
     expect((await res.json()).error).toBe('siteverify-failed');
+  });
+});
+
+describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)', () => {
+  const PROJECT_ID = 'baobao-b23ad';
+  const KID = 'test-firebase-kid-1';
+  let rsaPair;
+  let publicJwk;
+
+  function toB64url(bytes) {
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function signTestFirebaseJwt(claims, headerOverride = {}) {
+    const header = { alg: 'RS256', typ: 'JWT', kid: KID, ...headerOverride };
+    const payload = {
+      aud: PROJECT_ID,
+      iss: `https://securetoken.google.com/${PROJECT_ID}`,
+      sub: 'user_123',
+      iat: 1_900,
+      exp: 5_000,
+      auth_time: 1_900,
+      ...claims,
+    };
+    const enc = new TextEncoder();
+    const headB64 = toB64url(enc.encode(JSON.stringify(header)));
+    const payB64 = toB64url(enc.encode(JSON.stringify(payload)));
+    const sigBuf = await crypto.subtle.sign(
+      'RSASSA-PKCS1-v1_5',
+      rsaPair.privateKey,
+      enc.encode(`${headB64}.${payB64}`),
+    );
+    return `${headB64}.${payB64}.${toB64url(new Uint8Array(sigBuf))}`;
+  }
+
+  function makeJwksFetch() {
+    return vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => 'public, max-age=3600' },
+      json: async () => ({ keys: [publicJwk] }),
+    }));
+  }
+
+  function makeAuthReq(body, token, method = 'POST') {
+    const headers = {
+      Origin: 'https://yubao.online',
+      'CF-Connecting-IP': '1.2.3.4',
+    };
+    if (method === 'POST') headers['Content-Type'] = 'application/json';
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return new Request('https://otp.yubao.online/shop', {
+      method,
+      headers,
+      body: method === 'POST' ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  beforeAll(async () => {
+    rsaPair = await crypto.subtle.generateKey(
+      {
+        name: 'RSASSA-PKCS1-v1_5',
+        modulusLength: 2048,
+        publicExponent: new Uint8Array([1, 0, 1]),
+        hash: 'SHA-256',
+      },
+      true,
+      ['sign', 'verify'],
+    );
+    publicJwk = { ...(await crypto.subtle.exportKey('jwk', rsaPair.publicKey)), kid: KID, alg: 'RS256', use: 'sig' };
+  });
+
+  beforeEach(() => {
+    resetFirebaseJwksCacheForTests();
+  });
+
+  it('từ chối 401 khi thiếu token, token hết hạn, sai aud hoặc bị sửa payload', async () => {
+    const env = makeEnv(makeKv());
+    const jwksFetch = makeJwksFetch();
+
+    const noTok = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'boba-tea', balance: 250 }, null),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(noTok.status).toBe(401);
+
+    const expiredTok = await signTestFirebaseJwt({ sub: 'u1', exp: 1_500 });
+    expect(await verifyFirebaseIdToken(expiredTok, env, 2_000_000, jwksFetch)).toBeNull();
+
+    const wrongAudTok = await signTestFirebaseJwt({ sub: 'u1', aud: 'other-project' });
+    expect(await verifyFirebaseIdToken(wrongAudTok, env, 2_000_000, jwksFetch)).toBeNull();
+
+    const validTok = await signTestFirebaseJwt({ sub: 'u1' });
+    const [h, p, s] = validTok.split('.');
+    const tampered = `${h}.${p.slice(0, -2)}AA.${s}`;
+    const rTampered = await handleShopRedeemGift(
+      makeAuthReq({ code: 'NIHAOBAO' }, tampered),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(rTampered.status).toBe(401);
+  });
+
+  it('mua món hợp lệ -> bỏ qua uid tự khai, lấy uid từ JWT RS256, lưu biên lai KV và chặn mua trùng', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const tok = await signTestFirebaseJwt({ sub: 'real_uid_123' });
+
+    const res = await handleShopValidatePurchase(
+      makeAuthReq({ uid: 'spoofed_victim_uid', itemId: 'boba-tea', balance: 250 }, tok),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.cost).toBe(100);
+    expect(body.nextBalance).toBe(150);
+    const verified = await verifyShopReceipt(SECRET, body.receipt);
+    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 100 });
+    expect(await kv.get('shop:own:spoofed_victim_uid:boba-tea')).toBeNull();
+
+    // Không cho mua lặp cùng món
+    const dup = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'boba-tea', balance: 150 }, tok),
+      env,
+      2_001_000,
+      jwksFetch,
+    );
+    expect(dup.status).toBe(409);
+    expect((await dup.json()).error).toBe('already-owned');
+
+    // Đọc lại biên lai từ GET /shop/receipts
+    const recRes = await handleShopGetReceipts(makeAuthReq(null, tok, 'GET'), env, 2_002_000, jwksFetch);
+    expect(recRes.status).toBe(200);
+    const recBody = await recRes.json();
+    expect(recBody.uid).toBe('real_uid_123');
+    expect(recBody.receipts).toHaveLength(1);
+    expect(recBody.receipts[0].receipt).toBe(body.receipt);
+  });
+
+  it('chặn gian lận số dư âm, không đủ xu hoặc món không tồn tại', async () => {
+    const env = makeEnv(makeKv());
+    const jwksFetch = makeJwksFetch();
+    const tok = await signTestFirebaseJwt({ sub: 'u1' });
+
+    const rLow = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'crown', balance: 100 }, tok),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(rLow.status).toBe(400);
+    expect((await rLow.json()).error).toBe('insufficient-funds');
+
+    const rNeg = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'crown', balance: -50 }, tok),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(rNeg.status).toBe(400);
+    expect((await rNeg.json()).error).toBe('invalid-balance');
+
+    const rBad = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'hacked-free-item', balance: 9999 }, tok),
+      env,
+      2_000_000,
+      jwksFetch,
+    );
+    expect(rBad.status).toBe(404);
+    expect((await rBad.json()).error).toBe('unknown-item');
+  });
+
+  it('đổi giftcode hợp lệ -> cấp và lưu biên lai KV theo uid thật, nhập lần 2 bị chặn 409', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const tok = await signTestFirebaseJwt({ sub: 'u9' });
+
+    const r1 = await handleShopRedeemGift(
+      makeAuthReq({ code: 'nihaobao' }, tok),
+      env,
+      3_000_000,
+      jwksFetch,
+    );
+    expect(r1.status).toBe(200);
+    const b1 = await r1.json();
+    expect(b1.ok).toBe(true);
+    expect(b1.rewardXu).toBe(80);
+    expect(b1.rewardItems).toContain('boba-tea');
+    expect(await verifyShopReceipt(SECRET, b1.receipt)).toMatchObject({
+      kind: 'gift',
+      uid: 'u9',
+      code: 'NIHAOBAO',
+    });
+
+    const r2 = await handleShopRedeemGift(
+      makeAuthReq({ code: 'NIHAOBAO' }, tok),
+      env,
+      3_005_000,
+      jwksFetch,
+    );
+    expect(r2.status).toBe(409);
+    expect((await r2.json()).error).toBe('already-redeemed');
+
+    // Biên lai giả mạo bị từ chối
+    const forged = await signShopReceipt('wrong-secret', { kind: 'gift', rewardXu: 99999 });
+    expect(await verifyShopReceipt(SECRET, forged)).toBeNull();
   });
 });

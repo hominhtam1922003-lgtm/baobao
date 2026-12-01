@@ -1,9 +1,19 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
+import {
+  createBao3DStage,
+  loadSavedChromas,
+  loadStageModePreference,
+  renderChromaBarHtml,
+  saveChromas,
+  shouldAutoEnable3D,
+  type Bao3DStageHandle,
+} from '../components/Bao3DStage';
 import { baoMoodSrc, renderBaoSvg, type BaoMood } from '../components/BaoMascot';
 import { renderBaoStage } from '../components/BaoStage';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
+import { getBao3DSpec, has3DSupport } from '../services/bao3d/catalog3d';
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
 import {
   getOwnedItemIds,
@@ -61,9 +71,26 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   let guestPopupDismissed = false;
   let guestPopupEl: HTMLElement | null = null;
   let quoteIdx = 0;
+  let activeQuote = BAO_QUOTES[0];
   let toastMsg = '';
   let toastOk = true;
   let toastTimer: number | null = null;
+
+  let stageMode: '3d' | '2d' = loadStageModePreference();
+  let itemChromas: Record<string, string> = loadSavedChromas();
+  let stage3d: Bao3DStageHandle | null = null;
+  let disposed = false;
+
+  const updateSpeechDom = (q: { zh: string; py: string; vi: string }) => {
+    activeQuote = q;
+    const bubble = root.querySelector('[data-bao-speech]');
+    if (!bubble) return;
+    bubble.innerHTML = `
+      <div class="hanzi" style="font-size:20px;font-weight:700;">${escapeHtml(q.zh)}</div>
+      <div class="pinyin" style="font-size:13px;">${escapeHtml(q.py)}</div>
+      <div style="font-size:13px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(q.vi)}</div>
+    `;
+  };
 
   const closeGuestPopup = () => {
     if (guestPopupEl) {
@@ -122,12 +149,27 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   };
 
   const render = () => {
+    // Tách sân khấu 3D trước khi ghi đè body.innerHTML để giữ nguyên WebGL & góc xoay
+    if (stage3d && stage3d.element.parentNode) {
+      stage3d.element.remove();
+    }
+
     const coins = getCoins(progress);
     const owned = getOwnedItemIds(progress);
     const equipped = resolveWardrobe(progress);
     const displayedWardrobe: BaoWardrobe = { ...equipped, ...previewWardrobe };
     const hasPreview = Object.keys(previewWardrobe).length > 0;
-    const quote = BAO_QUOTES[quoteIdx % BAO_QUOTES.length];
+    const quote = activeQuote;
+
+    const chromaItems: { id: string; nameVi: string; chromas: { id: string; label: string; hex: string }[] }[] = [];
+    for (const slot of ['hat', 'outfit', 'glasses', 'prop', 'shoes', 'xe', 'nha'] as WardrobeSlot[]) {
+      const id = displayedWardrobe[slot];
+      const spec = getBao3DSpec(id);
+      const shopItem = id && id !== 'none' ? SHOP_CATALOG.find((x) => x.id === id) : undefined;
+      if (spec?.chromas?.length && shopItem) {
+        chromaItems.push({ id: shopItem.id, nameVi: shopItem.nameVi, chromas: spec.chromas });
+      }
+    }
 
     const body = renderAppShell({
       root,
@@ -140,6 +182,10 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
     // KHÁCH: hiện BẢNG KHOÁ thay cho lưới món (khách không thấy món để
     // tránh bấm mua hụt) + popup mời đăng nhập ở lần render đầu.
     if (guest) {
+      if (stage3d) {
+        stage3d.dispose();
+        stage3d = null;
+      }
       body.innerHTML = `
         <div class="clay-card" style="padding:36px;text-align:center;max-width:560px;margin:24px auto;">
           ${renderBaoSvg({ mood: 'wave', size: 120 })}
@@ -192,9 +238,15 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       <div class="shop-layout">
         <!-- Left: Live Interactive BaoBao Dressing Stage -->
         <aside class="clay-card shop-stage-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;margin-bottom:10px;flex-wrap:wrap;">
             <span class="chip coin-chip" style="font-size:15px;">🎋 ${coins} Xu Tre</span>
-            <span class="chip" style="background:var(--bg);font-size:12px;">Đã sở hữu ${owned.size}/${SHOP_CATALOG.length}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <div class="bao-mode-toggle" role="group" aria-label="Chế độ hiển thị Bao">
+                <button type="button" class="${stageMode === '3d' ? 'is-active' : ''}" data-stage-mode="3d">3D</button>
+                <button type="button" class="${stageMode === '2d' ? 'is-active' : ''}" data-stage-mode="2d">2D</button>
+              </div>
+              <span class="chip" style="background:var(--bg);font-size:12px;">${owned.size}/${SHOP_CATALOG.length}</span>
+            </div>
           </div>
 
           <div class="bao-speech-bubble" data-bao-speech>
@@ -203,10 +255,16 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
             <div style="font-size:13px;color:var(--ink-muted);margin-top:2px;">${escapeHtml(quote.vi)}</div>
           </div>
 
-          <button type="button" class="bao-stage-btn" data-pet-bao aria-label="Chạm vào Bao để chơi cùng! 💕 Bấm để vuốt ve Bao" style="width:100%;">
-            ${renderBaoStage(displayedWardrobe, { height: 250, focusId: lastPreviewId, moodSrc: baoMoodSrc(previewMood), mood: previewMood })}
-            <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
-          </button>
+          ${
+            stageMode === '3d'
+              ? `<div data-bao-3d-host style="width:100%;"></div>`
+              : `<button type="button" class="bao-stage-btn" data-pet-bao aria-label="Chạm vào Bao để chơi cùng! 💕 Bấm để vuốt ve Bao" style="width:100%;">
+                  ${renderBaoStage(displayedWardrobe, { height: 250, focusId: lastPreviewId, moodSrc: baoMoodSrc(previewMood), mood: previewMood })}
+                  <span class="pet-hint-pill">Chạm vào Bao để chơi cùng! 💕</span>
+                </button>`
+          }
+
+          ${stageMode === '3d' ? renderChromaBarHtml(chromaItems, itemChromas) : ''}
 
           ${
             hasPreview
@@ -290,7 +348,8 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                              <span style="font-size:12px;font-weight:800;color:var(--ink-muted);">${SLOT_LABELS[item.slot].emoji} ${SLOT_LABELS[item.slot].label}</span>
                            </div>
 
-                           <div class="shop-item-preview">
+                           <div class="shop-item-preview" style="position:relative;">
+                             ${has3DSupport(item.id) ? '<span class="shop-3d-pill" title="Hỗ trợ mặc 3D tương tác">✨ 3D</span>' : ''}
                              ${
                                ITEM_LAYER[item.id]
                                  ? `<span style="position:relative;display:block;width:104px;height:104px;"><img src="${base}bao/bao-base-thumb.webp" alt="${escapeHtml(item.nameVi)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /><img src="${base}${layerThumbPath(ITEM_LAYER[item.id])}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /></span>`
@@ -333,10 +392,86 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       </div>
     `;
 
-    // Interactive events
+    // Gắn sân khấu 3D bền vững (không khởi tạo lại WebGL khi đổi tab / thử đồ)
+    if (stageMode === '3d') {
+      const host3d = body.querySelector('[data-bao-3d-host]');
+      if (host3d) {
+        if (!stage3d) {
+          stage3d = createBao3DStage({
+            height: 268,
+            wardrobe: displayedWardrobe,
+            mood: previewMood,
+            chromas: itemChromas,
+            reducedMotion: settings.reducedMotion,
+            getCaption: () => activeQuote,
+            onTap: (ev) => {
+              audioService.playSfx('pop');
+              updateSpeechDom(ev.quote);
+              if (!settings.reducedMotion) {
+                confetti({
+                  particleCount: 14,
+                  spread: 46,
+                  origin: { x: 0.25, y: 0.48 },
+                  colors: ['#FF6B81', '#FFC531', '#1FC8A9'],
+                });
+              }
+            },
+            onPhotoCapture: (dataUrl) => {
+              const a = document.createElement('a');
+              a.href = dataUrl;
+              a.download = `yubao-bao-${Date.now()}.png`;
+              a.click();
+              audioService.playSfx('coin');
+              setToast('📸 Đã lưu ảnh Bao 3D về máy! Chia sẻ khoe bạn bè nhé!', true);
+              render();
+            },
+          });
+        } else {
+          stage3d.update(displayedWardrobe, previewMood, itemChromas);
+        }
+        host3d.appendChild(stage3d.element);
+      }
+    }
+
+    body.querySelectorAll<HTMLElement>('[data-stage-mode]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const next = b.dataset.stageMode === '2d' ? '2d' : '3d';
+        if (next === stageMode) return;
+        stageMode = next;
+        try {
+          localStorage.setItem('yubao-stage-mode', next);
+        } catch {
+          // ignore
+        }
+        if (next === '2d' && stage3d) {
+          stage3d.dispose();
+          stage3d = null;
+        }
+        audioService.playSfx('pop');
+        render();
+      });
+    });
+
+    body.querySelectorAll<HTMLElement>('[data-chroma-item]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const itemId = b.dataset.chromaItem;
+        const chromaId = b.dataset.chromaId;
+        if (!itemId || !chromaId) return;
+        itemChromas[itemId] = chromaId;
+        saveChromas(itemChromas);
+        stage3d?.setChroma(itemId, chromaId);
+        audioService.playSfx('pop');
+        body.querySelectorAll<HTMLElement>(`[data-chroma-item="${itemId}"]`).forEach((btn) => {
+          btn.classList.toggle('is-active', btn.dataset.chromaId === chromaId);
+        });
+      });
+    });
+
+    // Interactive events (2D mode)
     body.querySelector('[data-pet-bao]')?.addEventListener('click', () => {
       audioService.playSfx('pop');
       quoteIdx = (quoteIdx + 1) % BAO_QUOTES.length;
+      activeQuote = BAO_QUOTES[quoteIdx];
       previewMood = previewMood === 'love' ? 'celebrate' : 'love';
       if (!settings.reducedMotion) {
         confetti({
@@ -454,6 +589,13 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   };
 
   render();
+  // Tự nâng sang 3D nếu đã đặt file public/models/bao-master.glb và người dùng chưa tự khóa 2D
+  void shouldAutoEnable3D().then((ok) => {
+    if (ok && !disposed && stageMode === '2d') {
+      stageMode = '3d';
+      render();
+    }
+  });
   // Theo dõi trạng thái tài khoản trong lúc đang ở Tiệm: vừa đăng xuất
   // (ở tab khác / hết phiên) thì khoá ngay; vừa đăng nhập xong quay
   // lại thì mở khoá và vẽ lại lưới món như bình thường.
@@ -466,8 +608,11 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
     }
   });
   return () => {
+    disposed = true;
     unsubSync();
     closeGuestPopup();
+    stage3d?.dispose();
+    stage3d = null;
     if (toastTimer) window.clearTimeout(toastTimer);
   };
 }

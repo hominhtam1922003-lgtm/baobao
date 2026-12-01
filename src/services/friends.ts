@@ -1,5 +1,7 @@
 import { ensureProgress, ensureSettings } from './srsEngine';
 import { getCloudFirestore, getCurrentCloudUser, type CloudUser } from './cloudSync';
+import type { BaoWardrobe } from './db';
+import { resolveWardrobe } from './shopCatalog';
 
 /**
  * Kết bạn bằng Friend ID trên Firestore.
@@ -67,6 +69,7 @@ export interface PublicProfile {
   xp: number;
   streak: number;
   level: number;
+  wardrobe?: Partial<BaoWardrobe>;
   updatedAt: string;
 }
 
@@ -90,6 +93,7 @@ export interface FriendEntry {
   xp: number;
   streak: number;
   level: number;
+  wardrobe?: Partial<BaoWardrobe>;
   since: string;
 }
 
@@ -106,11 +110,19 @@ async function fs() {
   return import('firebase/firestore');
 }
 
-async function myStats(user: CloudUser): Promise<{ name: string; xp: number; streak: number; level: number }> {
+async function myStats(
+  user: CloudUser,
+): Promise<{ name: string; xp: number; streak: number; level: number; wardrobe: BaoWardrobe }> {
   const [progress, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
   const emailName = user.email ? user.email.split('@')[0] : '';
   const name = settings.learnerName?.trim() || user.displayName || emailName || 'Bạn học Yubao';
-  return { name, xp: progress.xp, streak: progress.streak, level: Math.floor(progress.xp / 100) + 1 };
+  return {
+    name,
+    xp: progress.xp,
+    streak: progress.streak,
+    level: Math.floor(progress.xp / 100) + 1,
+    wardrobe: resolveWardrobe(progress),
+  };
 }
 
 /** Đảm bảo tài khoản có Friend ID cố định; sinh + chiếm ID chưa ai dùng nếu chưa có. */
@@ -292,12 +304,23 @@ export async function acceptFriendRequest(me: CloudUser, pairId: string): Promis
   if (req.toUid !== me.uid || req.status !== 'pending') throw new Error('Lời mời này không chờ bạn duyệt.');
   const now = new Date().toISOString();
   // Số liệu mới nhất của phía kia từ hồ sơ công khai (có thì dùng).
-  let otherStats = { name: req.fromName, xp: 0, streak: 0, level: 1 };
+  let otherStats: { name: string; xp: number; streak: number; level: number; wardrobe?: Partial<BaoWardrobe> } = {
+    name: req.fromName,
+    xp: 0,
+    streak: 0,
+    level: 1,
+  };
   try {
     const prof = await f.getDoc(f.doc(db, 'publicProfiles', req.fromFriendId));
     if (prof.exists()) {
       const p = prof.data() as PublicProfile;
-      otherStats = { name: p.name, xp: p.xp, streak: p.streak, level: p.level };
+      otherStats = {
+        name: p.name,
+        xp: p.xp,
+        streak: p.streak,
+        level: p.level,
+        ...(p.wardrobe ? { wardrobe: p.wardrobe } : {}),
+      };
     }
   } catch {
     // không đọc được hồ sơ thì dùng số liệu trong lời mời
@@ -350,6 +373,7 @@ export async function listFriends(me: CloudUser): Promise<FriendEntry[]> {
           e.xp = p.xp;
           e.streak = p.streak;
           e.level = p.level;
+          if (p.wardrobe) e.wardrobe = p.wardrobe;
         }
       } catch {
         // giữ số liệu đã lưu trong danh sách

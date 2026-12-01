@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baobao-cache-v63';
+const CACHE_NAME = 'baobao-cache-v64';
 
 const APP_SHELL_FILES = [
   '',
@@ -70,12 +70,18 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
+  // Không chặn/cache dev server cục bộ (localhost) để code và file .glb mới luôn hiện ngay
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return;
+
   if (req.mode === 'navigate') {
     event.respondWith(networkFirst(req, new URL('index.html', self.registration.scope).toString()));
     return;
   }
 
-  if (url.pathname.endsWith('.json') && url.pathname.includes('/content/')) {
+  if (
+    (url.pathname.endsWith('.json') && url.pathname.includes('/content/')) ||
+    url.pathname.endsWith('.glb')
+  ) {
     event.respondWith(networkFirst(req));
     return;
   }

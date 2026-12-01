@@ -6,6 +6,7 @@ import 'fake-indexeddb/auto';
 const guestFlag = vi.hoisted(() => ({ value: true }));
 vi.mock('./cloudSync', () => ({
   isGuest: () => guestFlag.value,
+  getSyncState: () => (guestFlag.value ? { kind: 'signed-out' } : { kind: 'unconfigured' }),
 }));
 
 import {

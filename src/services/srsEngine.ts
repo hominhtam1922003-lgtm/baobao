@@ -18,7 +18,9 @@ import {
   type WardrobeSlot,
 } from './db';
 import { DEFAULT_WARDROBE, getOwnedItemIds, getShopItem, resolveWardrobe } from './shopCatalog';
+import * as cloudSync from './cloudSync';
 import { isGuest } from './cloudSync';
+import { redeemGiftWithServer, validateShopPurchaseWithServer } from './shopApi';
 
 export type { SrsCardRecord };
 export type QueueFilter = 'due' | 'weak' | 'story' | 'writing' | 'all';
@@ -488,6 +490,22 @@ export async function equipAccessory(acc: ProgressRecord['equippedAccessory']): 
   return next;
 }
 
+async function getSignedInIdToken(): Promise<string | null> {
+  try {
+    if (typeof cloudSync.getFirebaseIdToken !== 'function') return null;
+    return await cloudSync.getFirebaseIdToken();
+  } catch {
+    return null;
+  }
+}
+
+function appendShopReceipt(existing: string[] | undefined, receipt: string | undefined): string[] | undefined {
+  if (!receipt) return existing;
+  const list = existing ? existing.slice() : [];
+  if (!list.includes(receipt)) list.push(receipt);
+  return list.length > 200 ? list.slice(-200) : list;
+}
+
 export async function buyShopItem(
   itemId: string
 ): Promise<{ ok: boolean; error?: string; progress: ProgressRecord }> {
@@ -517,13 +535,36 @@ export async function buyShopItem(
     };
   }
 
+  let receipt: string | undefined;
+  let nextCoins = spend.balanceAfter;
+  const idToken = await getSignedInIdToken();
+  if (idToken) {
+    const serverRes = await validateShopPurchaseWithServer({ idToken, itemId: item.id, balance });
+    if (serverRes.mode === 'server') {
+      if (!serverRes.ok && serverRes.error !== 'already-owned') {
+        const msg =
+          serverRes.error === 'insufficient-funds'
+            ? `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`
+            : serverRes.error === 'unauthorized'
+              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+              : 'Giao dịch chưa được máy chủ xác thực. Vui lòng thử lại nhé!';
+        return { ok: false, error: msg, progress: cur };
+      }
+      receipt = serverRes.receipt;
+      if (typeof serverRes.nextBalance === 'number' && Number.isFinite(serverRes.nextBalance)) {
+        nextCoins = Math.max(0, Math.floor(serverRes.nextBalance));
+      }
+    }
+  }
+
   owned.add(item.id);
   const wardrobe: BaoWardrobe = { ...resolveWardrobe(cur), [item.slot]: item.id };
   const next: ProgressRecord = {
     ...cur,
-    coins: spend.balanceAfter,
+    coins: nextCoins,
     ownedItems: Array.from(owned),
     wardrobe,
+    shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
   };
   await db.put('progress', next);
@@ -552,20 +593,53 @@ export async function redeemGiftCode(
     return { ok: false, error: 'Đăng nhập để nhận Xu Tre từ mã quà nhé!', progress: cur };
   }
   const code = normalizeGiftCode(rawCode);
-  const amount = GIFT_CODES[code];
-  if (!code || typeof amount !== 'number') {
+  if (!code) {
     return { ok: false, error: 'Mã chưa đúng, kiểm tra lại nhé.', progress: cur };
   }
   const redeemed = cur.redeemedCodes ?? [];
   if (redeemed.includes(code)) {
     return { ok: false, error: 'Mã này bạn đã dùng rồi.', progress: cur };
   }
+
+  let amount: number | undefined = GIFT_CODES[code];
+  let rewardItems: string[] = [];
+  let receipt: string | undefined;
+
+  const idToken = await getSignedInIdToken();
+  if (idToken) {
+    const serverRes = await redeemGiftWithServer({ idToken, code });
+    if (serverRes.mode === 'server') {
+      if (!serverRes.ok) {
+        const err =
+          serverRes.error === 'already-redeemed'
+            ? 'Mã này bạn đã dùng rồi.'
+            : serverRes.error === 'unauthorized'
+              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+              : 'Mã chưa đúng, kiểm tra lại nhé.';
+        return { ok: false, error: err, progress: cur };
+      }
+      amount = typeof serverRes.rewardXu === 'number' ? serverRes.rewardXu : (amount ?? 0);
+      rewardItems = Array.isArray(serverRes.rewardItems) ? serverRes.rewardItems : [];
+      receipt = serverRes.receipt;
+    }
+  }
+
+  if (typeof amount !== 'number') {
+    return { ok: false, error: 'Mã chưa đúng, kiểm tra lại nhé.', progress: cur };
+  }
+
+  const owned = getOwnedItemIds(cur);
+  for (const itemId of rewardItems) {
+    if (getShopItem(itemId)) owned.add(itemId);
+  }
   const balance = getCoins(cur);
   const next: ProgressRecord = {
     ...cur,
     coins: balance + amount,
     totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + amount,
+    ownedItems: Array.from(owned),
     redeemedCodes: [...redeemed, code],
+    shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
   };
   await db.put('progress', next);

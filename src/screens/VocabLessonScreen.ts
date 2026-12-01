@@ -1,6 +1,12 @@
 import confetti from 'canvas-confetti';
 import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
+import {
+  createBao3DStage,
+  loadSavedChromas,
+  type Bao3DStageHandle,
+} from '../components/Bao3DStage';
+import { probeGlbAsset } from '../services/bao3d/probeGlb';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { showWordPopover, closeWordPopover } from '../components/WordPopover';
@@ -103,6 +109,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
   let combo = 0;
   let maxCombo = 0;
   let recordedSummary = false;
+  let celebrationStage3d: Bao3DStageHandle | null = null;
+  let screenDisposed = false;
 
   const setKeyHandler = (fn: ((e: KeyboardEvent) => void) | null) => {
     if (keyHandler) document.removeEventListener('keydown', keyHandler);
@@ -830,7 +838,9 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
     shell.body.innerHTML = `
       <div class="clay-card milestone-banner" style="padding:32px;text-align:center;">
-        ${renderBaoSvg({ mood: 'celebrate', size: 132, wardrobe })}
+        <div data-lesson-bao-celebrate style="max-width:340px;margin:0 auto 10px;">
+          ${renderBaoSvg({ mood: 'celebrate', size: 132, wardrobe })}
+        </div>
         <h2 style="margin:8px 0 6px;font-size:28px;">🎉 Tuyệt vời! Xong bài ${escapeHtml(lesson.title)}</h2>
         <p style="color:var(--ink-muted);margin:0 0 18px;">
           ${lessonWords.length} từ mới đã tự động thêm vào hàng đợi Ôn tập Flashcard!
@@ -875,6 +885,29 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       </div>
     `;
 
+    // Nâng cấp khu vực ăn mừng cuối bài sang Bao 3D Pop Mart nếu đã có bao-master.glb
+    void probeGlbAsset().then((hasGlb) => {
+      if (!hasGlb || screenDisposed) return;
+      const host = shell.body.querySelector('[data-lesson-bao-celebrate]');
+      if (!host || !host.isConnected) return;
+      celebrationStage3d?.dispose();
+      celebrationStage3d = createBao3DStage({
+        height: 220,
+        wardrobe,
+        mood: 'celebrate',
+        chromas: loadSavedChromas(),
+        reducedMotion: settings.reducedMotion,
+        onTap: () => audioService.playSfx('pop'),
+        getCaption: () => ({
+          zh: '太棒了！我完成了一课！',
+          py: 'Tài bàng le! Wǒ wán chéng le yí kè!',
+          vi: `Đã xong bài ${lesson.title}!`,
+        }),
+      });
+      host.innerHTML = '';
+      host.appendChild(celebrationStage3d.element);
+    });
+
     if (!recordedSummary) {
       recordedSummary = true;
       (async () => {
@@ -911,6 +944,9 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
   renderStep();
   return () => {
+    screenDisposed = true;
+    celebrationStage3d?.dispose();
+    celebrationStage3d = null;
     setKeyHandler(null);
     closeWordPopover();
     document.querySelector('.feedback-bar')?.remove();
