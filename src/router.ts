@@ -1,78 +1,118 @@
-import { renderAchievementsScreen } from './screens/AchievementsScreen';
-import { renderDemo3DScreen } from './screens/Demo3DScreen';
-import { renderDesignScreen } from './screens/DesignScreen';
-import { renderDialogueScreen } from './screens/DialogueScreen';
-import { renderJourneyDayScreen } from './screens/JourneyDayScreen';
-import { renderListeningScreen } from './screens/ListeningScreen';
-import { renderMapScreen } from './screens/MapScreen';
-import { renderPassScreen } from './screens/PassScreen';
-import { applySettingsToDocument, renderProfileScreen } from './screens/ProfileScreen';
-import { renderReadingScreen } from './screens/ReadingScreen';
-import { renderSpeakingScreen } from './screens/SpeakingScreen';
-import { renderReviewScreen } from './screens/ReviewScreen';
-import { renderShopScreen } from './screens/ShopScreen';
-import { renderStageTestScreen } from './screens/StageTestScreen';
-import { renderVocabLessonScreen } from './screens/VocabLessonScreen';
-import { renderWritingScreen } from './screens/WritingScreen';
 import { ensureSettings } from './services/srsEngine';
 import { escapeHtml } from './utils/html';
+import { applySettingsToDocument } from './utils/settingsDom';
 
 let currentCleanup: (() => void) | null = null;
+let navSeq = 0;
+
+/** Tách phần path khỏi query string trong hash (vd `#/pass?paid=123` -> `['pass']`). */
+export function parseHashRoute(hash: string): { parts: string[]; query: URLSearchParams } {
+  const raw = (hash || '#/').replace(/^#/, '');
+  const qIdx = raw.indexOf('?');
+  const pathPart = qIdx >= 0 ? raw.slice(0, qIdx) : raw;
+  const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
+  return {
+    parts: pathPart.split('/').filter(Boolean),
+    query: new URLSearchParams(queryPart),
+  };
+}
 
 export async function startRouter(root: HTMLElement): Promise<void> {
   const settings = await ensureSettings();
   applySettingsToDocument(settings);
 
   const navigate = async () => {
+    const seq = ++navSeq;
     if (currentCleanup) {
       currentCleanup();
       currentCleanup = null;
     }
 
-    const raw = (window.location.hash || '#/').replace(/^#/, '');
-    const parts = raw.split('/').filter(Boolean);
+    const { parts } = parseHashRoute(window.location.hash);
 
     try {
+      let cleanup: (() => void) | void = undefined;
       if (parts.length === 0) {
-        currentCleanup = await renderMapScreen(root);
+        const { renderMapScreen } = await import('./screens/MapScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderMapScreen(root);
       } else if (parts[0] === 'day' && parts[1]) {
-        currentCleanup = await renderJourneyDayScreen(root, Number(parts[1]));
+        const { renderJourneyDayScreen } = await import('./screens/JourneyDayScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderJourneyDayScreen(root, Number(parts[1]));
       } else if (parts[0] === 'lesson' && parts[1]) {
-        currentCleanup = await renderVocabLessonScreen(root, parts[1]);
+        const { renderVocabLessonScreen } = await import('./screens/VocabLessonScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderVocabLessonScreen(root, parts[1]);
       } else if (parts[0] === 'dialogue' && parts[1]) {
-        currentCleanup = await renderDialogueScreen(root, parts[1]);
+        const { renderDialogueScreen } = await import('./screens/DialogueScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderDialogueScreen(root, parts[1]);
       } else if (parts[0] === 'speaking') {
-        currentCleanup = await renderSpeakingScreen(root);
+        const { renderSpeakingScreen } = await import('./screens/SpeakingScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderSpeakingScreen(root);
       } else if (parts[0] === 'reading') {
         if ((parts[1] ?? '').startsWith('story')) {
           window.location.hash = '#/speaking';
           return;
         }
-        currentCleanup = await renderReadingScreen(root, parts[1] ?? 'r-t1');
+        const { renderReadingScreen } = await import('./screens/ReadingScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderReadingScreen(root, parts[1] ?? 'r-t1');
       } else if (parts[0] === 'listening') {
-        currentCleanup = await renderListeningScreen(root, parts[1] ?? 't1-nghe');
+        const { renderListeningScreen } = await import('./screens/ListeningScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderListeningScreen(root, parts[1] ?? 't1-nghe');
       } else if (parts[0] === 'writing') {
-        currentCleanup = await renderWritingScreen(root, parts[1] ?? 't1-viet');
+        const { renderWritingScreen } = await import('./screens/WritingScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderWritingScreen(root, parts[1] ?? 't1-viet');
       } else if (parts[0] === 'stage-test') {
-        currentCleanup = await renderStageTestScreen(root, parts[1] ?? 'stage-1-test');
+        const { renderStageTestScreen } = await import('./screens/StageTestScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderStageTestScreen(root, parts[1] ?? 'stage-1-test');
       } else if (parts[0] === 'review') {
-        currentCleanup = await renderReviewScreen(root, { quick: parts[1] === 'quick' });
+        const { renderReviewScreen } = await import('./screens/ReviewScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderReviewScreen(root, { quick: parts[1] === 'quick' });
       } else if (parts[0] === 'shop') {
-        currentCleanup = await renderShopScreen(root);
+        const { renderShopScreen } = await import('./screens/ShopScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderShopScreen(root);
       } else if (parts[0] === 'pass') {
-        currentCleanup = await renderPassScreen(root);
+        const { renderPassScreen } = await import('./screens/PassScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderPassScreen(root);
       } else if (parts[0] === 'achievements') {
-        currentCleanup = await renderAchievementsScreen(root);
+        const { renderAchievementsScreen } = await import('./screens/AchievementsScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderAchievementsScreen(root);
       } else if (parts[0] === 'profile') {
-        currentCleanup = await renderProfileScreen(root);
+        const { renderProfileScreen } = await import('./screens/ProfileScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderProfileScreen(root);
       } else if (parts[0] === 'design') {
+        const { renderDesignScreen } = await import('./screens/DesignScreen');
+        if (seq !== navSeq) return;
         renderDesignScreen(root);
       } else if (parts[0] === 'demo-3d') {
-        currentCleanup = await renderDemo3DScreen(root);
+        const { renderDemo3DScreen } = await import('./screens/Demo3DScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderDemo3DScreen(root);
       } else {
-        currentCleanup = await renderMapScreen(root);
+        const { renderMapScreen } = await import('./screens/MapScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderMapScreen(root);
       }
+
+      if (seq !== navSeq) {
+        if (typeof cleanup === 'function') cleanup();
+        return;
+      }
+      currentCleanup = typeof cleanup === 'function' ? cleanup : null;
     } catch (err) {
+      if (seq !== navSeq) return;
       root.innerHTML = `
         <div style="max-width:520px;margin:48px auto;padding:24px;" class="clay-card">
           <h2 style="margin:0 0 8px;">Không tải được màn hình</h2>

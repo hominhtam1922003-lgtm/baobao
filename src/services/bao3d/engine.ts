@@ -2,17 +2,31 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { BaoMood } from '../../components/BaoMascot';
 import type { BaoWardrobe, WardrobeSlot } from '../db';
-import { getShopItem } from '../shopCatalog';
+import { getShopItem, POSE_ITEM_TO_POSE } from '../shopCatalog';
 import { loadCharacterGlb, loadModularGlb } from './assetLoader';
 import { MASTER_BAO_GLB_PATH } from './probeGlb';
 import { buildProceduralClayBao } from './baoRig';
 import { getBao3DSpec } from './catalog3d';
 import { applyChromaToObject, disposeObject3D } from './clayMaterial';
 import { Bao3DEffects } from './effects';
-import { bindSkinnedOutfitToMaster, buildGlbBaoRig, type BaoGlbRigHandle } from './glbRig';
+import {
+  bindSkinnedOutfitToMaster,
+  buildGlbBaoRig,
+  extractNamedChildPair,
+  hasSkinnedMeshInTree,
+  normalizeMountedGlbItem,
+  type BaoGlbRigHandle,
+} from './glbRig';
+import {
+  BAO_POSE_PRESETS,
+  BaoPoseController,
+  classifyPropAnimStyle,
+  type BaoReactionKind,
+} from './poseController';
 import { buildProceduralItem, buildProceduralOutfitSleeves } from './proceduralItems';
 import type {
   Bao3DReadyInfo,
+  BaoInteractivePose,
   BaoPoseOverride,
   BaoRarityFxKind,
   Bao3DRigHandles,
@@ -25,6 +39,8 @@ import type {
 
 interface BgTheme {
   css: string;
+  imagePath?: string;
+  overlayCss?: string;
   keyColor: number;
   fillColor: number;
   hemiSky: number;
@@ -40,21 +56,21 @@ const BG_THEMES: Record<string, BgTheme> = {
     hemiGround: 0xdff2ea,
   },
   'bamboo-grove': {
-    css: 'linear-gradient(160deg,#D8F3DC 0%,#B7E4C7 55%,#FFF8E7 100%)',
+    css: 'linear-gradient(160deg,#C8EFC8 0%,#95D5B2 52%,#FFF6DB 100%)',
     keyColor: 0xf4ffe8,
     fillColor: 0xb7e4c7,
     hemiSky: 0xe8fff0,
     hemiGround: 0x95d5b2,
   },
   'boba-cafe': {
-    css: 'linear-gradient(160deg,#FFE5EC 0%,#FFF1D6 100%)',
+    css: 'linear-gradient(160deg,#FFDCE6 0%,#FFE8D6 55%,#FFF4DE 100%)',
     keyColor: 0xfff0df,
     fillColor: 0xffd6e0,
     hemiSky: 0xfff5f0,
     hemiGround: 0xf7d6bf,
   },
   'lantern-street': {
-    css: 'linear-gradient(160deg,#3C1B33 0%,#7F2942 52%,#F4A261 100%)',
+    css: 'linear-gradient(160deg,#3C1B33 0%,#8A2945 50%,#F4A261 100%)',
     keyColor: 0xffcb8c,
     fillColor: 0xff8fab,
     hemiSky: 0xffb5a7,
@@ -62,6 +78,8 @@ const BG_THEMES: Record<string, BgTheme> = {
   },
   'starry-night': {
     css: 'linear-gradient(160deg,#162040 0%,#2B3A67 55%,#4C5F9E 100%)',
+    imagePath: 'items/art-starry-night.webp',
+    overlayCss: 'linear-gradient(180deg, rgba(22,32,64,0.22) 0%, rgba(43,58,103,0.16) 100%)',
     keyColor: 0xe0f2ff,
     fillColor: 0x93c5fd,
     hemiSky: 0x9ec5fe,
@@ -69,6 +87,8 @@ const BG_THEMES: Record<string, BgTheme> = {
   },
   'west-lake-bg': {
     css: 'linear-gradient(160deg,#D8F3F5 0%,#FFE8EE 60%,#FFF5DB 100%)',
+    imagePath: 'items/art-west-lake-bg.webp',
+    overlayCss: 'linear-gradient(180deg, rgba(216,243,245,0.14) 0%, rgba(255,245,219,0.2) 100%)',
     keyColor: 0xfff3eb,
     fillColor: 0xc8f0f4,
     hemiSky: 0xfff6f9,
@@ -76,6 +96,8 @@ const BG_THEMES: Record<string, BgTheme> = {
   },
   'great-wall-bg': {
     css: 'linear-gradient(160deg,#CDEAC0 0%,#A8DADC 52%,#FFF3D6 100%)',
+    imagePath: 'items/art-great-wall-bg.webp',
+    overlayCss: 'linear-gradient(180deg, rgba(205,234,192,0.14) 0%, rgba(255,243,214,0.2) 100%)',
     keyColor: 0xfff6e5,
     fillColor: 0xbfe6e8,
     hemiSky: 0xf4fff8,
@@ -83,6 +105,8 @@ const BG_THEMES: Record<string, BgTheme> = {
   },
   'forbidden-city-bg': {
     css: 'linear-gradient(160deg,#7F1D1D 0%,#C1121F 50%,#FFC531 100%)',
+    imagePath: 'items/art-forbidden-city-bg.webp',
+    overlayCss: 'linear-gradient(180deg, rgba(127,29,29,0.18) 0%, rgba(255,197,49,0.14) 100%)',
     keyColor: 0xffdf99,
     fillColor: 0xffb3a7,
     hemiSky: 0xffe4b5,
@@ -103,12 +127,61 @@ const ZONE_QUOTES: Record<BaoTapZone, { zh: string; py: string; vi: string }[]> 
     { zh: '这是我的宝贝！', py: 'Zhè shì wǒ de bǎo bèi!', vi: 'Đây là món đồ yêu thích của Bao!' },
   ],
   feet: [
-    { zh: '准备去旅行啦！', py: 'Zhǔn bèi qù lǚ xíng la!', vi: 'Sẵn sàng vi vu 36 thành phố nào!' },
+    { zh: '准备去旅行啦！', py: 'Zhǔn bèi qù lǚ xíng la!', vi: 'Sẵn sàng vi vu 34 thành phố nào!' },
   ],
   body: [
     { zh: '一起学中文吧！', py: 'Yì qǐ xué Zhōng wén ba!', vi: 'Cùng học tiếng Trung nhé!' },
   ],
+  vehicle: [
+    { zh: '出发兜风咯！', py: 'Chū fā dōu fēng lo!', vi: 'Lên xe dạo một vòng thôi nào!' },
+    { zh: '系好安全带，坐稳啦！', py: 'Jì hǎo ān quán dài, zuò wěn la!', vi: 'Thắt dây an toàn, bám chắc nha!' },
+  ],
+  house: [
+    { zh: '欢迎来我家做客！', py: 'Huān yíng lái wǒ jiā zuò kè!', vi: 'Chào mừng bạn ghé thăm nhà của Bao!' },
+    { zh: '进来喝杯热茶吧！', py: 'Jìn lái hē bēi rè chá ba!', vi: 'Vào nhà uống tách trà nóng với Bao nhé!' },
+  ],
+  ground: [
+    { zh: '哒哒哒，我来啦！', py: 'Dā dā dā, wǒ lái la!', vi: 'Lạch bạch, Bao chạy tới ngay đây!' },
+  ],
 };
+
+const HOUSE_QUOTES: Record<string, { zh: string; py: string; vi: string }> = {
+  'nha-tre': { zh: '欢迎来我的竹屋喝茶！', py: 'Huān yíng lái wǒ de zhú wū hē chá!', vi: 'Mời bạn vào nhà tre thưởng trà nhé!' },
+  'nha-co': { zh: '老房子挂灯笼真温馨！', py: 'Lǎo fáng zi guà dēng long zhēn wēn xīn!', vi: 'Nhà cổ treo đèn lồng ấm cúng quá!' },
+  'biet-thu': { zh: '桃花别墅欢迎你做客！', py: 'Táo huā bié shù huān yíng nǐ zuò kè!', vi: 'Chào mừng tới Biệt thự vườn đào!' },
+  'lau-dai': { zh: '欢迎光临云端城堡！', py: 'Huān yíng guāng lín yún duān chéng bǎo!', vi: 'Chào mừng tới Lâu đài mây hồng!' },
+  'tu-hop-vien': { zh: '北京四合院请进请进！', py: 'Běi jīng sì hé yuàn qǐng jìn qǐng jìn!', vi: 'Mời vào thăm Tứ Hợp Viện Bắc Kinh!' },
+  'leu-mong-co': { zh: '来蒙古包看大草原吧！', py: 'Lái méng gǔ bāo kàn dà cǎo yuán ba!', vi: 'Ghé Lều Mông Cổ ngắm thảo nguyên nào!' },
+};
+
+const HOUSE_BURST_COLORS: Record<string, number[]> = {
+  'biet-thu': [0xff8fab, 0xffccd5, 0xfff0f3],
+  'lau-dai': [0xffd147, 0xff8fab, 0x7bdff2],
+  'nha-co': [0xff595e, 0xffc531, 0xff9f1c],
+  'tu-hop-vien': [0xe63946, 0xffd166, 0xff8fab],
+  'nha-tre': [0x52b788, 0xb7e4c7, 0xffd166],
+  'leu-mong-co': [0x7bdff2, 0xb7e4c7, 0xfff3b0],
+};
+
+interface MountedVehicleRuntime {
+  id: string;
+  wrapper: THREE.Object3D;
+  basePos: THREE.Vector3;
+  baseRotY: number;
+  seatPos: THREE.Vector3;
+  kind: 'bike' | 'car' | 'boat' | 'balloon';
+  wheels: THREE.Object3D[];
+  sails: { obj: THREE.Object3D; baseRotY: number }[];
+  dummyDrivers: THREE.Object3D[];
+}
+
+interface MountedHouseRuntime {
+  id: string;
+  wrapper: THREE.Object3D;
+  basePos: THREE.Vector3;
+  baseScale: THREE.Vector3;
+  porchPos: THREE.Vector3;
+}
 
 export function isWebGLAvailable(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
@@ -135,12 +208,16 @@ export class Bao3DController {
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private rig: Bao3DRigHandles | null = null;
   private glbRig: BaoGlbRigHandle | null = null;
+  private poseController: BaoPoseController | null = null;
   private sourceMode: BaoStageSourceMode = 'procedural';
   private fx: Bao3DEffects;
   private hemiLight: THREE.HemisphereLight;
   private keyLight: THREE.DirectionalLight;
   private fillLight: THREE.DirectionalLight;
   private shadowDisc: THREE.Mesh;
+  private groundHitMesh: THREE.Mesh;
+  private sitCushion: THREE.Group;
+  private sitCushionScale = 0;
 
   private wardrobe: BaoWardrobe;
   private chromas: Record<string, string>;
@@ -149,11 +226,33 @@ export class Bao3DController {
   private interactive: boolean;
   private onTap?: (ev: BaoTapEvent) => void;
   private onReady?: (info: Bao3DReadyInfo) => void;
+  private onStateChange?: (state: {
+    pose: BaoInteractivePose;
+    ridingVehicle: boolean;
+    hasVehicle: boolean;
+  }) => void;
 
   private mountedSlots = new Map<WardrobeSlot, { id: string; objects: THREE.Object3D[]; isStandee?: boolean }>();
   private activeSkinPath = MASTER_BAO_GLB_PATH;
   private currentPose: BaoPoseOverride = 'stand';
+  private interactivePose: BaoInteractivePose = 'idle';
   private syncToken = 0;
+
+  // World interaction state (di chuyển sân, lên xe, thăm nhà)
+  private baoPos = new THREE.Vector3(0, 0, 0);
+  private baoFacing = 0;
+  private walkTarget: THREE.Vector3 | null = null;
+  private walkDoneAction: (() => void) | null = null;
+  private walkOrbitAngle = 0;
+  private returnYardTimer = 0;
+
+  private vehicleRuntime: MountedVehicleRuntime | null = null;
+  private houseRuntime: MountedHouseRuntime | null = null;
+  private ridingVehicle = false;
+  private rideBlend = 0; // 0 = trên sân, 1 = đang ngồi trên xe
+  private rideStartPos = new THREE.Vector3();
+  private houseBounceTime = 0;
+  private ambientPuffTimer = 0;
 
   // Animation & interaction state
   private rafId: number | null = null;
@@ -169,26 +268,44 @@ export class Bao3DController {
   private currentYaw = 0;
   private targetPitch = 0.04;
   private currentPitch = 0.04;
+  private zoomFactor = 1;
+  private targetZoom = 1;
+  private baseCamPos = new THREE.Vector3(0, 0.72, 2.65);
+  private baseCamLook = new THREE.Vector3(0, 0.5, 0);
   private pointerNdc = new THREE.Vector2(0, 0);
+  private smoothLookYaw = 0;
+  private smoothLookPitch = 0;
   private dragging = false;
   private pointerDownPos = { x: 0, y: 0 };
   private lastPointerPos = { x: 0, y: 0 };
   private dragDistance = 0;
   private raycaster = new THREE.Raycaster();
 
-  // Reaction & blink timers
+  // Reaction, double-tap, head-rubbing & blink timers
   private blinkTimer = 2.4;
   private blinkProgress = 0;
   private reactTime = 0;
-  private reactKind: 'none' | 'pet_head' | 'tickle' | 'sip' | 'wave_prop' | 'celebrate' | 'equip_pop' = 'none';
+  private reactDuration = 1.05;
+  private reactKind: BaoReactionKind = 'none';
   private quoteCounter = 0;
+  private lastTapTimeMs = 0;
+  private lastTapZone: BaoTapZone | null = null;
+  private lastHoverRayMs = 0;
+  private lastHoverPos = { x: 0, y: 0 };
+  private petRubIntensity = 0;
+  private petHeartCooldown = 0;
+  private petQuoteCooldown = 0;
 
   // Bound event listeners
   private onPointerDownBound: (e: PointerEvent) => void;
   private onPointerMoveBound: (e: PointerEvent) => void;
   private onPointerUpBound: (e: PointerEvent) => void;
   private onPointerLeaveBound: () => void;
+  private onWheelBound: (e: WheelEvent) => void;
   private onVisibilityBound: () => void;
+  private onContextLostBound: (e: Event) => void;
+  private onContextRestoredBound: () => void;
+  private contextLost = false;
 
   constructor(container: HTMLElement, opts: Bao3DStageOptions) {
     this.container = container;
@@ -197,8 +314,10 @@ export class Bao3DController {
     this.mood = opts.mood ?? 'happy';
     this.reducedMotion = !!opts.reducedMotion;
     this.interactive = opts.interactive !== false;
+    this.interactivePose = opts.initialPose ?? 'idle';
     this.onTap = opts.onTap;
     this.onReady = opts.onReady;
+    this.onStateChange = opts.onStateChange;
 
     const width = Math.max(container.clientWidth || 300, 160);
     const height = Math.max(opts.height ?? container.clientHeight ?? 260, 180);
@@ -212,10 +331,10 @@ export class Bao3DController {
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      preserveDrawingBuffer: true,
-      powerPreference: 'default',
+      preserveDrawingBuffer: false,
+      powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -262,6 +381,24 @@ export class Bao3DController {
     this.shadowDisc = this.createContactShadow();
     this.scene.add(this.shadowDisc);
 
+    // Mặt sân vô hình để nhận raycast khi người chơi chạm mặt đất dẫn Bao đi dạo
+    this.groundHitMesh = new THREE.Mesh(
+      new THREE.CircleGeometry(2.1, 24),
+      new THREE.MeshBasicMaterial({
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        colorWrite: false,
+      }),
+    );
+    this.groundHitMesh.rotation.x = -Math.PI / 2;
+    this.groundHitMesh.position.y = 0.002;
+    this.groundHitMesh.userData.tapZone = 'ground';
+    this.groundHitMesh.name = 'BaoYardGroundHit';
+
+    this.sitCushion = this.createSitCushion();
+    this.sitCushion.visible = false;
+
     this.fx = new Bao3DEffects();
     this.scene.add(this.fx.group);
 
@@ -270,17 +407,40 @@ export class Bao3DController {
     this.onPointerUpBound = (e) => this.handlePointerUp(e);
     this.onPointerLeaveBound = () => {
       this.pointerNdc.set(0, 0);
+      this.petRubIntensity = 0;
       this.dragging = false;
       this.renderer.domElement.style.cursor = this.interactive ? 'grab' : 'default';
     };
+    this.onWheelBound = (e: WheelEvent) => {
+      const shell = this.container.closest<HTMLElement>('.bao-3d-shell');
+      if (!shell || shell.dataset.bao3dExpanded !== '1') return;
+      e.preventDefault();
+      this.targetZoom = THREE.MathUtils.clamp(this.targetZoom + e.deltaY * 0.0008, 0.62, 1.48);
+    };
     this.onVisibilityBound = () => this.updateLoopState();
+    this.onContextLostBound = (e: Event) => {
+      e.preventDefault();
+      this.contextLost = true;
+      if (this.rafId !== null) {
+        window.cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    };
+    this.onContextRestoredBound = () => {
+      this.contextLost = false;
+      this.handleResize();
+      this.updateLoopState();
+    };
 
     if (this.interactive) {
       canvas.addEventListener('pointerdown', this.onPointerDownBound);
       window.addEventListener('pointermove', this.onPointerMoveBound);
       window.addEventListener('pointerup', this.onPointerUpBound);
       canvas.addEventListener('pointerleave', this.onPointerLeaveBound);
+      canvas.addEventListener('wheel', this.onWheelBound, { passive: false });
     }
+    canvas.addEventListener('webglcontextlost', this.onContextLostBound, false);
+    canvas.addEventListener('webglcontextrestored', this.onContextRestoredBound, false);
     document.addEventListener('visibilitychange', this.onVisibilityBound);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -311,8 +471,12 @@ export class Bao3DController {
     }
 
     if (loaded) {
-      this.glbRig = buildGlbBaoRig(loaded.scene, loaded.animations);
+      this.glbRig = buildGlbBaoRig(loaded.scene, loaded.animations, { autoRigStatic: true });
+      this.poseController = new BaoPoseController(this.glbRig.bones);
       this.sourceMode = 'glb';
+      this.glbRig.root.add(this.groundHitMesh);
+      this.glbRig.root.add(this.shadowDisc);
+      this.glbRig.root.add(this.sitCushion);
       this.scene.add(this.glbRig.root);
       await this.syncWardrobe(this.wardrobe, this.chromas, false);
       this.setMood(this.mood, false);
@@ -320,10 +484,14 @@ export class Bao3DController {
         source: 'glb',
         animations: this.glbRig.clipNames,
         hasSkeleton: !!this.glbRig.skeleton,
+        autoRigged: this.glbRig.autoRigged,
       });
     } else {
       this.rig = buildProceduralClayBao();
+      this.poseController = null;
       this.sourceMode = 'procedural';
+      this.rig.root.add(this.groundHitMesh);
+      this.rig.root.add(this.shadowDisc);
       this.scene.add(this.rig.root);
       await this.syncWardrobe(this.wardrobe, this.chromas, false);
       this.setMood(this.mood, false);
@@ -331,6 +499,7 @@ export class Bao3DController {
         source: 'procedural',
         animations: [],
         hasSkeleton: false,
+        autoRigged: false,
       });
     }
   }
@@ -383,6 +552,44 @@ export class Bao3DController {
     return mesh;
   }
 
+  /** Tạo chiếu mây tre tròn phẳng mỏng để Bao ngồi bệt thư giãn tự nhiên như gấu trúc thật. */
+  private createSitCushion(): THREE.Group {
+    const g = new THREE.Group();
+    g.name = 'BaoSitCushion';
+
+    const matBody = new THREE.MeshStandardMaterial({
+      color: 0xe7c686,
+      roughness: 0.82,
+      metalness: 0.02,
+    });
+    const innerMat = new THREE.MeshStandardMaterial({
+      color: 0xf6e3b6,
+      roughness: 0.85,
+      metalness: 0.02,
+    });
+    const rimMat = new THREE.MeshStandardMaterial({
+      color: 0x52b788,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.44, 0.018, 32), matBody);
+    base.position.y = 0.009;
+    base.raycast = () => {};
+
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.36, 0.008, 32), innerMat);
+    top.position.y = 0.019;
+    top.raycast = () => {};
+
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.425, 0.011, 10, 32), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.014;
+    rim.raycast = () => {};
+
+    g.add(base, top, rim);
+    return g;
+  }
+
   /** Cập nhật tủ đồ + bảng màu Chroma tại chỗ không cần tạo lại WebGL. */
   async syncWardrobe(
     nextWardrobe: BaoWardrobe,
@@ -391,6 +598,7 @@ export class Bao3DController {
   ): Promise<void> {
     if (this.disposed) return;
     const token = ++this.syncToken;
+    const prevPoseItem = this.wardrobe.pose;
     this.wardrobe = { ...nextWardrobe };
     if (nextChromas) {
       this.chromas = { ...nextChromas };
@@ -399,6 +607,15 @@ export class Bao3DController {
     if (!this.activeRoot) {
       this.applyBgTheme(this.wardrobe.bg || 'default');
       return;
+    }
+
+    if (nextWardrobe.pose !== prevPoseItem) {
+      const mappedPose = nextWardrobe.pose ? POSE_ITEM_TO_POSE[nextWardrobe.pose] : undefined;
+      if (mappedPose) {
+        this.setPose(mappedPose, false);
+      } else if (prevPoseItem && prevPoseItem !== 'none') {
+        this.setPose('idle', false);
+      }
     }
 
     // Hỗ trợ cơ chế Full Skin .glb (đổi nguyên tượng Bao mặc sẵn Hán phục / Múa rồng / Set Pass Tháng)
@@ -419,10 +636,17 @@ export class Bao3DController {
             }
           }
           this.mountedSlots.clear();
+          this.groundHitMesh.parent?.remove(this.groundHitMesh);
+          this.shadowDisc.parent?.remove(this.shadowDisc);
+          this.sitCushion.parent?.remove(this.sitCushion);
           this.scene.remove(this.glbRig.root);
           disposeObject3D(this.glbRig.root);
-          this.glbRig = buildGlbBaoRig(nextSkin.scene, nextSkin.animations);
+          this.glbRig = buildGlbBaoRig(nextSkin.scene, nextSkin.animations, { autoRigStatic: true });
+          this.poseController = new BaoPoseController(this.glbRig.bones);
           this.activeSkinPath = desiredSkin;
+          this.glbRig.root.add(this.groundHitMesh);
+          this.glbRig.root.add(this.shadowDisc);
+          this.glbRig.root.add(this.sitCushion);
           this.scene.add(this.glbRig.root);
         }
       }
@@ -430,6 +654,8 @@ export class Bao3DController {
 
     const slots: WardrobeSlot[] = ['hat', 'glasses', 'outfit', 'prop', 'shoes', 'xe', 'nha', 'bg'];
     let changedAny = false;
+    let newlyEquippedId = '';
+    let newlyEquippedSlot: WardrobeSlot | null = null;
 
     for (const slot of slots) {
       const targetId = this.wardrobe[slot] || 'none';
@@ -475,10 +701,12 @@ export class Bao3DController {
         this.mountedSlots.set(slot, {
           id: targetId,
           objects: inst.objects,
-          isStandee: inst.isStandee || inst.isShowcaseGlb,
+          isStandee: !!inst.isStandee,
         });
         this.applyChromaForSlot(slot, targetId);
         changedAny = true;
+        newlyEquippedId = targetId;
+        newlyEquippedSlot = slot;
       }
     }
 
@@ -486,76 +714,21 @@ export class Bao3DController {
     this.refreshRarityFx();
 
     if (changedAny && triggerPop) {
-      this.triggerReaction('equip_pop');
-      this.fx.spawnTapBurst(new THREE.Vector3(0, 0.58, 0.15));
+      if (newlyEquippedSlot === 'prop') {
+        const style = classifyPropAnimStyle(newlyEquippedId);
+        if (style === 'sip') this.triggerReaction('sip');
+        else if (style === 'wave' || style === 'fan' || style === 'brush') this.triggerReaction('wave_prop');
+        else this.triggerReaction('equip_pop');
+      } else if (newlyEquippedId === 'kungfu-set') {
+        this.triggerReaction('celebrate');
+      } else {
+        this.triggerReaction('equip_pop');
+      }
+      const burstOrigin = this.glbRig
+        ? this.glbRig.bodyPivot.localToWorld(new THREE.Vector3(0, 0.58, 0.15))
+        : new THREE.Vector3(0, 0.58, 0.15);
+      this.fx.spawnTapBurst(burstOrigin);
     }
-  }
-
-  /**
-   * Chuẩn hóa mọi file `.glb` phụ kiện/xe/nhà (Kenney CC0, TRELLIS, Blender) về đúng tỷ lệ so với
-   * Bao cao 1.04m, đặt đáy chạm đất y = 0 và tránh hoàn toàn cắt xuyên thân Bao.
-   */
-  private normalizeMountedGlb(
-    obj: THREE.Group,
-    slot: WardrobeSlot,
-    spec?: ReturnType<typeof getBao3DSpec>,
-  ): THREE.Group {
-    const wrapper = new THREE.Group();
-    wrapper.name = `GlbItem_${spec?.id ?? slot}`;
-    wrapper.add(obj);
-    obj.updateMatrixWorld(true);
-
-    const box = new THREE.Box3().setFromObject(obj);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    const fit = spec?.glbFit;
-    const defaultSize =
-      slot === 'nha' ? 1.55 : slot === 'xe' ? 0.96 : slot === 'prop' ? 0.28 : slot === 'hat' ? 0.42 : 0.35;
-    const targetSize = fit?.targetSize ?? defaultSize;
-    const maxDim = Math.max(size.x, size.y, size.z, 1e-4);
-    const refDim = slot === 'nha' ? Math.max(size.y, maxDim * 0.65) : maxDim;
-    const scale = targetSize / refDim;
-
-    obj.scale.multiplyScalar(scale);
-    obj.updateMatrixWorld(true);
-
-    const normBox = new THREE.Box3().setFromObject(obj);
-    const normCenter = new THREE.Vector3();
-    const normSize = new THREE.Vector3();
-    normBox.getCenter(normCenter);
-    normBox.getSize(normSize);
-
-    const groundY = fit?.groundY ?? (slot === 'nha' || slot === 'xe');
-    obj.position.x -= normCenter.x;
-    obj.position.z -= normCenter.z;
-    if (groundY) {
-      obj.position.y -= normBox.min.y;
-    } else {
-      obj.position.y -= normCenter.y;
-    }
-
-    if (fit?.rotationY !== undefined) {
-      wrapper.rotation.y = fit.rotationY;
-    } else if (slot === 'xe') {
-      wrapper.rotation.y = 0.52;
-    }
-
-    if (slot === 'nha') {
-      // Sân 3D mở rộng: đẩy mặt tiền nhà lùi sau z = -1.08 để sân trước rộng rãi cho Bao, xe và cảnh nền
-      const frontClearZ = -1.08 - normSize.z * 0.5;
-      wrapper.position.set(0, 0, frontClearZ);
-    } else if (slot === 'xe') {
-      // Đặt xe/thuyền rộng thoáng ở sân trước bên trái, tách hẳn khỏi tay Bao và mặt tiền nhà
-      const leftClearX = -Math.max(1.02, 0.54 + normSize.x * 0.5);
-      wrapper.position.set(leftClearX, 0, 0.28);
-    } else if (fit?.position) {
-      wrapper.position.set(fit.position[0], fit.position[1], fit.position[2]);
-    }
-
-    return wrapper;
   }
 
   private async instantiateSlotObjects(
@@ -568,57 +741,109 @@ export class Bao3DController {
     if (!sockets) return { objects: [] };
     const spec = getBao3DSpec(itemId);
 
-    const loadGlbOnly = async (): Promise<THREE.Group | null> => {
+    const loadRawGlb = async (): Promise<THREE.Group | null> => {
       if (!glbPath) return null;
-      const glb = await loadModularGlb(glbPath, { metallic });
-      if (!glb) return null;
-      return this.normalizeMountedGlb(glb, slot, spec);
+      return loadModularGlb(glbPath, { metallic });
     };
 
-    const loadOne = async (): Promise<{ obj: THREE.Group | null; fromGlb: boolean }> => {
-      const glb = await loadGlbOnly();
-      if (glb) return { obj: glb, fromGlb: true };
-      return { obj: buildProceduralItem(itemId), fromGlb: false };
-    };
-
-    if (slot === 'shoes') {
-      const loaded = await loadOne();
-      if (!loaded.obj) return { objects: [] };
-      const left = loaded.obj;
-      const right = left.clone(true);
-      right.traverse((c) => {
+    const cloneWithMaterials = (src: THREE.Object3D): THREE.Object3D => {
+      const cloned = src.clone(true);
+      cloned.traverse((c) => {
         if (c instanceof THREE.Mesh) {
           c.material = Array.isArray(c.material) ? c.material.map((m) => m.clone()) : c.material.clone();
         }
       });
-      sockets.socket_foot_L.add(left);
+      return cloned;
+    };
+
+    // ===== 1. GIÀY DÉP (shoes) — hỗ trợ cả GLB 1 chiếc (tự lật gương), GLB cặp shoe_L/shoe_R & procedural =====
+    if (slot === 'shoes') {
+      const rawGlb = await loadRawGlb();
+      if (rawGlb) {
+        const pair = extractNamedChildPair(rawGlb, 'shoe');
+        if (pair) {
+          const leftNorm = normalizeMountedGlbItem(pair.left, 'shoes', spec).wrapper;
+          const rightNorm = normalizeMountedGlbItem(pair.right, 'shoes', spec).wrapper;
+          sockets.socket_foot_L.add(leftNorm);
+          sockets.socket_foot_R.add(rightNorm);
+          return { objects: [leftNorm, rightNorm], isShowcaseGlb: true };
+        }
+        const left = normalizeMountedGlbItem(rawGlb, 'shoes', spec).wrapper;
+        const right = cloneWithMaterials(left);
+        if (spec?.glbFit?.mirrorRight !== false) {
+          right.scale.x *= -1;
+        }
+        sockets.socket_foot_L.add(left);
+        sockets.socket_foot_R.add(right);
+        return { objects: [left, right], isShowcaseGlb: true };
+      }
+
+      const proc = buildProceduralItem(itemId);
+      if (!proc) return { objects: [] };
+      const right = cloneWithMaterials(proc);
+      sockets.socket_foot_L.add(proc);
       sockets.socket_foot_R.add(right);
-      return { objects: [left, right] };
+      return { objects: [proc, right] };
     }
 
-    const loaded = await loadOne();
-    if (!loaded.obj) return { objects: [] };
-    const obj = loaded.obj;
+    // ===== 2. TRANG PHỤC (outfit) — hỗ trợ SkinnedMesh, Modular GLB (torso + sleeve_L/R), Cape & Procedural =====
+    if (slot === 'outfit') {
+      const rawGlb = await loadRawGlb();
+      if (rawGlb) {
+        if (spec?.socket === 'socket_back') {
+          const wrapped = normalizeMountedGlbItem(rawGlb, 'outfit', spec).wrapper;
+          sockets.socket_back.add(wrapped);
+          return { objects: [wrapped], isShowcaseGlb: true };
+        }
+        // Ưu tiên 1: Quần áo SkinnedMesh xuất đúng hệ tọa độ 1.04m của bao-master.glb (không recenter làm lệch xương!)
+        if (this.glbRig && hasSkinnedMeshInTree(rawGlb) && bindSkinnedOutfitToMaster(rawGlb, this.glbRig)) {
+          this.glbRig.characterPivot.add(rawGlb);
+          return { objects: [rawGlb], isShowcaseGlb: true };
+        }
+        // Ưu tiên 2: Quần áo rigid modular có tách sleeve_L / sleeve_R → gắn thân vào outfitMount và tay áo vào sleeveMountL/R
+        const sleevePair = extractNamedChildPair(rawGlb, 'sleeve');
+        const { wrapper: torsoWrap, appliedScale } = normalizeMountedGlbItem(rawGlb, 'outfit', spec);
+        const mounted: THREE.Object3D[] = [torsoWrap];
+        this.activeOutfitMount?.add(torsoWrap);
+        if (sleevePair) {
+          const slWrap = new THREE.Group();
+          slWrap.name = `GlbSleeveL_${itemId}`;
+          sleevePair.left.scale.multiplyScalar(appliedScale);
+          slWrap.add(sleevePair.left);
 
-    const mounted: THREE.Object3D[] = [obj];
+          const srWrap = new THREE.Group();
+          srWrap.name = `GlbSleeveR_${itemId}`;
+          sleevePair.right.scale.multiplyScalar(appliedScale);
+          srWrap.add(sleevePair.right);
 
-    if (slot === 'hat' || slot === 'glasses' || slot === 'prop') {
-      const socketName =
-        spec?.socket ?? (slot === 'hat' ? 'socket_hat' : slot === 'glasses' ? 'socket_glasses' : 'socket_hand_R');
-      obj.traverse((c) => {
-        c.userData.tapZone = slot === 'prop' ? 'prop' : 'head';
-      });
-      sockets[socketName].add(obj);
-    } else if (slot === 'outfit') {
+          if (this.glbRig) {
+            this.glbRig.sleeveMountL.add(slWrap);
+            this.glbRig.sleeveMountR.add(srWrap);
+          } else if (this.rig) {
+            this.rig.sleeveMountL.add(slWrap);
+            this.rig.sleeveMountR.add(srWrap);
+          }
+          mounted.push(slWrap, srWrap);
+        }
+        return { objects: mounted, isShowcaseGlb: true };
+      }
+
+      const proc = buildProceduralItem(itemId);
+      if (!proc) return { objects: [] };
+      const mounted: THREE.Object3D[] = [proc];
       if (spec?.socket === 'socket_back') {
-        sockets.socket_back.add(obj);
-      } else if (this.glbRig && bindSkinnedOutfitToMaster(obj, this.glbRig)) {
-        // Quần áo SkinnedMesh đồng bộ trực tiếp với bộ xương Mixamo của bao-master.glb
-        this.glbRig.characterPivot.add(obj);
+        sockets.socket_back.add(proc);
       } else if (this.activeOutfitMount) {
-        this.activeOutfitMount.add(obj);
-        if (!glbPath && this.rig) {
-          const sleeves = buildProceduralOutfitSleeves(itemId);
+        this.activeOutfitMount.add(proc);
+        if (this.glbRig) {
+          const sleeves = buildProceduralOutfitSleeves(itemId, true);
+          if (sleeves) {
+            this.glbRig.sleeveMountL.add(sleeves.left);
+            this.glbRig.sleeveMountR.add(sleeves.right);
+            mounted.push(sleeves.left, sleeves.right);
+          }
+        } else if (this.rig) {
+          const sleeves = buildProceduralOutfitSleeves(itemId, false);
           if (sleeves) {
             this.rig.sleeveMountL.add(sleeves.left);
             this.rig.sleeveMountR.add(sleeves.right);
@@ -626,13 +851,78 @@ export class Bao3DController {
           }
         }
       }
+      return { objects: mounted };
+    }
+
+    // ===== 3. KÍNH & MÁ (glasses) — hỗ trợ thêm cặp decal má cheek_L/cheek_R trong GLB =====
+    if (slot === 'glasses') {
+      const rawGlb = await loadRawGlb();
+      if (rawGlb) {
+        const cheekPair = this.glbRig ? extractNamedChildPair(rawGlb, 'cheek') : null;
+        if (cheekPair && this.glbRig) {
+          cheekPair.left.traverse((c) => {
+            c.userData.tapZone = 'head';
+          });
+          cheekPair.right.traverse((c) => {
+            c.userData.tapZone = 'head';
+          });
+          this.glbRig.cheekMountL.add(cheekPair.left);
+          this.glbRig.cheekMountR.add(cheekPair.right);
+          return { objects: [cheekPair.left, cheekPair.right], isShowcaseGlb: true };
+        }
+        const wrapped = normalizeMountedGlbItem(rawGlb, 'glasses', spec).wrapper;
+        wrapped.traverse((c) => {
+          c.userData.tapZone = 'head';
+        });
+        sockets.socket_glasses.add(wrapped);
+        return { objects: [wrapped], isShowcaseGlb: true };
+      }
+
+      const proc = buildProceduralItem(itemId);
+      if (!proc) return { objects: [] };
+      proc.traverse((c) => {
+        c.userData.tapZone = 'head';
+      });
+      sockets.socket_glasses.add(proc);
+      return { objects: [proc] };
+    }
+
+    // ===== 4. MŨ, PHỤ KIỆN CẦM TAY/LƯNG, XE, NHÀ =====
+    const rawGlb = await loadRawGlb();
+    const fromGlb = !!rawGlb;
+    const obj = rawGlb ? normalizeMountedGlbItem(rawGlb, slot, spec).wrapper : buildProceduralItem(itemId);
+    if (!obj) return { objects: [] };
+
+    if (slot === 'hat' || slot === 'prop') {
+      const socketName = spec?.socket ?? (slot === 'hat' ? 'socket_hat' : 'socket_hand_R');
+      obj.traverse((c) => {
+        c.userData.tapZone = slot === 'prop' ? 'prop' : 'head';
+      });
+      sockets[socketName].add(obj);
     } else if (slot === 'xe' && this.activeVehicleMount) {
+      if (!fromGlb) {
+        if (itemId === 'khinh-khi-cau') {
+          obj.position.set(-1.32, 0, -0.08);
+          obj.rotation.y = 0.25;
+        } else {
+          obj.position.set(-1.16, 0, 0.22);
+          obj.rotation.y = 0.52;
+        }
+      }
+      obj.traverse((c) => {
+        c.userData.tapZone = 'vehicle';
+        c.userData.itemId = itemId;
+      });
       this.activeVehicleMount.add(obj);
     } else if (slot === 'nha' && this.activeRoomMount) {
+      obj.traverse((c) => {
+        c.userData.tapZone = 'house';
+        c.userData.itemId = itemId;
+      });
       this.activeRoomMount.add(obj);
     }
 
-    return { objects: mounted, isShowcaseGlb: loaded.fromGlb };
+    return { objects: [obj], isShowcaseGlb: fromGlb };
   }
 
   private applyChromaForSlot(slot: WardrobeSlot, itemId: string): void {
@@ -658,7 +948,6 @@ export class Bao3DController {
   private applyCompatibilityRules(): void {
     const hatSpec = getBao3DSpec(this.wardrobe.hat);
     const outfitSpec = getBao3DSpec(this.wardrobe.outfit);
-    const xeSpec = getBao3DSpec(this.wardrobe.xe);
 
     if (this.rig) {
       const hideEars = !!hatSpec?.hideEars;
@@ -689,51 +978,329 @@ export class Bao3DController {
 
     const mountedXe = this.mountedSlots.get('xe');
     const mountedOutfit = this.mountedSlots.get('outfit');
-    const nextPose: BaoPoseOverride =
-      mountedXe && !mountedXe.isStandee ? (xeSpec?.poseOverride ?? 'stand') : 'stand';
+    // Tất cả xe đều đỗ ở sân trái khi đứng (Bao nhảy lên lái khi bấm vào xe / nút Lên xe)
+    const nextPose: BaoPoseOverride = 'stand';
     const poseChanged = nextPose !== this.currentPose;
     this.currentPose = nextPose;
 
     if (this.glbRig?.mixer && poseChanged) {
-      if (this.currentPose !== 'stand') {
-        this.glbRig.playAction('sit', { loop: true });
-      } else {
-        this.glbRig.playAction('idle', { loop: true });
-      }
+      this.glbRig.playAction('idle', { loop: true });
     }
 
     const hasSideShowcase = !!mountedXe || !!mountedOutfit?.isStandee;
     const hasRoom = !!this.mountedSlots.get('nha');
-    const hasScenery = !!this.mountedSlots.get('bg');
+    const hasScenery = !!this.wardrobe.bg && this.wardrobe.bg !== 'none';
 
     const targetZ =
       hasRoom && hasSideShowcase
-        ? 4.65
+        ? 6.35
         : hasRoom
-          ? 4.05
+          ? 5.65
           : hasSideShowcase
-            ? 3.55
+            ? 4.45
             : hasScenery
-              ? 3.05
+              ? 2.95
               : 2.65;
     const targetY =
       hasRoom && hasSideShowcase
-        ? 1.16
+        ? 1.56
         : hasRoom
-          ? 1.04
+          ? 1.48
           : hasSideShowcase
-            ? 0.90
+            ? 1.06
             : hasScenery
-              ? 0.80
+              ? 0.78
               : 0.72;
-    this.camera.position.set(hasSideShowcase ? -0.16 : 0, targetY, targetZ);
-    this.camera.lookAt(hasSideShowcase ? -0.16 : 0, hasRoom ? 0.54 : 0.50, hasRoom ? -0.22 : 0);
-    this.shadowDisc.visible = !hasRoom;
+    const lookX = hasSideShowcase ? -0.36 : 0;
+    const lookY = hasRoom ? 1.06 : hasSideShowcase ? 0.58 : 0.5;
+    const lookZ = hasRoom ? -0.45 : 0;
+    this.baseCamPos.set(lookX, targetY, targetZ);
+    this.baseCamLook.set(lookX, lookY, lookZ);
+    this.applyZoomedCamera();
+    this.shadowDisc.visible = !hasRoom && !this.ridingVehicle;
+
+    this.rebuildWorldItemRuntimes();
+    this.emitStateChange();
+  }
+
+  /** Quét cấu trúc xe/nhà đang gắn để tách bánh xe, cánh buồm, điểm ngồi lái & vị trí hiên nhà. */
+  private rebuildWorldItemRuntimes(): void {
+    const prevVehicleId = this.vehicleRuntime?.id;
+    const mountedXe = this.mountedSlots.get('xe');
+    if (mountedXe && mountedXe.objects[0] && this.activeVehicleMount) {
+      const wrapper = mountedXe.objects[0];
+      const vehicleId = mountedXe.id;
+      const root = this.activeRoot;
+      root?.updateMatrixWorld(true);
+
+      // Tính bounding box trong hệ tọa độ local của activeRoot
+      const rootInv = root ? root.matrixWorld.clone().invert() : new THREE.Matrix4();
+      const box = new THREE.Box3();
+      const tmpBox = new THREE.Box3();
+      wrapper.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.geometry) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          if (o.geometry.boundingBox) {
+            tmpBox.copy(o.geometry.boundingBox);
+            tmpBox.applyMatrix4(o.matrixWorld);
+            tmpBox.applyMatrix4(rootInv);
+            box.union(tmpBox);
+          }
+        }
+      });
+
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      if (!box.isEmpty()) {
+        box.getCenter(center);
+        box.getSize(size);
+      } else {
+        center.copy(wrapper.position);
+        size.set(0.8, 0.5, 0.8);
+      }
+
+      const wheels: THREE.Object3D[] = [];
+      const sails: { obj: THREE.Object3D; baseRotY: number }[] = [];
+      const dummyDrivers: THREE.Object3D[] = [];
+
+      wrapper.traverse((o) => {
+        const low = o.name.toLowerCase();
+        if (o.userData.spinWheel || (o instanceof THREE.Mesh && /wheel/.test(low))) {
+          wheels.push(o);
+        }
+        if (o instanceof THREE.Mesh && /(sail|flag)/.test(low)) {
+          sails.push({ obj: o, baseRotY: o.rotation.y });
+        }
+        if (vehicleId === 'xe-may' && low === 'character') {
+          dummyDrivers.push(o);
+        }
+      });
+
+      let kind: MountedVehicleRuntime['kind'] = 'car';
+      let seatY = box.isEmpty() ? 0.3 : box.min.y + size.y * 0.42;
+      let seatZOffset = 0;
+
+      if (vehicleId === 'thuyen-rong') {
+        kind = 'boat';
+        seatY = box.isEmpty() ? 0.34 : box.min.y + size.y * 0.28;
+      } else if (vehicleId === 'khinh-khi-cau') {
+        kind = 'balloon';
+        seatY = 0.22;
+      } else if (vehicleId === 'xe-dap') {
+        kind = 'bike';
+        seatY = 0.40;
+        seatZOffset = -0.06;
+      } else if (vehicleId === 'xe-may') {
+        kind = 'bike';
+        seatY = box.isEmpty() ? 0.30 : box.min.y + size.y * 0.40;
+      } else if (vehicleId === 'xe-lua') {
+        kind = 'car';
+        seatY = box.isEmpty() ? 0.55 : box.min.y + size.y * 0.58;
+      } else if (vehicleId === 'xe-hoi') {
+        kind = 'car';
+        seatY = box.isEmpty() ? 0.32 : box.min.y + size.y * 0.40;
+      }
+
+      const seatPos = new THREE.Vector3(center.x, seatY, center.z + seatZOffset);
+      this.vehicleRuntime = {
+        id: vehicleId,
+        wrapper,
+        basePos: wrapper.position.clone(),
+        baseRotY: wrapper.rotation.y,
+        seatPos,
+        kind,
+        wheels,
+        sails,
+        dummyDrivers,
+      };
+
+      if (prevVehicleId && prevVehicleId !== vehicleId) {
+        this.ridingVehicle = false;
+        this.rideBlend = 0;
+        this.baoPos.set(0, 0, 0);
+      }
+      for (const d of dummyDrivers) {
+        d.visible = !this.ridingVehicle;
+      }
+    } else {
+      this.vehicleRuntime = null;
+      if (this.ridingVehicle) {
+        this.ridingVehicle = false;
+        this.rideBlend = 0;
+        this.baoPos.set(0, 0, 0);
+      }
+    }
+
+    const mountedNha = this.mountedSlots.get('nha');
+    if (mountedNha && mountedNha.objects[0]) {
+      const wrapper = mountedNha.objects[0];
+      const root = this.activeRoot;
+      root?.updateMatrixWorld(true);
+      const rootInv = root ? root.matrixWorld.clone().invert() : new THREE.Matrix4();
+      const box = new THREE.Box3();
+      const tmpBox = new THREE.Box3();
+      wrapper.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.geometry) {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          if (o.geometry.boundingBox) {
+            tmpBox.copy(o.geometry.boundingBox);
+            tmpBox.applyMatrix4(o.matrixWorld);
+            tmpBox.applyMatrix4(rootInv);
+            box.union(tmpBox);
+          }
+        }
+      });
+      const porchZ = box.isEmpty() ? -0.78 : THREE.MathUtils.clamp(box.max.z + 0.36, -0.98, -0.45);
+      this.houseRuntime = {
+        id: mountedNha.id,
+        wrapper,
+        basePos: wrapper.position.clone(),
+        baseScale: wrapper.scale.clone(),
+        porchPos: new THREE.Vector3(0, 0, porchZ),
+      };
+    } else {
+      this.houseRuntime = null;
+      this.houseBounceTime = 0;
+    }
+  }
+
+  private emitStateChange(): void {
+    this.onStateChange?.({
+      pose: this.interactivePose,
+      ridingVehicle: this.ridingVehicle,
+      hasVehicle: !!this.vehicleRuntime,
+    });
+  }
+
+  getPose(): BaoInteractivePose {
+    return this.interactivePose;
+  }
+
+  hasVehicle(): boolean {
+    return !!this.vehicleRuntime;
+  }
+
+  isRidingVehicle(): boolean {
+    return this.ridingVehicle;
+  }
+
+  /** Chuyển đổi tư thế chủ động từ thanh chọn Pose hoặc Photo Booth. */
+  setPose(pose: BaoInteractivePose, emitQuote = false): void {
+    this.interactivePose = pose;
+    this.walkTarget = null;
+    this.walkDoneAction = null;
+    this.returnYardTimer = 0;
+
+    if (pose === 'sit' && this.vehicleRuntime && !this.ridingVehicle) {
+      // Nếu đang có xe và bấm Ngồi → cho Bao lên xe luôn cho đã!
+      this.setVehicleRideState(true, emitQuote);
+      return;
+    }
+
+    if (pose !== 'sit' && this.ridingVehicle) {
+      this.setVehicleRideState(false, false);
+    }
+
+    if (pose === 'photo' || pose === 'idle') {
+      this.baoPos.set(0, 0, 0);
+      this.baoFacing = 0;
+    }
+
+    if (this.glbRig?.mixer) {
+      if (pose === 'wave') this.glbRig.playAction('wave', { loop: true });
+      else if (pose === 'cheer' || pose === 'dance') this.glbRig.playAction('celebrate', { loop: true });
+      else if (pose === 'sit') this.glbRig.playAction('sit', { loop: true });
+      else this.glbRig.playAction('idle', { loop: true });
+    }
+
+    if (emitQuote) {
+      const preset = BAO_POSE_PRESETS.find((p) => p.id === pose);
+      if (preset) {
+        const origin = this.glbRig
+          ? this.glbRig.bodyPivot.localToWorld(new THREE.Vector3(0, 0.72, 0.1))
+          : new THREE.Vector3(0, 0.72, 0.1);
+        this.fx.spawnTapBurst(origin, [0x1fc8a9, 0xffc531, 0xff6b81], 7);
+        this.onTap?.({
+          zone: 'body',
+          itemId: pose === 'use_prop' ? this.wardrobe.prop : undefined,
+          quote: { zh: preset.zh, py: preset.py, vi: preset.vi },
+        });
+      }
+    }
+    this.emitStateChange();
+  }
+
+  /** Cho Bao nhảy lên lái xe hoặc nhảy xuống sân. */
+  toggleVehicleRide(emitQuote = true): boolean {
+    if (!this.vehicleRuntime) return false;
+    this.setVehicleRideState(!this.ridingVehicle, emitQuote);
+    return this.ridingVehicle;
+  }
+
+  private setVehicleRideState(ride: boolean, emitQuote: boolean): void {
+    const v = this.vehicleRuntime;
+    if (!v) return;
+    this.ridingVehicle = ride;
+    this.walkTarget = null;
+    this.walkDoneAction = null;
+    this.returnYardTimer = 0;
+    this.rideStartPos.copy(this.baoPos);
+    if (ride) {
+      this.interactivePose = 'sit';
+    } else {
+      if (this.interactivePose === 'sit') {
+        this.interactivePose = 'idle';
+      }
+      this.walkTarget = new THREE.Vector3(0, 0, 0.06);
+      this.walkDoneAction = () => {
+        this.baoFacing = 0;
+      };
+    }
+
+    for (const d of v.dummyDrivers) {
+      d.visible = !ride;
+    }
+
+    const hasRoom = !!this.mountedSlots.get('nha');
+    this.shadowDisc.visible = !hasRoom && !ride;
+
+    if (this.glbRig?.mixer) {
+      this.glbRig.playAction(ride ? 'sit' : 'idle', { loop: true });
+    }
+
+    if (emitQuote) {
+      const spec = getBao3DSpec(v.id);
+      const quote = ride
+        ? spec?.interaction
+          ? { zh: spec.interaction.zh, py: spec.interaction.py, vi: spec.interaction.vi }
+          : ZONE_QUOTES.vehicle[0]
+        : { zh: '到达目的地啦！下来走走吧！', py: 'Dào dá mù dì dì la! Xià lái zǒu zou ba!', vi: 'Tới nơi rồi! Bao nhảy xuống sân chơi tiếp nè!' };
+      const burstWorld = this.activeRoot
+        ? this.activeRoot.localToWorld(v.seatPos.clone().add(new THREE.Vector3(0, 0.35, 0)))
+        : new THREE.Vector3(0, 0.65, 0);
+      this.fx.spawnTapBurst(burstWorld, [0xffc531, 0x1fc8a9, 0x1cb0f6], 11);
+      this.onTap?.({ zone: 'vehicle', itemId: v.id, quote });
+    }
+
+    this.emitStateChange();
   }
 
   private applyBgTheme(bgId: string): void {
     const theme = BG_THEMES[bgId] ?? BG_THEMES.default;
-    this.container.style.background = theme.css;
+    if (theme.imagePath) {
+      const url = `${import.meta.env.BASE_URL}${theme.imagePath}`;
+      this.container.style.backgroundImage = theme.overlayCss
+        ? `${theme.overlayCss}, url("${url}")`
+        : `url("${url}")`;
+      this.container.style.backgroundSize = 'cover';
+      this.container.style.backgroundPosition = 'center center';
+      this.container.style.backgroundRepeat = 'no-repeat';
+    } else {
+      this.container.style.background = theme.css;
+      this.container.style.backgroundSize = 'cover';
+      this.container.style.backgroundPosition = 'center center';
+      this.container.style.backgroundRepeat = 'no-repeat';
+    }
     this.keyLight.color.setHex(theme.keyColor);
     this.fillLight.color.setHex(theme.fillColor);
     this.hemiLight.color.setHex(theme.hemiSky);
@@ -773,9 +1340,22 @@ export class Bao3DController {
     }
   }
 
+  private applyZoomedCamera(): void {
+    const offset = this.baseCamPos.clone().sub(this.baseCamLook).multiplyScalar(this.zoomFactor);
+    this.camera.position.copy(this.baseCamLook).add(offset);
+    this.camera.lookAt(this.baseCamLook);
+  }
+
   resetView(): void {
     this.targetYaw = 0;
     this.targetPitch = 0.04;
+    this.targetZoom = 1;
+    if (!this.ridingVehicle) {
+      this.walkTarget = null;
+      this.walkDoneAction = null;
+      this.baoPos.set(0, 0, 0);
+      this.baoFacing = 0;
+    }
   }
 
   /** Chụp ảnh Photo Booth PNG có khung câu tiếng Trung + nhãn Yubao. */
@@ -837,19 +1417,51 @@ export class Bao3DController {
     return out.toDataURL('image/png');
   }
 
-  private triggerReaction(kind: Bao3DController['reactKind']): void {
+  private triggerReaction(kind: BaoReactionKind, duration = 1.05): void {
     this.reactKind = kind;
-    this.reactTime = 1.05;
+    this.reactDuration = Math.max(0.25, duration);
+    this.reactTime = this.reactDuration;
 
     if (this.glbRig?.mixer) {
-      if (kind === 'celebrate') {
+      if (kind === 'celebrate' || kind === 'spin_jump') {
         this.glbRig.playAction('celebrate', { loop: false });
-      } else if (kind === 'wave_prop') {
+      } else if (kind === 'wave_prop' || kind === 'knock_house') {
         this.glbRig.playAction('wave', { loop: false });
       } else if (kind === 'pet_head' || kind === 'tickle' || kind === 'sip') {
         this.glbRig.playAction('react', { loop: false });
       }
     }
+  }
+
+  private resolveTapHit(hit: THREE.Intersection): { zone: BaoTapZone; itemId?: string } {
+    let zone: BaoTapZone = 'body';
+    let itemId: string | undefined;
+    let isBaoBody = false;
+    let cur: THREE.Object3D | null = hit.object;
+
+    while (cur) {
+      if (!itemId && typeof cur.userData.itemId === 'string') {
+        itemId = cur.userData.itemId;
+      }
+      if (cur.userData.isBaoBody) {
+        isBaoBody = true;
+      }
+      if (cur.userData.tapZone) {
+        zone = cur.userData.tapZone as BaoTapZone;
+        break;
+      }
+      cur = cur.parent;
+    }
+
+    // Phân vùng đầu / bụng / chân chính xác theo tọa độ Y cục bộ trên model bao-master.glb 1 mesh
+    if (isBaoBody && this.glbRig) {
+      const localPt = this.glbRig.characterPivot.worldToLocal(hit.point.clone());
+      if (localPt.y >= 0.54) zone = 'head';
+      else if (localPt.y <= 0.19) zone = 'feet';
+      else zone = 'belly';
+    }
+
+    return { zone, itemId };
   }
 
   private handlePointerDown(e: PointerEvent): void {
@@ -866,14 +1478,74 @@ export class Bao3DController {
       this.pointerNdc.x = THREE.MathUtils.clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1.2, 1.2);
       this.pointerNdc.y = THREE.MathUtils.clamp(-((e.clientY - rect.top) / rect.height) * 2 + 1, -1.2, 1.2);
     }
-    if (!this.dragging) return;
-    const dx = e.clientX - this.lastPointerPos.x;
-    const dy = e.clientY - this.lastPointerPos.y;
-    this.lastPointerPos = { x: e.clientX, y: e.clientY };
-    this.dragDistance += Math.hypot(dx, dy);
+    if (this.dragging) {
+      const dx = e.clientX - this.lastPointerPos.x;
+      const dy = e.clientY - this.lastPointerPos.y;
+      this.lastPointerPos = { x: e.clientX, y: e.clientY };
+      this.dragDistance += Math.hypot(dx, dy);
 
-    this.targetYaw += dx * 0.011;
-    this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * 0.004, -0.22, 0.36);
+      this.targetYaw += dx * 0.011;
+      this.targetPitch = THREE.MathUtils.clamp(this.targetPitch + dy * 0.004, -0.22, 0.36);
+      return;
+    }
+
+    // Hover cursor thông minh + vuốt xoa đầu liên tục trên desktop (throttled ~75ms, đi qua 3 hitbox nhẹ)
+    if (!this.interactive || e.pointerType === 'touch') return;
+    const now = performance.now();
+    if (now - this.lastHoverRayMs < 75) return;
+    this.lastHoverRayMs = now;
+
+    const root = this.activeRoot;
+    if (!root || rect.width <= 0 || rect.height <= 0) return;
+
+    const hoverMove = Math.hypot(e.clientX - this.lastHoverPos.x, e.clientY - this.lastHoverPos.y);
+    this.lastHoverPos = { x: e.clientX, y: e.clientY };
+
+    if (
+      e.clientX < rect.left ||
+      e.clientX > rect.right ||
+      e.clientY < rect.top ||
+      e.clientY > rect.bottom
+    ) {
+      return;
+    }
+
+    const ndc = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hits = this.raycaster.intersectObject(root, true);
+
+    if (hits.length === 0) {
+      this.renderer.domElement.style.cursor = 'grab';
+      return;
+    }
+
+    const resolved = this.resolveTapHit(hits[0]);
+    if (resolved.zone === 'ground') {
+      this.renderer.domElement.style.cursor = 'grab';
+    } else {
+      this.renderer.domElement.style.cursor = 'pointer';
+    }
+
+    // Nếu di chuột nhẹ qua lại trên đầu Bao → kích hoạt xoa đầu nũng nịu + bung tim hồng
+    if (resolved.zone === 'head' && hoverMove >= 5 && hoverMove <= 72) {
+      this.petRubIntensity = Math.min(1, this.petRubIntensity + 0.34);
+      if (this.petHeartCooldown <= 0) {
+        this.petHeartCooldown = 0.32;
+        const headWorld = this.glbRig
+          ? this.glbRig.bodyPivot.localToWorld(new THREE.Vector3(0, 0.92, 0.1))
+          : hits[0].point.clone();
+        this.fx.spawnFloatPuff(headWorld, 0xff6b81, 2);
+      }
+      if (this.petRubIntensity > 0.72 && this.petQuoteCooldown <= 0) {
+        this.petQuoteCooldown = 2.4;
+        const q = ZONE_QUOTES.head[this.quoteCounter % ZONE_QUOTES.head.length];
+        this.quoteCounter += 1;
+        this.onTap?.({ zone: 'head', quote: q });
+      }
+    }
   }
 
   private handlePointerUp(e: PointerEvent): void {
@@ -900,39 +1572,121 @@ export class Bao3DController {
     this.raycaster.setFromCamera(ndc, this.camera);
     const hits = this.raycaster.intersectObject(root, true);
 
-    let zone: BaoTapZone = 'head';
-    let hitPoint = new THREE.Vector3(0, 0.65, 0.15);
-    if (hits.length > 0) {
-      const hit = hits[0];
-      hitPoint = hit.point.clone();
-      let cur: THREE.Object3D | null = hit.object;
-      while (cur) {
-        if (cur.userData.tapZone) {
-          zone = cur.userData.tapZone as BaoTapZone;
-          break;
-        }
-        cur = cur.parent;
-      }
+    if (hits.length === 0) return;
+
+    // Ưu tiên vật thể nổi (Bao, prop, xe, nhà) trước mặt sân vô hình
+    const primaryHit =
+      hits.find((h) => {
+        const r = this.resolveTapHit(h);
+        return r.zone !== 'ground';
+      }) ?? hits[0];
+
+    const { zone, itemId: hitItemId } = this.resolveTapHit(primaryHit);
+    const hitPoint = primaryHit.point.clone();
+
+    // 1. Chạm trực tiếp vào Xe → Bao nhảy lên lái / nhảy xuống sân
+    if (zone === 'vehicle' && this.vehicleRuntime) {
+      this.toggleVehicleRide(true);
+      return;
     }
 
+    // 2. Chạm trực tiếp vào Nhà → Bao đi về phía cửa nhà, gõ cửa mời vào & nhà nhún phát sáng
+    if (zone === 'house' && this.houseRuntime) {
+      const h = this.houseRuntime;
+      if (this.ridingVehicle) {
+        this.setVehicleRideState(false, false);
+      }
+      this.interactivePose = 'idle';
+      this.returnYardTimer = 0;
+      this.walkTarget = h.porchPos.clone();
+      this.walkDoneAction = () => {
+        this.baoFacing = 0;
+        this.triggerReaction('knock_house', 1.25);
+        this.houseBounceTime = 0.85;
+        const burstColors = HOUSE_BURST_COLORS[h.id] ?? [0xffc531, 0xff8fab, 0x1fc8a9];
+        const doorWorld = root.localToWorld(h.porchPos.clone().add(new THREE.Vector3(0, 0.72, -0.25)));
+        this.fx.spawnTapBurst(doorWorld, burstColors, 12);
+        const quote = HOUSE_QUOTES[h.id] ?? ZONE_QUOTES.house[0];
+        this.onTap?.({ zone: 'house', itemId: h.id, quote });
+        this.returnYardTimer = 1.65;
+      };
+      this.fx.spawnGroundRipple(root.localToWorld(h.porchPos.clone()), 0xffc531);
+      this.emitStateChange();
+      return;
+    }
+
+    // 3. Chạm vào mặt sân → Bao lạch bạch đi bộ tới vị trí vừa chạm rồi vẫy tay
+    if (zone === 'ground') {
+      const localGround = root.worldToLocal(hitPoint.clone());
+      const clampedX = THREE.MathUtils.clamp(localGround.x, -0.82, 0.82);
+      const minZ = this.houseRuntime ? Math.max(-0.62, this.houseRuntime.porchPos.z) : -0.62;
+      const clampedZ = THREE.MathUtils.clamp(localGround.z, minZ, 0.65);
+
+      // Tránh đi xuyên vào xe đang đỗ bên trái
+      let safeX = clampedX;
+      if (this.vehicleRuntime && safeX < -0.45 && clampedZ > -0.15 && clampedZ < 0.75) {
+        safeX = -0.45;
+      }
+
+      if (this.ridingVehicle) {
+        this.setVehicleRideState(false, false);
+      }
+      this.interactivePose = 'idle';
+      this.returnYardTimer = 0;
+      const dest = new THREE.Vector3(safeX, 0, clampedZ);
+      this.walkTarget = dest;
+      this.walkDoneAction = () => {
+        this.baoFacing = 0;
+        this.triggerReaction('wave_prop', 0.9);
+      };
+      this.fx.spawnGroundRipple(root.localToWorld(dest.clone()), 0x1fc8a9);
+      this.onTap?.({ zone: 'ground', quote: ZONE_QUOTES.ground[0] });
+      this.emitStateChange();
+      return;
+    }
+
+    // 4. Nhấn đúp nhanh vào Bao → Bật nhảy xoay 360° ăn mừng!
+    const nowMs = performance.now();
+    const isBaoZone = zone === 'head' || zone === 'belly' || zone === 'feet' || zone === 'body' || zone === 'prop';
+    if (isBaoZone && this.lastTapZone === zone && nowMs - this.lastTapTimeMs < 340) {
+      this.lastTapTimeMs = 0;
+      this.triggerReaction('spin_jump', 0.95);
+      this.fx.spawnTapBurst(hitPoint, [0xff6b81, 0xffc531, 0x1fc8a9, 0x1cb0f6], 14);
+      this.onTap?.({
+        zone,
+        itemId: hitItemId,
+        quote: {
+          zh: '转个圈圈太开心啦！',
+          py: 'Zhuàn ge quān quan tài kāi xīn la!',
+          vi: 'Xoay một vòng 360° vui quá trời luôn!',
+        },
+      });
+      return;
+    }
+    this.lastTapTimeMs = nowMs;
+    this.lastTapZone = zone;
+
+    // 5. Chạm vào phụ kiện cầm tay hoặc các bộ phận trên Bao
     const checkOrder: WardrobeSlot[] =
       zone === 'prop'
-        ? ['prop', 'xe', 'hat', 'outfit', 'nha']
-        : ['prop', 'xe', 'hat', 'outfit', 'glasses', 'nha'];
+        ? ['prop', 'hat', 'outfit']
+        : zone === 'head'
+          ? ['hat', 'glasses', 'prop']
+          : ['prop', 'outfit', 'hat'];
 
-    let activeSpecId: string | undefined;
+    let activeSpecId: string | undefined = hitItemId;
     let customQuote: { zh: string; py: string; vi: string } | undefined;
 
     for (const slot of checkOrder) {
       const id = this.wardrobe[slot];
       const spec = getBao3DSpec(id);
-      if (spec?.interaction && (zone === 'prop' || this.quoteCounter % 2 === 0)) {
+      if (spec?.interaction && (zone === 'prop' || this.quoteCounter % 3 === 0)) {
         activeSpecId = spec.id;
         customQuote = { zh: spec.interaction.zh, py: spec.interaction.py, vi: spec.interaction.vi };
-        if (spec.interaction.anim === 'sip') this.triggerReaction('sip');
-        else if (spec.interaction.anim === 'wave_prop') this.triggerReaction('wave_prop');
-        else if (spec.interaction.anim === 'sparkle') this.triggerReaction('celebrate');
-        else this.triggerReaction('pet_head');
+        if (spec.interaction.anim === 'sip') this.triggerReaction('sip', 1.15);
+        else if (spec.interaction.anim === 'wave_prop') this.triggerReaction('wave_prop', 1.1);
+        else if (spec.interaction.anim === 'sparkle') this.triggerReaction('celebrate', 1.1);
+        else this.triggerReaction('pet_head', 1.0);
         break;
       }
     }
@@ -940,9 +1694,9 @@ export class Bao3DController {
     if (!customQuote) {
       const pool = ZONE_QUOTES[zone] ?? ZONE_QUOTES.body;
       customQuote = pool[this.quoteCounter % pool.length];
-      if (zone === 'belly') this.triggerReaction('tickle');
-      else if (zone === 'feet') this.triggerReaction('celebrate');
-      else this.triggerReaction('pet_head');
+      if (zone === 'belly') this.triggerReaction('tickle', 1.05);
+      else if (zone === 'feet') this.triggerReaction('celebrate', 1.0);
+      else this.triggerReaction('pet_head', 1.0);
     }
 
     this.quoteCounter += 1;
@@ -961,7 +1715,7 @@ export class Bao3DController {
   }
 
   private updateLoopState(): void {
-    const shouldRun = !this.disposed && !document.hidden && this.visibleInViewport;
+    const shouldRun = !this.disposed && !this.contextLost && !document.hidden && this.visibleInViewport;
     if (shouldRun && this.rafId === null) {
       this.clock.getDelta();
       const tick = () => {
@@ -983,6 +1737,10 @@ export class Bao3DController {
 
     this.currentYaw = THREE.MathUtils.lerp(this.currentYaw, this.targetYaw, 0.12);
     this.currentPitch = THREE.MathUtils.lerp(this.currentPitch, this.targetPitch, 0.12);
+    if (Math.abs(this.zoomFactor - this.targetZoom) > 0.001) {
+      this.zoomFactor = THREE.MathUtils.lerp(this.zoomFactor, this.targetZoom, 0.14);
+      this.applyZoomedCamera();
+    }
 
     if (this.glbRig) {
       this.stepGlbRig(dt, motionScale);
@@ -992,6 +1750,11 @@ export class Bao3DController {
 
     this.fx.update(dt * motionScale, this.elapsed);
     this.renderer.render(this.scene, this.camera);
+  }
+
+  private lerpAngle(current: number, target: number, alpha: number): number {
+    const diff = ((target - current + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    return current + diff * alpha;
   }
 
   private stepGlbRig(dt: number, motionScale: number): void {
@@ -1005,46 +1768,275 @@ export class Bao3DController {
       g.mixer.update(dt * motionScale);
     }
 
-    const sitY = this.currentPose === 'sit_bike' ? 0.25 : this.currentPose === 'sit_car' ? 0.22 : 0;
-    const sitZ = this.currentPose === 'sit_bike' ? -0.08 : this.currentPose === 'sit_car' ? -0.04 : 0;
-    const breath = g.mixer ? 0 : Math.sin(this.elapsed * 2.3) * 0.01;
-    const breathScaleY = g.mixer ? 1 : 1 + Math.sin(this.elapsed * 2.3) * 0.015;
+    // Giảm dần cường độ vuốt đầu & cooldown hạt tim
+    this.petRubIntensity = Math.max(0, this.petRubIntensity - dt * 1.45);
+    if (this.petHeartCooldown > 0) this.petHeartCooldown = Math.max(0, this.petHeartCooldown - dt);
+    if (this.petQuoteCooldown > 0) this.petQuoteCooldown = Math.max(0, this.petQuoteCooldown - dt);
 
-    let jumpY = 0;
-    let squashX = 1;
-    let squashY = breathScaleY;
+    // Tự động quay về sân trước sau khi đứng thăm hiên nhà xong
+    if (this.returnYardTimer > 0) {
+      this.returnYardTimer -= dt;
+      if (this.returnYardTimer <= 0 && !this.ridingVehicle && !this.walkTarget) {
+        this.walkTarget = new THREE.Vector3(0, 0, 0.04);
+        this.walkDoneAction = () => {
+          this.baoFacing = 0;
+        };
+      }
+    }
 
+    // 1. Điều hướng Bao đi dạo (Tap-to-Walk hoặc chế độ Pose 'walk')
+    let isWalkingToTarget = false;
+    const facingAlpha = 1 - Math.exp(-10 * dt);
+
+    if (this.ridingVehicle && this.vehicleRuntime) {
+      this.rideBlend = Math.min(1, this.rideBlend + dt * 2.6);
+      const ease = 1 - Math.pow(1 - this.rideBlend, 3);
+      const hopArc = Math.sin(this.rideBlend * Math.PI) * 0.28;
+      this.baoPos.lerpVectors(this.rideStartPos, this.vehicleRuntime.seatPos, ease);
+      this.baoPos.y = this.vehicleRuntime.seatPos.y * ease + hopArc;
+      this.baoFacing = this.lerpAngle(this.baoFacing, this.vehicleRuntime.baseRotY, facingAlpha);
+    } else {
+      if (this.rideBlend > 0) {
+        this.rideBlend = Math.max(0, this.rideBlend - dt * 3.0);
+      }
+
+      if (this.walkTarget) {
+        const dx = this.walkTarget.x - this.baoPos.x;
+        const dz = this.walkTarget.z - this.baoPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 0.03) {
+          isWalkingToTarget = true;
+          const speed = 0.92 * motionScale;
+          const stepDist = Math.min(dist, speed * dt);
+          this.baoPos.x += (dx / dist) * stepDist;
+          this.baoPos.z += (dz / dist) * stepDist;
+          this.baoPos.y = 0;
+          const targetAngle = Math.atan2(dx, dz);
+          this.baoFacing = this.lerpAngle(this.baoFacing, targetAngle, facingAlpha);
+        } else {
+          this.baoPos.set(this.walkTarget.x, 0, this.walkTarget.z);
+          this.walkTarget = null;
+          const cb = this.walkDoneAction;
+          this.walkDoneAction = null;
+          cb?.();
+        }
+      } else if (this.interactivePose === 'walk') {
+        this.walkOrbitAngle += dt * 1.05 * motionScale;
+        const rx = this.vehicleRuntime ? 0.34 : 0.46;
+        const rz = 0.22;
+        const cx = this.vehicleRuntime ? 0.2 : 0;
+        const nx = cx + Math.sin(this.walkOrbitAngle) * rx;
+        const nz = 0.08 + Math.sin(this.walkOrbitAngle * 2) * rz * 0.5;
+        const dx = nx - this.baoPos.x;
+        const dz = nz - this.baoPos.z;
+        if (Math.hypot(dx, dz) > 1e-4) {
+          this.baoFacing = this.lerpAngle(this.baoFacing, Math.atan2(dx, dz), facingAlpha);
+        }
+        this.baoPos.set(nx, 0, nz);
+      } else {
+        this.baoPos.y = THREE.MathUtils.lerp(this.baoPos.y, 0, facingAlpha);
+        this.baoFacing = this.lerpAngle(this.baoFacing, 0, facingAlpha * 0.7);
+      }
+    }
+
+    // 2. Cập nhật đồng hồ phản ứng (Reaction)
+    let reactProgress = -1;
     if (this.reactTime > 0) {
       this.reactTime = Math.max(0, this.reactTime - dt);
-      const p = 1 - this.reactTime / 1.05;
-      const env = Math.sin(p * Math.PI);
-
-      if (this.reactKind === 'pet_head') {
-        squashY *= 1 - env * 0.06;
-        squashX = 1 + env * 0.05;
-      } else if (this.reactKind === 'tickle') {
-        jumpY = Math.abs(Math.sin(p * Math.PI * 2)) * 0.045;
-      } else if (this.reactKind === 'celebrate' && !g.actions.celebrate) {
-        jumpY = Math.sin(p * Math.PI) * 0.14;
-      } else if (this.reactKind === 'equip_pop') {
-        const spring = Math.sin(p * Math.PI * 2) * (1 - p) * 0.11;
-        squashY *= 1 + spring;
-        squashX = 1 - spring * 0.5;
-      }
+      reactProgress = 1 - this.reactTime / Math.max(this.reactDuration, 0.01);
     } else {
       this.reactKind = 'none';
     }
 
-    if (this.currentPose !== 'stand') {
-      g.vehicleMount.traverse((o) => {
-        if (o.userData.spinWheel) {
-          o.rotation.x += dt * 2.2 * motionScale;
-        }
+    // 3. Look-at mượt theo con trỏ chuột (tự tắt lúc đang xoay bàn xoay)
+    const targetLookYaw = this.dragging ? 0 : THREE.MathUtils.clamp(this.pointerNdc.x, -1, 1);
+    const targetLookPitch = this.dragging ? 0 : THREE.MathUtils.clamp(-this.pointerNdc.y, -1, 1);
+    const lookAlpha = 1 - Math.exp(-7.5 * dt);
+    this.smoothLookYaw = THREE.MathUtils.lerp(this.smoothLookYaw, targetLookYaw, lookAlpha);
+    this.smoothLookPitch = THREE.MathUtils.lerp(this.smoothLookPitch, targetLookPitch, lookAlpha);
+
+    // 4. Tính tư thế toàn thân qua BaoPoseController (11 xương GPU Auto-Rig hoặc xương Mixamo)
+    let poseOffsetY = 0;
+    let spinY = 0;
+    let squashX = 1;
+    let squashY = 1;
+
+    if (this.poseController?.hasRiggedBones && !g.mixer) {
+      const out = this.poseController.update({
+        dt,
+        elapsed: this.elapsed,
+        motionScale,
+        pose: this.interactivePose,
+        mood: this.mood,
+        propId: this.wardrobe.prop,
+        ridingVehicle: this.ridingVehicle,
+        vehicleKind: this.vehicleRuntime?.kind,
+        isWalkingToTarget,
+        lookYaw: this.smoothLookYaw,
+        lookPitch: this.smoothLookPitch,
+        reactKind: this.reactKind,
+        reactProgress,
+        petRubIntensity: this.petRubIntensity,
       });
+      poseOffsetY = out.offsetY;
+      spinY = out.spinY;
+      squashX = out.squashX;
+      squashY = out.squashY;
+    } else {
+      const breath = g.mixer ? 0 : Math.sin(this.elapsed * 2.3) * 0.01;
+      squashY = g.mixer ? 1 : 1 + Math.sin(this.elapsed * 2.3) * 0.015;
+      poseOffsetY = breath;
+      if (reactProgress >= 0) {
+        const env = Math.sin(reactProgress * Math.PI);
+        if (this.reactKind === 'pet_head') {
+          squashY *= 1 - env * 0.06;
+          squashX = 1 + env * 0.05;
+        } else if (this.reactKind === 'tickle') {
+          poseOffsetY += Math.abs(Math.sin(reactProgress * Math.PI * 2)) * 0.045;
+        } else if (this.reactKind === 'celebrate' && !g.actions.celebrate) {
+          poseOffsetY += env * 0.14;
+        } else if (this.reactKind === 'spin_jump') {
+          poseOffsetY += env * 0.18;
+          spinY = reactProgress * Math.PI * 2;
+        } else if (this.reactKind === 'equip_pop') {
+          const spring = Math.sin(reactProgress * Math.PI * 2) * (1 - reactProgress) * 0.11;
+          squashY *= 1 + spring;
+          squashX = 1 - spring * 0.5;
+        }
+      }
     }
 
-    g.bodyPivot.position.set(0, sitY + breath + jumpY, sitZ);
+    // 5. Animate xe (bánh xe quay, động cơ nhún, buồm phấp phới, khinh khí cầu bay lên)
+    let vehicleLiftY = 0;
+    if (this.vehicleRuntime) {
+      const v = this.vehicleRuntime;
+      const wheelSpeed = this.ridingVehicle ? 7.6 : 0;
+      if (wheelSpeed > 0) {
+        for (const w of v.wheels) {
+          w.rotation.x += dt * wheelSpeed * motionScale;
+        }
+      }
+
+      const windAmp = this.ridingVehicle ? 0.18 : 0.065;
+      const windSpeed = this.ridingVehicle ? 5.2 : 2.3;
+      for (let i = 0; i < v.sails.length; i++) {
+        const s = v.sails[i];
+        s.obj.rotation.y = s.baseRotY + Math.sin(this.elapsed * windSpeed + i * 1.1) * windAmp * motionScale;
+      }
+
+      if (this.ridingVehicle) {
+        if (v.kind === 'boat') {
+          vehicleLiftY = Math.sin(this.elapsed * 2.8) * 0.03 * motionScale;
+          v.wrapper.position.set(v.basePos.x, v.basePos.y + vehicleLiftY, v.basePos.z);
+          v.wrapper.rotation.z = Math.sin(this.elapsed * 2.2) * 0.055 * motionScale;
+          v.wrapper.rotation.x = Math.cos(this.elapsed * 2.8) * 0.03 * motionScale;
+        } else if (v.kind === 'balloon') {
+          vehicleLiftY = (0.24 + Math.sin(this.elapsed * 1.9) * 0.06) * this.rideBlend * motionScale;
+          v.wrapper.position.set(v.basePos.x, v.basePos.y + vehicleLiftY, v.basePos.z);
+          v.wrapper.rotation.z = Math.sin(this.elapsed * 1.3) * 0.035 * motionScale;
+        } else {
+          // Ô tô / Xe máy / Xe đạp / Tàu hỏa: nhún nhẹ nhịp động cơ
+          vehicleLiftY = Math.abs(Math.sin(this.elapsed * 16.0)) * 0.01 * motionScale;
+          v.wrapper.position.set(v.basePos.x, v.basePos.y + vehicleLiftY, v.basePos.z);
+          v.wrapper.rotation.z = Math.sin(this.elapsed * 8.0) * 0.015 * motionScale;
+        }
+      } else {
+        v.wrapper.position.lerp(v.basePos, facingAlpha);
+        v.wrapper.rotation.z = THREE.MathUtils.lerp(v.wrapper.rotation.z, 0, facingAlpha);
+        v.wrapper.rotation.x = THREE.MathUtils.lerp(v.wrapper.rotation.x, 0, facingAlpha);
+      }
+    }
+
+    // 6. Animate Nhà nhún vui vẻ kiểu hoạt hình khi được ghé thăm
+    if (this.houseRuntime && this.houseBounceTime > 0) {
+      this.houseBounceTime = Math.max(0, this.houseBounceTime - dt);
+      const p = 1 - this.houseBounceTime / 0.85;
+      const bounce = Math.sin(p * Math.PI * 2.5) * (1 - p) * 0.09;
+      const bs = this.houseRuntime.baseScale;
+      this.houseRuntime.wrapper.scale.set(bs.x * (1 - bounce * 0.45), bs.y * (1 + bounce), bs.z * (1 - bounce * 0.45));
+      if (this.houseBounceTime <= 0) {
+        this.houseRuntime.wrapper.scale.copy(bs);
+      }
+    }
+
+    // 7. Mí mắt 3D động (ngủ gật nhắm mắt ︶ ︶, vuốt đầu híp mắt cười ◠ ◠, tự động chớp mắt mỗi 3-4s)
+    if (g.eyelids) {
+      this.blinkTimer -= dt;
+      if (this.blinkTimer <= 0) {
+        this.blinkProgress = 0.14;
+        this.blinkTimer = 2.8 + Math.random() * 2.2;
+      }
+      if (this.blinkProgress > 0) {
+        this.blinkProgress = Math.max(0, this.blinkProgress - dt);
+      }
+
+      if (this.interactivePose === 'sleep') {
+        g.eyelids.setMode('closed');
+      } else if (
+        this.petRubIntensity > 0.15 ||
+        this.reactKind === 'pet_head' ||
+        this.reactKind === 'tickle' ||
+        this.mood === 'love'
+      ) {
+        g.eyelids.setMode('happy');
+      } else if (this.blinkProgress > 0) {
+        g.eyelids.setMode('closed');
+      } else {
+        g.eyelids.setMode('open');
+      }
+    }
+
+    // 8. Hạt ngữ cảnh nhẹ nhàng (khói xe vui vẻ / bọt ngủ Zzz / tia khí Kung Fu)
+    this.ambientPuffTimer -= dt;
+    if (this.ambientPuffTimer <= 0 && motionScale > 0.2) {
+      if (this.ridingVehicle && this.vehicleRuntime) {
+        this.ambientPuffTimer = 0.28;
+        const puffLocal = this.vehicleRuntime.seatPos.clone().add(new THREE.Vector3(0, 0.05, -0.35));
+        const puffWorld = g.root.localToWorld(puffLocal);
+        const puffColor = this.vehicleRuntime.kind === 'boat' ? 0x7bdff2 : 0xffe599;
+        this.fx.spawnFloatPuff(puffWorld, puffColor, 2);
+      } else if (this.interactivePose === 'sleep') {
+        this.ambientPuffTimer = 0.85;
+        const zWorld = g.bodyPivot.localToWorld(new THREE.Vector3(0.14, 0.96, 0.14));
+        this.fx.spawnFloatPuff(zWorld, 0x93c5fd, 1);
+      } else if (this.interactivePose === 'kungfu') {
+        this.ambientPuffTimer = 0.45;
+        const chiWorld = g.bodyPivot.localToWorld(new THREE.Vector3(0, 0.45, 0.36));
+        this.fx.spawnFloatPuff(chiWorld, 0xffd147, 2);
+      }
+    }
+
+    // 9. Đệm ngồi mây tre pop-in mượt dưới mông Bao khi chọn Ngồi nghỉ trên sân
+    const wantCushion = this.interactivePose === 'sit' && !this.ridingVehicle && !isWalkingToTarget;
+    this.sitCushionScale = THREE.MathUtils.lerp(this.sitCushionScale, wantCushion ? 1 : 0, 1 - Math.exp(-12 * dt));
+    if (this.sitCushionScale > 0.02) {
+      this.sitCushion.visible = true;
+      this.sitCushion.position.set(this.baoPos.x, 0, this.baoPos.z - 0.02);
+      this.sitCushion.scale.setScalar(this.sitCushionScale);
+    } else {
+      this.sitCushion.visible = false;
+    }
+
+    const sitY = !this.ridingVehicle && this.currentPose === 'sit_bike'
+      ? 0.25
+      : !this.ridingVehicle && this.currentPose === 'sit_car'
+        ? 0.22
+        : 0;
+    const sitZ = !this.ridingVehicle && this.currentPose === 'sit_bike'
+      ? -0.08
+      : !this.ridingVehicle && this.currentPose === 'sit_car'
+        ? -0.04
+        : 0;
+
+    g.bodyPivot.position.set(
+      this.baoPos.x,
+      this.baoPos.y + sitY + poseOffsetY + vehicleLiftY,
+      this.baoPos.z + sitZ,
+    );
+    g.bodyPivot.rotation.y = this.baoFacing + spinY;
     g.bodyPivot.scale.set(squashX, squashY, squashX);
+
+    this.shadowDisc.position.set(this.baoPos.x, 0.004, this.baoPos.z);
   }
 
   private stepProceduralRig(dt: number, motionScale: number): void {
@@ -1191,9 +2183,15 @@ export class Bao3DController {
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
     canvas.removeEventListener('pointerleave', this.onPointerLeaveBound);
+    canvas.removeEventListener('wheel', this.onWheelBound);
+    canvas.removeEventListener('webglcontextlost', this.onContextLostBound);
+    canvas.removeEventListener('webglcontextrestored', this.onContextRestoredBound);
     document.removeEventListener('visibilitychange', this.onVisibilityBound);
 
     this.fx.dispose();
+    this.groundHitMesh.parent?.remove(this.groundHitMesh);
+    this.shadowDisc.parent?.remove(this.shadowDisc);
+    this.sitCushion.parent?.remove(this.sitCushion);
     if (this.glbRig) {
       this.glbRig.mixer?.stopAllAction();
       disposeObject3D(this.glbRig.root);
@@ -1203,7 +2201,9 @@ export class Bao3DController {
       disposeObject3D(this.rig.root);
       this.rig = null;
     }
+    disposeObject3D(this.groundHitMesh);
     disposeObject3D(this.shadowDisc);
+    disposeObject3D(this.sitCushion);
     this.envRenderTarget?.dispose();
     this.renderer.dispose();
     canvas.remove();

@@ -12,12 +12,17 @@ import { jadeIconSvg } from '../components/CurrencyIcons';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { getBao3DSpec, has3DSupport } from '../services/bao3d/catalog3d';
+import { getCachedItemThumb, renderItemStudioThumbnail } from '../services/bao3d/itemThumbnails';
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
 import { getJadeCoins } from '../services/shopApi';
 import {
   getItemJadePrice,
   getOwnedItemIds,
+  getUnlockedPoses,
+  POSE_ITEM_EMOJI,
+  POSE_ITEM_TO_POSE,
   RARITY_LABELS,
+  resolveEquippedPose,
   resolveWardrobe,
   SHOP_CATALOG,
   SLOT_LABELS,
@@ -33,8 +38,14 @@ import {
   resetWardrobe,
 } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
-import { ITEM_ART, ITEM_LAYER, layerThumbPath } from '../services/itemArt';
+import { isEmptyBg, ITEM_ART } from '../services/itemArt';
 import { isGuest, isGuestSyncState, onSyncState } from '../services/cloudSync';
+
+const BG_CARD_SWATCH: Record<string, { gradient: string; emoji: string }> = {
+  'bamboo-grove': { gradient: 'linear-gradient(155deg,#C8EFC8 0%,#95D5B2 55%,#FFF6DB 100%)', emoji: '🎋' },
+  'boba-cafe': { gradient: 'linear-gradient(155deg,#FFDCE6 0%,#FFE8D6 55%,#FFF4DE 100%)', emoji: '🧋' },
+  'lantern-street': { gradient: 'linear-gradient(155deg,#3C1B33 0%,#8A2945 50%,#F4A261 100%)', emoji: '🏮' },
+};
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
 
@@ -55,6 +66,15 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   const settings = await ensureSettings();
 
   let activeTab: FilterTab = 'all';
+  try {
+    const requestedTab = sessionStorage.getItem('baobao-shop-tab');
+    if (requestedTab === 'pose') {
+      activeTab = 'pose';
+      sessionStorage.removeItem('baobao-shop-tab');
+    }
+  } catch {
+    // Bỏ qua khi sessionStorage bị chặn
+  }
   let previewWardrobe: Partial<BaoWardrobe> = {};
   // Món mặc thử GẦN NHẤT là tâm điểm của sân khấu. Trước đây sân khấu lấy
   // món thử ĐẦU TIÊN (Object.values[0]) nên thử mũ sau khi đã thử cảnh thì
@@ -75,6 +95,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
   let itemChromas: Record<string, string> = loadSavedChromas();
   let stage3d: Bao3DStageHandle | null = null;
+  let thumbObserver: IntersectionObserver | null = null;
 
   const updateSpeechDom = (q: { zh: string; py: string; vi: string }) => {
     activeQuote = q;
@@ -209,6 +230,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       { id: 'bg', label: `${SLOT_LABELS.bg.emoji} ${SLOT_LABELS.bg.label}` },
       { id: 'xe', label: `${SLOT_LABELS.xe.emoji} ${SLOT_LABELS.xe.label}` },
       { id: 'nha', label: `${SLOT_LABELS.nha.emoji} ${SLOT_LABELS.nha.label}` },
+      { id: 'pose', label: `${SLOT_LABELS.pose.emoji} ${SLOT_LABELS.pose.label}` },
       { id: 'owned', label: `🎒 Tủ đồ (${owned.size})` },
     ];
 
@@ -274,11 +296,11 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           <!-- Active 5 slots bar -->
           <div style="width:100%;margin-top:14px;padding:12px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <strong style="font-size:13px;">Đang phối (8 ngăn đồ):</strong>
+              <strong style="font-size:13px;">Đang phối (9 ngăn đồ):</strong>
               <button type="button" class="btn btn-sm btn-soft" data-reset-wardrobe style="min-height:28px;padding:2px 10px;font-size:12px;">Mặc nguyên bản</button>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
-              ${(['hat', 'outfit', 'glasses', 'prop', 'shoes', 'bg', 'xe', 'nha'] as WardrobeSlot[])
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+              ${(['hat', 'outfit', 'glasses', 'prop', 'shoes', 'bg', 'xe', 'nha', 'pose'] as WardrobeSlot[])
                 .map((slot) => {
                   const activeId = displayedWardrobe[slot];
                   const activeItem = SHOP_CATALOG.find((x) => x.id === activeId);
@@ -339,11 +361,20 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                            <div class="shop-item-preview" style="position:relative;">
                              ${has3DSupport(item.id) ? '<span class="shop-3d-pill" title="Hỗ trợ mặc 3D tương tác">✨ 3D</span>' : ''}
                              ${
-                               ITEM_LAYER[item.id]
-                                 ? `<span style="position:relative;display:block;width:104px;height:104px;"><img src="${base}bao/bao-base-thumb.webp" alt="${escapeHtml(item.nameVi)}" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /><img src="${base}${layerThumbPath(ITEM_LAYER[item.id])}" alt="" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;" /></span>`
-                                 : ITEM_ART[item.id]
-                                 ? `<img class="shop-item-art" src="${base}${ITEM_ART[item.id]}" alt="${escapeHtml(item.nameVi)}" loading="lazy" />`
-                                 : `<div style="width:104px;height:104px;border-radius:18px;background:linear-gradient(150deg,#FFF6D6,#D9F6EF);border:1.5px dashed var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;"><span style="font-size:42px;line-height:1;">${SLOT_LABELS[item.slot].emoji}</span><span style="font-size:10px;font-weight:700;color:var(--ink-muted);">Ảnh đang vẽ</span></div>`
+                               item.slot === 'pose'
+                                 ? `<div style="width:104px;height:104px;border-radius:18px;background:linear-gradient(150deg,#FFE5EC,#FFF3D6 55%,#D9F6EF);border:1.5px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;"><span style="font-size:44px;line-height:1;">${POSE_ITEM_EMOJI[item.id] ?? '🎭'}</span><span style="font-size:10.5px;font-weight:800;color:var(--comm);">Tư thế 3D</span></div>`
+                                 : item.slot === 'bg'
+                                   ? isEmptyBg(item.id) && ITEM_ART[item.id]
+                                     ? `<img class="shop-item-art" src="${base}${ITEM_ART[item.id]}" alt="${escapeHtml(item.nameVi)}" loading="lazy" style="object-fit:cover;border-radius:16px;" />`
+                                     : `<div style="width:104px;height:104px;border-radius:16px;background:${BG_CARD_SWATCH[item.id]?.gradient ?? 'linear-gradient(150deg,#FFF6D6,#D9F6EF)'};border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:38px;">${BG_CARD_SWATCH[item.id]?.emoji ?? '🌸'}</div>`
+                                   : (() => {
+                                       const cachedUrl = getCachedItemThumb(item.id);
+                                       return `<div class="shop-item-3d-thumb" data-item-thumb="${escapeHtml(item.id)}" data-item-slot="${escapeHtml(item.slot)}">${
+                                         cachedUrl
+                                           ? `<img class="shop-item-art" src="${cachedUrl}" alt="${escapeHtml(item.nameVi)}" />`
+                                           : `<span style="font-size:34px;opacity:0.55;">${SLOT_LABELS[item.slot].emoji}</span>`
+                                       }</div>`;
+                                     })()
                              }
                            </div>
 
@@ -394,15 +425,31 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
     // Gắn sân khấu 3D bền vững (không khởi tạo lại WebGL khi đổi tab / thử đồ)
     const host3d = body.querySelector('[data-bao-3d-host]');
+    const unlockedPoses = getUnlockedPoses(owned);
     if (host3d) {
       if (!stage3d) {
+        const shopStageHeight = typeof window !== 'undefined' && window.innerWidth <= 640 ? 340 : 396;
         stage3d = createBao3DStage({
-          height: 268,
+          height: shopStageHeight,
           wardrobe: displayedWardrobe,
           mood: previewMood,
           chromas: itemChromas,
           reducedMotion: settings.reducedMotion,
+          initialPose: resolveEquippedPose(displayedWardrobe, owned),
+          unlockedPoses,
+          showPoseBar: true,
           getCaption: () => activeQuote,
+          onLockedPoseClick: (pose, shopItemId) => {
+            const poseItem = SHOP_CATALOG.find((x) => x.id === shopItemId);
+            activeTab = 'pose';
+            previewWardrobe.pose = shopItemId;
+            stage3d?.setPose(pose, true);
+            audioService.playSfx('pop');
+            if (poseItem) {
+              setToast(`🔒 Đang thử "${poseItem.nameVi}" — mua với ${poseItem.price} Xu ở mục Tư thế để dùng mọi lúc!`, false);
+            }
+            render();
+          },
           onTap: (ev) => {
             audioService.playSfx('pop');
             updateSpeechDom(ev.quote);
@@ -426,9 +473,47 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           },
         });
       } else {
+        stage3d.setUnlockedPoses(unlockedPoses);
         stage3d.update(displayedWardrobe, previewMood, itemChromas);
       }
       host3d.appendChild(stage3d.element);
+    }
+
+    // Chụp lazy ảnh studio 3D tách riêng từng món (chỉ món đồ, không có Bao) khi thẻ cuộn gần màn hình
+    thumbObserver?.disconnect();
+    thumbObserver = null;
+    const renderOneThumb = (el: HTMLElement) => {
+      if (el.dataset.thumbRequested === '1' || el.querySelector('img')) return;
+      const itemId = el.dataset.itemThumb;
+      const slot = el.dataset.itemSlot as WardrobeSlot | undefined;
+      if (!itemId || !slot) return;
+      el.dataset.thumbRequested = '1';
+      void renderItemStudioThumbnail(itemId, slot).then((dataUrl) => {
+        if (!dataUrl || !el.isConnected) return;
+        const item = SHOP_CATALOG.find((x) => x.id === itemId);
+        el.innerHTML = `<img class="shop-item-art" src="${dataUrl}" alt="${escapeHtml(item?.nameVi ?? itemId)}" />`;
+      });
+    };
+    const thumbHosts = Array.from(body.querySelectorAll<HTMLElement>('[data-item-thumb]'));
+    if (thumbHosts.length > 0) {
+      if (typeof IntersectionObserver !== 'undefined') {
+        thumbObserver = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (!entry.isIntersecting) continue;
+              const target = entry.target as HTMLElement;
+              thumbObserver?.unobserve(target);
+              renderOneThumb(target);
+            }
+          },
+          { rootMargin: '220px' },
+        );
+        for (const el of thumbHosts) {
+          if (!el.querySelector('img')) thumbObserver.observe(el);
+        }
+      } else {
+        for (const el of thumbHosts) renderOneThumb(el);
+      }
     }
 
     body.querySelectorAll<HTMLElement>('[data-chroma-item]').forEach((b) => {
@@ -515,8 +600,12 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
         if (!item) return;
         if (previewWardrobe[item.slot] === item.id) {
           delete previewWardrobe[item.slot];
+          if (item.slot === 'pose') stage3d?.setPose(resolveEquippedPose(equipped, owned), false);
         } else {
           previewWardrobe[item.slot] = item.id;
+          if (item.slot === 'pose' && POSE_ITEM_TO_POSE[item.id]) {
+            stage3d?.setPose(POSE_ITEM_TO_POSE[item.id], true);
+          }
         }
         refreshPreviewFocus();
         previewMood = 'happy';
@@ -604,6 +693,8 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   return () => {
     unsubSync();
     closeGuestPopup();
+    thumbObserver?.disconnect();
+    thumbObserver = null;
     stage3d?.dispose();
     stage3d = null;
     if (toastTimer) window.clearTimeout(toastTimer);

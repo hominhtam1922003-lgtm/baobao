@@ -16,7 +16,28 @@ export type BaoSocketName =
 
 export type BaoPoseOverride = 'stand' | 'sit_bike' | 'sit_car';
 
-export type BaoTapZone = 'head' | 'belly' | 'prop' | 'feet' | 'body';
+export type BaoTapZone = 'head' | 'belly' | 'prop' | 'feet' | 'body' | 'vehicle' | 'house' | 'ground';
+
+export type BaoInteractivePose =
+  | 'idle'
+  | 'wave'
+  | 'cheer'
+  | 'walk'
+  | 'sit'
+  | 'use_prop'
+  | 'kungfu'
+  | 'dance'
+  | 'sleep'
+  | 'photo';
+
+export interface BaoPosePreset {
+  id: BaoInteractivePose;
+  label: string;
+  emoji: string;
+  zh: string;
+  py: string;
+  vi: string;
+}
 
 export interface BaoChromaOption {
   id: string;
@@ -41,10 +62,17 @@ export interface Bao3DItemSpec {
   glbPath?: string;
   /** Căn chuẩn kích thước & vị trí tự động khi nạp file .glb từ bên ngoài (Kenney CC0, TRELLIS, Blender). */
   glbFit?: {
+    /** Kích thước mục tiêu (mét) theo trục fitAxis. Bỏ trống hoặc 0 khi preservePivot=true để giữ nguyên tỷ lệ 1:1 mét từ Blender. */
     targetSize?: number;
+    /** Giữ nguyên điểm gốc (0,0,0) đã đặt chuẩn theo đặc tả socket trong Blender thay vì tự căn tâm bounding-box. */
+    preservePivot?: boolean;
+    /** Trục tham chiếu để quy đổi targetSize ('max' mặc định; 'x' cho kính/áo; 'y' cho nhà; 'z' cho giày). */
+    fitAxis?: 'max' | 'x' | 'y' | 'z';
     position?: [number, number, number];
     rotationY?: number;
     groundY?: boolean;
+    /** Tự lật gương trục X khi nhân bản giày GLB 1 chiếc sang chân phải (mặc định true). */
+    mirrorRight?: boolean;
   };
   /** Đường dẫn tượng Bao Full Skin .glb (mặc nguyên bộ Hán phục / Múa rồng / Pass Mùa, thay toàn thân không lẹm tay áo). */
   skinGlbPath?: string;
@@ -91,6 +119,7 @@ export interface Bao3DReadyInfo {
   source: BaoStageSourceMode;
   animations: string[];
   hasSkeleton: boolean;
+  autoRigged?: boolean;
 }
 
 export interface Bao3DStageOptions {
@@ -100,8 +129,10 @@ export interface Bao3DStageOptions {
   chromas?: Record<string, string>;
   reducedMotion?: boolean;
   interactive?: boolean;
+  initialPose?: BaoInteractivePose;
   onTap?: (ev: BaoTapEvent) => void;
   onReady?: (info: Bao3DReadyInfo) => void;
+  onStateChange?: (state: { pose: BaoInteractivePose; ridingVehicle: boolean; hasVehicle: boolean }) => void;
 }
 
 export interface Bao3DRigHandles {

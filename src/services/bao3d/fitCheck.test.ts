@@ -25,7 +25,7 @@ describe('Bao 3D spatial fit across all 70 shop items', () => {
     const anomalies: string[] = [];
 
     for (const item of SHOP_CATALOG) {
-      if (item.slot === 'bg') continue;
+      if (item.slot === 'bg' || item.slot === 'pose') continue;
       const rig = buildGlbBaoRig(createBaoMasterDimensionProxy(), []);
       const spec = CATALOG_3D[item.id];
       const obj = buildProceduralItem(item.id);
@@ -79,8 +79,10 @@ describe('Bao 3D spatial fit across all 70 shop items', () => {
           );
         }
       } else if (item.slot === 'glasses') {
-        // Mặt trước mắt/mũi Bao: y = 0.722m, z = +0.276m
-        if (box.max.z < 0.28 || box.min.y < 0.56 || box.max.y > 0.90 || size.x < 0.22) {
+        // Mặt trước mắt/mũi Bao: y = 0.725m, z = +0.272m; decal má (heart-blush, plum-sticker) áp sát mặt má z ≈ 0.219m
+        const isCheekDecal = item.id === 'heart-blush' || item.id === 'plum-sticker';
+        const minAllowedZ = isCheekDecal ? 0.2 : 0.27;
+        if (box.max.z < minAllowedZ || box.min.y < 0.56 || box.max.y > 0.90 || size.x < 0.22) {
           anomalies.push(
             `glasses/${item.id} X=[${box.min.x.toFixed(2)},${box.max.x.toFixed(2)}] Y=[${box.min.y.toFixed(2)},${box.max.y.toFixed(2)}] Z=[${box.min.z.toFixed(2)},${box.max.z.toFixed(2)}]`
           );

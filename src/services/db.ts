@@ -39,7 +39,16 @@ export type BaoAccessory =
   | 'explorer-cap'
   | 'crown';
 
-export type WardrobeSlot = 'hat' | 'outfit' | 'glasses' | 'prop' | 'bg' | 'xe' | 'nha' | 'shoes';
+export type WardrobeSlot =
+  | 'hat'
+  | 'outfit'
+  | 'glasses'
+  | 'prop'
+  | 'bg'
+  | 'xe'
+  | 'nha'
+  | 'shoes'
+  | 'pose';
 
 export interface BaoWardrobe {
   hat: string;
@@ -50,6 +59,7 @@ export interface BaoWardrobe {
   xe: string;
   nha: string;
   shoes: string;
+  pose?: string;
 }
 
 export interface ProgressRecord {

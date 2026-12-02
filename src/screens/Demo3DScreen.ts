@@ -123,6 +123,9 @@ export async function renderDemo3DScreen(root: HTMLElement): Promise<() => void>
             <a href="#/" class="btn btn-sm btn-soft">← Về bản đồ</a>
           </div>
           <div data-demo-stage style="border-radius:18px;overflow:hidden;"></div>
+          <div data-demo-quote style="margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);font-size:13px;font-weight:700;color:var(--ink);">
+            💬 Chạm Bao, vuốt đầu, nhấn đúp xoay 360°, chạm xe để Bao lên lái, chạm nhà để ghé thăm hoặc bấm vào mặt sân để dẫn Bao đi dạo!
+          </div>
         </div>
 
         <div class="clay-card" style="padding:16px 18px;margin-bottom:14px;">
@@ -169,10 +172,17 @@ export async function renderDemo3DScreen(root: HTMLElement): Promise<() => void>
     if (host) {
       if (!stage) {
         stage = createBao3DStage({
-          height: 380,
+          height: 396,
           wardrobe,
           mood: 'happy',
           chromas: {},
+          showPoseBar: true,
+          onTap: (ev) => {
+            const qBox = root.querySelector<HTMLElement>('[data-demo-quote]');
+            if (qBox) {
+              qBox.textContent = `💬 ${ev.quote.zh} (${ev.quote.py}) — ${ev.quote.vi}`;
+            }
+          },
         });
       } else {
         stage.update(wardrobe, 'happy', {});

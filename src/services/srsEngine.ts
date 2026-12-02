@@ -702,6 +702,12 @@ export async function buyShopItem(
 export const GIFT_CODES: Record<string, number> = {
   learnforever: 1000,
   daybyday: 500,
+  yubao2026: 120,
+  nihaobao: 80,
+};
+
+const GIFT_CODE_ITEMS: Record<string, string[]> = {
+  nihaobao: ['boba-tea'],
 };
 
 export function normalizeGiftCode(raw: string): string {
@@ -728,7 +734,7 @@ export async function redeemGiftCode(
   }
 
   let amount: number | undefined = GIFT_CODES[code];
-  let rewardItems: string[] = [];
+  let rewardItems: string[] = GIFT_CODE_ITEMS[code] ?? [];
   let receipt: string | undefined;
 
   const idToken = await getSignedInIdToken();
@@ -1334,6 +1340,7 @@ export async function claimSeasonPassTier(
   let rewardItemId: string | null = reward.itemId ?? null;
   let nextJade = cur.jadeCoins ?? 0;
   let receipt: string | undefined;
+  let serverBacked = false;
 
   if (idToken) {
     const serverRes = await claimPassRewardWithServer({
@@ -1353,6 +1360,7 @@ export async function claimSeasonPassTier(
               : 'Chưa xác thực được nhận quà trên máy chủ.';
         return { ok: false, error: msg, progress: cur };
       }
+      serverBacked = true;
       rewardXu = serverRes.rewardXu ?? rewardXu;
       rewardJade = serverRes.rewardJade ?? rewardJade;
       rewardFreezes = serverRes.rewardFreezes ?? rewardFreezes;
@@ -1387,11 +1395,15 @@ export async function claimSeasonPassTier(
       : (cur.passSeasonId === seasonId ? (cur.passClaimedPaid ?? []) : []);
 
   const balance = getCoins(cur);
-  const next: ProgressRecord = {
+  const nextCoins = balance + rewardXu;
+  const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + rewardXu;
+  const prospective: ProgressRecord = {
     ...cur,
-    coins: balance + rewardXu,
-    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
-    jadeCoins: Math.max(nextJade, (cur.jadeCoins ?? 0) + (idToken ? 0 : rewardJade)),
+    coins: nextCoins,
+    totalCoinsEarned: nextTotalEarned,
+    xuEarnedTotal: nextTotalEarned,
+    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
+    jadeCoins: serverBacked ? nextJade : (cur.jadeCoins ?? 0) + rewardJade,
     freezesLeft: cur.freezesLeft + rewardFreezes,
     ownedItems: Array.from(owned),
     wardrobe,
@@ -1401,7 +1413,9 @@ export async function claimSeasonPassTier(
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
   };
-  await db.put('progress', next);
+  const applied = applyAchievements(prospective, { guest: false });
+  await db.put('progress', applied.progress);
+  emitAchievementsUnlocked(applied.newlyUnlocked);
 
   const parts: string[] = [];
   if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
@@ -1411,7 +1425,7 @@ export async function claimSeasonPassTier(
     const it = getShopItem(rewardItemId);
     parts.push(`🎁 ${it ? it.nameVi : rewardItemId}`);
   }
-  return { ok: true, rewardText: parts.join(', '), progress: next };
+  return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
 /** Điểm danh Sổ Mùa hàng ngày (1 chạm/ngày): tặng Xu Tre + 30 XP Mùa (+ Ngọc Tre cho chủ Pass Tháng). */
@@ -1438,6 +1452,7 @@ export async function checkinSeasonPassDaily(): Promise<{
   let rewardPassXp = 30;
   let nextJade = cur.jadeCoins ?? 0;
   let receipt: string | undefined;
+  let serverBacked = false;
 
   const idToken = await getSignedInIdToken();
   if (idToken) {
@@ -1453,6 +1468,7 @@ export async function checkinSeasonPassDaily(): Promise<{
           progress: cur,
         };
       }
+      serverBacked = true;
       rewardXu = serverRes.rewardXu ?? rewardXu;
       rewardJade = serverRes.rewardJade ?? rewardJade;
       rewardPassXp = serverRes.rewardPassXp ?? rewardPassXp;
@@ -1462,26 +1478,35 @@ export async function checkinSeasonPassDaily(): Promise<{
   }
 
   const balance = getCoins(cur);
+  const nextCoins = balance + rewardXu;
+  const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + rewardXu;
   const basePassXp = cur.passSeasonId === seasonId ? (cur.passXp ?? 0) : 0;
-  const next: ProgressRecord = {
+  // Khi đã đồng bộ với server, Worker đã cộng +rewardPassXp vào wallet.passBonusXp[seasonId];
+  // không cộng thêm vào local passXp để tránh bị nhân đôi XP điểm danh (+60 thay vì +30).
+  const nextPassXp = serverBacked ? basePassXp : basePassXp + rewardPassXp;
+  const prospective: ProgressRecord = {
     ...cur,
-    coins: balance + rewardXu,
-    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
+    coins: nextCoins,
+    totalCoinsEarned: nextTotalEarned,
+    xuEarnedTotal: nextTotalEarned,
+    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
     jadeCoins: nextJade,
     passSeasonId: seasonId,
-    passXp: basePassXp + rewardPassXp,
+    passXp: nextPassXp,
     passCheckinDates: [...dates, ymd].slice(-60),
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
   };
-  await db.put('progress', next);
+  const applied = applyAchievements(prospective, { guest: false });
+  await db.put('progress', applied.progress);
+  emitAchievementsUnlocked(applied.newlyUnlocked);
 
   const parts = [`+${rewardXu} Xu Tre`, `+${rewardPassXp} XP Mùa`];
   if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre (Pass)`);
-  return { ok: true, rewardText: parts.join(', '), progress: next };
+  return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
-/** Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..8). */
+/** Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..15). */
 export async function claimVipTierReward(level: number): Promise<{
   ok: boolean;
   error?: string;
@@ -1530,13 +1555,17 @@ export async function claimVipTierReward(level: number): Promise<{
   const rewardJade = serverRes.rewardJade ?? tier.reward.jade;
   const rewardFreezes = serverRes.rewardFreezes ?? tier.reward.freezes;
   const balance = getCoins(cur);
+  const nextCoins = balance + rewardXu;
+  const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + rewardXu;
   const nextJade = serverRes.wallet ? serverRes.wallet.jadeCoins : (cur.jadeCoins ?? 0) + rewardJade;
   const nextVipExp = Math.max(cur.vipExp ?? 0, serverRes.vipExp ?? 0, nextJade);
 
-  const next: ProgressRecord = {
+  const prospective: ProgressRecord = {
     ...cur,
-    coins: balance + rewardXu,
-    totalCoinsEarned: (cur.totalCoinsEarned ?? balance) + rewardXu,
+    coins: nextCoins,
+    totalCoinsEarned: nextTotalEarned,
+    xuEarnedTotal: nextTotalEarned,
+    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
     jadeCoins: nextJade,
     vipExp: nextVipExp,
     freezesLeft: cur.freezesLeft + rewardFreezes,
@@ -1544,11 +1573,13 @@ export async function claimVipTierReward(level: number): Promise<{
     shopReceipts: appendShopReceipt(cur.shopReceipts, serverRes.receipt),
     updatedAt: new Date().toISOString(),
   };
-  await db.put('progress', next);
+  const applied = applyAchievements(prospective, { guest: false });
+  await db.put('progress', applied.progress);
+  emitAchievementsUnlocked(applied.newlyUnlocked);
 
   const parts: string[] = [];
   if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
   if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre`);
   if (rewardFreezes > 0) parts.push(`+${rewardFreezes} Đóng băng`);
-  return { ok: true, rewardText: parts.join(', '), progress: next };
+  return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }

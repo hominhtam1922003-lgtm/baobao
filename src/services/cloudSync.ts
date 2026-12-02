@@ -356,6 +356,13 @@ export async function deleteCurrentAccount(): Promise<{ ok: boolean; error?: str
         await fs.deleteDoc(fs.doc(db, 'users', uid, 'chunks', String(i))).catch(() => {});
       }
       await fs.deleteDoc(fs.doc(db, 'users', uid)).catch(() => {});
+      const friendIdSnap = await fs.getDoc(fs.doc(db, 'friendIds', uid)).catch(() => null);
+      const friendId = friendIdSnap?.exists()
+        ? (friendIdSnap.data() as { friendId?: string }).friendId
+        : undefined;
+      if (friendId) {
+        await fs.deleteDoc(fs.doc(db, 'publicProfiles', friendId)).catch(() => {});
+      }
       await fs.deleteDoc(fs.doc(db, 'friendIds', uid)).catch(() => {});
     } catch {
       // Vẫn tiếp tục xóa Auth user ngay cả khi 1 doc phụ đã trống

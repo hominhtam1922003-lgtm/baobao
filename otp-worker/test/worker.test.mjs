@@ -1006,4 +1006,127 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(v4Blocked.status).toBe(400);
     expect((await v4Blocked.json()).error).toBe('vip-level-not-reached');
   });
+
+  it('bảo mật nâng cao: chặn mua đồ độc quyền Pass bằng 0 Xu, chặn claim mùa giả, và lưu log đơn huỷ nhận tiền thật để admin chốt lại', async () => {
+    const kv = makeKv();
+    const env = { ...makeEnv(kv), SEPAY_API_KEY: 'sepay_sec_key', ADMIN_SECRET: 'admin_sec_key' };
+    const nowMs = Date.UTC(2026, 11, 2, 5, 0, 0); // 2026-12
+    const tok = await signTestFirebaseJwt({
+      sub: 'sec_user_01',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Chặn mua món độc quyền Sổ Mùa (moon-crown) qua /shop/validate-purchase với balance = 0
+    const buyExclusive = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'moon-crown', balance: 0 }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(buyExclusive.status).toBe(403);
+    expect((await buyExclusive.json()).error).toBe('exclusive-item');
+
+    // 2. Chặn claim Sổ Mùa bằng seasonId giả (quá khứ/tương lai) để farm Ngọc Tre vô hạn
+    const fakeSeason = await handlePassClaim(
+      makeAuthReq({ seasonId: '2025-01', level: 5, track: 'free', passXp: 99999 }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(fakeSeason.status).toBe(400);
+    expect((await fakeSeason.json()).error).toBe('season-mismatch');
+
+    // 3. Khách tạo đơn, lỡ huỷ rồi webhook SePay báo tiền thật vào -> lưu billing:orphan:<orderCode> và admin vẫn chốt lại được
+    const ordRes = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'jade-60' }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    const ord = await ordRes.json();
+    const stored = JSON.parse(await kv.get(`billing:order:${ord.orderCode}`));
+    stored.status = 'cancelled';
+    await kv.put(`billing:order:${ord.orderCode}`, JSON.stringify(stored));
+
+    const orphanHook = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_sec_key' },
+        body: JSON.stringify({
+          id: 888001,
+          accountNumber: '0866688454',
+          transferType: 'in',
+          transferAmount: 29000,
+          content: ord.transferCode,
+        }),
+      }),
+      env,
+      nowMs + 1000,
+    );
+    expect(orphanHook.status).toBe(200);
+    const orphanBody = await orphanHook.json();
+    expect(orphanBody.ignored).toBe(true);
+    expect(orphanBody.loggedOrphan).toBe(true);
+    expect(await kv.get(`billing:orphan:${ord.orderCode}`)).not.toBeNull();
+
+    // Admin duyệt lại đơn đã huỷ nhầm thành công
+    const adminFix = await handleAdminConfirmOrder(
+      new Request('https://otp.yubao.online/billing/admin/confirm-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Secret': 'admin_sec_key' },
+        body: JSON.stringify({ orderCode: ord.orderCode, note: 'khach lo bam huy sau khi chuyen khoan' }),
+      }),
+      env,
+      nowMs + 2000,
+    );
+    expect(adminFix.status).toBe(200);
+    expect((await adminFix.json()).jadeAdded).toBe(60);
+
+    // 4. Chặn tấn công lookup thuộc tính prototype (constructor / toString / valueOf) trên mọi bảng giá
+    const protoShop = await handleShopValidatePurchase(
+      makeAuthReq({ itemId: 'toString', balance: 100 }, tok),
+      env,
+      nowMs + 3000,
+      jwksFetch,
+    );
+    expect(protoShop.status).toBe(404);
+    expect(protoShop.headers.get('X-Content-Type-Options')).toBe('nosniff');
+
+    const protoOrder = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'constructor' }, tok),
+      env,
+      nowMs + 3100,
+      jwksFetch,
+    );
+    expect(protoOrder.status).toBe(404);
+
+    const protoJade = await handleBillingSpendJade(
+      makeAuthReq({ itemId: 'valueOf' }, tok),
+      env,
+      nowMs + 3200,
+      jwksFetch,
+    );
+    expect(protoJade.status).toBe(404);
+
+    // 5. Chặn spam tạo đơn vượt quá 10 đơn/giờ/tài khoản (đã tạo 1 đơn ở trên -> tạo thêm 9 thành công, đơn thứ 11 bị 429)
+    for (let i = 0; i < 9; i++) {
+      const r = await handleBillingCreateOrder(
+        makeAuthReq({ productId: 'jade-60' }, tok),
+        env,
+        nowMs + 4000 + i * 10,
+        jwksFetch,
+      );
+      expect(r.status).toBe(200);
+    }
+    const rateLimited = await handleBillingCreateOrder(
+      makeAuthReq({ productId: 'jade-60' }, tok),
+      env,
+      nowMs + 5000,
+      jwksFetch,
+    );
+    expect(rateLimited.status).toBe(429);
+    expect((await rateLimited.json()).error).toBe('order-rate-limit');
+  });
 });

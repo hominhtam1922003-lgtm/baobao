@@ -6,6 +6,7 @@ import {
   sendOtpCode,
   verifyOtpCode,
 } from '../services/otp';
+import { escapeHtml } from '../utils/html';
 
 /**
  * Màn hình NHẬP MÃ 6 SỐ xác minh email (OTP qua Worker — xem
@@ -154,13 +155,14 @@ export function openOtpGate(opts: OtpGateOptions): void {
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '90';
+  const safeEmail = escapeHtml(opts.email);
   backdrop.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Nhập mã xác nhận" style="max-width:420px;text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 8px;" />
       <h2 style="margin:0 0 6px;">Nhập mã xác nhận 📧</h2>
       ${
         configured
-          ? `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Mã 6 số đang được gửi tới <strong>${opts.email}</strong>. Mở hộp thư, lấy mã rồi nhập vào đây — mã có hiệu lực 10 phút (nhớ kiểm tra cả mục Spam/Thư rác).</p>
+          ? `<p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Mã 6 số đang được gửi tới <strong>${safeEmail}</strong>. Mở hộp thư, lấy mã rồi nhập vào đây — mã có hiệu lực 10 phút (nhớ kiểm tra cả mục Spam/Thư rác).</p>
              <input type="text" data-otp-code inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" aria-label="Mã xác nhận 6 số" style="width:220px;font-size:30px;font-weight:800;letter-spacing:10px;text-align:center;border:2px solid var(--border);border-radius:14px;padding:10px 8px;background:var(--bg);" />
              <button type="button" class="btn btn-review" data-otp-verify style="width:100%;margin-top:14px;">Xác nhận mã</button>
              <div data-otp-resend-note style="font-size:13px;color:var(--ink-muted);margin-top:12px;">Không nhận được mã? <span data-otp-resends-left></span></div>
@@ -174,7 +176,7 @@ export function openOtpGate(opts: OtpGateOptions): void {
           ? `<div data-otp-wrong style="margin-top:6px;">
                <button type="button" data-otp-wrong-link style="background:none;border:none;padding:10px 8px;min-height:44px;font-size:13px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">${OTP_WRONG_EMAIL_LABEL}</button>
                <div data-otp-wrong-confirm hidden style="padding:10px 12px;border-radius:12px;background:var(--write-soft);border:1.5px solid var(--write);text-align:left;">
-                 <p style="margin:0 0 8px;font-size:13px;">Bạn sẽ <strong>đăng xuất khỏi tài khoản ${opts.email}</strong> và đăng ký lại bằng email đúng. Tiến độ gắn với tài khoản sai này sẽ không dùng nữa.</p>
+                 <p style="margin:0 0 8px;font-size:13px;">Bạn sẽ <strong>đăng xuất khỏi tài khoản ${safeEmail}</strong> và đăng ký lại bằng email đúng. Tiến độ gắn với tài khoản sai này sẽ không dùng nữa.</p>
                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
                    <button type="button" class="btn btn-sm btn-review" data-otp-wrong-yes>Đăng xuất &amp; đăng ký lại</button>
                    <button type="button" class="btn btn-sm btn-soft" data-otp-wrong-no>Huỷ</button>

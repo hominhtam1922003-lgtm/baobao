@@ -8,7 +8,12 @@ import {
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { baoStageLayers, renderBaoStage } from '../components/BaoStage';
 import { probeGlbAsset } from '../services/bao3d/probeGlb';
-import { resolveWardrobe } from '../services/shopCatalog';
+import {
+  getOwnedItemIds,
+  getUnlockedPoses,
+  resolveEquippedPose,
+  resolveWardrobe,
+} from '../services/shopCatalog';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -431,10 +436,13 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     });
     void probeGlbAsset().then((hasGlb) => {
       if (!hasGlb || mapDisposed || !cardBaoScope.isConnected) return;
+      const ownedIds = getOwnedItemIds(progress);
       mapStage3d = createBao3DStage({
         height: 190,
         wardrobe: heroWardrobe,
         mood: 'happy',
+        initialPose: resolveEquippedPose(heroWardrobe, ownedIds),
+        unlockedPoses: getUnlockedPoses(ownedIds),
         chromas: loadSavedChromas(),
         reducedMotion: settings.reducedMotion,
         onTap: () => audioService.playSfx('pop'),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyFabricTextureToMaterial, type BaoTextureKind } from './fabricTextures';
 
 let sharedClayBump: THREE.CanvasTexture | null = null;
 let sharedFaceTex: THREE.CanvasTexture | null = null;
@@ -231,7 +232,7 @@ export function normalizeLoadedVinylMaterials(
 /** Alias tương thích ngược cho tên hàm cũ. */
 export const normalizeLoadedClayMaterials = normalizeLoadedVinylMaterials;
 
-/** Áp dụng đổi màu Chroma tức thì lên các mesh có đánh dấu userData.chromaRole. */
+/** Áp dụng đổi màu Chroma tức thì lên các mesh có đánh dấu userData.chromaRole (giữ nguyên hoa văn vải/tre). */
 export function applyChromaToObject(
   root: THREE.Object3D,
   primaryHex: string,
@@ -242,9 +243,22 @@ export function applyChromaToObject(
     const role = obj.userData.chromaRole as 'primary' | 'accent' | undefined;
     if (!role) return;
     const targetHex = role === 'accent' && accentHex ? accentHex : primaryHex;
+    const fabric = obj.userData.fabricTexture as
+      | { kind: BaoTextureKind; repeatX?: number; repeatY?: number; bumpScale?: number }
+      | undefined;
     const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
     for (const m of mats) {
-      if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial) {
+      if (fabric && role === 'primary' && m instanceof THREE.MeshStandardMaterial) {
+        applyFabricTextureToMaterial(
+          m,
+          fabric.kind,
+          primaryHex,
+          accentHex ?? '#FFD166',
+          fabric.repeatX ?? 2,
+          fabric.repeatY ?? 2,
+          fabric.bumpScale ?? 0.012,
+        );
+      } else if (m instanceof THREE.MeshStandardMaterial || m instanceof THREE.MeshBasicMaterial) {
         m.color.set(targetHex);
       }
     }

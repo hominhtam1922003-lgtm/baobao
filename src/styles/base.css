@@ -435,7 +435,7 @@ button.chip {
 /* Shop Screen Styles */
 .shop-layout {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  grid-template-columns: minmax(360px, 460px) minmax(0, 1fr);
   gap: 22px;
   align-items: start;
 }
@@ -707,13 +707,16 @@ button.chip {
 }
 
 /* Responsive */
-@media (max-width: 960px) {
+@media (max-width: 1080px) {
   .shop-layout {
     grid-template-columns: 1fr !important;
   }
   .shop-stage-card {
     position: static;
   }
+}
+
+@media (max-width: 960px) {
   .topic-nodes-row {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -2218,6 +2221,9 @@ html.reduced-motion *::after {
   position: relative;
   width: 100%;
   height: 100%;
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
 }
 
 .bao-3d-loading {
@@ -2280,6 +2286,158 @@ html.reduced-motion *::after {
 .bao-3d-icon-btn:hover {
   transform: translateY(-1px);
   background: #ffffff;
+}
+
+.bao-3d-icon-btn.is-active {
+  background: var(--comm);
+  color: #ffffff;
+  border-color: var(--comm);
+}
+
+.bao-3d-hud-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.bao-3d-ride-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: rgba(255, 251, 243, 0.95);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(45, 36, 26, 0.12);
+  transition: transform 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.bao-3d-ride-btn:hover {
+  transform: translateY(-1px);
+  background: #ffffff;
+}
+
+.bao-3d-ride-btn.is-riding {
+  background: #1fc8a9;
+  color: #ffffff;
+  border-color: #16a388;
+}
+
+.bao-3d-pose-dock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  display: none;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 16px;
+  background: rgba(255, 251, 243, 0.94);
+  border: 1.5px solid var(--border);
+  box-shadow: 0 4px 14px rgba(45, 36, 26, 0.14);
+  overflow-x: auto;
+  scrollbar-width: none;
+  z-index: 3;
+  pointer-events: auto;
+}
+
+.bao-3d-pose-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.bao-3d-pose-dock.is-open {
+  display: flex;
+  align-items: center;
+}
+
+.bao-3d-pose-pill {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.bao-3d-pose-pill:hover {
+  transform: translateY(-1px);
+  border-color: var(--comm);
+}
+
+.bao-3d-pose-pill.is-active {
+  background: var(--comm);
+  color: #ffffff;
+  border-color: var(--comm);
+}
+
+.bao-3d-pose-lock {
+  display: none;
+  font-size: 10px;
+  margin-left: 1px;
+}
+
+.bao-3d-pose-pill.is-locked {
+  opacity: 0.68;
+  border-style: dashed;
+  background: #fff7eb;
+}
+
+.bao-3d-pose-pill.is-locked .bao-3d-pose-lock {
+  display: inline;
+}
+
+.shop-item-3d-thumb {
+  width: 104px;
+  height: 104px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fff6e5 70%, #f3ead8 100%);
+  border: 1.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.shop-item-3d-thumb .shop-item-art {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.bao-3d-theater-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(24, 20, 32, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.bao-3d-shell.is-expanded {
+  width: min(94vw, 920px) !important;
+  height: min(80vh, 640px) !important;
+  border-width: 3px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.36);
 }
 
 .bao-3d-hint {

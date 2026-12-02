@@ -170,6 +170,8 @@ function maxNum(a: unknown, b: unknown): number {
   return Math.max(x, y);
 }
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function maxRecord(a: unknown, b: unknown): Record<string, number> {
   const out: Record<string, number> = {};
   const keys = new Set([
@@ -177,6 +179,7 @@ function maxRecord(a: unknown, b: unknown): Record<string, number> {
     ...Object.keys((b as AnyRecord) ?? {}),
   ]);
   for (const k of keys) {
+    if (FORBIDDEN_RECORD_KEYS.has(k)) continue;
     out[k] = maxNum((a as AnyRecord)?.[k], (b as AnyRecord)?.[k]);
   }
   return out;
@@ -194,12 +197,14 @@ const UNION_FIELDS = [
   'unlockedAchievements',
   'celebratedAchievements',
   'shopReceipts',
+  'passCheckinDates',
 ] as const;
 
 const MAX_FIELDS = [
   'xp',
   'coins',
   'jadeCoins',
+  'vipExp',
   'totalCoinsEarned',
   'xuEarnedTotal',
   'xuSpentTotal',
@@ -219,6 +224,14 @@ const MAX_FIELDS = [
   'freezesLeft',
 ] as const;
 
+function laterIsoDate(a: unknown, b: unknown): string | undefined {
+  const sa = typeof a === 'string' && Number.isFinite(Date.parse(a)) ? a : undefined;
+  const sb = typeof b === 'string' && Number.isFinite(Date.parse(b)) ? b : undefined;
+  if (!sa) return sb;
+  if (!sb) return sa;
+  return Date.parse(sa) >= Date.parse(sb) ? sa : sb;
+}
+
 function mergeProgress(a: ProgressRecord, b: ProgressRecord): ProgressRecord {
   const ra = a as unknown as AnyRecord;
   const rb = b as unknown as AnyRecord;
@@ -230,11 +243,31 @@ function mergeProgress(a: ProgressRecord, b: ProgressRecord): ProgressRecord {
 
   for (const f of UNION_FIELDS) merged[f] = unionStrings(ra[f], rb[f]);
   merged.celebratedMilestones = unionNumbers(ra.celebratedMilestones, rb.celebratedMilestones);
+  merged.vipClaimedLevels = unionNumbers(ra.vipClaimedLevels, rb.vipClaimedLevels).sort((x, y) => x - y);
   for (const f of MAX_FIELDS) merged[f] = maxNum(ra[f], rb[f]);
   merged.skillXp = maxRecord(ra.skillXp, rb.skillXp);
   merged.lessonProgress = maxRecord(ra.lessonProgress, rb.lessonProgress);
   merged.storyBookmarks = maxRecord(ra.storyBookmarks, rb.storyBookmarks);
   merged.updatedAt = aTime > bTime ? aTime : bTime;
+
+  const laterPassUntil = laterIsoDate(ra.studyPassUntil, rb.studyPassUntil);
+  if (laterPassUntil) merged.studyPassUntil = laterPassUntil;
+
+  // Sổ Mùa: cùng mùa thì gộp max passXp + hợp nhất các mốc đã nhận; khác mùa thì giữ mùa mới hơn.
+  const aSeason = typeof ra.passSeasonId === 'string' ? ra.passSeasonId : '';
+  const bSeason = typeof rb.passSeasonId === 'string' ? rb.passSeasonId : '';
+  if (aSeason && bSeason && aSeason !== bSeason) {
+    const src = aSeason > bSeason ? ra : rb;
+    merged.passSeasonId = src.passSeasonId;
+    merged.passXp = maxNum(src.passXp, 0);
+    merged.passClaimedFree = unionNumbers(src.passClaimedFree, []).sort((x, y) => x - y);
+    merged.passClaimedPaid = unionNumbers(src.passClaimedPaid, []).sort((x, y) => x - y);
+  } else if (aSeason || bSeason) {
+    merged.passSeasonId = aSeason || bSeason;
+    merged.passXp = maxNum(ra.passXp, rb.passXp);
+    merged.passClaimedFree = unionNumbers(ra.passClaimedFree, rb.passClaimedFree).sort((x, y) => x - y);
+    merged.passClaimedPaid = unionNumbers(ra.passClaimedPaid, rb.passClaimedPaid).sort((x, y) => x - y);
+  }
 
   // dailyXp: cùng ngày thì lấy max; khác ngày thì lấy của ngày mới hơn.
   const aDate = typeof ra.dailyXpDate === 'string' ? ra.dailyXpDate : '';

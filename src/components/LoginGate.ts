@@ -11,6 +11,7 @@ import {
 import { isTurnstileConfigured } from '../services/firebaseConfig';
 import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
 import { getOtpVerifiedFlag } from '../services/otp';
+import { escapeHtml } from '../utils/html';
 import { openOtpGate } from './OtpGate';
 
 /**
@@ -371,7 +372,7 @@ function openVerifyGate(email: string): void {
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
       <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
       <h2 style="margin:0 0 6px;">Xác nhận email của bạn 📧</h2>
-      <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${email}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
+      <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${escapeHtml(email)}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
       <button type="button" class="btn btn-review" data-verify-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
       <button type="button" class="btn btn-soft" data-verify-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác nhận</button>
       <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:var(--comm-ink);"></div>

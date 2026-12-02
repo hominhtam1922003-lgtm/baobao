@@ -897,6 +897,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         height: 220,
         wardrobe,
         mood: 'celebrate',
+        initialPose: 'cheer',
         chromas: loadSavedChromas(),
         reducedMotion: settings.reducedMotion,
         onTap: () => audioService.playSfx('pop'),

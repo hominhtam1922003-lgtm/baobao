@@ -1,4 +1,5 @@
-const CACHE_NAME = 'baobao-cache-v72';
+const CACHE_NAME = 'baobao-cache-v73';
+const STAGE_FALLBACK_CACHE = 'baobao-stage-cache-v2';
 
 // Cache riêng cho audio nghe thụ động (ngoài CACHE_STAGE): trần 400 mục,
 // tỉa kiểu LRU đơn giản theo thứ tự keys() để audio không dồn vô hạn.
@@ -25,11 +26,14 @@ async function audioFirst(req) {
   const audioCache = await caches.open(AUDIO_CACHE_NAME);
   const hit = await audioCache.match(req);
   if (hit) return hit;
-  // Audio đã được CACHE_STAGE chủ động tải theo chặng nằm ở CACHE_NAME: dùng
-  // luôn bản đó (không sao sang cache audio, không bị tỉa trần).
+  // Audio đã được CACHE_STAGE chủ động tải theo chặng nằm ở CACHE_NAME hoặc STAGE_FALLBACK_CACHE:
+  // dùng luôn bản đó (không sao sang cache audio, không bị tỉa trần).
   const mainCache = await caches.open(CACHE_NAME);
   const staged = await mainCache.match(req);
   if (staged) return staged;
+  const fallbackCache = await caches.open(STAGE_FALLBACK_CACHE);
+  const fallbackStaged = await fallbackCache.match(req);
+  if (fallbackStaged) return fallbackStaged;
   const res = await fetch(req);
   if (res && res.status === 200) {
     await putAudioWithTrim(req, res.clone());
@@ -55,7 +59,10 @@ async function networkFirst(req, fallbackUrl) {
     }
     return res;
   } catch (err) {
-    const cached = (await cache.match(req)) || (fallbackUrl ? await cache.match(fallbackUrl) : undefined);
+    const cached =
+      (await cache.match(req)) ||
+      (await caches.open(STAGE_FALLBACK_CACHE).then((c) => c.match(req))) ||
+      (fallbackUrl ? await cache.match(fallbackUrl) : undefined);
     if (cached) return cached;
     throw err;
   }
@@ -82,7 +89,6 @@ self.addEventListener('install', (event) => {
       }
     })
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -90,7 +96,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) =>
       Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME && key !== 'baobao-stage-cache-v2' && key !== AUDIO_CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== STAGE_FALLBACK_CACHE && key !== AUDIO_CACHE_NAME) {
             return caches.delete(key);
           }
           return Promise.resolve();
@@ -144,7 +150,12 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   const data = event.data;
-  if (!data || data.type !== 'CACHE_STAGE' || !Array.isArray(data.urls)) return;
+  if (!data) return;
+  if (data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (data.type !== 'CACHE_STAGE' || !Array.isArray(data.urls)) return;
 
   const urls = data.urls;
   const source = event.source;

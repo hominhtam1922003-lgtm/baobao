@@ -6,6 +6,8 @@ import {
   buildGlbBaoRig,
   canonicalBoneName,
   classifyAnimationClipName,
+  extractNamedChildPair,
+  normalizeMountedGlbItem,
 } from './glbRig';
 
 function createMockMixamoCharacter(): { scene: THREE.Group; clips: THREE.AnimationClip[] } {
@@ -174,5 +176,83 @@ describe('glbRig (Bao Master .glb + Mixamo + SkinnedMesh)', () => {
     expect(bodyMat.metalness).toBeLessThanOrEqual(0.05);
     expect(eyeMat.roughness).toBeCloseTo(0.08, 2);
     expect(eyeMat.clearcoat).toBe(1);
+  });
+
+  it('giữ toàn bộ socket, outfitMount, sleeveMountL/R và cheekMountL/R ở tỷ lệ mét 1:1 chuẩn bao-master.glb', () => {
+    const proxyScene = new THREE.Group();
+    const proxy = new THREE.Mesh(
+      new THREE.BoxGeometry(0.845, 1.04, 0.584),
+      new THREE.MeshBasicMaterial(),
+    );
+    proxy.position.set(0, 0.52, 0);
+    proxyScene.add(proxy);
+
+    const rig = buildGlbBaoRig(proxyScene, [], { autoRigStatic: true });
+    rig.root.updateMatrixWorld(true);
+
+    // Mọi socket & ngàm gắn đồ đều có scale 1:1 mét để model GLB không bị méo tỷ lệ
+    for (const s of Object.values(rig.sockets)) {
+      expect(s.scale.x).toBeCloseTo(1, 5);
+      expect(s.scale.y).toBeCloseTo(1, 5);
+      expect(s.scale.z).toBeCloseTo(1, 5);
+    }
+    expect(rig.outfitMount.scale.x).toBeCloseTo(1, 5);
+    expect(rig.sleeveMountL.parent?.name).toBe('LeftArm');
+    expect(rig.sleeveMountR.parent?.name).toBe('RightArm');
+    expect(rig.cheekMountL.parent?.name).toBe('Head');
+    expect(rig.cheekMountR.parent?.name).toBe('Head');
+
+    const footL = rig.sockets.socket_foot_L.getWorldPosition(new THREE.Vector3());
+    expect(footL.y).toBeCloseTo(0, 3);
+    expect(footL.x).toBeCloseTo(-0.12, 3);
+    expect(footL.z).toBeCloseTo(-0.011, 3);
+
+    const cheekR = rig.cheekMountR.getWorldPosition(new THREE.Vector3());
+    expect(cheekR.x).toBeCloseTo(0.165, 3);
+    expect(cheekR.y).toBeCloseTo(0.65, 3);
+    expect(cheekR.z).toBeCloseTo(0.219, 3);
+  });
+
+  it('chuẩn hóa GLB đồ mặc đúng cả chế độ preservePivot (Blender 1:1) lẫn auto-fit và tách được cặp sleeve/shoe/cheek', () => {
+    // 1. Giày GLB auto-fit theo chiều dài trục Z = 0.22m, đế chạm đất y = 0
+    const shoeMesh = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.25, 0.5), new THREE.MeshBasicMaterial());
+    shoeMesh.position.set(3, 5, -2);
+    const { wrapper: shoeWrap } = normalizeMountedGlbItem(shoeMesh, 'shoes');
+    shoeWrap.updateMatrixWorld(true);
+    const shoeBox = new THREE.Box3().setFromObject(shoeWrap);
+    const shoeSize = shoeBox.getSize(new THREE.Vector3());
+    expect(shoeSize.z).toBeCloseTo(0.22, 3);
+    expect(shoeBox.min.y).toBeCloseTo(0, 3);
+
+    // 2. Mũ GLB preservePivot giữ nguyên tọa độ gốc (0,0,0) và kích thước 1:1 mét khi không truyền targetSize
+    const hatGroup = new THREE.Group();
+    const hatDome = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.42), new THREE.MeshBasicMaterial());
+    hatDome.position.set(0, 0.1, 0);
+    hatGroup.add(hatDome);
+    const { wrapper: hatWrap, appliedScale } = normalizeMountedGlbItem(hatGroup, 'hat', {
+      id: 'test-hat',
+      slot: 'hat',
+      glbFit: { preservePivot: true },
+    });
+    expect(appliedScale).toBe(1);
+    hatWrap.updateMatrixWorld(true);
+    const hatBox = new THREE.Box3().setFromObject(hatWrap);
+    expect(hatBox.min.y).toBeCloseTo(-0.02, 3);
+    expect(hatBox.max.y).toBeCloseTo(0.22, 3);
+
+    // 3. Tách cặp node sleeve_L / sleeve_R trong GLB áo modular
+    const outfitGlb = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.4), new THREE.MeshBasicMaterial());
+    torso.name = 'torso';
+    const sL = new THREE.Group();
+    sL.name = 'sleeve_L';
+    const sR = new THREE.Group();
+    sR.name = 'sleeve_R';
+    outfitGlb.add(torso, sL, sR);
+
+    const sleeves = extractNamedChildPair(outfitGlb, 'sleeve');
+    expect(sleeves?.left).toBe(sL);
+    expect(sleeves?.right).toBe(sR);
+    expect(outfitGlb.children).toEqual([torso]);
   });
 });

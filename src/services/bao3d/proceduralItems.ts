@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBaoPearTorsoGeometry } from './baoRig';
 import { createClayMaterial } from './clayMaterial';
+import { applyFabricTextureToMaterial, buildFlushCheekDecal, type BaoTextureKind } from './fabricTextures';
 import { buildProceduralExtraItem } from './proceduralItemsExtra';
 
 function markChroma(mesh: THREE.Mesh, role: 'primary' | 'accent'): THREE.Mesh {
@@ -40,50 +41,96 @@ function createStarShape(outerR: number, innerR: number): THREE.Shape {
   return shape;
 }
 
+interface SleeveStyleSpec {
+  primary: string;
+  accent: string;
+  flared?: boolean;
+  wide?: boolean;
+  texture?: BaoTextureKind;
+}
+
+const OUTFIT_SLEEVE_SPECS: Record<string, SleeveStyleSpec> = {
+  'peach-hoodie': { primary: '#FF9EAA', accent: '#FFF7F0', texture: 'fleece-stitch' },
+  'mint-sweater': { primary: '#4AD6B8', accent: '#FFF9F0', texture: 'cozy-knit' },
+  'school-uniform': { primary: '#FFFDF9', accent: '#1D3557', texture: 'sailor-cloth' },
+  'tang-suit': { primary: '#D62828', accent: '#FFC531', flared: true, texture: 'imperial-silk' },
+  'pyjama-set': { primary: '#8ECAE6', accent: '#FFD166', texture: 'pyjama-stars' },
+  'sport-set': { primary: '#1CB0F6', accent: '#FFFFFF', texture: 'sport-stripe' },
+  'kungfu-set': { primary: '#1B998B', accent: '#FFD166', texture: 'kungfu-linen' },
+  'qipao-set': { primary: '#E63946', accent: '#FFC8DD', texture: 'imperial-silk' },
+  'hanfu-set': { primary: '#72EFDD', accent: '#FFF8F0', flared: true, wide: true, texture: 'imperial-silk' },
+  'dragon-dance-set': { primary: '#D90429', accent: '#FFD147', flared: true, texture: 'dragon-scales' },
+  'moon-robe': { primary: '#262A56', accent: '#FFC531', flared: true, wide: true, texture: 'moon-brocade' },
+};
+
 /**
- * Dựng tay áo chuyển động cùng cánh tay Bao cho các bộ trang phục (hoodie, áo len, Đường trang).
+ * Dựng tay áo đồng trục chuyển động trực tiếp cùng xương `LeftArm` / `RightArm` cho toàn bộ 11 bộ trang phục.
+ * - Khi `forGlbBone = true`: dựng chuẩn theo hệ tọa độ của `glbRig.sleeveMountL` / `sleeveMountR`
+ *   (tâm tại trung điểm đoạn vai→cổ tay, trục -Y hướng ra cổ tay, bán kính rTop = 0.108m > bán kính tay thật 0.100m,
+ *   bo cổ tay vuông góc tuyệt đối với ống tay nên không bao giờ lòi tay đen hay lệch vành).
+ * - Khi `forGlbBone = false`: dùng cho rig procedural dự phòng (`baoRig.sleeveMountL/R`).
  */
 export function buildProceduralOutfitSleeves(
   itemId: string,
+  forGlbBone = false,
 ): { left: THREE.Group; right: THREE.Group } | null {
-  const configs: Record<string, { primary: number; accent: number; flared?: boolean }> = {
-    'peach-hoodie': { primary: 0xff9eaa, accent: 0xfff7f0 },
-    'mint-sweater': { primary: 0x4ad6b8, accent: 0xfff9f0 },
-    'tang-suit': { primary: 0xd62828, accent: 0xffc531, flared: true },
-  };
-  const cfg = configs[itemId];
+  const cfg = OUTFIT_SLEEVE_SPECS[itemId];
   if (!cfg) return null;
 
   const makeSleeve = (side: -1 | 1): THREE.Group => {
     const sg = new THREE.Group();
-    const matP = createClayMaterial({ color: cfg.primary, roughness: 0.82 });
+    sg.name = `sleeve_${side === -1 ? 'L' : 'R'}_${itemId}`;
+    const matP = createClayMaterial({ color: cfg.primary, roughness: cfg.flared ? 0.56 : 0.78 });
     const matA = createClayMaterial({
       color: cfg.accent,
-      roughness: cfg.flared ? 0.45 : 0.8,
-      metalness: cfg.flared ? 0.25 : 0,
+      roughness: cfg.flared ? 0.42 : 0.76,
+      metalness: cfg.flared ? 0.28 : 0,
     });
 
-    // Ống tay áo ôm mượt theo trục cánh tay của Bao (nghiêng 0.68 rad)
-    const rTop = 0.082;
-    const rBot = cfg.flared ? 0.086 : 0.074;
+    if (cfg.texture) {
+      applyFabricTextureToMaterial(matP, cfg.texture, cfg.primary, cfg.accent, 2, 1, 0.01);
+    }
+
+    const rTop = forGlbBone ? 0.108 : 0.082;
+    const rBot = cfg.wide ? rTop * 1.24 : cfg.flared ? rTop * 1.08 : rTop * 0.91;
+    const len = forGlbBone ? (cfg.wide ? 0.155 : 0.145) : 0.135;
+
+    const frame = new THREE.Group();
+    if (!forGlbBone) {
+      // Fallback procedural Bao arm axis
+      const dir = new THREE.Vector3(side * 0.09, -0.075, 0.016).normalize();
+      frame.position.set(side * 0.052, -0.044, 0.014);
+      frame.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
+    }
+
     const sleeve = markChroma(
-      new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, 0.135, 22), matP),
+      new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, 24), matP),
       'primary',
     );
-    sleeve.position.set(side * 0.048, -0.04, 0.014);
-    sleeve.rotation.z = side * 0.68;
+    if (cfg.texture) {
+      sleeve.userData.fabricTexture = { kind: cfg.texture, repeatX: 2, repeatY: 1, bumpScale: 0.01 };
+    }
 
-    // Vai áo tròn nối liền vào thân
-    const shoulder = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.083, 18, 14), matP), 'primary');
-    shoulder.position.set(side * 0.005, -0.004, 0.012);
+    // Vai áo tròn nối mềm vào thân áo tại đầu trên (+len/2)
+    const shoulder = markChroma(
+      new THREE.Mesh(new THREE.SphereGeometry(rTop * 1.02, 18, 14), matP),
+      'primary',
+    );
+    if (cfg.texture) {
+      shoulder.userData.fabricTexture = { kind: cfg.texture, repeatX: 2, repeatY: 1, bumpScale: 0.01 };
+    }
+    shoulder.position.set(0, len * 0.48, 0);
 
-    // Bo cổ tay áo mềm mại
-    const cuff = markChroma(new THREE.Mesh(new THREE.TorusGeometry(rBot - 0.003, 0.017, 10, 22), matA), 'accent');
-    cuff.position.set(side * 0.095, -0.08, 0.018);
+    // Bo cổ tay áo vuông góc tuyệt đối với trục -Y của ống tay tại đầu dưới (-len/2)
+    const cuff = markChroma(
+      new THREE.Mesh(new THREE.TorusGeometry(rBot - 0.002, 0.016, 10, 24), matA),
+      'accent',
+    );
+    cuff.position.set(0, -len * 0.48, 0);
     cuff.rotation.x = Math.PI / 2;
-    cuff.rotation.y = side * -0.68;
 
-    sg.add(sleeve, shoulder, cuff);
+    frame.add(sleeve, shoulder, cuff);
+    sg.add(frame);
     return sg;
   };
 
@@ -91,9 +138,169 @@ export function buildProceduralOutfitSleeves(
 }
 
 /**
+ * Bảng cân chỉnh tỷ lệ thực tế so với Bao (cao 1.04m, rộng đầu 0.58m, bàn tay tại x=0.395):
+ * - Đồ cầm tay phải rõ món, không bị bé tí khi nhìn toàn sân
+ * - Mũ/kính ôm khít đầu/sống mũi Bao, không lọt thỏm cũng không quá khổ
+ * - Xe procedural (`xe-dap`, `khinh-khi-cau`) đủ to để Bao ngồi lọt lên lái
+ */
+const ITEM_PROPORTION_TUNING: Record<
+  string,
+  { scale?: number | [number, number, number]; offset?: [number, number, number] }
+> = {
+  // Đồ cầm tay (prop) — phóng rõ nét vừa tay Bao
+  'boba-tea': { scale: 1.3, offset: [0, 0.02, 0.02] },
+  tanghulu: { scale: 1.35, offset: [0, 0.03, 0.01] },
+  'lantern-pin': { scale: 1.32, offset: [0, 0.01, 0.02] },
+  'bamboo-shoot': { scale: 1.24, offset: [0, 0.02, 0.01] },
+  'paper-fan': { scale: 1.28, offset: [0.02, 0.03, 0.01] },
+  'rattle-drum': { scale: 1.3, offset: [0, 0.02, 0.01] },
+  'calligraphy-brush': { scale: 1.32, offset: [0, 0.03, 0.01] },
+  'paper-kite': { scale: 1.18, offset: [0.01, 0.02, 0] },
+  'jade-flute': { scale: 1.24, offset: [0, 0.02, 0.01] },
+  'oil-paper-umbrella': { scale: 1.08, offset: [0.02, 0.02, 0] },
+  'orange-backpack': { scale: 1.22, offset: [0, 0.02, -0.02] },
+
+  // Mũ & Đầu (hat) — quy về tỷ lệ mét 1:1 trực tiếp trên socket_hat (0, 0.915, -0.015)
+  crown: { scale: 1.22, offset: [0, -0.01, 0] },
+  'moon-crown': { scale: 1.2, offset: [0, -0.02, 0] },
+  'chef-hat': { scale: 1.24, offset: [0, -0.01, 0] },
+  'bamboo-hat': { scale: 0.92, offset: [0, 0.028, 0] },
+  'sakura-bow': { scale: 1.06 },
+  'tea-beret': { scale: 1.06 },
+  'bunny-ears': { scale: 1.06 },
+  'grad-cap': { scale: 1.06 },
+  'jade-hairpin': { scale: 1.06 },
+  'dragon-headband': { scale: 1.06 },
+  'tiger-hat': { scale: 1.06 },
+  'explorer-cap': { scale: 0.88, offset: [0, 0.01, 0] },
+  'zhuangyuan-hat': { scale: 0.9, offset: [0, 0.01, 0] },
+  'winter-fur-hat': { scale: 0.96, offset: [0, 0.02, 0] },
+  'panda-earmuffs': { scale: 1.0 },
+
+  // Kính & Mặt (glasses) — quy về tỷ lệ mét 1:1 trên socket_glasses (0, 0.725, +0.272)
+  'sleep-mask': { scale: 1.28, offset: [0, 0, -0.01] },
+  'opera-mask': { scale: 1.34, offset: [0, -0.01, -0.005] },
+  'cool-shades': { scale: [1.08, 1.22, 1.0], offset: [0, 0, -0.006] },
+  'round-scholar': { scale: 1.06, offset: [0, 0, -0.006] },
+  'star-glasses': { scale: 1.06, offset: [0, 0, -0.006] },
+  'moon-glasses': { scale: 1.12, offset: [0, 0, -0.008] },
+
+  // Trang phục procedural (outfit) — ôm dáng quả lê bao-master.glb trên outfitMount scale (1,1,1)
+  'red-scarf': { scale: [1.12, 1.06, 1.12] },
+  'peach-hoodie': { scale: [1.12, 1.06, 1.12] },
+  'mint-sweater': { scale: [1.12, 1.06, 1.12] },
+  'tang-suit': { scale: [1.12, 1.06, 1.12] },
+  'school-uniform': { scale: [1.12, 1.06, 1.12] },
+  'pyjama-set': { scale: [1.12, 1.06, 1.12] },
+  'sport-set': { scale: [1.12, 1.06, 1.12] },
+  'kungfu-set': { scale: [1.12, 1.06, 1.12] },
+  'qipao-set': { scale: [1.12, 1.06, 1.12] },
+  'hanfu-set': { scale: [1.12, 1.06, 1.12] },
+  'dragon-dance-set': { scale: [1.12, 1.06, 1.12] },
+  'moon-robe': { scale: [1.12, 1.06, 1.12] },
+
+  // Giày dép procedural (shoes) — đặt đế chạm y = 0 trên socket_foot_L/R (±0.120, 0.000, -0.011)
+  'red-sneakers': { scale: 1.08, offset: [0, 0.044, -0.018] },
+  'rain-boots': { scale: 1.08, offset: [0, 0.048, -0.018] },
+  'rattan-slippers': { scale: 1.08, offset: [0, 0.036, -0.018] },
+  'tiger-shoes': { scale: 1.08, offset: [0, 0.044, -0.018] },
+  'kungfu-cloth-shoes': { scale: 1.08, offset: [0, 0.042, -0.018] },
+  'embroidered-shoes': { scale: 1.08, offset: [0, 0.042, -0.018] },
+  'moon-boots': { scale: 1.04, offset: [0, 0.0, -0.006] },
+
+  // Xe procedural — đủ lớn để Bao ngồi lọt lên lái
+  'xe-dap': { scale: 1.32 },
+  'khinh-khi-cau': { scale: 1.34 },
+};
+
+/** Ánh xạ chất liệu PBR sắc nét cho các món đồ 3D (thay màu bệt phẳng bằng nan tre, gấm thêu, len, lông...). */
+const ITEM_FABRIC_STYLES: Record<
+  string,
+  { kind: BaoTextureKind; primary: string; accent: string; repeatX?: number; repeatY?: number; bumpScale?: number }
+> = {
+  'bamboo-hat': { kind: 'bamboo-weave', primary: '#E9C46A', accent: '#B87B28', repeatX: 5, repeatY: 3, bumpScale: 0.018 },
+  'rattan-slippers': { kind: 'bamboo-weave', primary: '#E2B96F', accent: '#8D5B2D', repeatX: 3, repeatY: 2, bumpScale: 0.014 },
+  'red-scarf': { kind: 'cozy-knit', primary: '#E64961', accent: '#FFD166', repeatX: 4, repeatY: 2, bumpScale: 0.014 },
+  'peach-hoodie': { kind: 'fleece-stitch', primary: '#FF9EAA', accent: '#FFF7F0', repeatX: 3, repeatY: 2, bumpScale: 0.01 },
+  'mint-sweater': { kind: 'cozy-knit', primary: '#4AD6B8', accent: '#FFF9F0', repeatX: 4, repeatY: 3, bumpScale: 0.015 },
+  'school-uniform': { kind: 'sailor-cloth', primary: '#FFFDF9', accent: '#1D3557', repeatX: 3, repeatY: 1, bumpScale: 0.008 },
+  'tang-suit': { kind: 'imperial-silk', primary: '#D62828', accent: '#FFC531', repeatX: 3, repeatY: 2, bumpScale: 0.014 },
+  'bamboo-cape': { kind: 'imperial-silk', primary: '#1FC8A9', accent: '#FFD147', repeatX: 2, repeatY: 2, bumpScale: 0.012 },
+  'pyjama-set': { kind: 'pyjama-stars', primary: '#8ECAE6', accent: '#FFD166', repeatX: 3, repeatY: 2, bumpScale: 0.008 },
+  'sport-set': { kind: 'sport-stripe', primary: '#1CB0F6', accent: '#FFFFFF', repeatX: 2, repeatY: 1, bumpScale: 0.008 },
+  'kungfu-set': { kind: 'kungfu-linen', primary: '#1B998B', accent: '#FFD166', repeatX: 3, repeatY: 2, bumpScale: 0.012 },
+  'qipao-set': { kind: 'imperial-silk', primary: '#E63946', accent: '#FFC8DD', repeatX: 3, repeatY: 2, bumpScale: 0.013 },
+  'hanfu-set': { kind: 'imperial-silk', primary: '#72EFDD', accent: '#FFF8F0', repeatX: 3, repeatY: 2, bumpScale: 0.012 },
+  'dragon-dance-set': { kind: 'dragon-scales', primary: '#D90429', accent: '#FFD147', repeatX: 4, repeatY: 3, bumpScale: 0.016 },
+  'moon-robe': { kind: 'moon-brocade', primary: '#262A56', accent: '#FFC531', repeatX: 3, repeatY: 2, bumpScale: 0.014 },
+  'tea-beret': { kind: 'cozy-knit', primary: '#52B788', accent: '#2D6A4F', repeatX: 3, repeatY: 2, bumpScale: 0.014 },
+  'winter-fur-hat': { kind: 'plush-fur', primary: '#D94E4E', accent: '#FFF5E8', repeatX: 3, repeatY: 2, bumpScale: 0.016 },
+  'panda-earmuffs': { kind: 'plush-fur', primary: '#FFFAF2', accent: '#2B2D42', repeatX: 2, repeatY: 2, bumpScale: 0.015 },
+  'bunny-ears': { kind: 'plush-fur', primary: '#FFF9F2', accent: '#FF9EB5', repeatX: 2, repeatY: 2, bumpScale: 0.013 },
+  'tiger-hat': { kind: 'tiger-stripes', primary: '#F4A261', accent: '#E63946', repeatX: 2, repeatY: 1, bumpScale: 0.012 },
+  'zhuangyuan-hat': { kind: 'imperial-silk', primary: '#C1121F', accent: '#FFC531', repeatX: 2, repeatY: 1, bumpScale: 0.012 },
+  'opera-mask': { kind: 'opera-face', primary: '#D62828', accent: '#FFFAF2', repeatX: 1, repeatY: 1, bumpScale: 0.01 },
+  'paper-fan': { kind: 'sakura-paper', primary: '#FFF5EC', accent: '#FF8FAB', repeatX: 1, repeatY: 1, bumpScale: 0.01 },
+  'oil-paper-umbrella': { kind: 'sakura-paper', primary: '#FFB3C6', accent: '#FFE5EC', repeatX: 3, repeatY: 2, bumpScale: 0.01 },
+  'embroidered-shoes': { kind: 'imperial-silk', primary: '#E63946', accent: '#FFD166', repeatX: 2, repeatY: 1, bumpScale: 0.012 },
+};
+
+function applyItemProportionTuning(itemId: string, obj: THREE.Group | null): THREE.Group | null {
+  if (!obj) return null;
+  const fabric = ITEM_FABRIC_STYLES[itemId];
+  if (fabric) {
+    obj.traverse((c) => {
+      if (!(c instanceof THREE.Mesh)) return;
+      if (c.userData.chromaRole === 'primary' || (!c.userData.chromaRole && c.geometry instanceof THREE.LatheGeometry)) {
+        const mats = Array.isArray(c.material) ? c.material : [c.material];
+        for (const m of mats) {
+          applyFabricTextureToMaterial(
+            m,
+            fabric.kind,
+            fabric.primary,
+            fabric.accent,
+            fabric.repeatX ?? 2,
+            fabric.repeatY ?? 2,
+            fabric.bumpScale ?? 0.012,
+          );
+        }
+        c.userData.fabricTexture = {
+          kind: fabric.kind,
+          repeatX: fabric.repeatX ?? 2,
+          repeatY: fabric.repeatY ?? 2,
+          bumpScale: fabric.bumpScale ?? 0.012,
+        };
+      }
+    });
+  }
+
+  const tune = ITEM_PROPORTION_TUNING[itemId];
+  if (!tune) return obj;
+  if (typeof tune.scale === 'number') {
+    obj.scale.multiplyScalar(tune.scale);
+  } else if (Array.isArray(tune.scale)) {
+    obj.scale.set(
+      obj.scale.x * tune.scale[0],
+      obj.scale.y * tune.scale[1],
+      obj.scale.z * tune.scale[2],
+    );
+  }
+  if (tune.offset) {
+    obj.position.x += tune.offset[0];
+    obj.position.y += tune.offset[1];
+    obj.position.z += tune.offset[2];
+  }
+  return obj;
+}
+
+/**
  * Bộ sinh hình học 3D đất nặn chi tiết cao, căn khít hoàn hảo với Bao đầu bánh bao & thân quả lê.
  */
 export function buildProceduralItem(itemId: string): THREE.Group | null {
+  return applyItemProportionTuning(itemId, buildRawProceduralItem(itemId));
+}
+
+function buildRawProceduralItem(itemId: string): THREE.Group | null {
   const g = new THREE.Group();
   g.name = `item_${itemId}`;
 
@@ -366,11 +573,13 @@ export function buildProceduralItem(itemId: string): THREE.Group | null {
         const l = markChroma(new THREE.Mesh(lensGeo, lensMat), 'accent');
         l.position.set(side * 0.106, 0, -0.004);
         l.rotation.y = side * 0.2;
-        // Càng kính ôm sang 2 bên thái dương
-        const temple = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.22, 6, 10), frameMat), 'primary');
-        temple.rotation.x = Math.PI / 2;
-        temple.position.set(side * 0.225, 0.015, -0.11);
-        temple.rotation.y = side * -0.35;
+        // Càng kính mở rộng sang 2 bên thái dương (x = ±0.285 ở z = -0.22) ôm ngoài má thay vì đâm xuyên đầu
+        const temple = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.24, 6, 10), frameMat), 'primary');
+        const tStart = new THREE.Vector3(side * 0.165, 0.012, -0.004);
+        const tEnd = new THREE.Vector3(side * 0.278, 0.012, -0.23);
+        const tDir = tEnd.clone().sub(tStart).normalize();
+        temple.position.copy(tStart).add(tEnd).multiplyScalar(0.5);
+        temple.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tDir);
         g.add(f, l, temple);
       }
       const bridge = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.068, 6, 8), frameMat), 'primary');
@@ -410,10 +619,12 @@ export function buildProceduralItem(itemId: string): THREE.Group | null {
         const starL = markChroma(new THREE.Mesh(innerStarGeo, lensMat), 'accent');
         starL.position.set(side * 0.108, 0, -0.006);
         starL.rotation.y = side * 0.22;
-        const temple = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.008, 0.21, 6, 8), frameMat), 'primary');
-        temple.rotation.x = Math.PI / 2;
-        temple.position.set(side * 0.22, 0.01, -0.11);
-        temple.rotation.y = side * -0.35;
+        const temple = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.007, 0.23, 6, 8), frameMat), 'primary');
+        const tStart = new THREE.Vector3(side * 0.168, 0.01, -0.004);
+        const tEnd = new THREE.Vector3(side * 0.278, 0.01, -0.225);
+        const tDir = tEnd.clone().sub(tStart).normalize();
+        temple.position.copy(tStart).add(tEnd).multiplyScalar(0.5);
+        temple.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tDir);
         g.add(starF, starL, temple);
       }
       const bridge = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.075, 6, 8), frameMat), 'primary');
@@ -435,10 +646,12 @@ export function buildProceduralItem(itemId: string): THREE.Group | null {
         const pane = new THREE.Mesh(glassGeo, glassMat);
         pane.position.copy(ring.position);
         pane.rotation.copy(ring.rotation);
-        const temple = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.22, 6, 8), goldMat);
-        temple.rotation.x = Math.PI / 2;
-        temple.position.set(side * 0.215, 0.01, -0.11);
-        temple.rotation.y = side * -0.35;
+        const temple = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.23, 6, 8), goldMat);
+        const tStart = new THREE.Vector3(side * 0.172, 0.008, 0.002);
+        const tEnd = new THREE.Vector3(side * 0.28, 0.008, -0.225);
+        const tDir = tEnd.clone().sub(tStart).normalize();
+        temple.position.copy(tStart).add(tEnd).multiplyScalar(0.5);
+        temple.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tDir);
         g.add(ring, pane, temple);
       }
       const bridge = new THREE.Mesh(new THREE.TorusGeometry(0.028, 0.0065, 8, 16, Math.PI), goldMat);
@@ -448,26 +661,9 @@ export function buildProceduralItem(itemId: string): THREE.Group | null {
     }
 
     case 'heart-blush': {
-      const heartMat = createClayMaterial({
-        color: 0xff5d8f,
-        emissive: 0xff4d6d,
-        emissiveIntensity: 0.28,
-        roughness: 0.45,
-        clearcoat: 0.5,
-      });
-      for (const side of [-1, 1]) {
-        const h = new THREE.Group();
-        h.position.set(side * 0.175, -0.068, -0.03);
-        h.rotation.y = side * 0.45;
-        const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), heartMat);
-        b1.position.set(-0.012, 0.008, 0);
-        const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 12, 10), heartMat);
-        b2.position.set(0.012, 0.008, 0);
-        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.04, 12), heartMat);
-        tip.position.set(0, -0.016, 0);
-        tip.rotation.z = Math.PI;
-        h.add(b1, b2, tip);
-        g.add(h);
+      // Má hồng trái tim dạng decal uốn cong siêu mỏng áp sát bề mặt má Bao
+      for (const side of [-1, 1] as const) {
+        g.add(buildFlushCheekDecal('heart-blush', side));
       }
       return g;
     }

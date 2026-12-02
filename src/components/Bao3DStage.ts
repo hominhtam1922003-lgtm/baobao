@@ -1,8 +1,10 @@
 import type { BaoMood } from './BaoMascot';
 import { renderBaoStage } from './BaoStage';
 import type { BaoWardrobe } from '../services/db';
-import type { BaoTapEvent } from '../services/bao3d/types';
+import type { BaoInteractivePose, BaoTapEvent } from '../services/bao3d/types';
 import type { Bao3DController } from '../services/bao3d/engine';
+import { BAO_POSE_PRESETS } from '../services/bao3d/poseController';
+import { POSE_TO_ITEM_ID } from '../services/shopCatalog';
 import { probeGlbAsset } from '../services/bao3d/probeGlb';
 import { escapeHtml } from '../utils/html';
 
@@ -11,6 +13,9 @@ export interface Bao3DStageHandle {
   element: HTMLElement;
   update: (wardrobe: BaoWardrobe, mood: BaoMood, chromas?: Record<string, string>) => void;
   setChroma: (itemId: string, chromaId: string) => void;
+  setPose: (pose: BaoInteractivePose, emitQuote?: boolean) => void;
+  setUnlockedPoses: (poses: Set<BaoInteractivePose> | null) => void;
+  toggleVehicleRide: () => boolean;
   resetView: () => void;
   capturePhoto: (caption?: { zh: string; py: string; vi: string }) => string | null;
   dispose: () => void;
@@ -23,7 +28,13 @@ export interface MountBao3DStageOpts {
   chromas?: Record<string, string>;
   reducedMotion?: boolean;
   interactive?: boolean;
+  initialPose?: BaoInteractivePose;
+  /** Danh sách tư thế đã mở khóa (null/undefined = mở toàn bộ cho màn Demo 3D). */
+  unlockedPoses?: Set<BaoInteractivePose> | null;
+  /** Mở sẵn thanh chọn Pose ngay dưới sân khấu (rất tiện cho Tiệm Bao & Demo 3D). */
+  showPoseBar?: boolean;
   onTap?: (ev: BaoTapEvent) => void;
+  onLockedPoseClick?: (pose: BaoInteractivePose, shopItemId: string) => void;
   onPhotoCapture?: (dataUrl: string) => void;
   getCaption?: () => { zh: string; py: string; vi: string } | undefined;
 }
@@ -87,6 +98,11 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
   let latestWardrobe: BaoWardrobe = { ...opts.wardrobe };
   let latestMood: BaoMood = opts.mood ?? 'happy';
   let latestChromas: Record<string, string> = { ...(opts.chromas ?? {}) };
+  let activePose: BaoInteractivePose = opts.initialPose ?? 'idle';
+  let unlockedPoses: Set<BaoInteractivePose> | null = opts.unlockedPoses ? new Set(opts.unlockedPoses) : null;
+  let poseBarOpen = !!opts.showPoseBar;
+  let ridingVehicle = false;
+  let hasVehicle = !!opts.wardrobe.xe && opts.wardrobe.xe !== 'none';
   let controller: Bao3DController | null = null;
   let disposed = false;
   let fallback2D = false;
@@ -105,23 +121,83 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
   loadingEl.innerHTML = '<span>🐼 Đang mở sân khấu Bao 3D...</span>';
   canvasHost.appendChild(loadingEl);
 
-  // Thanh nút nổi: Đặt lại góc + Chụp ảnh Photo Booth
+  // Thanh nút nổi: Nút lên/xuống xe + Bộ Pose + Đặt lại góc + Chụp ảnh Photo Booth
   const hud = document.createElement('div');
   hud.className = 'bao-3d-hud';
   hud.innerHTML = `
-    <span aria-hidden="true"></span>
+    <div class="bao-3d-hud-left">
+      <button type="button" class="bao-3d-ride-btn" data-bao3d-ride style="display:${hasVehicle && opts.interactive !== false ? 'inline-flex' : 'none'};" aria-label="Lên hoặc xuống xe cùng Bao" title="Bấm để Bao lên lái xe hoặc xuống sân">🚗 Lên xe</button>
+    </div>
     <div class="bao-3d-actions">
+      ${
+        opts.interactive !== false
+          ? `<button type="button" class="bao-3d-icon-btn ${poseBarOpen ? 'is-active' : ''}" data-bao3d-pose-toggle aria-label="Mở bộ tư thế (Pose) của Bao" title="Chọn tư thế / Hành động của Bao">🎭</button>
+             <button type="button" class="bao-3d-icon-btn" data-bao3d-expand aria-label="Phóng to sân khấu Bao 3D" title="Phóng to sân khấu để ngắm nhà, xe & thử đồ rộng rãi">⛶</button>`
+          : ''
+      }
       <button type="button" class="bao-3d-icon-btn" data-bao3d-reset aria-label="Đặt lại góc nhìn Bao" title="Đặt lại góc nhìn">↻</button>
       <button type="button" class="bao-3d-icon-btn" data-bao3d-photo aria-label="Chụp ảnh Bao khoe bạn bè" title="Chụp ảnh Photo Booth">📸</button>
     </div>
   `;
 
+  // Thanh chọn nhanh tư thế tương tác cho Bao (hiển thị khóa 🔒 cho tư thế bán trong Tiệm)
+  const poseDock = document.createElement('div');
+  poseDock.className = `bao-3d-pose-dock ${poseBarOpen ? 'is-open' : ''}`;
+  poseDock.setAttribute('role', 'toolbar');
+  poseDock.setAttribute('aria-label', 'Bộ tư thế tương tác của Bao');
+  poseDock.innerHTML = BAO_POSE_PRESETS.map(
+    (p) =>
+      `<button type="button" class="bao-3d-pose-pill ${activePose === p.id ? 'is-active' : ''}" data-bao3d-pose="${escapeHtml(p.id)}" title="${escapeHtml(p.vi)}"><span aria-hidden="true">${p.emoji}</span><span>${escapeHtml(p.label)}</span><span class="bao-3d-pose-lock" aria-hidden="true">🔒</span></button>`,
+  ).join('');
+
+  const isPoseAllowed = (p: BaoInteractivePose): boolean => !unlockedPoses || unlockedPoses.has(p);
+
   const hint = document.createElement('div');
   hint.className = 'bao-3d-hint';
-  hint.textContent = opts.interactive === false ? 'Kéo để ngắm Bao 360°' : 'Kéo xoay 360° - Chạm Bao để chơi cùng! 💕';
+  const syncHintAndHud = () => {
+    const rideBtn = hud.querySelector<HTMLButtonElement>('[data-bao3d-ride]');
+    if (rideBtn) {
+      rideBtn.style.display = hasVehicle && opts.interactive !== false ? 'inline-flex' : 'none';
+      rideBtn.classList.toggle('is-riding', ridingVehicle);
+      rideBtn.textContent = ridingVehicle ? '⬇️ Xuống xe' : '🚗 Lên xe';
+    }
+    const poseToggle = hud.querySelector<HTMLButtonElement>('[data-bao3d-pose-toggle]');
+    if (poseToggle) {
+      poseToggle.classList.toggle('is-active', poseBarOpen);
+    }
+    poseDock.classList.toggle('is-open', poseBarOpen && opts.interactive !== false);
+    poseDock.querySelectorAll<HTMLButtonElement>('[data-bao3d-pose]').forEach((btn) => {
+      const pid = btn.dataset.bao3dPose as BaoInteractivePose | undefined;
+      const locked = pid ? !isPoseAllowed(pid) : false;
+      btn.classList.toggle('is-active', pid === activePose);
+      btn.classList.toggle('is-locked', locked);
+      const preset = BAO_POSE_PRESETS.find((x) => x.id === pid);
+      if (preset) {
+        btn.title = locked ? `Mở khóa "${preset.label}" tại Tiệm Bao (mục Tư thế)` : preset.vi;
+      }
+    });
+    hint.style.display = poseBarOpen && opts.interactive !== false ? 'none' : '';
+    if (opts.interactive === false) {
+      hint.textContent = 'Kéo để ngắm Bao 360°';
+    } else if (ridingVehicle) {
+      hint.textContent = 'Bao đang lái xe vi vu! Chạm xe để xuống sân 🚗';
+    } else if (hasVehicle && latestWardrobe.nha && latestWardrobe.nha !== 'none') {
+      hint.textContent = 'Chạm Bao, xe, nhà hoặc sân để chơi cùng! ✨';
+    } else if (hasVehicle) {
+      hint.textContent = 'Chạm Bao để chơi hoặc chạm xe để lên lái! 🚗';
+    } else if (latestWardrobe.nha && latestWardrobe.nha !== 'none') {
+      hint.textContent = 'Chạm Bao, chạm nhà hoặc bấm 🎭 đổi tư thế! ✨';
+    } else {
+      hint.textContent = 'Vuốt đầu - Nhấn đúp xoay 360° - Bấm 🎭 đổi tư thế!';
+    }
+  };
+  syncHintAndHud();
 
   root.appendChild(canvasHost);
   root.appendChild(hud);
+  if (opts.interactive !== false) {
+    root.appendChild(poseDock);
+  }
   root.appendChild(hint);
 
   const renderFallback = (missingMasterGlb = false) => {
@@ -136,6 +212,100 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
       }
     `;
   };
+
+  hud.querySelector('[data-bao3d-ride]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    controller?.toggleVehicleRide(true);
+  });
+
+  hud.querySelector('[data-bao3d-pose-toggle]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    poseBarOpen = !poseBarOpen;
+    syncHintAndHud();
+  });
+
+  poseDock.addEventListener('pointerdown', (e) => e.stopPropagation());
+  poseDock.querySelectorAll<HTMLButtonElement>('[data-bao3d-pose]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const p = btn.dataset.bao3dPose as BaoInteractivePose | undefined;
+      if (!p) return;
+      if (!isPoseAllowed(p)) {
+        const shopId = POSE_TO_ITEM_ID[p] ?? '';
+        if (opts.onLockedPoseClick && shopId) {
+          opts.onLockedPoseClick(p, shopId);
+        } else {
+          try {
+            sessionStorage.setItem('baobao-shop-tab', 'pose');
+          } catch {
+            // Bỏ qua khi bị chặn sessionStorage
+          }
+          window.location.hash = '#/shop';
+        }
+        return;
+      }
+      activePose = p;
+      controller?.setPose(p, true);
+      syncHintAndHud();
+    });
+  });
+
+  let theaterBackdrop: HTMLElement | null = null;
+  let originalParent: Node | null = null;
+  let originalNextSibling: Node | null = null;
+
+  const setExpanded = (expand: boolean) => {
+    const expandBtn = hud.querySelector<HTMLButtonElement>('[data-bao3d-expand]');
+    if (expand && !theaterBackdrop) {
+      originalParent = root.parentNode;
+      originalNextSibling = root.nextSibling;
+      const backdrop = document.createElement('div');
+      backdrop.className = 'bao-3d-theater-backdrop';
+      backdrop.addEventListener('click', (ev) => {
+        if (ev.target === backdrop) setExpanded(false);
+      });
+      root.classList.add('is-expanded');
+      root.dataset.bao3dExpanded = '1';
+      backdrop.appendChild(root);
+      document.body.appendChild(backdrop);
+      theaterBackdrop = backdrop;
+      if (expandBtn) {
+        expandBtn.textContent = '✕';
+        expandBtn.classList.add('is-active');
+        expandBtn.title = 'Thu nhỏ lại sân khấu (Esc)';
+      }
+      window.addEventListener('keydown', onTheaterKeyDown);
+    } else if (!expand && theaterBackdrop) {
+      window.removeEventListener('keydown', onTheaterKeyDown);
+      root.classList.remove('is-expanded');
+      delete root.dataset.bao3dExpanded;
+      if (originalParent && originalParent.isConnected) {
+        if (originalNextSibling && originalNextSibling.parentNode === originalParent) {
+          originalParent.insertBefore(root, originalNextSibling);
+        } else {
+          originalParent.appendChild(root);
+        }
+      }
+      theaterBackdrop.remove();
+      theaterBackdrop = null;
+      originalParent = null;
+      originalNextSibling = null;
+      if (expandBtn) {
+        expandBtn.textContent = '⛶';
+        expandBtn.classList.remove('is-active');
+        expandBtn.title = 'Phóng to sân khấu để ngắm nhà, xe & thử đồ rộng rãi';
+      }
+    }
+  };
+
+  const onTheaterKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') setExpanded(false);
+  };
+
+  hud.querySelector('[data-bao3d-expand]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setExpanded(!theaterBackdrop);
+  });
 
   hud.querySelector('[data-bao3d-reset]')?.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -179,7 +349,14 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
             chromas: latestChromas,
             reducedMotion: opts.reducedMotion,
             interactive: opts.interactive,
+            initialPose: activePose,
             onTap: opts.onTap,
+            onStateChange: (st) => {
+              activePose = st.pose;
+              ridingVehicle = st.ridingVehicle;
+              hasVehicle = st.hasVehicle;
+              syncHintAndHud();
+            },
           });
         } catch {
           renderFallback(false);
@@ -196,11 +373,13 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
       const moodChanged = mood !== latestMood;
       latestWardrobe = { ...wardrobe };
       latestMood = mood;
+      hasVehicle = !!latestWardrobe.xe && latestWardrobe.xe !== 'none';
       if (chromas) latestChromas = { ...chromas };
       if (fallback2D) {
         renderFallback(fallbackMissingGlb);
         return;
       }
+      syncHintAndHud();
       if (controller) {
         void controller.syncWardrobe(latestWardrobe, latestChromas, true);
         controller.setMood(latestMood, moodChanged);
@@ -209,6 +388,19 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
     setChroma(itemId, chromaId) {
       latestChromas[itemId] = chromaId;
       controller?.setItemChroma(itemId, chromaId);
+    },
+    setPose(pose, emitQuote = true) {
+      activePose = pose;
+      controller?.setPose(pose, emitQuote);
+      syncHintAndHud();
+    },
+    setUnlockedPoses(poses) {
+      unlockedPoses = poses ? new Set(poses) : null;
+      syncHintAndHud();
+    },
+    toggleVehicleRide() {
+      if (!controller) return false;
+      return controller.toggleVehicleRide(true);
     },
     resetView() {
       controller?.resetView();
@@ -219,6 +411,7 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
     },
     dispose() {
       disposed = true;
+      setExpanded(false);
       controller?.dispose();
       controller = null;
       root.remove();

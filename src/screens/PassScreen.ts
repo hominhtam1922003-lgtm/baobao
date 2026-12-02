@@ -43,7 +43,7 @@ import {
   type PassRewardSpec,
 } from '../services/seasonPass';
 import { getJadeCoins, isStudyPassActive } from '../services/shopApi';
-import { getOwnedItemIds, getShopItem, resolveWardrobe } from '../services/shopCatalog';
+import { getOwnedItemIds, getShopItem, getUnlockedPoses, resolveWardrobe } from '../services/shopCatalog';
 import {
   checkinSeasonPassDaily,
   claimSeasonPassTier,
@@ -209,6 +209,16 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
   const startOrderPolling = (orderCode: number, pack: BillingPackSpec) => {
     stopOrderPolling();
     orderPollTimer = window.setInterval(() => {
+      if (!activeOrder || disposed) {
+        stopOrderPolling();
+        return;
+      }
+      if (activeOrder.expiresAt && Math.floor(Date.now() / 1000) > activeOrder.expiresAt) {
+        stopOrderPolling();
+        setToast('⏰ Mã QR đã hết hạn 15 phút. Nếu bạn đã chuyển khoản, bấm "Tôi đã chuyển khoản" hoặc tạo mã mới nhé.', false);
+        render();
+        return;
+      }
       void pollOrderOnce(orderCode, pack, false);
     }, 3000);
     countdownTimer = window.setInterval(() => {
@@ -216,9 +226,17 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         stopOrderPolling();
         return;
       }
+      const rem = activeOrder.expiresAt
+        ? Math.max(0, activeOrder.expiresAt - Math.floor(Date.now() / 1000))
+        : 900;
       const el = root.querySelector<HTMLElement>('[data-order-countdown]');
       if (el) {
         el.textContent = formatCountdown(activeOrder.expiresAt);
+      }
+      if (rem <= 0) {
+        stopOrderPolling();
+        setToast('⏰ Mã QR đã hết hạn 15 phút. Nếu bạn chưa chuyển khoản, hãy tạo mã mới nhé.', false);
+        render();
       }
     }, 1000);
   };
@@ -691,16 +709,20 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     const host3d = body.querySelector('[data-pass-bao-3d]');
     if (host3d) {
       const chromas = loadSavedChromas();
+      const ownedIds = getOwnedItemIds(progress);
+      const unlockedPoses = getUnlockedPoses(ownedIds);
       if (!stage3d) {
         stage3d = createBao3DStage({
           height: 250,
           wardrobe: showcaseWardrobe,
           mood: 'celebrate',
+          unlockedPoses,
           chromas,
           reducedMotion: settings.reducedMotion,
           onTap: () => audioService.playSfx('pop'),
         });
       } else {
+        stage3d.setUnlockedPoses(unlockedPoses);
         stage3d.update(showcaseWardrobe, 'celebrate', chromas);
       }
       host3d.appendChild(stage3d.element);
@@ -951,8 +973,30 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     });
   };
 
+  // Xử lý query trả về từ PayOS (`#/pass?paid=<orderCode>` hoặc `#/pass?cancel=<orderCode>`)
+  const hashQuery = window.location.hash.includes('?')
+    ? new URLSearchParams(window.location.hash.slice(window.location.hash.indexOf('?') + 1))
+    : null;
+  const returnedPaidCode = hashQuery ? Number(hashQuery.get('paid') || 0) : 0;
+  const returnedCancelCode = hashQuery ? Number(hashQuery.get('cancel') || 0) : 0;
+  if (returnedCancelCode > 0) {
+    activeTab = 'topup';
+    setToast('Bạn đã quay lại từ cổng thanh toán. Đơn chưa hoàn tất có thể xoá ở mục Lịch sử đơn.', false);
+  } else if (returnedPaidCode > 0) {
+    activeTab = 'topup';
+    setToast('⏳ Đang đối soát giao dịch vừa thanh toán…', true);
+  }
+
   render();
-  void syncServerWallet();
+  void syncServerWallet().then(() => {
+    if (disposed || !returnedPaidCode) return;
+    const paidOrd = wallet?.orders?.find((o) => o.orderCode === returnedPaidCode && o.status === 'paid');
+    if (paidOrd) {
+      audioService.playSfx('coin');
+      setToast(`🎉 Đã xác nhận thanh toán "${paidOrd.labelVi}"! Quyền lợi đã cộng vào tài khoản.`, true);
+      render();
+    }
+  });
 
   const unsubSync = onSyncState(() => {
     void syncServerWallet();

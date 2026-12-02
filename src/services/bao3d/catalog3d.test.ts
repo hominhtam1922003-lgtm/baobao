@@ -20,9 +20,9 @@ describe('CATALOG_3D modular specs', () => {
     }
   });
 
-  it('mọi món không phải bg và chưa có glbPath đều dựng được hình học 3D procedural', () => {
+  it('mọi món không phải bg/pose và chưa có glbPath đều dựng được hình học 3D procedural', () => {
     for (const spec of Object.values(CATALOG_3D)) {
-      if (spec.slot === 'bg' || spec.glbPath) continue;
+      if (spec.slot === 'bg' || spec.slot === 'pose' || spec.glbPath) continue;
       const obj = buildProceduralItem(spec.id);
       expect(obj, `Expected procedural 3D mesh for "${spec.id}"`).not.toBeNull();
     }

@@ -20,7 +20,13 @@ import {
 import { audioService } from '../services/audioPlayer';
 import type { ProgressRecord } from '../services/db';
 import { exportBackupJson, importBackupJson } from '../services/progressBackup';
-import { getOwnedItemIds, resolveWardrobe, SHOP_CATALOG } from '../services/shopCatalog';
+import {
+  getOwnedItemIds,
+  getUnlockedPoses,
+  resolveEquippedPose,
+  resolveWardrobe,
+  SHOP_CATALOG,
+} from '../services/shopCatalog';
 import { getJadeCoins } from '../services/shopApi';
 import { computeVipProgress, renderVipProfileCrestHtml } from '../services/vip';
 import {
@@ -81,14 +87,9 @@ import {
 } from '../services/turnstile';
 import { openOtpGate } from '../components/OtpGate';
 import { getOtpVerifiedFlag, shouldShowLinkVerifyWarning } from '../services/otp';
+import { applySettingsToDocument } from '../utils/settingsDom';
 
-export function applySettingsToDocument(s: { hanziSize: 'sm' | 'md' | 'lg'; reducedMotion: boolean; sfxEnabled: boolean }) {
-  const html = document.documentElement;
-  html.classList.remove('hanzi-sm', 'hanzi-md', 'hanzi-lg', 'reduced-motion');
-  html.classList.add(`hanzi-${s.hanziSize}`);
-  if (s.reducedMotion) html.classList.add('reduced-motion');
-  audioService.setSfxEnabled(s.sfxEnabled);
-}
+export { applySettingsToDocument };
 
 export async function renderProfileScreen(root: HTMLElement): Promise<() => void> {
   // Mở Hồ sơ cũng là điểm ngắt tự nhiên: nạp meta 3 tầng + đánh giá lại
@@ -474,17 +475,22 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     const host3d = body.querySelector('[data-profile-bao-3d]');
     if (host3d) {
       const chromas = loadSavedChromas();
+      const ownedIds = getOwnedItemIds(progress);
+      const unlockedPoses = getUnlockedPoses(ownedIds);
       if (!profileStage3d) {
         const courtyardHeight = typeof window !== 'undefined' && window.innerWidth <= 640 ? 320 : 400;
         profileStage3d = createBao3DStage({
           height: courtyardHeight,
           wardrobe,
           mood: 'happy',
+          initialPose: resolveEquippedPose(wardrobe, ownedIds),
+          unlockedPoses,
           chromas,
           reducedMotion: settings.reducedMotion,
           onTap: () => audioService.playSfx('pop'),
         });
       } else {
+        profileStage3d.setUnlockedPoses(unlockedPoses);
         profileStage3d.update(wardrobe, 'happy', chromas);
       }
       host3d.appendChild(profileStage3d.element);
@@ -687,7 +693,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
                             const d = ACHIEVEMENT_BY_ID.get(id);
                             return d ? achievementBadgeHtml(d, { unlocked: true, size: 30 }) : '';
                           })
-                          .join('')}${typeof fr.badgeCount === 'number' ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">★ ${fr.badgeCount}</span>` : ''}</div>`
+                          .join('')}${typeof fr.badgeCount === 'number' && Number.isFinite(fr.badgeCount) ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">★ ${Math.max(0, Math.floor(fr.badgeCount))}</span>` : ''}</div>`
                       : ''
                   }
                 </div>
@@ -813,7 +819,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
                 <div>
                   <h2 style="margin:0;font-size:20px;">🐼 Bao của ${escapeHtml(fr.name)}</h2>
-                  <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">ID ${escapeHtml(formatFriendId(fr.friendId))} - Cấp ${fr.level} - ${fr.xp} XP - 🔥 ${fr.streak} ngày</div>
+                  <div style="font-size:12.5px;color:var(--ink-muted);margin-top:2px;">ID ${escapeHtml(formatFriendId(fr.friendId))} - Cấp ${Math.max(1, Math.floor(Number(fr.level) || 1))} - ${Math.max(0, Math.floor(Number(fr.xp) || 0))} XP - 🔥 ${Math.max(0, Math.floor(Number(fr.streak) || 0))} ngày</div>
                 </div>
                 <button type="button" class="btn btn-sm btn-soft" data-close-modal aria-label="Đóng">✕</button>
               </div>

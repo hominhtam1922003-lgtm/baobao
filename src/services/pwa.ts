@@ -1,15 +1,50 @@
 const base = import.meta.env.BASE_URL;
 
+function showUpdateBanner(waiting: ServiceWorker): void {
+  if (typeof document === 'undefined') return;
+  if (document.getElementById('yubao-sw-update-banner')) return;
+  const bar = document.createElement('div');
+  bar.id = 'yubao-sw-update-banner';
+  bar.setAttribute('role', 'status');
+  bar.style.cssText =
+    'position:fixed;right:16px;bottom:84px;z-index:95;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--surface,#fff);border:2px solid var(--comm,#FF6B81);box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:13.5px;font-weight:700;color:var(--ink,#2d2a32);max-width:calc(100vw - 32px);';
+  bar.innerHTML = `
+    <span>✨ Có bản Yubao mới</span>
+    <button type="button" data-sw-apply class="btn btn-sm btn-comm" style="padding:6px 12px;min-height:32px;font-size:12.5px;">Cập nhật</button>
+    <button type="button" data-sw-dismiss aria-label="Đóng" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;padding:4px;color:var(--ink-muted,#666);">×</button>
+  `;
+  bar.querySelector('[data-sw-apply]')?.addEventListener('click', () => {
+    bar.remove();
+    waiting.postMessage({ type: 'SKIP_WAITING' });
+  });
+  bar.querySelector('[data-sw-dismiss]')?.addEventListener('click', () => bar.remove());
+  document.body.appendChild(bar);
+}
+
 export async function registerPwa(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   try {
+    const hadController = Boolean(navigator.serviceWorker.controller);
     let reloaded = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded) return;
+      // Không reload ở lần cài đặt đầu tiên (tránh tải lại trang 2 lần).
+      if (!hadController || reloaded) return;
       reloaded = true;
       window.location.reload();
     });
     const reg = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+    if (reg.waiting && hadController) {
+      showUpdateBanner(reg.waiting);
+    }
+    reg.addEventListener('updatefound', () => {
+      const installing = reg.installing;
+      if (!installing) return;
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          showUpdateBanner(installing);
+        }
+      });
+    });
     reg.update().catch(() => {});
   } catch {
     // SW registration may fail on unsupported contexts; app still works online.

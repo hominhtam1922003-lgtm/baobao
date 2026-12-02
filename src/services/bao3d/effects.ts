@@ -14,21 +14,31 @@ interface BurstHeart {
   vz: number;
   life: number;
   maxLife: number;
+  gravity: number;
+}
+
+interface GroundRipple {
+  mesh: THREE.Mesh;
+  life: number;
+  maxLife: number;
 }
 
 /**
- * Quản lý hiệu ứng 3D siêu nhẹ (1 draw call cho hạt độ hiếm + bung tim khi vuốt Bao).
+ * Quản lý hiệu ứng 3D siêu nhẹ (1 draw call cho hạt độ hiếm + bung tim khi vuốt Bao + vòng chạm mặt sân).
  */
 export class Bao3DEffects {
   readonly group = new THREE.Group();
   private ambient: ParticleState | null = null;
   private auraRing: THREE.Mesh | null = null;
   private bursts: BurstHeart[] = [];
+  private ripples: GroundRipple[] = [];
   private burstGeo: THREE.SphereGeometry;
+  private rippleGeo: THREE.RingGeometry;
 
   constructor() {
     this.group.name = 'bao_fx_group';
     this.burstGeo = new THREE.SphereGeometry(0.036, 10, 10);
+    this.rippleGeo = new THREE.RingGeometry(0.06, 0.1, 24);
   }
 
   setRarityFx(kind: BaoRarityFxKind): void {
@@ -77,25 +87,24 @@ export class Bao3DEffects {
     this.ambient = { points, velocities, kind };
 
     if (kind === 'gold') {
-      const ringGeo = new THREE.RingGeometry(0.46, 0.54, 40);
+      const ringGeo = new THREE.RingGeometry(0.54, 0.60, 40);
       const ringMat = new THREE.MeshBasicMaterial({
         color: 0xffcf40,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.42,
         side: THREE.DoubleSide,
         depthWrite: false,
       });
       const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.015;
+      ring.position.y = 0.006;
       this.group.add(ring);
       this.auraRing = ring;
     }
   }
 
   /** Bung hạt màu khi người dùng chạm vuốt ve hoặc mua/mặc đồ mới. */
-  spawnTapBurst(origin: THREE.Vector3, palette: number[] = [0xff6b81, 0xffc531, 0x1fc8a9]): void {
-    const count = 9;
+  spawnTapBurst(origin: THREE.Vector3, palette: number[] = [0xff6b81, 0xffc531, 0x1fc8a9], count = 9): void {
     for (let i = 0; i < count; i++) {
       const mat = new THREE.MeshBasicMaterial({
         color: palette[i % palette.length],
@@ -114,8 +123,54 @@ export class Bao3DEffects {
         vz: Math.sin(angle) * speed,
         life: 0,
         maxLife: 0.65 + Math.random() * 0.25,
+        gravity: 1.8,
       });
     }
+  }
+
+  /** Hạt bay nhẹ lên trên (khói xe vui vẻ, tim vuốt đầu, bọt ngủ Zzz). */
+  spawnFloatPuff(origin: THREE.Vector3, color = 0xff8fab, count = 3): void {
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color,
+        transparent: true,
+        opacity: 0.9,
+      });
+      const mesh = new THREE.Mesh(this.burstGeo, mat);
+      mesh.scale.setScalar(0.65 + Math.random() * 0.35);
+      mesh.position.set(
+        origin.x + (Math.random() - 0.5) * 0.14,
+        origin.y + (Math.random() - 0.5) * 0.08,
+        origin.z + (Math.random() - 0.5) * 0.14,
+      );
+      this.group.add(mesh);
+      this.bursts.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 0.22,
+        vy: 0.35 + Math.random() * 0.28,
+        vz: (Math.random() - 0.5) * 0.22,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.3,
+        gravity: -0.15,
+      });
+    }
+  }
+
+  /** Vòng sóng sáng trên mặt sân khi chạm để dẫn Bao đi dạo. */
+  spawnGroundRipple(pos: THREE.Vector3, color = 0x1fc8a9): void {
+    const mat = new THREE.MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.85,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(this.rippleGeo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(pos.x, 0.018, pos.z);
+    mesh.scale.setScalar(0.5);
+    this.group.add(mesh);
+    this.ripples.push({ mesh, life: 0, maxLife: 0.55 });
   }
 
   update(dt: number, elapsed: number): void {
@@ -167,10 +222,25 @@ export class Bao3DEffects {
       b.mesh.position.x += b.vx * dt;
       b.mesh.position.y += b.vy * dt;
       b.mesh.position.z += b.vz * dt;
-      b.vy -= 1.8 * dt;
+      b.vy -= b.gravity * dt;
       const scale = Math.max(0.01, 1 - t * 0.85);
       b.mesh.scale.setScalar(scale);
       (b.mesh.material as THREE.MeshBasicMaterial).opacity = 1 - t;
+    }
+
+    for (let i = this.ripples.length - 1; i >= 0; i--) {
+      const r = this.ripples[i];
+      r.life += dt;
+      if (r.life >= r.maxLife) {
+        this.group.remove(r.mesh);
+        (r.mesh.material as THREE.Material).dispose();
+        this.ripples.splice(i, 1);
+        continue;
+      }
+      const t = r.life / r.maxLife;
+      const sc = 0.5 + t * 2.1;
+      r.mesh.scale.setScalar(sc);
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.85;
     }
   }
 
@@ -196,6 +266,12 @@ export class Bao3DEffects {
       (b.mesh.material as THREE.Material).dispose();
     }
     this.bursts = [];
+    for (const r of this.ripples) {
+      this.group.remove(r.mesh);
+      (r.mesh.material as THREE.Material).dispose();
+    }
+    this.ripples = [];
     this.burstGeo.dispose();
+    this.rippleGeo.dispose();
   }
 }

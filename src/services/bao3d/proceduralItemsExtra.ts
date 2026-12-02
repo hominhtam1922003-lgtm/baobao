@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createBaoPearTorsoGeometry } from './baoRig';
 import { createClayMaterial } from './clayMaterial';
+import { buildFlushCheekDecal } from './fabricTextures';
 
 function markChroma(mesh: THREE.Mesh, role: 'primary' | 'accent'): THREE.Mesh {
   mesh.userData.chromaRole = role;
@@ -147,23 +148,9 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
 
     // ===== KÍNH & MẶT MỞ RỘNG (3) =====
     case 'plum-sticker': {
-      const pinkMat = createClayMaterial({ color: 0xff6b81, roughness: 0.48 });
-      const goldMat = createClayMaterial({ color: 0xffd166, roughness: 0.38 });
-      for (const side of [-1, 1]) {
-        const flower = new THREE.Group();
-        flower.position.set(side * 0.168, -0.062, 0.012);
-        flower.rotation.y = side * 0.36;
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          const p = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.015, 10, 8), pinkMat), 'primary');
-          p.scale.set(1, 1, 0.4);
-          p.position.set(Math.cos(a) * 0.018, Math.sin(a) * 0.018, 0);
-          flower.add(p);
-        }
-        const core = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.01, 8, 8), goldMat), 'accent');
-        core.position.z = 0.006;
-        flower.add(core);
-        g.add(flower);
+      // Hoa mai dán má dạng decal uốn cong siêu mỏng áp sát bề mặt má Bao
+      for (const side of [-1, 1] as const) {
+        g.add(buildFlushCheekDecal('plum-sticker', side));
       }
       return g;
     }
@@ -541,14 +528,21 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
       const redMat = createClayMaterial({ color: 0xe63946, roughness: 0.52 });
       const creamMat = createClayMaterial({ color: 0xfff3d6, roughness: 0.58 });
       const basketMat = createClayMaterial({ color: 0xc9963b, roughness: 0.62 });
+      const ropeMat = createClayMaterial({ color: 0x8d5b2d, roughness: 0.8 });
       const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.34, 20), basketMat);
       basket.position.set(0, 0.18, 0);
-      const balloon = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.46, 24, 18), redMat), 'primary');
-      balloon.scale.set(1, 1.15, 1);
-      balloon.position.set(0, 1.48, -0.05);
-      const stripe = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.045, 12, 28), creamMat), 'accent');
+      const balloon = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.48, 24, 18), redMat), 'primary');
+      balloon.scale.set(1, 1.16, 1);
+      balloon.position.set(0, 1.52, -0.04);
+      const stripe = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.045, 12, 28), creamMat), 'accent');
       stripe.rotation.x = Math.PI / 2;
-      stripe.position.set(0, 1.48, -0.05);
+      stripe.position.set(0, 1.52, -0.04);
+      // 4 dây treo nối giỏ với quả cầu
+      for (const [rx, rz] of [[-0.24, 0.18], [0.24, 0.18], [-0.24, -0.18], [0.24, -0.18]]) {
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 8), ropeMat);
+        rope.position.set(rx, 0.72, rz - 0.02);
+        g.add(rope);
+      }
       g.add(basket, balloon, stripe);
       return g;
     }

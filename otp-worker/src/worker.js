@@ -34,6 +34,19 @@ export const MAX_SENDS_PER_IP_HOUR = 30; // giới hạn thô theo IP
 export const MAX_RESENDS = 3; // tối đa 3 lần GỬI LẠI trong 1 cửa sổ
 export const RESEND_WINDOW_SECONDS = 1800; // cửa sổ gửi lại: 30 phút từ mã đầu
 export const TOKEN_TTL_SECONDS = 900; // token xác nhận sống 15 phút
+export const MAX_JSON_BODY_BYTES = 32_768; // chặn payload quá lớn gây cạn bộ nhớ
+export const MAX_ORDERS_PER_USER_HOUR = 10; // chống spam tạo đơn đốt quota KV/PayOS
+
+const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+function safeJsonParse(raw) {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://yubao.online'];
 const DEFAULT_MAIL_FROM = 'Yubao <no-reply@yubao.online>';
@@ -103,6 +116,17 @@ export function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
+/** So sánh secret độ dài bất kỳ bằng SHA-256 cố định 32 byte để không lộ độ dài qua timing. */
+async function timingSafeEqualSecret(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  const enc = new TextEncoder();
+  const [da, db] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ]);
+  return timingSafeEqual(toHex(da), toHex(db));
+}
+
 function b64urlEncode(str) {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -156,13 +180,26 @@ function corsHeaders(request, env) {
 function jsonResponse(request, env, status, body) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', ...corsHeaders(request, env) },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Cache-Control': 'no-store',
+      ...corsHeaders(request, env),
+    },
   });
 }
 
 async function readJson(request) {
   try {
-    return await request.json();
+    const contentLen = Number(request.headers.get('Content-Length') || 0);
+    if (Number.isFinite(contentLen) && contentLen > MAX_JSON_BODY_BYTES) {
+      return null;
+    }
+    const text = await request.text();
+    if (!text || text.length > MAX_JSON_BODY_BYTES) return null;
+    const parsed = JSON.parse(text);
+    return parsed && typeof parsed === 'object' ? parsed : null;
   } catch {
     return null;
   }
@@ -489,6 +526,14 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'moon-staff': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-robe': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-crown': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
+  // 7 tư thế tương tác 3D bán tại mục Tư thế trong Tiệm (Tự do, Chào hỏi, Ăn mừng miễn phí)
+  'pose-walk': { price: 120, currency: 'xu' },
+  'pose-sit': { price: 160, currency: 'xu' },
+  'pose-use-prop': { price: 190, currency: 'xu' },
+  'pose-sleep': { price: 220, currency: 'xu' },
+  'pose-photo': { price: 260, currency: 'xu' },
+  'pose-dance': { price: 320, currency: 'xu' },
+  'pose-kungfu': { price: 380, currency: 'xu' },
 });
 
 /** Gói nạp Ngọc Tre & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */
@@ -832,9 +877,12 @@ export async function handleShopValidatePurchase(
   const itemId = String(body?.itemId ?? '').trim();
   const balance = Number(body?.balance);
 
-  const spec = SHOP_ITEM_CATALOG[itemId];
+  const spec = hasOwn(SHOP_ITEM_CATALOG, itemId) ? SHOP_ITEM_CATALOG[itemId] : null;
   if (!spec) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-item' });
+  }
+  if (spec.currency !== 'xu' || spec.exclusive) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'exclusive-item' });
   }
   if (!Number.isFinite(balance) || balance < 0 || !Number.isInteger(balance)) {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-balance' });
@@ -910,7 +958,7 @@ export async function handleShopRedeemGift(
   }
 
   const catalog = loadGiftCodes(env);
-  const gift = catalog[code];
+  const gift = hasOwn(catalog, code) ? catalog[code] : null;
   if (!gift) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-code' });
   }
@@ -1046,6 +1094,14 @@ async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
 }
 
 async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
+  const allOrders = Array.isArray(wallet.orders) ? wallet.orders : [];
+  // Ưu tiên giữ lịch sử đơn đã thanh toán (tối đa 25 đơn), phần còn lại là đơn chờ gần nhất (tổng <= 30)
+  // để spam tạo đơn chờ không bao giờ đẩy mất biên lai đã nạp tiền thật.
+  const paidOrders = allOrders.filter((o) => o && o.status === 'paid').slice(-25);
+  const otherOrders = allOrders.filter((o) => o && o.status !== 'paid').slice(-(30 - paidOrders.length));
+  const keptOrders = [...paidOrders, ...otherOrders].sort(
+    (a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0),
+  );
   const next = {
     ...wallet,
     jadeCoins: Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0)),
@@ -1054,7 +1110,7 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
       .filter((n) => Number.isInteger(n) && n >= 1)
       .sort((a, b) => a - b),
     checkinDates: (wallet.checkinDates || []).slice(-60),
-    orders: (wallet.orders || []).slice(-30),
+    orders: keptOrders,
     updatedAt: Math.floor(nowMs / 1000),
   };
   await kv.put(`billing:wallet:${uid}`, JSON.stringify(next));
@@ -1147,17 +1203,50 @@ function extractAuthTokenFromHeaders(request, headerNames) {
  * Chốt đơn thanh toán hợp lệ trên sổ cái `OTP_KV` (dùng chung cho PayOS, SePay & Admin confirm).
  * Đảm bảo khóa chống cộng trùng (`billing:paid:<orderCode>`), cộng Ngọc Tre / bật Sổ Mùa và ký biên lai HMAC.
  */
-async function fulfillBillingOrder({ env, order, paidAmount, provider, externalRef = null, nowMs = Date.now() }) {
+async function fulfillBillingOrder({
+  env,
+  order,
+  paidAmount,
+  provider,
+  externalRef = null,
+  nowMs = Date.now(),
+  allowCancelled = false,
+}) {
   const orderCode = String(order.orderCode);
   const paidLockKey = `billing:paid:${orderCode}`;
   if (await env.OTP_KV.get(paidLockKey)) {
     return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
   }
-  if (order.status === 'cancelled') {
-    return { status: 200, body: { ok: true, ignored: true, reason: 'order-cancelled', orderCode: Number(orderCode) } };
+  if (order.status === 'cancelled' && !allowCancelled) {
+    // Lưu vết kiểm toán khi tiền thật đã vào tài khoản nhưng khách lỡ bấm huỷ đơn trước đó
+    // để admin tra cứu và chốt lại thủ công qua /billing/admin/confirm-order.
+    await env.OTP_KV.put(
+      `billing:orphan:${orderCode}`,
+      JSON.stringify({
+        orderCode: Number(orderCode),
+        transferCode: order.transferCode || null,
+        uid: order.uid,
+        productId: order.productId,
+        paidAmount,
+        provider,
+        externalRef,
+        receivedAt: Math.floor(nowMs / 1000),
+      }),
+      { expirationTtl: 86400 * 90 },
+    );
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        ignored: true,
+        reason: 'order-cancelled',
+        loggedOrphan: true,
+        orderCode: Number(orderCode),
+      },
+    };
   }
 
-  const product = BILLING_PRODUCTS[order.productId];
+  const product = hasOwn(BILLING_PRODUCTS, order.productId) ? BILLING_PRODUCTS[order.productId] : null;
   if (!product) {
     return { status: 400, body: { ok: false, error: 'unknown-product' } };
   }
@@ -1321,9 +1410,18 @@ export async function handleBillingCreateOrder(
   }
   const body = await readJson(request);
   const productId = String(body?.productId ?? '').trim();
-  const product = BILLING_PRODUCTS[productId];
+  const product = hasOwn(BILLING_PRODUCTS, productId) ? BILLING_PRODUCTS[productId] : null;
   if (!product) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-product' });
+  }
+
+  // Chống spam tạo đơn làm cạn quota KV (1.000 ghi/ngày ở Free Tier) hoặc xả PayOS API.
+  const dNow = new Date(nowMs);
+  const ymdh = `${dNow.getUTCFullYear()}${String(dNow.getUTCMonth() + 1).padStart(2, '0')}${String(dNow.getUTCDate()).padStart(2, '0')}${String(dNow.getUTCHours()).padStart(2, '0')}`;
+  const ordRateKey = `billing:ordrate:${caller.uid}:${ymdh}`;
+  const ordCountHour = Number((await env.OTP_KV.get(ordRateKey)) || 0);
+  if (ordCountHour >= MAX_ORDERS_PER_USER_HOUR) {
+    return jsonResponse(request, env, 429, { ok: false, error: 'order-rate-limit' });
   }
 
   const payosEnabled = Boolean(env.PAYOS_CLIENT_ID && env.PAYOS_API_KEY && env.PAYOS_CHECKSUM_KEY);
@@ -1337,7 +1435,11 @@ export async function handleBillingCreateOrder(
   }
 
   const orderCode = generateOrderCode(nowMs);
-  const transferCode = generateTransferCode();
+  let transferCode = generateTransferCode();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (!(await env.OTP_KV.get(`billing:code:${transferCode}`))) break;
+    transferCode = generateTransferCode();
+  }
   const seasonId = getSeasonIdVn(nowMs);
   const createdAt = Math.floor(nowMs / 1000);
   const expiresAt = createdAt + 15 * 60;
@@ -1352,7 +1454,9 @@ export async function handleBillingCreateOrder(
   const description = transferCode;
 
   if (payosEnabled) {
-    const origin = request.headers.get('Origin') || 'https://yubao.online';
+    const reqOrigin = request.headers.get('Origin') || '';
+    const allowed = allowedOrigins(env);
+    const origin = allowed.includes(reqOrigin) ? reqOrigin : (allowed[0] || 'https://yubao.online');
     const returnUrl = `${origin}/#/pass?paid=${orderCode}`;
     const cancelUrl = `${origin}/#/pass?cancel=${orderCode}`;
 
@@ -1427,6 +1531,9 @@ export async function handleBillingCreateOrder(
   await env.OTP_KV.put(`billing:code:${transferCode}`, String(orderCode), {
     expirationTtl: 86400 * 7,
   });
+  await env.OTP_KV.put(ordRateKey, String(ordCountHour + 1), {
+    expirationTtl: 3700,
+  });
 
   const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
   wallet.orders.push({
@@ -1481,7 +1588,10 @@ export async function handleBillingOrderStatus(
   if (!raw) {
     return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
   }
-  const order = JSON.parse(raw);
+  const order = safeJsonParse(raw);
+  if (!order) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
   if (order.uid !== caller.uid) {
     return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
   }
@@ -1526,19 +1636,23 @@ export async function handleBillingCancelOrder(
   if (!raw) {
     recordExpired = true;
   } else {
-    const order = JSON.parse(raw);
-    if (order.uid !== caller.uid) {
-      return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
-    }
-    if (order.status === 'paid') {
-      return jsonResponse(request, env, 409, { ok: false, error: 'order-already-paid' });
-    }
-    if (order.status !== 'cancelled') {
-      order.status = 'cancelled';
-      order.cancelledAt = Math.floor(nowMs / 1000);
-      await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order), {
-        expirationTtl: 86400 * 7,
-      });
+    const order = safeJsonParse(raw);
+    if (!order) {
+      recordExpired = true;
+    } else {
+      if (order.uid !== caller.uid) {
+        return jsonResponse(request, env, 403, { ok: false, error: 'forbidden' });
+      }
+      if (order.status === 'paid') {
+        return jsonResponse(request, env, 409, { ok: false, error: 'order-already-paid' });
+      }
+      if (order.status !== 'cancelled') {
+        order.status = 'cancelled';
+        order.cancelledAt = Math.floor(nowMs / 1000);
+        await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order), {
+          expirationTtl: 86400 * 7,
+        });
+      }
     }
   }
   const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
@@ -1583,7 +1697,10 @@ export async function handlePayOsWebhook(request, env, nowMs = Date.now()) {
   if (!rawOrder) {
     return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
   }
-  const order = JSON.parse(rawOrder);
+  const order = safeJsonParse(rawOrder);
+  if (!order) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
   const result = await fulfillBillingOrder({
     env,
     order,
@@ -1606,7 +1723,7 @@ export async function handleSePayWebhook(request, env, nowMs = Date.now()) {
     return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
   }
   const token = extractAuthTokenFromHeaders(request, ['Authorization', 'X-Api-Key']);
-  if (!token || !timingSafeEqual(token, String(env.SEPAY_API_KEY).trim())) {
+  if (!token || !(await timingSafeEqualSecret(token, String(env.SEPAY_API_KEY).trim()))) {
     return jsonResponse(request, env, 401, { ok: false, error: 'invalid-api-key' });
   }
 
@@ -1641,7 +1758,10 @@ export async function handleSePayWebhook(request, env, nowMs = Date.now()) {
   if (!rawOrder) {
     return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found', transferCode });
   }
-  const order = JSON.parse(rawOrder);
+  const order = safeJsonParse(rawOrder);
+  if (!order) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
   const paidAmount = Math.floor(Number(payload.transferAmount ?? payload.amount ?? 0));
   const result = await fulfillBillingOrder({
     env,
@@ -1660,7 +1780,7 @@ export async function handleAdminConfirmOrder(request, env, nowMs = Date.now()) 
     return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
   }
   const providedSecret = extractAuthTokenFromHeaders(request, ['X-Admin-Secret', 'Authorization']);
-  if (!providedSecret || !timingSafeEqual(providedSecret, String(env.ADMIN_SECRET).trim())) {
+  if (!providedSecret || !(await timingSafeEqualSecret(providedSecret, String(env.ADMIN_SECRET).trim()))) {
     return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
   }
   const body = await readJson(request);
@@ -1676,7 +1796,10 @@ export async function handleAdminConfirmOrder(request, env, nowMs = Date.now()) 
   if (!rawOrder) {
     return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
   }
-  const order = JSON.parse(rawOrder);
+  const order = safeJsonParse(rawOrder);
+  if (!order) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'order-not-found' });
+  }
   const paidAmount = Math.floor(Number(body?.amountVnd || order.amountVnd));
   const result = await fulfillBillingOrder({
     env,
@@ -1685,6 +1808,7 @@ export async function handleAdminConfirmOrder(request, env, nowMs = Date.now()) 
     provider: 'admin-confirm',
     externalRef: String(body?.note || `admin:${orderCode}`),
     nowMs,
+    allowCancelled: true,
   });
   return jsonResponse(request, env, result.status, result.body);
 }
@@ -1707,7 +1831,7 @@ export async function handleBillingSpendJade(
   }
   const body = await readJson(request);
   const itemId = String(body?.itemId ?? '').trim();
-  const jadeCost = JADE_SHOP_PRICES[itemId];
+  const jadeCost = hasOwn(JADE_SHOP_PRICES, itemId) ? JADE_SHOP_PRICES[itemId] : undefined;
   if (typeof jadeCost !== 'number') {
     return jsonResponse(request, env, 404, { ok: false, error: 'item-not-jade-purchasable' });
   }
@@ -1775,15 +1899,24 @@ export async function handlePassClaim(
     return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
   }
   const body = await readJson(request);
-  const seasonId = String(body?.seasonId ?? getSeasonIdVn(nowMs)).trim();
+  const currentSeasonId = getSeasonIdVn(nowMs);
+  const seasonId = String(body?.seasonId ?? currentSeasonId).trim();
   const level = Number(body?.level);
   const track = body?.track === 'paid' ? 'paid' : 'free';
-  const reportedXp = Math.max(0, Math.floor(Number(body?.passXp) || 0));
+  const maxSeasonXp = SEASON_PASS_TIERS.length * PASS_XP_PER_LEVEL;
+  const reportedXp = Math.min(maxSeasonXp, Math.max(0, Math.floor(Number(body?.passXp) || 0)));
 
   if (!/^\d{4}-\d{2}$/.test(seasonId)) {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-season' });
   }
-  const tier = SEASON_PASS_TIERS.find((t) => t.level === level);
+  if (seasonId !== currentSeasonId) {
+    return jsonResponse(request, env, 400, {
+      ok: false,
+      error: 'season-mismatch',
+      currentSeasonId,
+    });
+  }
+  const tier = Number.isInteger(level) ? SEASON_PASS_TIERS.find((t) => t.level === level) : null;
   if (!tier) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-tier' });
   }
@@ -1943,7 +2076,7 @@ export async function handleVipClaim(
   }
   const body = await readJson(request);
   const level = Number(body?.level);
-  const tier = VIP_TIERS.find((t) => t.level === level);
+  const tier = Number.isInteger(level) ? VIP_TIERS.find((t) => t.level === level) : null;
   if (!tier) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-vip-tier' });
   }

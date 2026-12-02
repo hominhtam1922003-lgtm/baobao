@@ -5,20 +5,18 @@ rules_version = '2';
 // CÁCH LÊN: Firebase Console → Firestore Database → Rules → dán toàn bộ
 // file này vào → Publish. (Repo không có đường triển khai rules tự động.)
 //
-// Nguyên tắc:
-// - Tiến độ học (users/{uid} + chunks) — CHỈ chủ tài khoản đọc/ghi.
-// - publicProfiles/{friendId} — hồ sơ trưng bày tối thiểu cho tính năng
-//   Bạn bè (tên, XP, streak, cấp): người ĐÃ ĐĂNG NHẬP đọc được để tìm nhau
-//   theo ID; chỉ chủ (uid trong bản ghi) tạo/sửa được. Không chứa email,
-//   không chứa toàn bộ tiến độ.
-// - friendIds/{uid} — tra ngược uid → Friend ID: chỉ chủ đọc/ghi.
-// - friendRequests/{pairId} — lời mời kết bạn: chỉ 2 phía liên quan
-//   đọc/sửa/xoá; người tạo phải là người gửi.
-// - users/{uid}/friends/{friendUid} — danh sách bạn: chủ đọc; ghi bởi
-//   chính chủ hoặc bởi phía bạn (khi chấp nhận lời mời / xoá bạn).
-// - otpVerifications/{uid} — cờ "đã xác minh email bằng MÃ 6 SỐ" (Worker
-//   OTP cấp mã, xem otp-worker/): chỉ chủ đọc; chỉ chủ ghi cho chính
-//   mình và email trong cờ phải khớp email của tài khoản.
+// Nguyên tắc bảo mật (đã siết chống leo thang & scrape):
+// - Tiến độ học (users/{uid} + chunks) — CHỈ chủ tài khoản đọc/ghi; chunkId
+//   giới hạn 0..49 và kích thước tối đa 750 KB để tránh cạn quota lưu trữ.
+// - publicProfiles/{friendId} — CHỈ cho `get` theo đúng Friend ID (cấm `list`
+//   để chống quét hàng loạt toàn bộ người dùng/uid); bắt buộc định dạng 8 ký
+//   tự chuẩn, giới hạn độ dài trường; chủ sở hữu được xóa khi xóa tài khoản.
+// - friendRequests/{pairId} — bắt buộc pairId đúng cặp uid đã sắp xếp;
+//   CHỈ người nhận (toUid) được duyệt accepted/declined (chặn tự duyệt).
+// - users/{uid}/friends/{friendUid} — phía bạn chỉ được ghi vào danh sách
+//   của chủ khi đồng thời có friendRequests/{pairId}.status == 'accepted'
+//   (kiểm bằng getAfter trong cùng writeBatch), kèm xác thực chặt kiểu dữ liệu.
+// - otpVerifications/{uid} — chỉ chủ đọc/ghi cho đúng email trên token.
 // ============================================================================
 
 service cloud.firestore {
@@ -30,70 +28,107 @@ service cloud.firestore {
     function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
+    function pairIdFor(a, b) {
+      return a < b ? (a + '_' + b) : (b + '_' + a);
+    }
+    function validFriendIdFormat(id) {
+      return id is string && id.matches('^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$');
+    }
+    function validName(n) {
+      return n is string && n.size() >= 1 && n.size() <= 80;
+    }
+    function validFriendEntry(d, expectedUid) {
+      return d.uid == expectedUid
+        && d.friendId is string && d.friendId.size() <= 16
+        && validName(d.name)
+        && d.xp is int && d.xp >= 0
+        && d.streak is int && d.streak >= 0
+        && d.level is int && d.level >= 1
+        && d.since is string && d.since.size() <= 40
+        && (!('showcase' in d) || (d.showcase is list && d.showcase.size() <= 3))
+        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0))
+        && d.keys().hasOnly([
+          'uid', 'friendId', 'name', 'xp', 'streak', 'level',
+          'wardrobe', 'showcase', 'badgeCount', 'since'
+        ]);
+    }
+    function validPublicProfile(d, friendId) {
+      return validFriendIdFormat(friendId)
+        && d.uid == request.auth.uid
+        && d.friendId == friendId
+        && validName(d.name)
+        && d.xp is int && d.xp >= 0
+        && d.streak is int && d.streak >= 0
+        && d.level is int && d.level >= 1
+        && (!('showcase' in d) || (d.showcase is list && d.showcase.size() <= 3))
+        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0))
+        && (!('updatedAt' in d) || (d.updatedAt is string && d.updatedAt.size() <= 40))
+        && d.keys().hasOnly([
+          'friendId', 'uid', 'name', 'xp', 'streak', 'level',
+          'wardrobe', 'showcase', 'badgeCount', 'updatedAt'
+        ]);
+    }
 
     // ---- Tiến độ + danh sách bạn của từng tài khoản ----
     match /users/{uid} {
       allow read, write: if isSelf(uid);
 
       match /chunks/{chunkId} {
-        allow read, write: if isSelf(uid);
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid)
+          && chunkId.matches('^([0-9]|[1-4][0-9])$')
+          && request.resource.data.text is string
+          && request.resource.data.text.size() <= 750000
+          && request.resource.data.keys().hasOnly(['text']);
       }
 
       match /friends/{friendUid} {
         allow read: if isSelf(uid);
-        // Chủ thêm bạn vào danh sách của mình, hoặc phía bạn ghi/xoá
-        // chính họ trong danh sách của chủ (lúc chấp nhận / xoá bạn).
-        allow create, update: if isSelf(uid) || isSelf(friendUid);
+        // Chủ tự ghi, HOẶC phía bạn ghi chính họ trong cùng writeBatch chấp nhận lời mời
+        // (bắt buộc tồn tại friendRequests/{pairId} có status == 'accepted' sau batch).
+        allow create, update: if validFriendEntry(request.resource.data, friendUid)
+          && (
+            isSelf(uid)
+            || (
+              isSelf(friendUid)
+              && uid != friendUid
+              && getAfter(/databases/$(database)/documents/friendRequests/$(pairIdFor(uid, friendUid))).data.status == 'accepted'
+              && getAfter(/databases/$(database)/documents/friendRequests/$(pairIdFor(uid, friendUid))).data.toUid == request.auth.uid
+            )
+          );
         allow delete: if isSelf(uid) || isSelf(friendUid);
       }
     }
 
     // ---- Tra ngược uid → Friend ID ----
     match /friendIds/{uid} {
-      allow read, write: if isSelf(uid);
+      allow read, delete: if isSelf(uid);
+      allow create, update: if isSelf(uid)
+        && validFriendIdFormat(request.resource.data.friendId)
+        && request.resource.data.keys().hasOnly(['friendId']);
     }
 
     // ---- Cờ xác minh email bằng mã OTP ----
-    // Worker kiểm mã xong, app tự ghi cờ cho chính tài khoản đang đăng
-    // nhập. Email trong cờ phải khớp email của tài khoản (token Firebase)
-    // và method cố định 'email-code' — không ghi hộ người khác được.
     match /otpVerifications/{uid} {
       allow read: if isSelf(uid);
       allow create, update: if isSelf(uid)
         && request.resource.data.email == request.auth.token.email
-        && request.resource.data.method == 'email-code';
+        && request.resource.data.method == 'email-code'
+        && request.resource.data.keys().hasOnly(['email', 'method', 'verifiedAt']);
       allow delete: if false;
     }
 
     // ---- Hồ sơ công khai tối thiểu theo Friend ID ----
-    // showcase (tối đa 3 id huy hiệu ĐÃ MỞ) + badgeCount (tổng thành tựu
-    // đã mở) là trường KHÔNG bắt buộc — có thì phải đúng kiểu/giới hạn.
-    // Client chịu được rules cũ (chưa có 2 trường này): ghi lỗi thì tự
-    // lùi về ghi trường cơ bản (xem publishMyProfile trong friends.ts).
+    // CHỈ cho get theo đúng ID (cấm list để chặn thu thập toàn bộ người dùng).
     match /publicProfiles/{friendId} {
-      allow read: if signedIn();
-      allow create: if signedIn()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.friendId == friendId
-        && request.resource.data.xp is int && request.resource.data.xp >= 0
-        && request.resource.data.streak is int && request.resource.data.streak >= 0
-        && request.resource.data.level is int && request.resource.data.level >= 1
-        && (!('showcase' in request.resource.data)
-            || (request.resource.data.showcase is list && request.resource.data.showcase.size() <= 3))
-        && (!('badgeCount' in request.resource.data)
-            || (request.resource.data.badgeCount is int && request.resource.data.badgeCount >= 0));
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && validPublicProfile(request.resource.data, friendId);
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.friendId == friendId
-        && request.resource.data.xp is int && request.resource.data.xp >= 0
-        && request.resource.data.streak is int && request.resource.data.streak >= 0
-        && request.resource.data.level is int && request.resource.data.level >= 1
-        && (!('showcase' in request.resource.data)
-            || (request.resource.data.showcase is list && request.resource.data.showcase.size() <= 3))
-        && (!('badgeCount' in request.resource.data)
-            || (request.resource.data.badgeCount is int && request.resource.data.badgeCount >= 0));
-      allow delete: if false;
+        && validPublicProfile(request.resource.data, friendId);
+      // Cho phép chính chủ xóa hồ sơ công khai khi xóa tài khoản vĩnh viễn.
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     // ---- Lời mời kết bạn (1 tài liệu / cặp uid đã sắp xếp) ----
@@ -103,11 +138,37 @@ service cloud.firestore {
             || request.auth.uid == resource.data.toUid);
       allow create: if signedIn()
         && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.fromUid != request.resource.data.toUid
+        && pairId == pairIdFor(request.resource.data.fromUid, request.resource.data.toUid)
         && request.resource.data.status == 'pending'
-        && request.resource.data.fromUid != request.resource.data.toUid;
+        && validName(request.resource.data.fromName)
+        && validName(request.resource.data.toName)
+        && validFriendIdFormat(request.resource.data.fromFriendId)
+        && validFriendIdFormat(request.resource.data.toFriendId);
       allow update: if signedIn()
-        && (request.auth.uid == resource.data.fromUid
-            || request.auth.uid == resource.data.toUid);
+        && (
+          // Duyệt hoặc từ chối: CHỈ người nhận (toUid), không đổi cặp fromUid/toUid.
+          (
+            resource.data.status == 'pending'
+            && request.auth.uid == resource.data.toUid
+            && request.resource.data.fromUid == resource.data.fromUid
+            && request.resource.data.toUid == resource.data.toUid
+            && request.resource.data.status in ['accepted', 'declined']
+          )
+          // Mở lại lời mời sau khi từng bị từ chối: phải là 1 trong 2 người của cặp.
+          || (
+            resource.data.status == 'declined'
+            && (request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid)
+            && request.resource.data.fromUid == request.auth.uid
+            && request.resource.data.toUid in [resource.data.fromUid, resource.data.toUid]
+            && request.resource.data.toUid != request.auth.uid
+            && pairId == pairIdFor(request.resource.data.fromUid, request.resource.data.toUid)
+            && request.resource.data.status == 'pending'
+            && validName(request.resource.data.fromName)
+            && validName(request.resource.data.toName)
+          )
+        );
       allow delete: if signedIn()
         && (request.auth.uid == resource.data.fromUid
             || request.auth.uid == resource.data.toUid);

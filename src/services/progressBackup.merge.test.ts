@@ -107,4 +107,48 @@ describe('mergeBackupJson — gộp đồng bộ không mất tiến độ', () 
     expect(mergeBackupJson(good, '{hỏng')).toBe(good);
     expect(mergeBackupJson('{hỏng', good)).toBe(good);
   });
+
+  it('gộp đầy đủ Sổ Mùa & VIP hai chiều không làm mất trạng thái Pass/VIP', () => {
+    const devA = payload({
+      vipExp: 149,
+      vipClaimedLevels: [1, 2],
+      studyPassUntil: '2027-01-15T00:00:00.000Z',
+      passSeasonId: '2026-12',
+      passXp: 320,
+      passClaimedFree: [1, 2],
+      passClaimedPaid: [1],
+      passCheckinDates: ['2026-12-01'],
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    const devB = payload({
+      vipExp: 59,
+      vipClaimedLevels: [2, 3],
+      studyPassUntil: '2026-12-20T00:00:00.000Z',
+      passSeasonId: '2026-12',
+      passXp: 480,
+      passClaimedFree: [2, 3],
+      passClaimedPaid: [2],
+      passCheckinDates: ['2026-12-02'],
+      updatedAt: '2026-12-02T09:00:00.000Z', // mới hơn devA nhưng chưa có VIP/Pass mới
+    });
+    const p = mergedProgress(devA, devB);
+    expect(p.vipExp).toBe(149);
+    expect(p.vipClaimedLevels).toEqual([1, 2, 3]);
+    expect(p.studyPassUntil).toBe('2027-01-15T00:00:00.000Z');
+    expect(p.passSeasonId).toBe('2026-12');
+    expect(p.passXp).toBe(480);
+    expect(p.passClaimedFree).toEqual([1, 2, 3]);
+    expect(p.passClaimedPaid).toEqual([1, 2]);
+    expect(p.passCheckinDates).toEqual(expect.arrayContaining(['2026-12-01', '2026-12-02']));
+  });
+
+  it('bỏ qua các khoá prototype pollution (__proto__, constructor, prototype) khi gộp record', () => {
+    const poisoned = '{"version":1,"exportedAt":"2026-12-01T00:00:00.000Z","stores":{"cards":[],"reviewLog":[],"progress":[{"id":"main","xp":10,"streak":1,"bestStreak":1,"freezesLeft":0,"skillXp":{"giaoTiep":1,"doc":0,"nghe":0,"viet":0},"completedLessons":[],"lessonProgress":{"__proto__":999,"constructor":888,"prototype":777,"t1":1},"storyBookmarks":{},"unlockedAccessories":[],"equippedAccessory":"none","badges":[],"activeDates":[],"updatedAt":"2026-12-01T00:00:00.000Z"}],"settings":[{"id":"user"}]}}';
+    const p = mergedProgress(poisoned, payload({ xp: 5 }));
+    const lp = p.lessonProgress as Record<string, number>;
+    expect(lp.t1).toBe(1);
+    expect(Object.prototype.hasOwnProperty.call(lp, '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(lp, 'constructor')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(lp, 'prototype')).toBe(false);
+  });
 });

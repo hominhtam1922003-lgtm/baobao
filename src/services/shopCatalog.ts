@@ -1,3 +1,4 @@
+import type { BaoInteractivePose } from './bao3d/types';
 import type { BaoAccessory, BaoWardrobe, ProgressRecord, WardrobeSlot } from './db';
 
 export type ItemRarity = 'co-ban' | 'de-thuong' | 'le-hoi' | 'huyen-thoai';
@@ -27,7 +28,65 @@ export const SLOT_LABELS: Record<WardrobeSlot, { label: string; emoji: string }>
   xe: { label: 'Xe cộ', emoji: '🚗' },
   nha: { label: 'Nhà cửa', emoji: '🏠' },
   shoes: { label: 'Giày dép', emoji: '👟' },
+  pose: { label: 'Tư thế', emoji: '🎭' },
 };
+
+/** 3 tư thế mở miễn phí mặc định cho mọi người học (các tư thế còn lại bán trong mục Tư thế ở Tiệm). */
+export const FREE_POSES: readonly BaoInteractivePose[] = ['idle', 'wave', 'cheer'];
+
+export const POSE_ITEM_TO_POSE: Record<string, BaoInteractivePose> = {
+  'pose-walk': 'walk',
+  'pose-sit': 'sit',
+  'pose-use-prop': 'use_prop',
+  'pose-sleep': 'sleep',
+  'pose-photo': 'photo',
+  'pose-dance': 'dance',
+  'pose-kungfu': 'kungfu',
+};
+
+export const POSE_TO_ITEM_ID: Partial<Record<BaoInteractivePose, string>> = {
+  walk: 'pose-walk',
+  sit: 'pose-sit',
+  use_prop: 'pose-use-prop',
+  sleep: 'pose-sleep',
+  photo: 'pose-photo',
+  dance: 'pose-dance',
+  kungfu: 'pose-kungfu',
+};
+
+export const POSE_ITEM_EMOJI: Record<string, string> = {
+  'pose-walk': '🐾',
+  'pose-sit': '🪑',
+  'pose-use-prop': '🎁',
+  'pose-sleep': '😴',
+  'pose-photo': '✌️',
+  'pose-dance': '💃',
+  'pose-kungfu': '🥋',
+};
+
+export function getUnlockedPoses(ownedItemIds: Iterable<string>): Set<BaoInteractivePose> {
+  const unlocked = new Set<BaoInteractivePose>(FREE_POSES);
+  for (const id of ownedItemIds) {
+    const pose = POSE_ITEM_TO_POSE[id];
+    if (pose) unlocked.add(pose);
+  }
+  return unlocked;
+}
+
+export function resolveEquippedPose(
+  wardrobe?: BaoWardrobe,
+  ownedItemIds?: Iterable<string>,
+): BaoInteractivePose {
+  const poseItemId = wardrobe?.pose;
+  if (!poseItemId || poseItemId === 'none') return 'idle';
+  const pose = POSE_ITEM_TO_POSE[poseItemId];
+  if (!pose) return 'idle';
+  if (ownedItemIds) {
+    const unlocked = getUnlockedPoses(ownedItemIds);
+    if (!unlocked.has(pose)) return 'idle';
+  }
+  return pose;
+}
 
 export const RARITY_LABELS: Record<ItemRarity, { label: string; bg: string; border: string }> = {
   'co-ban': { label: 'Dễ thương', bg: '#E1F5FE', border: '#1CB0F6' },
@@ -45,6 +104,7 @@ export const DEFAULT_WARDROBE: BaoWardrobe = {
   xe: 'none',
   nha: 'none',
   shoes: 'none',
+  pose: 'none',
 };
 
 export const SHOP_CATALOG: ShopItem[] = [
@@ -258,11 +318,11 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
   {
     id: 'pyjama-set', slot: 'outfit', nameVi: 'Bộ pyjama sao trăng', nameZh: '睡衣', pinyin: 'shuì yī',
-    descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ. (Ảnh bộ đã có sẵn trong app)', price: 165, rarity: 'de-thuong', tagColor: 'var(--listen)',
+    descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ.', price: 165, rarity: 'de-thuong', tagColor: 'var(--listen)',
   },
   {
     id: 'sport-set', slot: 'outfit', nameVi: 'Bộ thể thao năng động', nameZh: '运动服', pinyin: 'yùn dòng fú',
-    descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời. (Ảnh bộ đã có sẵn trong app)', price: 195, rarity: 'de-thuong', tagColor: 'var(--review)',
+    descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời.', price: 195, rarity: 'de-thuong', tagColor: 'var(--review)',
   },
   {
     id: 'kungfu-set', slot: 'outfit', nameVi: 'Bộ Kung Fu xanh ngọc', nameZh: '功夫服', pinyin: 'gōng fu fú',
@@ -343,23 +403,52 @@ export const SHOP_CATALOG: ShopItem[] = [
   // ===== SET NGUYỆT THẦN (5 MÓN ĐỘC QUYỀN SỔ MÙA / PASS THÁNG) =====
   {
     id: 'moon-boots', slot: 'shoes', nameVi: 'Hài Mây Vàng Nguyệt Thần', nameZh: '金云靴', pinyin: 'jīn yún xuē',
-    descVi: 'Mảnh 1/5 Set Nguyệt Thần (Mốc 3 Sổ Mùa): đôi hài vân mây viền vàng ánh trăng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+    descVi: 'Mảnh 1/5 Set Nguyệt Thần (Mốc 5 Sổ Mùa): đôi hài vân mây viền vàng ánh trăng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
   {
     id: 'moon-glasses', slot: 'glasses', nameVi: 'Kính Trăng Sao Hoàng Kim', nameZh: '星月眼镜', pinyin: 'xīng yuè yǎn jìng',
-    descVi: 'Mảnh 2/5 Set Nguyệt Thần (Mốc 6 Sổ Mùa): gọng vàng gắn trăng lưỡi liềm và sao nhỏ.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--listen)',
+    descVi: 'Mảnh 2/5 Set Nguyệt Thần (Mốc 15 Sổ Mùa): gọng vàng gắn trăng lưỡi liềm và sao nhỏ.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--listen)',
   },
   {
     id: 'moon-staff', slot: 'prop', nameVi: 'Quyền Trượng Ngọc Thố', nameZh: '玉兔权杖', pinyin: 'yù tù quán zhàng',
-    descVi: 'Mảnh 3/5 Set Nguyệt Thần (Mốc 9 Sổ Mùa): trượng vàng khảm trăng khuyết phát sáng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+    descVi: 'Mảnh 3/5 Set Nguyệt Thần (Mốc 25 Sổ Mùa): trượng vàng khảm trăng khuyết phát sáng.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
   {
     id: 'moon-robe', slot: 'outfit', nameVi: 'Áo Choàng Nguyệt Thần', nameZh: '月神礼服', pinyin: 'yuè shén lǐ fú',
-    descVi: 'Mảnh 4/5 Set Nguyệt Thần (Mốc 12 Sổ Mùa): lễ phục đêm trăng thêu mây vàng quý tộc.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--comm)',
+    descVi: 'Mảnh 4/5 Set Nguyệt Thần (Mốc 35 Sổ Mùa): lễ phục đêm trăng thêu mây vàng quý tộc.', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--comm)',
   },
   {
     id: 'moon-crown', slot: 'hat', nameVi: 'Vương Miện Nguyệt Thần', nameZh: '月神皇冠', pinyin: 'yuè shén huáng guān',
-    descVi: 'Mảnh 5/5 Đích Mùa (Mốc 15 Sổ Mùa): vương miện trăng vàng hoàn thiện Full Set Nguyệt Thần!', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+    descVi: 'Mảnh 5/5 Đích Mùa (Mốc 40 Sổ Mùa): vương miện trăng vàng hoàn thiện Full Set Nguyệt Thần!', price: 0, exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  // ===== TƯ THẾ TƯƠNG TÁC 3D (pose — Tự do, Chào hỏi, Ăn mừng miễn phí; 7 tư thế bán tại Tiệm) =====
+  {
+    id: 'pose-walk', slot: 'pose', nameVi: 'Tư thế Đi dạo', nameZh: '散步', pinyin: 'sàn bù',
+    descVi: 'Bao đi dạo lạch bạch vòng quanh sân khấu ngắm nhà và xe cực dễ thương!', price: 120, rarity: 'co-ban', tagColor: 'var(--read)',
+  },
+  {
+    id: 'pose-sit', slot: 'pose', nameVi: 'Tư thế Ngồi nghỉ', nameZh: '坐下', pinyin: 'zuò xià',
+    descVi: 'Bao trải chiếu mây tre ngồi bệt duỗi 2 chân vẫy nhẹ thư giãn sau giờ học!', price: 160, rarity: 'co-ban', tagColor: 'var(--vocab)',
+  },
+  {
+    id: 'pose-use-prop', slot: 'pose', nameVi: 'Tư thế Chơi đồ', nameZh: '玩宝贝', pinyin: 'wán bǎo bèi',
+    descVi: 'Tự động diễn động tác riêng theo món đang cầm: uống trà sữa, phẩy quạt, thổi sáo, múa bút!', price: 190, rarity: 'de-thuong', tagColor: 'var(--write)',
+  },
+  {
+    id: 'pose-sleep', slot: 'pose', nameVi: 'Tư thế Ngủ gật', nameZh: '打盹儿', pinyin: 'dǎ dǔnr',
+    descVi: 'Bao nhắm tịt mắt ︶ ︶ gục đầu ngủ gật kèm hiệu ứng bọt ngủ siêu cưng!', price: 220, rarity: 'de-thuong', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'pose-photo', slot: 'pose', nameVi: 'Tư thế Chụp ảnh', nameZh: '拍照', pinyin: 'pāi zhào',
+    descVi: 'Tạo dáng ảnh bìa Pop Mart nghiêng đầu giơ tay cực ăn ảnh khi chụp Photo Booth!', price: 260, rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'pose-dance', slot: 'pose', nameVi: 'Tư thế Nhảy múa', nameZh: '跳舞', pinyin: 'tiào wǔ',
+    descVi: 'Bao nhún nhảy lắc lư theo điệu nhạc lễ hội cực sung!', price: 320, rarity: 'le-hoi', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'pose-kungfu', slot: 'pose', nameVi: 'Tư thế Kung Fu', nameZh: '功夫', pinyin: 'gōng fu',
+    descVi: 'Chuỗi 3 chiêu võ liên hoàn: đấm thẳng, đá cao và tấn Hạc kèm tia khí hoàng kim!', price: 380, rarity: 'le-hoi', tagColor: 'var(--review)',
   },
 ];
 

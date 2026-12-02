@@ -28,7 +28,8 @@ function contentStaticPlugin(base: string): Plugin {
         if (!reqPath.startsWith(prefix)) return next();
         const rel = decodeURIComponent(reqPath.slice(prefix.length));
         const resolved = path.resolve(contentRoot, rel);
-        if (!resolved.startsWith(contentRoot) || !fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
+        const isInsideRoot = resolved === contentRoot || resolved.startsWith(`${contentRoot}${path.sep}`);
+        if (!isInsideRoot || !fs.existsSync(resolved) || fs.statSync(resolved).isDirectory()) {
           res.statusCode = 404;
           res.end('Not found');
           return;
