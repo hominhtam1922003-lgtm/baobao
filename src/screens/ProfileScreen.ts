@@ -30,11 +30,9 @@ import {
 import { getJadeCoins } from '../services/shopApi';
 import { computeVipProgress, renderVipProfileCrestHtml } from '../services/vip';
 import {
-  BAO_BADGES,
   checkAchievements,
   ensureProgress,
   ensureSettings,
-  evaluateBadges,
   getCoins,
   markMilestoneCelebrated,
   noteFriendCount,
@@ -263,17 +261,6 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     const coins = getCoins(progress);
     const vipProg = computeVipProgress(progress.vipExp ?? 0, getJadeCoins(progress));
     const ownedCount = getOwnedItemIds(progress).size;
-    const earnedBadges = new Set([
-      ...progress.badges,
-      ...evaluateBadges({
-        completedLessons: progress.completedLessons,
-        streak: progress.streak,
-        xp: progress.xp,
-        completedStories: progress.completedStories,
-        totalReviews: progress.totalReviews,
-      }),
-    ]);
-
     const activeMilestone = ([100, 30, 7] as const).find(
       (m) => progress.streak >= m && !(progress.celebratedMilestones ?? []).includes(m)
     );
@@ -413,22 +400,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           </div>
         </section>
 
-        <!-- 4. Thành tích (12 huy hiệu) -->
+        <!-- 4. Thành tựu (109 huy hiệu) -->
         <section class="clay-card pf-ach" style="padding:22px;">
-          <h2 style="margin:0 0 12px;font-size:19px;">Thành tích (${earnedBadges.size}/${BAO_BADGES.length})</h2>
+          <h2 style="margin:0 0 12px;font-size:19px;">🏆 Thành tựu</h2>
           <a href="#/achievements" class="ach-profile-entry">
-            <span>🏆 <strong>Thành tích mới: ${achUnlocked.size}/${ACHIEVEMENTS.length} huy hiệu</strong> · 11 nhóm · 5 tầng · mở khoá nhận XP + Xu Tre</span>
+            <span>🏆 <strong>${achUnlocked.size}/${ACHIEVEMENTS.length} huy hiệu</strong> · 11 nhóm · 5 tầng · mở khoá nhận XP + Xu Tre</span>
             <span class="ach-profile-entry-arrow">Mở panel →</span>
           </a>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
-            ${BAO_BADGES.map((b) => {
-              const earned = earnedBadges.has(b.id);
-              return `<div style="padding:10px;border-radius:14px;background:${earned ? 'var(--review-soft)' : 'var(--bg)'};border:1.5px solid ${earned ? 'var(--review)' : 'var(--border)'};">
-                <div style="font-weight:800;font-size:13px;">${earned ? iconSvg('crown', 14) : iconSvg('lock', 14)} ${escapeHtml(b.title)}</div>
-                <div style="font-size:12px;color:var(--ink-muted);margin-top:3px;">${escapeHtml(b.hint)}</div>
-              </div>`;
-            }).join('')}
-          </div>
         </section>
 
         <!-- 5. 4 Kỹ năng -->
