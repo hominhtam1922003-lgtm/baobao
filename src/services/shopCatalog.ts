@@ -271,6 +271,22 @@ export const SHOP_CATALOG: ShopItem[] = [
     descVi: 'Lâu đài hồng trong mơ với tháp vàng lấp lánh trên mây!', price: 900, currency: 'jade', limited: true, rarity: 'huyen-thoai', tagColor: 'var(--review)',
   },
   {
+    id: 'nha-cay', slot: 'nha', nameVi: 'Nhà trên cây ngắm sao', nameZh: '树屋', pinyin: 'shù wū',
+    descVi: 'Nhà gỗ trên cây có cầu thang xoắn, xích đu và đèn lồng treo cành!', price: 620, currency: 'jade', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  {
+    id: 'nha-may', slot: 'nha', nameVi: 'Nhà trên mây mộng mơ', nameZh: '云朵小屋', pinyin: 'yún duǒ xiǎo wū',
+    descVi: 'Căn nhà bồng bềnh trên mây, ống khói nhả mây hình trái tim!', price: 780, currency: 'jade', rarity: 'huyen-thoai', tagColor: 'var(--review)',
+  },
+  {
+    id: 'nha-bang', slot: 'nha', nameVi: 'Nhà băng tuyết ấm áp', nameZh: '冰屋', pinyin: 'bīng wū',
+    descVi: 'Nhà băng ghép từng viên, ánh vàng ấm hắt ra giữa trời tuyết!', price: 240, currency: 'jade', rarity: 'le-hoi', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'xe-buyt', slot: 'xe', nameVi: 'Xe buýt hai tầng', nameZh: '双层巴士', pinyin: 'shuāng céng bā shì',
+    descVi: 'Bao cầm lái xe buýt hai tầng dạo khắp thành phố!', price: 340, currency: 'jade', rarity: 'le-hoi', tagColor: 'var(--read)',
+  },
+  {
     id: 'thuyen-rong', slot: 'xe', nameVi: 'Thuyền rồng lễ hội', nameZh: '龙舟', pinyin: 'lóng zhōu',
     descVi: 'Bao chèo thuyền rồng đỏ vàng, trống hội rộn ràng!', price: 220, currency: 'jade', limited: true, rarity: 'de-thuong', tagColor: 'var(--read)',
   },

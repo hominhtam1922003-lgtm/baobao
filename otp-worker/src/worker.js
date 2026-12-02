@@ -534,6 +534,10 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'pose-photo': { price: 260, currency: 'xu' },
   'pose-dance': { price: 320, currency: 'xu' },
   'pose-kungfu': { price: 380, currency: 'xu' },
+  'nha-cay': { price: 620, currency: 'jade' },
+  'nha-may': { price: 780, currency: 'jade' },
+  'nha-bang': { price: 240, currency: 'jade' },
+  'xe-buyt': { price: 340, currency: 'jade' },
 });
 
 /** Gói nạp Ngọc Tre & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */

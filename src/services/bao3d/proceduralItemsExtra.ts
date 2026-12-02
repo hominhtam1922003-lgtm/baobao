@@ -737,6 +737,94 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
       return g;
     }
 
+
+    case 'nha-cay': {
+      const grassMat = createClayMaterial({ color: 0x74c69d, roughness: 0.62 });
+      const trunkMat = createClayMaterial({ color: 0x9c6644, roughness: 0.8 });
+      const leafMat = createClayMaterial({ color: 0x40916c, roughness: 0.7 });
+      const wallMat = createClayMaterial({ color: 0xfff3d6, roughness: 0.6 });
+      const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.9, 0.12, 32), grassMat);
+      ground.position.y = -0.06;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.66, 14), trunkMat);
+      trunk.position.set(0, 0.33, -0.52);
+      const house = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.4, 0.4), wallMat), 'primary');
+      house.position.set(0, 0.72, -0.52);
+      const roof = markChroma(new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.26, 4), createClayMaterial({ color: 0xff8fab, roughness: 0.55 })), 'accent');
+      roof.position.set(0, 1.05, -0.52);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.15, 0.9, 0.8);
+      const canopyL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), leafMat);
+      canopyL.position.set(-0.42, 0.92, -0.55);
+      const canopyR = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), leafMat);
+      canopyR.position.set(0.44, 0.86, -0.5);
+      g.add(ground, trunk, house, roof, canopyL, canopyR);
+      return g;
+    }
+
+    case 'nha-may': {
+      const cloudMat = createClayMaterial({ color: 0xfffaff, roughness: 0.6 });
+      const wallMat = createClayMaterial({ color: 0xffffff, roughness: 0.58 });
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.86, 0.14, 32), cloudMat);
+      base.position.y = -0.07;
+      const puffL = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 12), cloudMat);
+      puffL.position.set(-0.5, 0.02, -0.45);
+      puffL.scale.y = 0.55;
+      const puffR = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), cloudMat);
+      puffR.position.set(0.52, 0.02, -0.55);
+      puffR.scale.y = 0.55;
+      const house = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.42), wallMat), 'primary');
+      house.position.set(0, 0.29, -0.52);
+      const roof = markChroma(new THREE.Mesh(new THREE.ConeGeometry(0.52, 0.28, 4), createClayMaterial({ color: 0xff8fab, roughness: 0.52 })), 'accent');
+      roof.position.set(0, 0.65, -0.52);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.15, 0.9, 0.8);
+      const heart = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), createClayMaterial({ color: 0xff6b81, roughness: 0.5 }));
+      heart.position.set(0.24, 0.78, -0.52);
+      heart.scale.set(1, 0.9, 0.6);
+      g.add(base, puffL, puffR, house, roof, heart);
+      return g;
+    }
+
+    case 'nha-bang': {
+      const snowMat = createClayMaterial({ color: 0xeaf6ff, roughness: 0.65 });
+      const iceMat = createClayMaterial({ color: 0xbfe3ff, roughness: 0.45 });
+      const ground = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.9, 0.12, 32), snowMat);
+      ground.position.y = -0.06;
+      const dome = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.5, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), iceMat), 'primary');
+      dome.position.set(0, 0, -0.56);
+      dome.scale.y = 1.5;
+      const tunnel = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.24), iceMat), 'primary');
+      tunnel.position.set(0, 0.12, -0.2);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), createClayMaterial({ color: 0xffe066, emissive: 0xffc531, emissiveIntensity: 0.5 }));
+      glow.position.set(0.34, 0.3, -0.3);
+      g.add(ground, dome, tunnel, glow);
+      return g;
+    }
+
+    case 'xe-buyt': {
+      const bodyMat = createClayMaterial({ color: 0xff6b81, roughness: 0.45 });
+      const glassMat = createClayMaterial({ color: 0xd4f4ff, roughness: 0.15 });
+      const tireMat = createClayMaterial({ color: 0x2c2a30, roughness: 0.85 });
+      const lower = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 1.15), bodyMat), 'primary');
+      lower.position.set(0, 0.32, 0);
+      const upper = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.3, 1.05), bodyMat), 'primary');
+      upper.position.set(0, 0.64, 0);
+      const bandLow = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.1, 1.05), glassMat);
+      bandLow.position.set(0, 0.38, 0);
+      const bandUp = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.1, 0.95), glassMat);
+      bandUp.position.set(0, 0.66, 0);
+      const sign = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.09, 0.04), createClayMaterial({ color: 0xffc531, roughness: 0.5 })), 'accent');
+      sign.position.set(0, 0.82, 0.5);
+      g.add(lower, upper, bandLow, bandUp, sign);
+      for (const [wx, wz] of [[-0.27, 0.38], [0.27, 0.38], [-0.27, -0.38], [0.27, -0.38]]) {
+        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.05, 16), tireMat);
+        wheel.rotation.z = Math.PI / 2;
+        wheel.position.set(wx, 0.09, wz);
+        g.add(wheel);
+      }
+      return g;
+    }
+
     default:
       return null;
   }

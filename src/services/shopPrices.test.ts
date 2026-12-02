@@ -14,16 +14,20 @@ import { isLimitedItemOpen, refreshLimitedStatus } from './shopApi';
  * currency / jadePrice). Lệch một số là mua lỗi ở server.
  */
 const JADE_CONTRACT: Record<string, number> = {
-  // 10 món xe/nhà — giá Ngọc chính thức
+  // 14 món xe/nhà — giá Ngọc chính thức
   'xe-may': 120,
   'leu-mong-co': 150,
   'nha-co': 180,
   'thuyen-rong': 220,
+  'nha-bang': 240,
   'xe-hoi': 260,
   'khinh-khi-cau': 320,
+  'xe-buyt': 340,
   'xe-lua': 380,
   'biet-thu': 450,
+  'nha-cay': 620,
   'tu-hop-vien': 650,
+  'nha-may': 780,
   'lau-dai': 900,
   // 5 món Xu — giá mở nhanh bằng Ngọc
   crown: 60,
@@ -106,7 +110,7 @@ const LIMITED_EXPECTED = [
 ];
 
 describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () => {
-  it('JADE_SHOP_PRICES phía app khớp đúng 15 mục hợp đồng', () => {
+  it('JADE_SHOP_PRICES phía app khớp đúng 19 mục hợp đồng', () => {
     expect(JADE_SHOP_PRICES).toEqual(JADE_CONTRACT);
     expect(JADE_QUICK_PRICES).toEqual({
       crown: 60,
@@ -117,13 +121,13 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     });
   });
 
-  it('mọi món có currency tường minh; đúng 10 món Ngọc với giá chính thức', () => {
+  it('mọi món có currency tường minh; đúng 14 món Ngọc với giá chính thức', () => {
     for (const item of SHOP_CATALOG) {
       expect(['xu', 'jade'], item.id).toContain(item.currency);
     }
     const jadeItems = SHOP_CATALOG.filter((i) => i.currency === 'jade');
     expect(jadeItems.map((i) => i.id).sort()).toEqual(
-      ['xe-may', 'leu-mong-co', 'nha-co', 'thuyen-rong', 'xe-hoi', 'khinh-khi-cau', 'xe-lua', 'biet-thu', 'tu-hop-vien', 'lau-dai'].sort()
+      ['xe-may', 'leu-mong-co', 'nha-co', 'thuyen-rong', 'xe-hoi', 'khinh-khi-cau', 'xe-lua', 'biet-thu', 'tu-hop-vien', 'lau-dai', 'nha-cay', 'nha-may', 'nha-bang', 'xe-buyt'].sort()
     );
     for (const item of jadeItems) {
       expect(item.price, item.id).toBe(JADE_CONTRACT[item.id]);
@@ -150,7 +154,7 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     }
     const poseItems = SHOP_CATALOG.filter((i) => i.slot === 'pose');
     expect(poseItems.length).toBe(7);
-    expect(SHOP_CATALOG.length).toBe(82);
+    expect(SHOP_CATALOG.length).toBe(86);
   });
 });
 

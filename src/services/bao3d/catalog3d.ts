@@ -45,6 +45,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'bunny-ears': {
     id: 'bunny-ears',
+    glbPath: 'models/bunny-ears.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideEars: true,
@@ -58,6 +60,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'chef-hat': {
     id: 'chef-hat',
+    glbPath: 'models/chef-hat.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideHairTuft: true,
@@ -73,6 +77,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   crown: {
     id: 'crown',
+    glbPath: 'models/crown.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideHairTuft: true,
@@ -87,6 +93,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'winter-fur-hat': {
     id: 'winter-fur-hat',
+    glbPath: 'models/winter-fur-hat.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideEars: true,
@@ -100,6 +108,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   // ===== KÍNH & MẶT (glasses) =====
   'cool-shades': {
     id: 'cool-shades',
+    glbPath: 'models/cool-shades.glb',
+    glbFit: { preservePivot: true },
     slot: 'glasses',
     socket: 'socket_glasses',
     rarityFx: 'stars',
@@ -111,6 +121,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'star-glasses': {
     id: 'star-glasses',
+    glbPath: 'models/star-glasses.glb',
+    glbFit: { preservePivot: true },
     slot: 'glasses',
     socket: 'socket_glasses',
     rarityFx: 'stars',
@@ -188,6 +200,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   // ===== PHỤ KIỆN CẦM TAY (prop) =====
   'boba-tea': {
     id: 'boba-tea',
+    glbPath: 'models/boba-tea.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_hand_R',
     chromas: [
@@ -215,12 +229,16 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   tanghulu: {
     id: 'tanghulu',
+    glbPath: 'models/tanghulu.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_hand_R',
     interaction: { zh: '酸酸甜甜的糖葫芦！', py: 'Suān suān tián tián de táng hú lu!', vi: 'Kẹo hồ lô chua chua ngọt ngọt!', anim: 'sip' },
   },
   'paper-fan': {
     id: 'paper-fan',
+    glbPath: 'models/paper-fan.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_hand_R',
     rarityFx: 'sakura',
@@ -230,20 +248,26 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   // ===== GIÀY DÉP (shoes) =====
   'red-sneakers': {
     id: 'red-sneakers',
+    glbPath: 'models/red-sneakers-v2.glb',
+    glbFit: { preservePivot: true },
     slot: 'shoes',
     chromas: [
       { id: 'red', label: 'Đỏ năng động', hex: '#EF476F', accentHex: '#FFFFFF' },
       { id: 'blue', label: 'Xanh biển', hex: '#1CB0F6', accentHex: '#FFFFFF' },
       { id: 'gold', label: 'Vàng chanh', hex: '#FFC531', accentHex: '#FFFFFF' },
     ],
+    interaction: { zh: '穿上红运动鞋跑起来！', py: 'Chuān shàng hóng yùndòng xié pǎo qǐlái!', vi: 'Mang giày thể thao đỏ chạy thôi!', anim: 'bounce' },
   },
   'rain-boots': {
     id: 'rain-boots',
+    glbPath: 'models/rain-boots-v2.glb',
+    glbFit: { preservePivot: true },
     slot: 'shoes',
     chromas: [
       { id: 'duck', label: 'Vàng vịt con', hex: '#FFD147', accentHex: '#FF7B00' },
       { id: 'mint', label: 'Xanh mưa', hex: '#4ECDC4', accentHex: '#FFFFFF' },
     ],
+    interaction: { zh: '穿雨靴去踩水坑！', py: 'Chuān yǔxuē qù cǎi shuǐkēng!', vi: 'Mang ủng mưa đi dẫm vũng nước nào!', anim: 'bounce' },
   },
 
   // ===== XE CỘ (xe) =====
@@ -309,6 +333,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'panda-earmuffs': {
     id: 'panda-earmuffs',
+    glbPath: 'models/panda-earmuffs.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     chromas: [
@@ -318,6 +344,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'tiger-hat': {
     id: 'tiger-hat',
+    glbPath: 'models/tiger-hat.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideEars: true,
@@ -341,6 +369,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'dragon-headband': {
     id: 'dragon-headband',
+    glbPath: 'models/dragon-headband.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     metallic: true,
@@ -352,6 +382,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'zhuangyuan-hat': {
     id: 'zhuangyuan-hat',
+    glbPath: 'models/zhuangyuan-hat.glb',
+    glbFit: { preservePivot: true },
     slot: 'hat',
     socket: 'socket_hat',
     hideHairTuft: true,
@@ -447,6 +479,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'orange-backpack': {
     id: 'orange-backpack',
+    glbPath: 'models/orange-backpack.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_back',
     chromas: [
@@ -491,15 +525,51 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'jade-flute': {
     id: 'jade-flute',
+    glbPath: 'models/jade-flute.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_hand_R',
     rarityFx: 'stars',
     interaction: { zh: '听一首古风曲子吧！', py: 'Tīng yì shǒu gǔ fēng qǔ zi ba!', vi: 'Nghe Bao thổi một khúc sáo cổ phong nha!', anim: 'sip' },
   },
   'rattan-slippers': { id: 'rattan-slippers', slot: 'shoes' },
-  'tiger-shoes': { id: 'tiger-shoes', slot: 'shoes' },
-  'kungfu-cloth-shoes': { id: 'kungfu-cloth-shoes', slot: 'shoes' },
-  'embroidered-shoes': { id: 'embroidered-shoes', slot: 'shoes', rarityFx: 'sakura' },
+  'tiger-shoes': {
+    id: 'tiger-shoes',
+    slot: 'shoes',
+    glbPath: 'models/tiger-shoes-v2.glb',
+    glbFit: { preservePivot: true },
+    chromas: [
+      { id: 'cam-ho', label: 'Cam hổ', hex: '#F4842B', accentHex: '#FFF1D6' },
+      { id: 'vang', label: 'Vàng', hex: '#FFC531', accentHex: '#F4842B' },
+      { id: 'hong', label: 'Hồng', hex: '#FFB3C6', accentHex: '#F4842B' },
+    ],
+    interaction: { zh: '虎头鞋好威风！', py: 'Hǔtóu xié hǎo wēifēng!', vi: 'Giày đầu hổ oai quá đi!', anim: 'bounce' },
+  },
+  'kungfu-cloth-shoes': {
+    id: 'kungfu-cloth-shoes',
+    slot: 'shoes',
+    glbPath: 'models/kungfu-cloth-shoes-v2.glb',
+    glbFit: { preservePivot: true },
+    chromas: [
+      { id: 'den', label: 'Đen', hex: '#2E2E2E', accentHex: '#FFF1D6' },
+      { id: 'do', label: 'Đỏ', hex: '#FF6B81', accentHex: '#FFF1D6' },
+      { id: 'ngoc', label: 'Xanh ngọc', hex: '#1FC8A9', accentHex: '#FFF1D6' },
+    ],
+    interaction: { zh: '穿上布鞋练功夫！', py: 'Chuān shàng bùxié liàn gōngfu!', vi: 'Mang giày vải luyện Kung Fu nào!', anim: 'bounce' },
+  },
+  'embroidered-shoes': {
+    id: 'embroidered-shoes',
+    slot: 'shoes',
+    glbPath: 'models/embroidered-shoes-v2.glb',
+    glbFit: { preservePivot: true },
+    rarityFx: 'sakura',
+    chromas: [
+      { id: 'hong-lua', label: 'Hồng lụa', hex: '#FFE9F0', accentHex: '#FF6B81' },
+      { id: 'kem', label: 'Kem', hex: '#FFFBF3', accentHex: '#1FC8A9' },
+      { id: 'mint', label: 'Xanh mint', hex: '#1FC8A9', accentHex: '#FFC531' },
+    ],
+    interaction: { zh: '绣花鞋好漂亮！', py: 'Xiùhuā xié hǎo piàoliang!', vi: 'Giày thêu đẹp quá đi!', anim: 'sparkle' },
+  },
   'xe-may': {
     id: 'xe-may',
     slot: 'xe',
@@ -645,6 +715,58 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   'pose-photo': { id: 'pose-photo', slot: 'pose' },
   'pose-dance': { id: 'pose-dance', slot: 'pose', rarityFx: 'stars' },
   'pose-kungfu': { id: 'pose-kungfu', slot: 'pose', rarityFx: 'gold' },
+  'nha-cay': {
+    id: 'nha-cay',
+    slot: 'nha',
+    glbPath: 'models/nha-cay.glb',
+    glbFit: { targetSize: 2.6, position: [0, 0, 0], rotationY: 0, groundY: true },
+    rarityFx: 'stars',
+    chromas: [
+      { id: 'peach', label: 'Mái hồng đào', hex: '#FFFBF3', accentHex: '#FF6B81' },
+      { id: 'mint', label: 'Mái bạc hà', hex: '#FFFBF3', accentHex: '#1FC8A9' },
+      { id: 'sunny', label: 'Mái nắng vàng', hex: '#FFF3D6', accentHex: '#FFC531' },
+    ],
+    interaction: { zh: '爬上树屋看星星！', py: 'Pá shàng shù wū kàn xīngxing!', vi: 'Leo lên nhà cây ngắm sao thôi!', anim: 'sparkle' },
+  },
+  'nha-may': {
+    id: 'nha-may',
+    slot: 'nha',
+    glbPath: 'models/nha-may.glb',
+    glbFit: { targetSize: 2.9, position: [0, 0, 0], rotationY: 0, groundY: true },
+    rarityFx: 'stars',
+    chromas: [
+      { id: 'peach', label: 'Mái hồng đào', hex: '#FFFBF3', accentHex: '#FF6B81' },
+      { id: 'sky', label: 'Mái trời xanh', hex: '#FFFFFF', accentHex: '#7BDFF2' },
+      { id: 'mint', label: 'Mái bạc hà', hex: '#FFFBF3', accentHex: '#1FC8A9' },
+    ],
+    interaction: { zh: '云上的家好梦幻！', py: 'Yún shàng de jiā hǎo mènghuàn!', vi: 'Nhà trên mây mộng mơ quá đi!', anim: 'sparkle' },
+  },
+  'nha-bang': {
+    id: 'nha-bang',
+    slot: 'nha',
+    glbPath: 'models/nha-bang.glb',
+    glbFit: { targetSize: 2.4, position: [0, 0, 0], rotationY: 0, groundY: true },
+    chromas: [
+      { id: 'ice', label: 'Băng xanh nhạt', hex: '#BFE3FF', accentHex: '#FFFFFF' },
+      { id: 'mint', label: 'Băng bạc hà', hex: '#C9F2E4', accentHex: '#FFFFFF' },
+      { id: 'pink', label: 'Băng hồng phấn', hex: '#FFD6E0', accentHex: '#FFFFFF' },
+    ],
+    interaction: { zh: '冰屋里暖暖的！', py: 'Bīng wū lǐ nuǎn nuǎn de!', vi: 'Trong nhà băng ấm áp quá!', anim: 'bounce' },
+  },
+  'xe-buyt': {
+    id: 'xe-buyt',
+    slot: 'xe',
+    glbPath: 'models/xe-buyt.glb',
+    glbFit: { targetSize: 3.5, position: [-1.35, 0, 0.12], rotationY: 0.62, groundY: true },
+    poseOverride: 'sit_car',
+    chromas: [
+      { id: 'peach', label: 'Hồng đào', hex: '#FF6B81', accentHex: '#FFFBF3' },
+      { id: 'mint', label: 'Bạc hà', hex: '#1FC8A9', accentHex: '#FFFBF3' },
+      { id: 'sky', label: 'Trời xanh', hex: '#7BDFF2', accentHex: '#FFFBF3' },
+    ],
+    interaction: { zh: '坐双层巴士逛城市！', py: 'Zuò shuāngcéng bāshì guàng chéngshì!', vi: 'Ngồi xe buýt hai tầng dạo thành phố!', anim: 'sparkle' },
+  },
+
 };
 
 export function getBao3DSpec(itemId: string | undefined): Bao3DItemSpec | undefined {
