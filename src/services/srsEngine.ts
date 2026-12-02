@@ -28,7 +28,13 @@ import {
 } from './achievements';
 import * as cloudSync from './cloudSync';
 import { isGuest } from './cloudSync';
-import { redeemGiftWithServer, validateShopPurchaseWithServer } from './shopApi';
+import {
+  getLimitedOpenCache,
+  isLimitedItemOpen,
+  redeemGiftWithServer,
+  refreshLimitedStatus,
+  validateShopPurchaseWithServer,
+} from './shopApi';
 import {
   checkinPassWithServer,
   claimPassRewardWithServer,
@@ -624,6 +630,22 @@ function appendShopReceipt(existing: string[] | undefined, receipt: string | und
   return list.length > 200 ? list.slice(-200) : list;
 }
 
+/** Thông báo khi món LIMITED đang đóng (chưa tới đợt mở bán sự kiện). */
+export const LIMITED_CLOSED_MESSAGE =
+  'Món này là món giới hạn — chỉ mở bán trong sự kiện. Chờ sự kiện nhé!';
+
+/**
+ * Món limited chỉ mua được khi Worker (GET /shop/limited) báo đang mở bán.
+ * Chưa có dữ liệu thì đọc 1 lần; đọc lỗi → khoá (fail-closed, khớp Worker
+ * chặn cứng bằng lỗi 'limited-closed').
+ */
+async function ensureLimitedOpen(itemId: string): Promise<boolean> {
+  if (getLimitedOpenCache() == null) {
+    await refreshLimitedStatus();
+  }
+  return isLimitedItemOpen(itemId);
+}
+
 export async function buyShopItem(
   itemId: string
 ): Promise<{ ok: boolean; error?: string; progress: ProgressRecord }> {
@@ -650,6 +672,18 @@ export async function buyShopItem(
     return { ok: true, progress: updated };
   }
 
+  // Món Ngọc Tre (xe/nhà): rẽ sang đường trừ Ngọc trên sổ cái server —
+  // tuyệt đối không trừ Xu thay thế, cũng không gọi validate-purchase
+  // cho món Ngọc (Worker trả 'not-xu-purchasable').
+  if (item.currency === 'jade') {
+    return buyShopItemWithJade(item.id);
+  }
+
+  // Món LIMITED bán bằng Xu: chỉ mua được khi Worker báo đang mở bán.
+  if (item.limited && !(await ensureLimitedOpen(item.id))) {
+    return { ok: false, error: LIMITED_CLOSED_MESSAGE, progress: cur };
+  }
+
   const balance = getCoins(cur);
   const spend = planCoinSpend(balance, item.price);
   if (!spend.ok) {
@@ -668,11 +702,13 @@ export async function buyShopItem(
     if (serverRes.mode === 'server') {
       if (!serverRes.ok && serverRes.error !== 'already-owned') {
         const msg =
-          serverRes.error === 'insufficient-funds'
-            ? `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`
-            : serverRes.error === 'unauthorized'
-              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
-              : 'Giao dịch chưa được máy chủ xác thực. Vui lòng thử lại nhé!';
+          serverRes.error === 'limited-closed'
+            ? LIMITED_CLOSED_MESSAGE
+            : serverRes.error === 'insufficient-funds'
+              ? `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`
+              : serverRes.error === 'unauthorized'
+                ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+                : 'Giao dịch chưa được máy chủ xác thực. Vui lòng thử lại nhé!';
         return { ok: false, error: msg, progress: cur };
       }
       receipt = serverRes.receipt;
@@ -1248,7 +1284,11 @@ export async function syncWalletIntoProgress(
   return next;
 }
 
-/** Mua nhanh vật phẩm Huyền thoại bằng Ngọc Tre (trừ trực tiếp từ sổ cái server — không cho trừ cục bộ giả). */
+/**
+ * Mua bằng Ngọc Tre (trừ trực tiếp từ sổ cái server — không cho trừ cục bộ giả).
+ * Hai dùng: (1) món Ngọc CHÍNH THỨC (xe/nhà, currency 'jade', giá trong
+ * catalog) và (2) mở nhanh món Xu có giá Ngọc trong JADE_QUICK_PRICES.
+ */
 export async function buyShopItemWithJade(
   itemId: string,
 ): Promise<{ ok: boolean; error?: string; progress: ProgressRecord }> {
@@ -1259,13 +1299,20 @@ export async function buyShopItemWithJade(
   }
   const item = getShopItem(itemId);
   if (!item) return { ok: false, error: 'Không tìm thấy vật phẩm.', progress: cur };
-  const jadeCost = getItemJadePrice(item.id);
+  // Món Ngọc chính thức: giá nằm ngay trong catalog. Món Xu: giá mở nhanh.
+  // Cả hai phải khớp JADE_SHOP_PRICES phía Worker từng số.
+  const jadeCost = item.currency === 'jade' ? item.price : getItemJadePrice(item.id);
   if (!jadeCost) return { ok: false, error: 'Vật phẩm này không hỗ trợ mở bằng Ngọc Tre.', progress: cur };
 
   const owned = getOwnedItemIds(cur);
   if (owned.has(item.id)) {
     const updated = await equipWardrobeItem(item.slot, item.id);
     return { ok: true, progress: updated };
+  }
+
+  // Món LIMITED: khoá cứng ngoài đợt sự kiện, kể cả đường Ngọc.
+  if (item.limited && !(await ensureLimitedOpen(item.id))) {
+    return { ok: false, error: LIMITED_CLOSED_MESSAGE, progress: cur };
   }
 
   const idToken = await getSignedInIdToken();
@@ -1276,11 +1323,15 @@ export async function buyShopItemWithJade(
   const res = await spendJadeWithServer(idToken, item.id);
   if (!res.ok && res.error !== 'already-owned') {
     const err =
-      res.error === 'insufficient-jade'
-        ? `Cần ${jadeCost} Ngọc Tre để mở nhanh món này — bạn có thể nạp ở mục Sổ Mùa hoặc tích Xu Tre miễn phí nhé!`
-        : res.error === 'unauthorized'
-          ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
-          : 'Chưa kết nối được sổ cái Ngọc Tre trên máy chủ. Vui lòng thử lại sau!';
+      res.error === 'limited-closed'
+        ? LIMITED_CLOSED_MESSAGE
+        : res.error === 'insufficient-jade'
+          ? item.currency === 'jade'
+            ? `Cần ${jadeCost} Ngọc Tre để mua món này — nạp thêm Ngọc ở mục Sổ Mùa nhé!`
+            : `Cần ${jadeCost} Ngọc Tre để mở nhanh món này — bạn có thể nạp ở mục Sổ Mùa hoặc tích Xu Tre miễn phí nhé!`
+          : res.error === 'unauthorized'
+            ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+            : 'Chưa kết nối được sổ cái Ngọc Tre trên máy chủ. Vui lòng thử lại sau!';
     return { ok: false, error: err, progress: cur };
   }
 
