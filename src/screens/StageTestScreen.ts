@@ -60,6 +60,8 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
   let writeHint = '';
   let finished = false;
   let recorded = false;
+  let passRewardRecorded = false;
+  let failRewardRecorded = false;
   let unmounted = false;
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
 
@@ -147,18 +149,23 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
       shell.setProgress(100, 'Hoàn thành');
       const pct = Math.round((score / items.length) * 100);
       const passed = pct >= 75;
-      const earnedXp = passed ? testLesson.xp : 20;
-      const earnedCoins = passed ? (testLesson.coinReward ?? 100) : 25;
+      const earnedXp = passed ? testLesson.xp : score > 0 ? 10 : 0;
+      const earnedCoins = passed ? (testLesson.coinReward ?? 100) : 0;
 
       if (!recorded) {
         recorded = true;
-        audioService.playSfx('coin');
-        recordStudyActivity({
-          xpEarned: earnedXp,
-          coinsEarned: earnedCoins,
-          skill: 'all',
-          completedLessonId: passed ? testLesson.id : undefined,
-        });
+        const shouldAward = passed ? !passRewardRecorded : !failRewardRecorded && earnedXp > 0;
+        if (shouldAward) {
+          if (passed) passRewardRecorded = true;
+          else failRewardRecorded = true;
+          audioService.playSfx('coin');
+          recordStudyActivity({
+            xpEarned: earnedXp,
+            coinsEarned: earnedCoins,
+            skill: 'all',
+            completedLessonId: passed ? testLesson.id : undefined,
+          });
+        }
         if (passed && !settings.reducedMotion) {
           confetti({ particleCount: 70, spread: 80, origin: { y: 0.65 } });
         }
@@ -171,8 +178,8 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;">
             ${isGuest()
               ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
-              : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${earnedXp} XP</span>
-                 <span class="chip coin-chip">🎋 +${earnedCoins} Xu Tre</span>`}
+              : `${earnedXp > 0 ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${earnedXp} XP</span>` : ''}
+                 ${earnedCoins > 0 ? `<span class="chip coin-chip">🎋 +${earnedCoins} Xu Tre</span>` : ''}`}
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);font-size:16px;">
             Bạn đạt <strong>${score}/${items.length}</strong> câu (${pct}%)${isGuest() ? '' : ' · cộng đều cả 4 kỹ năng'}.
@@ -212,12 +219,17 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
         <h2 style="margin:0 0 14px;">${escapeHtml(it.promptVi)}</h2>
 
         ${
-          it.passageHanzi
+          it.passageHanzi &&
+          (answered ||
+            it.skill === 'doc' ||
+            (!it.audio && it.passageHanzi.trim() !== String(it.answer ?? '').trim()))
             ? `<div style="padding:16px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:16px;">
                  <div class="hanzi" style="font-size:22px;font-weight:600;line-height:1.7;">${escapeHtml(it.passageHanzi)}</div>
                  ${showPinyin && it.passagePinyin ? `<div class="pinyin" style="margin-top:6px;">${escapeHtml(it.passagePinyin)}</div>` : ''}
                </div>`
-            : ''
+            : it.passageHanzi
+              ? `<div style="padding:12px 16px;border-radius:16px;background:var(--bg);border:1.5px dashed var(--border);margin-bottom:16px;font-size:14px;color:var(--ink-muted);">🎧 Nghe âm thanh rồi chọn đáp án phù hợp (câu gốc sẽ hiện sau khi trả lời).</div>`
+              : ''
         }
 
         ${

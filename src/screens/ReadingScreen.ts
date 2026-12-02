@@ -228,7 +228,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                      <div style="font-weight:800;font-size:16px;">${isGuest() ? `🎉 Hoàn thành bài đọc! 🔐 ${GUEST_ACCUMULATION_HINT}` : `🎉 Hoàn thành bài đọc! +25 XP · 🎋 +${coinReward} Xu Tre`}</div>
                      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                        <a href="#/shop" class="btn btn-sm btn-review">🛍️ Tiệm của Bao</a>
-                       ${!reading.isStoryChapter ? `<a href="#/listening/t${reading.topicId}-nghe" class="btn btn-sm btn-listen">🎧 Sang bài Nghe cùng chủ đề →</a>` : ''}
+                       ${!reading.isStoryChapter ? `<a href="#/listening/${reading.id.match(/^(nc-|bc-)/)?.[1] ?? ''}t${reading.topicId}-nghe" class="btn btn-sm btn-listen">🎧 Sang bài Nghe cùng chủ đề →</a>` : ''}
                        <button type="button" class="btn btn-sm btn-soft" data-save-all-new>Lưu tất cả từ mới vào Ôn tập</button>
                        <a href="#/" class="btn btn-sm btn-read">Về bản đồ</a>
                      </div>

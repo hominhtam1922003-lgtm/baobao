@@ -277,6 +277,13 @@ export async function signInWithEmail(email: string, password: string): Promise<
   await authMod.signInWithEmailAndPassword(auth, email, password);
 }
 
+/** Gửi email đặt lại mật khẩu cho tài khoản email/mật khẩu (Firebase Auth). */
+export async function resetPasswordWithEmail(email: string): Promise<void> {
+  const { auth } = await ensureFirebase();
+  const authMod = await import('firebase/auth');
+  await authMod.sendPasswordResetEmail(auth, email);
+}
+
 /**
  * Đăng ký tài khoản email mới + gửi ngay thư xác nhận về hộp thư
  * (Firebase gửi thư chứa link xác nhận). Trả về true nếu thư xác
@@ -397,6 +404,8 @@ export async function deleteCurrentAccount(): Promise<{ ok: boolean; error?: str
 interface CloudMeta {
   chunks: number;
   xp: number;
+  passSeasonId?: string;
+  passXp?: number;
   updatedAt: string;
 }
 
@@ -406,7 +415,13 @@ async function readCloudMeta(uid: string): Promise<CloudMeta | null> {
   const snap = await fs.getDoc(fs.doc(db, 'users', uid));
   if (!snap.exists()) return null;
   const d = snap.data() as Partial<CloudMeta>;
-  return { chunks: d.chunks ?? 0, xp: d.xp ?? 0, updatedAt: d.updatedAt ?? '' };
+  return {
+    chunks: d.chunks ?? 0,
+    xp: d.xp ?? 0,
+    passSeasonId: typeof d.passSeasonId === 'string' ? d.passSeasonId : undefined,
+    passXp: typeof d.passXp === 'number' ? d.passXp : undefined,
+    updatedAt: d.updatedAt ?? '',
+  };
 }
 
 async function downloadBackup(uid: string, meta: CloudMeta): Promise<string> {
@@ -421,17 +436,26 @@ async function downloadBackup(uid: string, meta: CloudMeta): Promise<string> {
   return parts.join('');
 }
 
-async function uploadBackup(uid: string, json: string, xp: number): Promise<void> {
+async function uploadBackup(
+  uid: string,
+  json: string,
+  meta: { xp: number; passSeasonId?: string; passXp?: number },
+): Promise<void> {
   const { db } = await ensureFirebase();
   const fs = await import('firebase/firestore');
   const chunks: string[] = [];
   for (let i = 0; i < json.length; i += CHUNK_SIZE) chunks.push(json.slice(i, i + CHUNK_SIZE));
   const batch = fs.writeBatch(db);
-  batch.set(fs.doc(db, 'users', uid), {
+  const docData: CloudMeta = {
     chunks: chunks.length,
-    xp,
+    xp: meta.xp,
     updatedAt: new Date().toISOString(),
-  } satisfies CloudMeta);
+  };
+  if (meta.passSeasonId) {
+    docData.passSeasonId = meta.passSeasonId;
+    docData.passXp = Math.max(0, Math.floor(meta.passXp ?? 0));
+  }
+  batch.set(fs.doc(db, 'users', uid), docData);
   chunks.forEach((text, i) => {
     batch.set(fs.doc(db, 'users', uid, 'chunks', String(i)), { text });
   });
@@ -439,12 +463,19 @@ async function uploadBackup(uid: string, json: string, xp: number): Promise<void
   lastSyncedJson = json;
 }
 
-function localXp(json: string): number {
+function localProgressMeta(json: string): { xp: number; passSeasonId?: string; passXp?: number } {
   try {
-    const parsed = JSON.parse(json) as { stores?: { progress?: { xp?: number }[] } };
-    return parsed.stores?.progress?.[0]?.xp ?? 0;
+    const parsed = JSON.parse(json) as {
+      stores?: { progress?: { xp?: number; passSeasonId?: string; passXp?: number }[] };
+    };
+    const p = parsed.stores?.progress?.[0];
+    return {
+      xp: Math.max(0, Math.floor(Number(p?.xp) || 0)),
+      passSeasonId: typeof p?.passSeasonId === 'string' && p.passSeasonId ? p.passSeasonId : undefined,
+      passXp: typeof p?.passXp === 'number' && Number.isFinite(p.passXp) ? Math.max(0, Math.floor(p.passXp)) : 0,
+    };
   } catch {
-    return 0;
+    return { xp: 0 };
   }
 }
 
@@ -488,7 +519,7 @@ async function syncOnSignIn(uid: string): Promise<string> {
   const localJson = await exportBackupJson();
   const meta = await readCloudMeta(uid);
   if (!meta) {
-    await uploadBackup(uid, localJson, localXp(localJson));
+    await uploadBackup(uid, localJson, localProgressMeta(localJson));
     return 'Đã đẩy dữ liệu trên máy này lên mây lần đầu.';
   }
   const cloudJson = await downloadBackup(uid, meta);
@@ -506,7 +537,7 @@ async function syncOnSignIn(uid: string): Promise<string> {
   }
   lastSyncedJson = merged;
   if (merged !== cloudJson) {
-    await uploadBackup(uid, merged, localXp(merged));
+    await uploadBackup(uid, merged, localProgressMeta(merged));
     return 'Đã gộp dữ liệu trên máy này với bản trên mây.';
   }
   return 'Đã tải dữ liệu từ mây về máy này.';
@@ -519,7 +550,7 @@ export async function syncNow(): Promise<void> {
   try {
     const json = await exportBackupJson();
     if (json !== lastSyncedJson) {
-      await uploadBackup(user.uid, json, localXp(json));
+      await uploadBackup(user.uid, json, localProgressMeta(json));
     }
     void import('./friends')
       .then((m) => m.refreshMyPublicProfile())

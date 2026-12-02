@@ -92,11 +92,11 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         const { renderProfileScreen } = await import('./screens/ProfileScreen');
         if (seq !== navSeq) return;
         cleanup = await renderProfileScreen(root);
-      } else if (parts[0] === 'design') {
+      } else if (import.meta.env.DEV && parts[0] === 'design') {
         const { renderDesignScreen } = await import('./screens/DesignScreen');
         if (seq !== navSeq) return;
         renderDesignScreen(root);
-      } else if (parts[0] === 'demo-3d') {
+      } else if (import.meta.env.DEV && parts[0] === 'demo-3d') {
         const { renderDemo3DScreen } = await import('./screens/Demo3DScreen');
         if (seq !== navSeq) return;
         cleanup = await renderDemo3DScreen(root);

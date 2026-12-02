@@ -733,19 +733,7 @@ export async function buyShopItem(
   return { ok: true, progress: next };
 }
 
-/** Gift codes learners can redeem on the Profile screen. Keys are stored normalized
- * (trimmed, lowercase); add new codes here — each code works once per profile. */
-export const GIFT_CODES: Record<string, number> = {
-  learnforever: 1000,
-  daybyday: 500,
-  yubao2026: 120,
-  nihaobao: 80,
-};
-
-const GIFT_CODE_ITEMS: Record<string, string[]> = {
-  nihaobao: ['boba-tea'],
-};
-
+/** Chuẩn hoá mã quà tặng người dùng nhập (bảng mã thật chỉ nằm trên Worker, không nhúng plaintext ở client). */
 export function normalizeGiftCode(raw: string): string {
   return raw.trim().toLowerCase();
 }
@@ -762,39 +750,38 @@ export async function redeemGiftCode(
   }
   const code = normalizeGiftCode(rawCode);
   if (!code) {
-    return { ok: false, error: 'Mã chưa đúng, kiểm tra lại nhé.', progress: cur };
+    return { ok: false, error: 'Nhập mã quà tặng trước khi bấm nhận nhé.', progress: cur };
   }
   const redeemed = cur.redeemedCodes ?? [];
   if (redeemed.includes(code)) {
     return { ok: false, error: 'Mã này bạn đã dùng rồi.', progress: cur };
   }
 
-  let amount: number | undefined = GIFT_CODES[code];
-  let rewardItems: string[] = GIFT_CODE_ITEMS[code] ?? [];
-  let receipt: string | undefined;
-
   const idToken = await getSignedInIdToken();
-  if (idToken) {
-    const serverRes = await redeemGiftWithServer({ idToken, code });
-    if (serverRes.mode === 'server') {
-      if (!serverRes.ok) {
-        const err =
-          serverRes.error === 'already-redeemed'
-            ? 'Mã này bạn đã dùng rồi.'
-            : serverRes.error === 'unauthorized'
-              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
-              : 'Mã chưa đúng, kiểm tra lại nhé.';
-        return { ok: false, error: err, progress: cur };
-      }
-      amount = typeof serverRes.rewardXu === 'number' ? serverRes.rewardXu : (amount ?? 0);
-      rewardItems = Array.isArray(serverRes.rewardItems) ? serverRes.rewardItems : [];
-      receipt = serverRes.receipt;
-    }
+  if (!idToken) {
+    return {
+      ok: false,
+      error: 'Cần kết nối tài khoản để đổi mã quà tặng — vui lòng đăng nhập lại nhé!',
+      progress: cur,
+    };
   }
 
-  if (typeof amount !== 'number') {
-    return { ok: false, error: 'Mã chưa đúng, kiểm tra lại nhé.', progress: cur };
+  const serverRes = await redeemGiftWithServer({ idToken, code });
+  if (!serverRes.ok) {
+    const err =
+      serverRes.error === 'already-redeemed'
+        ? 'Mã này bạn đã dùng rồi.'
+        : serverRes.error === 'unauthorized'
+          ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+          : serverRes.error === 'network-error' || serverRes.error === 'worker-unavailable'
+            ? 'Không kết nối được máy chủ kiểm tra mã. Kiểm tra mạng rồi thử lại nhé!'
+            : 'Mã chưa đúng, kiểm tra lại nhé.';
+    return { ok: false, error: err, progress: cur };
   }
+
+  const amount = typeof serverRes.rewardXu === 'number' ? serverRes.rewardXu : 0;
+  const rewardItems = Array.isArray(serverRes.rewardItems) ? serverRes.rewardItems : [];
+  const receipt = serverRes.receipt;
 
   const owned = getOwnedItemIds(cur);
   for (const itemId of rewardItems) {
@@ -1393,40 +1380,43 @@ export async function claimSeasonPassTier(
   let receipt: string | undefined;
   let serverBacked = false;
 
-  if (idToken) {
-    const serverRes = await claimPassRewardWithServer({
-      idToken,
-      seasonId,
-      level,
-      track,
-      passXp: cur.passSeasonId === seasonId ? (cur.passXp ?? 0) : 0,
-    });
-    if (serverRes.mode === 'server') {
-      if (!serverRes.ok) {
-        const msg =
-          serverRes.error === 'pass-required'
-            ? 'Mốc này thuộc hàng Pass Tháng — mở khóa Pass Tháng để nhận nhé!'
-            : serverRes.error === 'already-claimed'
-              ? 'Bạn đã nhận mốc quà này rồi!'
-              : 'Chưa xác thực được nhận quà trên máy chủ.';
-        return { ok: false, error: msg, progress: cur };
-      }
-      serverBacked = true;
-      rewardXu = serverRes.rewardXu ?? rewardXu;
-      rewardJade = serverRes.rewardJade ?? rewardJade;
-      rewardFreezes = serverRes.rewardFreezes ?? rewardFreezes;
-      rewardItemId = serverRes.rewardItemId ?? rewardItemId;
-      if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
-      receipt = serverRes.receipt;
-    } else if (track === 'paid') {
-      const activePass = !!cur.studyPassUntil && Date.parse(cur.studyPassUntil) > Date.now();
-      if (!activePass) {
-        return { ok: false, error: 'Mở khóa Pass Tháng để nhận hàng quà đặc biệt này nhé!', progress: cur };
-      }
-    }
-  } else if (track === 'paid') {
-    return { ok: false, error: 'Cần kết nối tài khoản để nhận quà Pass Tháng.', progress: cur };
+  if (!idToken) {
+    return { ok: false, error: 'Cần kết nối tài khoản để nhận quà Sổ Mùa nhé!', progress: cur };
   }
+
+  // Đẩy tiến độ passXp mới nhất lên Firestore trước khi Worker kiểm tra hồ sơ server.
+  if (typeof cloudSync.syncNow === 'function') {
+    await cloudSync.syncNow().catch(() => {});
+  }
+
+  const serverRes = await claimPassRewardWithServer({
+    idToken,
+    seasonId,
+    level,
+    track,
+  });
+  if (!serverRes.ok) {
+    const msg =
+      serverRes.error === 'pass-required'
+        ? 'Mốc này thuộc hàng Pass Tháng — mở khóa Pass Tháng để nhận nhé!'
+        : serverRes.error === 'already-claimed'
+          ? 'Bạn đã nhận mốc quà này rồi!'
+          : serverRes.error === 'server-xp-not-found'
+            ? 'Tiến độ học chưa đồng bộ lên mây — bấm "Đồng bộ ngay" trong Hồ sơ rồi thử lại nhé!'
+            : serverRes.error === 'level-not-reached'
+              ? 'XP Mùa trên máy chủ chưa đủ mốc này — đồng bộ lại tiến độ rồi thử nhé!'
+              : serverRes.error === 'server-xp-unavailable' || serverRes.error === 'network-error'
+                ? 'Không kiểm tra được tiến độ trên máy chủ lúc này. Kiểm tra mạng rồi thử lại nhé!'
+                : 'Chưa xác thực được nhận quà trên máy chủ.';
+    return { ok: false, error: msg, progress: cur };
+  }
+  serverBacked = true;
+  rewardXu = serverRes.rewardXu ?? rewardXu;
+  rewardJade = serverRes.rewardJade ?? rewardJade;
+  rewardFreezes = serverRes.rewardFreezes ?? rewardFreezes;
+  rewardItemId = serverRes.rewardItemId ?? rewardItemId;
+  if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
+  receipt = serverRes.receipt;
 
   const owned = getOwnedItemIds(cur);
   const wardrobe = resolveWardrobe(cur);

@@ -6,7 +6,6 @@ import {
   ensureProgress,
   getCoins,
   recordStudyActivity,
-  redeemGiftCode,
 } from './srsEngine';
 import { refreshLimitedStatus } from './shopApi';
 import { resetDbForTests } from './db';
@@ -54,7 +53,7 @@ describe('srsEngine — LIMITED + tiền tệ Ngọc (bảng giá 02/12)', () =>
   it('món Xu LIMITED đang đóng: chặn mua, không trừ Xu', async () => {
     stubLimitedFetch(ALL_CLOSED);
     await refreshLimitedStatus();
-    await redeemGiftCode('learnforever'); // ví 1020 Xu
+    await recordStudyActivity({ xpEarned: 20, coinsEarned: 1000, skill: 'giaoTiep' });
     const before = await ensureProgress();
 
     const res = await buyShopItem('starry-night');
@@ -95,7 +94,7 @@ describe('srsEngine — LIMITED + tiền tệ Ngọc (bảng giá 02/12)', () =>
   it('buyShopItem với món Ngọc: rẽ đường Ngọc, KHÔNG âm thầm trừ Xu', async () => {
     stubLimitedFetch(ALL_CLOSED);
     await refreshLimitedStatus();
-    await redeemGiftCode('learnforever'); // ví 1020 Xu — đủ mua khối món Xu
+    await recordStudyActivity({ xpEarned: 20, coinsEarned: 1000, skill: 'giaoTiep' });
     const before = await ensureProgress();
 
     // Môi trường test không có token Firebase → đường Ngọc dừng ở bước

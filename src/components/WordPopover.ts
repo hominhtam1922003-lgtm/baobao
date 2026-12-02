@@ -6,6 +6,7 @@ import { iconSvg } from './Icons';
 
 let activePopover: HTMLElement | null = null;
 let outsideHandler: ((e: MouseEvent) => void) | null = null;
+let escHandler: ((e: KeyboardEvent) => void) | null = null;
 
 export function closeWordPopover() {
   if (activePopover) {
@@ -15,6 +16,10 @@ export function closeWordPopover() {
   if (outsideHandler) {
     document.removeEventListener('click', outsideHandler);
     outsideHandler = null;
+  }
+  if (escHandler) {
+    document.removeEventListener('keydown', escHandler);
+    escHandler = null;
   }
 }
 
@@ -30,7 +35,8 @@ export function showWordPopover(opts: {
   const word = lookupWord(opts.hanzi);
   const hanzi = word?.hanzi ?? opts.hanzi;
   const pinyin = word?.pinyin ?? opts.pinyinFallback ?? '';
-  const meaning = word?.meaningVi ?? opts.meaningFallback ?? 'Chưa có chú thích chi tiết';
+  const hasRealMeaning = Boolean(word?.meaningVi?.trim() || opts.meaningFallback?.trim());
+  const meaning = word?.meaningVi ?? opts.meaningFallback ?? 'Chưa có chú thích chi tiết cho ký tự này.';
   const audio = word?.audio;
 
   const pop = document.createElement('div');
@@ -49,9 +55,13 @@ export function showWordPopover(opts: {
         <button type="button" class="btn btn-sm btn-soft" data-pop-close aria-label="Đóng">${iconSvg('close', 16)}</button>
       </div>
     </div>
-    <div style="margin:8px 0 12px;font-weight:700;">${escapeHtml(meaning)}</div>
+    <div style="margin:8px 0 12px;font-weight:700;word-break:keep-all;overflow-wrap:break-word;">${escapeHtml(meaning)}</div>
     ${word?.radical ? `<div style="font-size:13px;color:var(--ink-muted);margin-bottom:10px;">Bộ thủ: <strong>${escapeHtml(word.radical)}</strong></div>` : ''}
-    <button type="button" class="btn btn-sm btn-review" data-pop-save style="width:100%;">+ Lưu vào Ôn tập</button>
+    ${
+      hasRealMeaning
+        ? `<button type="button" class="btn btn-sm btn-review" data-pop-save style="width:100%;">+ Lưu vào Ôn tập</button>`
+        : `<div style="font-size:12px;color:var(--ink-muted);">Từ chưa có trong từ điển nên không lưu vào Ôn tập.</div>`
+    }
   `;
 
   document.body.appendChild(pop);
@@ -90,6 +100,14 @@ export function showWordPopover(opts: {
     btn.textContent = 'Đã lưu vào Ôn tập';
     btn.disabled = true;
   });
+
+  escHandler = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeWordPopover();
+    }
+  };
+  document.addEventListener('keydown', escHandler);
 
   setTimeout(() => {
     outsideHandler = (e: MouseEvent) => {

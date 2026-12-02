@@ -80,6 +80,8 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
     });
   };
 
+  let rewardRecorded = false;
+
   const goTo = (nextIdx: number) => {
     audioService.stop();
     isPlaying = false;
@@ -87,7 +89,10 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
     if (nextIdx >= exercises.length) {
       completed = true;
       audioService.playSfx('coin');
-      recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'nghe', completedLessonId: lesson.id, listeningCorrectAdd: correctCount });
+      if (!rewardRecorded) {
+        rewardRecorded = true;
+        recordStudyActivity({ xpEarned: lesson.xp, coinsEarned: coinReward, skill: 'nghe', completedLessonId: lesson.id, listeningCorrectAdd: correctCount });
+      }
       render();
       return;
     }
@@ -131,7 +136,7 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
-            <a href="#/writing/t${lesson.topicId}-viet" class="btn btn-write">✍️ Sang bài Viết cùng chủ đề →</a>
+            <a href="#/writing/${lesson.id.match(/^(nc-|bc-)/)?.[1] ?? ''}t${lesson.topicId}-viet" class="btn btn-write">✍️ Sang bài Viết cùng chủ đề →</a>
             <a href="#/" class="btn btn-listen">Về bản đồ</a>
             <button type="button" class="btn btn-soft" data-replay-listen>Nghe lại từ đầu</button>
           </div>

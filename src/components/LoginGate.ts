@@ -4,6 +4,7 @@ import {
   refreshEmailVerified,
   registerWithEmail,
   resendVerificationEmail,
+  resetPasswordWithEmail,
   signInWithEmail,
   signInWithGoogle,
   type SyncState,
@@ -61,6 +62,7 @@ function gateErrVi(e: unknown): string {
   if (msg.includes('auth/email-already-in-use')) return 'Email này đã có tài khoản — hãy bấm Đăng nhập.';
   if (msg.includes('auth/weak-password')) return 'Mật khẩu cần ít nhất 6 ký tự.';
   if (msg.includes('auth/invalid-email')) return 'Email chưa đúng định dạng.';
+  if (msg.includes('auth/too-many-requests')) return 'Bạn thao tác hơi nhanh — chờ vài phút rồi thử lại nhé.';
   if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
   if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
   if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
@@ -147,6 +149,9 @@ function openGate(): void {
         <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
           <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
           <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
+          <div style="text-align:right;margin-top:-2px;">
+            <button type="button" data-gate-forgot style="background:none;border:none;padding:6px 4px;min-height:36px;font-size:13px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">Quên mật khẩu?</button>
+          </div>
         </div>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
           <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
@@ -224,6 +229,28 @@ function openGate(): void {
     setBusy(true);
     try {
       await withGateTimeout(signInWithEmail(email, pass));
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  });
+  backdrop.querySelector('[data-gate-forgot]')?.addEventListener('click', async () => {
+    const emailEl = backdrop.querySelector('[data-gate-email]') as HTMLInputElement | null;
+    const email = emailEl?.value.trim() ?? '';
+    if (!email || !email.includes('@')) {
+      note('Nhập email của bạn vào ô phía trên rồi bấm "Quên mật khẩu?" để nhận link đặt lại nhé.');
+      emailEl?.focus();
+      return;
+    }
+    setBusy(true);
+    try {
+      await withGateTimeout(resetPasswordWithEmail(email));
+      const m = msg();
+      if (m) {
+        m.style.color = 'var(--read-ink)';
+        m.textContent = '✅ Đã gửi link đặt lại mật khẩu về hộp thư của bạn (kiểm tra cả mục Rác/Spam nhé!).';
+      }
     } catch (e) {
       fail(e);
     } finally {

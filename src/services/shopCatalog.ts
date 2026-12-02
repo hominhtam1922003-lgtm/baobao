@@ -325,11 +325,11 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
   {
     id: 'pyjama-set', slot: 'outfit', nameVi: 'Bộ pyjama sao trăng', nameZh: '睡衣', pinyin: 'shuì yī',
-    descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ. (Ảnh bộ đã có sẵn trong app)', price: 300, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--listen)',
+    descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ.', price: 300, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--listen)',
   },
   {
     id: 'sport-set', slot: 'outfit', nameVi: 'Bộ thể thao năng động', nameZh: '运动服', pinyin: 'yùn dòng fú',
-    descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời. (Ảnh bộ đã có sẵn trong app)', price: 360, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--review)',
+    descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời.', price: 360, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--review)',
   },
   {
     id: 'kungfu-set', slot: 'outfit', nameVi: 'Bộ Kung Fu xanh ngọc', nameZh: '功夫服', pinyin: 'gōng fu fú',

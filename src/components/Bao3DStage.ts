@@ -266,6 +266,9 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
       });
       root.classList.add('is-expanded');
       root.dataset.bao3dExpanded = '1';
+      root.setAttribute('role', 'dialog');
+      root.setAttribute('aria-modal', 'true');
+      root.setAttribute('aria-label', 'Sân khấu Bao 3D toàn màn hình');
       backdrop.appendChild(root);
       document.body.appendChild(backdrop);
       theaterBackdrop = backdrop;
@@ -273,12 +276,16 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
         expandBtn.textContent = '✕';
         expandBtn.classList.add('is-active');
         expandBtn.title = 'Thu nhỏ lại sân khấu (Esc)';
+        expandBtn.setAttribute('aria-label', 'Đóng toàn màn hình sân khấu Bao 3D');
       }
       window.addEventListener('keydown', onTheaterKeyDown);
     } else if (!expand && theaterBackdrop) {
       window.removeEventListener('keydown', onTheaterKeyDown);
       root.classList.remove('is-expanded');
       delete root.dataset.bao3dExpanded;
+      root.removeAttribute('role');
+      root.removeAttribute('aria-modal');
+      root.removeAttribute('aria-label');
       if (originalParent && originalParent.isConnected) {
         if (originalNextSibling && originalNextSibling.parentNode === originalParent) {
           originalParent.insertBefore(root, originalNextSibling);
@@ -294,6 +301,7 @@ export function createBao3DStage(opts: MountBao3DStageOpts): Bao3DStageHandle {
         expandBtn.textContent = '⛶';
         expandBtn.classList.remove('is-active');
         expandBtn.title = 'Phóng to sân khấu để ngắm nhà, xe & thử đồ rộng rãi';
+        expandBtn.setAttribute('aria-label', 'Phóng to sân khấu Bao 3D');
       }
     }
   };

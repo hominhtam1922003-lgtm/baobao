@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import {
   createOrGetCard,
@@ -212,41 +212,69 @@ describe('srsEngine seam', () => {
     expect(resolveWardrobe(unequipped).prop).toBe('boba-tea');
   });
 
-  it('redeems the learnforever gift code once for 1000 Xu Tre and rejects repeats and wrong codes', async () => {
+  it('redeems server-validated gift codes once and rejects repeats, wrong codes, and offline errors', async () => {
     await resetDbForTests();
+    const cloudSync = await import('./cloudSync');
+    const tokenSpy = vi.spyOn(cloudSync, 'getFirebaseIdToken').mockResolvedValue('mock-tok');
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { code?: string };
+      const c = String(body.code ?? '').toLowerCase();
+      if (c === 'learnforever') {
+        return new Response(JSON.stringify({ ok: true, rewardXu: 1000, rewardItems: [], receipt: 'rcpt.lf' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response(JSON.stringify({ ok: false, error: 'unknown-code' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as typeof fetch;
 
-    // Wrong code adds nothing (fresh profile starts with 20 welcome coins)
-    const wrong = await redeemGiftCode('ma-sai-123');
-    expect(wrong.ok).toBe(false);
-    expect(getCoins(wrong.progress)).toBe(20);
+    try {
+      // Wrong code adds nothing (fresh profile starts with 20 welcome coins)
+      const wrong = await redeemGiftCode('ma-sai-123');
+      expect(wrong.ok).toBe(false);
+      expect(getCoins(wrong.progress)).toBe(20);
 
-    // Code matching ignores case and surrounding spaces
-    const first = await redeemGiftCode('  LearnForever ');
-    expect(first.ok).toBe(true);
-    expect(first.amount).toBe(1000);
-    expect(getCoins(first.progress)).toBe(1020);
-    expect(first.progress.totalCoinsEarned).toBe(1020);
+      // Code matching ignores case and surrounding spaces
+      const first = await redeemGiftCode('  LearnForever ');
+      expect(first.ok).toBe(true);
+      expect(first.amount).toBe(1000);
+      expect(getCoins(first.progress)).toBe(1020);
+      expect(first.progress.totalCoinsEarned).toBe(1020);
 
-    // Second use of the same code is rejected and adds nothing
-    const second = await redeemGiftCode('learnforever');
-    expect(second.ok).toBe(false);
-    expect(second.error).toBe('Mã này bạn đã dùng rồi.');
-    expect(getCoins(second.progress)).toBe(1020);
+      // Second use of the same code is rejected and adds nothing
+      const second = await redeemGiftCode('learnforever');
+      expect(second.ok).toBe(false);
+      expect(second.error).toBe('Mã này bạn đã dùng rồi.');
+      expect(getCoins(second.progress)).toBe(1020);
 
-    // The used-code flag is persisted in the progress record
-    const stored = await ensureProgress();
-    expect(stored.redeemedCodes).toEqual(['learnforever']);
-    expect(getCoins(stored)).toBe(1020);
+      // The used-code flag is persisted in the progress record
+      const stored = await ensureProgress();
+      expect(stored.redeemedCodes).toEqual(['learnforever']);
+      expect(getCoins(stored)).toBe(1020);
+    } finally {
+      globalThis.fetch = origFetch;
+      tokenSpy.mockRestore();
+    }
   });
 
-  it('redeems the daybyday gift code once for 500 Xu Tre', async () => {
+  it('distinguishes network failure from wrong gift code (fail-closed)', async () => {
     await resetDbForTests();
-    const first = await redeemGiftCode('DayByDay');
-    expect(first.ok).toBe(true);
-    expect(first.amount).toBe(500);
-    expect(getCoins(first.progress)).toBe(520);
-    const second = await redeemGiftCode('daybyday');
-    expect(second.ok).toBe(false);
-    expect(getCoins(second.progress)).toBe(520);
+    const cloudSync = await import('./cloudSync');
+    const tokenSpy = vi.spyOn(cloudSync, 'getFirebaseIdToken').mockResolvedValue('mock-tok');
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline')) as typeof fetch;
+    try {
+      const res = await redeemGiftCode('daybyday');
+      expect(res.ok).toBe(false);
+      expect(res.error).toContain('Không kết nối được máy chủ');
+      expect(getCoins(res.progress)).toBe(20);
+    } finally {
+      globalThis.fetch = origFetch;
+      tokenSpy.mockRestore();
+    }
   });
 });

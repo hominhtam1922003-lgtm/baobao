@@ -638,12 +638,26 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const tok = await signTestFirebaseJwt({ sub: 'buyer_01', iat: Math.floor(nowMs / 1000) - 60, exp: Math.floor(nowMs / 1000) + 3600 });
 
     const fetchCombo = vi.fn(async (url) => {
-      if (String(url).includes('securetoken')) {
+      const s = String(url);
+      if (s.includes('securetoken')) {
         return {
           ok: true,
           status: 200,
           headers: { get: () => 'public, max-age=3600' },
           json: async () => ({ keys: [publicJwk] }),
+        };
+      }
+      if (s.includes('firestore.googleapis.com')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            fields: {
+              passSeasonId: { stringValue: '2026-12' },
+              passXp: { integerValue: '400' },
+              xp: { integerValue: '400' },
+            },
+          }),
         };
       }
       // Mock PayOS v2 create payment request
@@ -666,7 +680,7 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
 
     // 1. Chưa mua Pass -> chặn nhận hàng Pass (403 pass-required)
     const blockedPaid = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 3, track: 'paid', passXp: 300 }, tok),
+      makeAuthReq({ seasonId: '2026-12', level: 3, track: 'paid' }, tok),
       env,
       nowMs,
       fetchCombo,
@@ -740,9 +754,9 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const ck2 = await handlePassCheckin(makeAuthReq({}, tok), env, nowMs + 6000, fetchCombo);
     expect(ck2.status).toBe(409);
 
-    // 8. Nhận mốc 5 hàng Pass Tháng -> nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
+    // 8. Nhận mốc 5 hàng Pass Tháng -> lấy XP từ Firestore (400 XP), nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
     const claim5 = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'paid', passXp: 400 }, tok),
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'paid' }, tok),
       env,
       nowMs + 7000,
       fetchCombo,
@@ -1025,8 +1039,8 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
       nowMs,
       jwksFetch,
     );
-    expect(buyExclusive.status).toBe(403);
-    expect((await buyExclusive.json()).error).toBe('exclusive-item');
+    expect(buyExclusive.status).toBe(400);
+    expect((await buyExclusive.json()).error).toBe('not-xu-purchasable');
 
     // 2. Chặn claim Sổ Mùa bằng seasonId giả (quá khứ/tương lai) để farm Ngọc Tre vô hạn
     const fakeSeason = await handlePassClaim(
@@ -1128,5 +1142,127 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     );
     expect(rateLimited.status).toBe(429);
     expect((await rateLimited.json()).error).toBe('order-rate-limit');
+  });
+
+  it('SEC-01 chống giả mạo body.passXp: bỏ hoàn toàn passXp client, chỉ nhận XP từ Firestore/KV và fail-closed khi thiếu nguồn server', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const nowMs = Date.UTC(2026, 11, 2, 9, 0, 0); // 2026-12
+    const tok = await signTestFirebaseJwt({
+      sub: 'pass_attacker_01',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    const makeFetchWithFirestore = (fsResp) =>
+      vi.fn(async (url, init) => {
+        const s = String(url);
+        if (s.includes('securetoken')) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => 'public, max-age=3600' },
+            json: async () => ({ keys: [publicJwk] }),
+          };
+        }
+        if (s.includes('firestore.googleapis.com')) {
+          expect(init?.headers?.Authorization).toBe(`Bearer ${tok}`);
+          expect(s).toContain('/users/pass_attacker_01');
+          return typeof fsResp === 'function' ? fsResp() : fsResp;
+        }
+        throw new Error(`Unexpected URL: ${s}`);
+      });
+
+    // 1. Tài khoản chưa đồng bộ Firestore (404) dù client giả passXp = 3200 -> 400 server-xp-not-found
+    const noProfileRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 40, track: 'free', passXp: 3200 }, tok),
+      env,
+      nowMs,
+      makeFetchWithFirestore({ ok: false, status: 404, json: async () => ({}) }),
+    );
+    expect(noProfileRes.status).toBe(400);
+    expect((await noProfileRes.json()).error).toBe('server-xp-not-found');
+
+    // 2. Firestore lỗi 500 hoặc mất mạng -> 503 server-xp-unavailable (KHÔNG tin body.passXp)
+    const downRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
+      env,
+      nowMs + 1000,
+      makeFetchWithFirestore({ ok: false, status: 500, json: async () => ({}) }),
+    );
+    expect(downRes.status).toBe(503);
+    expect((await downRes.json()).error).toBe('server-xp-unavailable');
+
+    const netErrRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
+      env,
+      nowMs + 1500,
+      makeFetchWithFirestore(() => Promise.reject(new Error('network down'))),
+    );
+    expect(netErrRes.status).toBe(503);
+    expect((await netErrRes.json()).error).toBe('server-xp-unavailable');
+
+    // 3. Firestore có passXp thật = 40, client giả passXp = 3200 -> 400 level-not-reached (effectiveXp = 40)
+    const lowXpRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
+      env,
+      nowMs + 2000,
+      makeFetchWithFirestore({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          fields: {
+            passSeasonId: { stringValue: '2026-12' },
+            passXp: { integerValue: '40' },
+            xp: { integerValue: '5000' },
+          },
+        }),
+      }),
+    );
+    expect(lowXpRes.status).toBe(400);
+    const lowBody = await lowXpRes.json();
+    expect(lowBody.error).toBe('level-not-reached');
+    expect(lowBody.effectiveXp).toBe(40);
+
+    // 4. Firestore mang passSeasonId mùa cũ (2026-11) -> 0 XP cho mùa 2026-12
+    const staleSeasonRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 1, track: 'free', passXp: 3200 }, tok),
+      env,
+      nowMs + 2500,
+      makeFetchWithFirestore({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          fields: {
+            passSeasonId: { stringValue: '2026-11' },
+            passXp: { integerValue: '3200' },
+          },
+        }),
+      }),
+    );
+    expect(staleSeasonRes.status).toBe(400);
+    expect((await staleSeasonRes.json()).effectiveXp).toBe(0);
+
+    // 5. Firestore có passSeasonId = 2026-12 và passXp = 400 (đủ cấp 5) -> 200 OK ngay cả khi client không gửi passXp
+    const legitRes = await handlePassClaim(
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free' }, tok),
+      env,
+      nowMs + 3000,
+      makeFetchWithFirestore({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          fields: {
+            passSeasonId: { stringValue: '2026-12' },
+            passXp: { integerValue: '400' },
+          },
+        }),
+      }),
+    );
+    expect(legitRes.status).toBe(200);
+    const legitBody = await legitRes.json();
+    expect(legitBody.ok).toBe(true);
+    expect(legitBody.rewardJade).toBe(10);
+    expect(legitBody.wallet.jadeCoins).toBe(10);
   });
 });

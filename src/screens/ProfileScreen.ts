@@ -55,6 +55,7 @@ import {
   refreshEmailVerified,
   registerWithEmail,
   resendVerificationEmail,
+  resetPasswordWithEmail,
   retryCloudInit,
   signInWithEmail,
   signInWithGoogle,
@@ -301,10 +302,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
 
       <div class="profile-grid">
         <!-- 1. Danh tính & Tủ đồ của Bao -->
-        <section class="clay-card pf-id" style="padding:22px;">
-          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
+        <section class="clay-card pf-id" style="padding:20px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
             ${renderBaoSvg({ mood: 'happy', size: 96, wardrobe })}
-            <div style="flex:1;">
+            <div style="flex:1;min-width:180px;">
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span style="font-size:20px;font-weight:800;">${escapeHtml(settings.learnerName)}</span>
                 <button type="button" class="btn btn-sm btn-soft" data-open-rename>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
@@ -343,11 +344,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <div style="padding:12px 14px;border-radius:16px;background:linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <div style="font-weight:800;font-size:14px;">🛍️ Tiệm Thời Trang Bao (${ownedCount}/${SHOP_CATALOG.length} món)</div>
-              <div style="font-size:12px;color:var(--ink-muted);">Phối 8 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền</div>
+              <div style="font-size:12px;color:var(--ink-muted);">Phối 9 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền · Biểu cảm</div>
             </div>
             <a href="#/shop" class="btn btn-sm btn-comm">Mở Tiệm →</a>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin-bottom:14px;">
             ${[
               { icon: '📚', label: 'Bài đã học', value: String(progress.completedLessons.length) },
               { icon: '🏆', label: 'Chuỗi ngày dài nhất', value: String(progress.bestStreak ?? 0) },
@@ -899,6 +900,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
     if (msg.includes('auth/email-already-in-use')) return 'Email này đã có tài khoản — hãy bấm Đăng nhập.';
     if (msg.includes('auth/weak-password')) return 'Mật khẩu cần ít nhất 6 ký tự.';
     if (msg.includes('auth/invalid-email')) return 'Email chưa đúng định dạng.';
+    if (msg.includes('auth/too-many-requests')) return 'Bạn thao tác hơi nhanh — chờ vài phút rồi thử lại nhé.';
     if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
     if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
     if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
@@ -920,9 +922,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           <input type="email" data-cloud-email placeholder="Email" aria-label="Email" autocomplete="email" style="flex:1;min-width:170px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
           <input type="password" data-cloud-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="flex:1;min-width:130px;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
           <button type="button" class="btn btn-review" data-cloud-login>Đăng nhập bằng email</button>
           <button type="button" class="btn btn-soft" data-cloud-register>Đăng ký tài khoản mới</button>
+          <button type="button" data-cloud-forgot style="background:none;border:none;padding:6px 4px;min-height:36px;font-size:13px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">Quên mật khẩu?</button>
         </div>
         <div data-cloud-msg style="font-size:13px;font-weight:700;margin-top:10px;"></div>`;
     if (s.kind === 'syncing')
@@ -1175,6 +1178,28 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         boxView = 'register';
         paint(getSyncState());
       });
+      box.querySelector('[data-cloud-forgot]')?.addEventListener('click', async () => {
+        const emailEl = box.querySelector('[data-cloud-email]') as HTMLInputElement | null;
+        const email = emailEl?.value.trim() ?? '';
+        const m = msg();
+        if (!email || !email.includes('@')) {
+          if (m) {
+            m.style.color = 'var(--comm-ink)';
+            m.textContent = 'Nhập email của bạn vào ô phía trên rồi bấm "Quên mật khẩu?" để nhận link đặt lại nhé.';
+          }
+          emailEl?.focus();
+          return;
+        }
+        try {
+          await resetPasswordWithEmail(email);
+          if (m) {
+            m.style.color = 'var(--read-ink)';
+            m.textContent = '✅ Đã gửi link đặt lại mật khẩu về hộp thư của bạn (kiểm tra cả mục Rác/Spam nhé!).';
+          }
+        } catch (e) {
+          fail(e);
+        }
+      });
       box.querySelector('[data-cloud-verify-check]')?.addEventListener('click', async () => {
         try {
           const ok = await refreshEmailVerified();
@@ -1401,7 +1426,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-muted);">Tên hiện tại: <strong data-rename-current style="color:var(--ink);">${escapeHtml(settings.learnerName)}</strong> · 🎋 <span data-rename-balance>${getCoins(progress)}</span> Xu Tre. Đổi tên tốn ${NAME_CHANGE_COST} Xu Tre mỗi lần.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input type="text" data-rename-input placeholder="Nhập tên mới…" aria-label="Tên mới" autocomplete="off" maxlength="40" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <button type="button" class="btn btn-review" data-rename-btn>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
+          <button type="button" class="btn btn-review" data-rename-btn disabled>Đổi tên · ${NAME_CHANGE_COST} Xu Tre</button>
         </div>
         <div data-rename-confirm hidden style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--review-soft);border:1.5px solid var(--review);">
           <p data-rename-confirm-text style="margin:0 0 8px;font-size:13.5px;font-weight:700;"></p>
@@ -1419,7 +1444,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         <p style="margin:0 0 10px;font-size:13.5px;color:var(--ink-muted);">Có mã quà từ bạn bè hay thầy cô? Nhập vào đây để nhận Xu Tre mua đồ cho Bao. Mỗi mã dùng được 1 lần.</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <input type="text" data-gift-code placeholder="Nhập mã quà…" aria-label="Mã quà tặng" autocomplete="off" autocapitalize="none" spellcheck="false" style="flex:1;min-width:160px;font-size:15px;font-weight:700;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <button type="button" class="btn btn-review" data-redeem-code>Nhận quà</button>
+          <button type="button" class="btn btn-review" data-redeem-code disabled>Nhận quà</button>
         </div>
         <div data-gift-msg style="font-size:13px;font-weight:700;margin-top:8px;"></div>
 
@@ -1619,6 +1644,22 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         msg.textContent = res.error ?? 'Mã chưa đúng, kiểm tra lại nhé.';
       }
     };
+    const renameInputEl = backdrop.querySelector<HTMLInputElement>('[data-rename-input]');
+    const renameBtnEl = backdrop.querySelector<HTMLButtonElement>('[data-rename-btn]');
+    const syncRenameBtn = () => {
+      if (renameBtnEl && renameInputEl) renameBtnEl.disabled = !renameInputEl.value.trim();
+    };
+    renameInputEl?.addEventListener('input', syncRenameBtn);
+    syncRenameBtn();
+
+    const giftInputEl = backdrop.querySelector<HTMLInputElement>('[data-gift-code]');
+    const giftBtnEl = backdrop.querySelector<HTMLButtonElement>('[data-redeem-code]');
+    const syncGiftBtn = () => {
+      if (giftBtnEl && giftInputEl) giftBtnEl.disabled = !giftInputEl.value.trim();
+    };
+    giftInputEl?.addEventListener('input', syncGiftBtn);
+    syncGiftBtn();
+
     backdrop.querySelector('[data-redeem-code]')?.addEventListener('click', redeemFromInput);
     backdrop.querySelector<HTMLInputElement>('[data-gift-code]')?.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

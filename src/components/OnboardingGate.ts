@@ -195,10 +195,12 @@ function openOnboarding(opts: {
 async function maybeOpen(state: SyncState): Promise<void> {
   if (obEl) return;
   let forced = false;
-  try {
-    forced = localStorage.getItem(FORCE_KEY) === '1';
-  } catch {
-    forced = false;
+  if (import.meta.env.DEV) {
+    try {
+      forced = localStorage.getItem(FORCE_KEY) === '1';
+    } catch {
+      forced = false;
+    }
   }
   if (!forced && state.kind !== 'ready') return;
   const settings = await ensureSettings().catch(() => null);

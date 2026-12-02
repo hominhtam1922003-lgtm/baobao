@@ -75,15 +75,27 @@ export async function validateShopPurchaseWithServer(params: {
       idToken: params.idToken,
       body: { itemId: params.itemId, balance: params.balance },
     });
-    if (res.status === 404 || res.status >= 500) {
+    if (res.status >= 500) {
       return { mode: 'local-fallback', ok: true };
     }
-    const data = (await res.json()) as {
+    type PurchasePayload = {
       ok?: boolean;
       receipt?: string;
       nextBalance?: number;
       error?: string;
     };
+    let data: PurchasePayload | null = null;
+    try {
+      data = (await res.json()) as PurchasePayload;
+    } catch {
+      data = null;
+    }
+    if (res.status === 404 && (!data || data.error === 'not-found')) {
+      return { mode: 'local-fallback', ok: true };
+    }
+    if (!data) {
+      return { mode: 'local-fallback', ok: true };
+    }
     return {
       mode: 'server',
       ok: !!data.ok,
@@ -98,13 +110,14 @@ export async function validateShopPurchaseWithServer(params: {
 
 /**
  * Gọi Cloudflare Worker đổi mã quà tặng chính chủ bằng Firebase ID Token (chống nhập trùng trên KV).
+ * Fail-closed: không lưu bảng mã plaintext phía client và không cho đổi mã offline khi máy chủ lỗi/mất mạng.
  */
 export async function redeemGiftWithServer(params: {
   idToken: string;
   code: string;
 }): Promise<ServerGiftResult> {
   if (typeof fetch === 'undefined' || !params.idToken) {
-    return { mode: 'local-fallback', ok: true };
+    return { mode: 'server', ok: false, error: 'unauthorized' };
   }
   try {
     const res = await fetchWorkerWithTimeout(`${WORKER_BASE}/shop/redeem-gift`, {
@@ -112,26 +125,35 @@ export async function redeemGiftWithServer(params: {
       idToken: params.idToken,
       body: { code: params.code },
     });
-    if (res.status === 404 || res.status >= 500) {
-      return { mode: 'local-fallback', ok: true };
+    if (res.status >= 500) {
+      return { mode: 'server', ok: false, error: 'worker-unavailable' };
     }
-    const data = (await res.json()) as {
+    type GiftPayload = {
       ok?: boolean;
       rewardXu?: number;
       rewardItems?: string[];
       receipt?: string;
       error?: string;
     };
+    let data: GiftPayload | null = null;
+    try {
+      data = (await res.json()) as GiftPayload;
+    } catch {
+      data = null;
+    }
+    if (!data) {
+      return { mode: 'server', ok: false, error: 'worker-unavailable' };
+    }
     return {
       mode: 'server',
       ok: !!data.ok,
       rewardXu: data.rewardXu,
       rewardItems: data.rewardItems,
       receipt: data.receipt,
-      error: data.error,
+      error: data.error ?? (res.status === 404 ? 'unknown-code' : undefined),
     };
   } catch {
-    return { mode: 'local-fallback', ok: true };
+    return { mode: 'server', ok: false, error: 'network-error' };
   }
 }
 

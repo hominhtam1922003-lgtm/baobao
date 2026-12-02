@@ -357,6 +357,19 @@ button.chip {
 .main-inner {
   width: 100%;
   max-width: var(--shell-max);
+  min-width: 0;
+}
+
+/* Ẩn banner cập nhật PWA khi đang làm bài học / kiểm tra Focus Shell */
+body:has(.focus-shell) #yubao-sw-update-banner {
+  display: none !important;
+}
+
+/* Ẩn gợi ý phím tắt desktop trên thiết bị cảm ứng */
+@media (hover: none) and (pointer: coarse) {
+  .kbd-hint {
+    display: none;
+  }
 }
 
 .topbar {
@@ -722,13 +735,14 @@ button.chip {
   }
 }
 
-@media (max-width: 767px) {
+@media (max-width: 900px) {
   .sidebar {
     display: none;
   }
 
   .main-area {
     padding: 14px 14px 88px;
+    overflow-x: clip;
   }
 
   .topbar-title {
@@ -1625,6 +1639,9 @@ html.reduced-motion *::after {
 .journey-leg {
   padding: 18px 20px;
   margin-bottom: 16px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
   /* Tối ưu cuộn trang chủ: cả khối chặng ngoài màn hình hoãn vẽ;
      bóng rút 1 lớp mờ như thẻ Tiệm (xem .shop-item-card). Kích thước
      ước lượng 560px = khoảng giữa chiều cao thật đã đo (500–614px ở
@@ -1703,6 +1720,9 @@ html.reduced-motion *::after {
   text-decoration: none;
   color: var(--ink);
   border: 2px solid transparent;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   transition: background var(--t-fast) ease, border-color var(--t-fast) ease, box-shadow var(--t-fast) ease, transform var(--t-fast) var(--ease-bounce);
 }
 
@@ -1897,8 +1917,12 @@ html.reduced-motion *::after {
 
 @media (max-width: 640px) {
   .day-hero-media { height: 210px; }
-  .journey-pin { width: 24px; height: 24px; font-size: 10.5px; border-width: 2px; }
+  .journey-leg { padding: 14px 12px; }
+  .journey-row { gap: 10px; padding: 9px 8px; }
+  .journey-pin { width: 24px; height: 24px; font-size: 10.5px; border-width: 2px; position: relative; }
+  .journey-pin::after { content: ""; position: absolute; inset: -10px; }
   .journey-pin.is-current { width: 34px; height: 34px; font-size: 13px; }
+  .journey-pin.is-current::after { inset: -5px; }
   .journey-pin-badge { top: -5px; right: -5px; width: 12px; height: 12px; font-size: 7.5px; border-width: 1px; }
   .journey-pin.is-current .journey-pin-badge { top: -6px; right: -6px; width: 14px; height: 14px; font-size: 9px; }
   .journey-pin-label { font-size: 10.5px; padding: 3px 8px; }
@@ -2024,9 +2048,10 @@ html.reduced-motion *::after {
 .profile-wide { grid-column: span 2; }
 @media (max-width: 760px) { .profile-wide { grid-column: span 1; } }
 
-.profile-grid { display: grid; gap: 18px; grid-template-columns: 1fr; align-items: start; }
+.profile-grid { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.profile-grid > * { min-width: 0; max-width: 100%; }
 @media (min-width: 1080px) {
-  .profile-grid { grid-template-columns: 1.28fr 1fr; grid-template-areas: "id streak" "id goal" "id skills" "ach ach"; }
+  .profile-grid { grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); grid-template-areas: "id streak" "id goal" "id skills" "ach ach"; }
   .pf-id { grid-area: id; } .pf-streak { grid-area: streak; } .pf-goal { grid-area: goal; }
   .pf-skills { grid-area: skills; } .pf-ach { grid-area: ach; }
 }
@@ -2065,8 +2090,29 @@ html.reduced-motion *::after {
   75% { transform: rotate(3deg); }
 }
 
-@media (max-width: 767px) {
-  /* Hàng chip đầu trang: 1 hàng cuộn ngang thay vì vỡ 2 hàng lộn xộn */
+.mobile-skills-bar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .mobile-skills-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .mobile-skills-bar .chip {
+    min-height: 38px;
+    padding: 6px 12px;
+    font-size: 13px;
+    background: var(--surface);
+  }
+  .mobile-skills-bar .chip.is-active {
+    background: var(--comm-soft);
+    border-color: var(--comm);
+    color: var(--comm-ink);
+  }
+  /* Hàng chip đầu trang: xuống dòng gọn thay vì tràn ngang cắt mất nút Cài đặt */
   .topbar {
     flex-direction: column;
     align-items: stretch;
@@ -2074,17 +2120,12 @@ html.reduced-motion *::after {
     margin-bottom: 14px;
   }
   .topbar-chips {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 4px;
-  }
-  .topbar-chips::-webkit-scrollbar {
-    display: none;
+    flex-wrap: wrap;
+    max-width: 100%;
+    padding-bottom: 2px;
   }
   .topbar-chips .chip {
-    flex: none;
+    flex: 0 1 auto;
     white-space: nowrap;
     font-size: 13px;
     padding: 5px 11px;
@@ -2267,8 +2308,8 @@ html.reduced-motion *::after {
 }
 
 .bao-3d-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 999px;
   border: 1.5px solid var(--border);
   background: rgba(255, 251, 243, 0.95);
@@ -2362,8 +2403,8 @@ html.reduced-motion *::after {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 30px;
-  padding: 0 10px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1.5px solid var(--border);
   background: #ffffff;
@@ -2926,15 +2967,15 @@ html.reduced-motion *::after {
 
 .pass-claim-btn {
   width: 100%;
-  min-height: 30px;
+  min-height: 44px;
   border-radius: 10px;
   border: 1.5px solid var(--comm);
   background: var(--comm);
   color: #ffffff;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 800;
   cursor: pointer;
-  padding: 4px 8px;
+  padding: 8px 10px;
 }
 
 .pass-claim-btn.is-gold {

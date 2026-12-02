@@ -101,7 +101,16 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
     accentVar: 'var(--vocab)',
   });
 
+  const ckptKey = `yubao-lesson-ckpt:${lesson.id}`;
   let stepIdx = 0;
+  try {
+    const savedStep = Number(sessionStorage.getItem(ckptKey));
+    if (Number.isInteger(savedStep) && savedStep > 0 && savedStep < steps.length - 1) {
+      stepIdx = savedStep;
+    }
+  } catch {
+    // ignore storage errors
+  }
   let showPinyin = settings.pinyinMode !== 'off';
   let hideVi = settings.hideViShowPinyin ?? false;
   const pyMap = buildPinyinMap(words);
@@ -146,7 +155,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           <span>${escapeHtml(message)}</span>
           ${ok ? `<span class="xp-float">+10 XP</span>` : ''}
         </div>
-        <button type="button" class="btn ${ok ? 'btn-read' : 'btn-comm'}" data-fb-next>Tiếp tục (Enter)</button>
+        <button type="button" class="btn ${ok ? 'btn-read' : 'btn-comm'}" data-fb-next>Tiếp tục<span class="kbd-hint"> (Enter)</span></button>
       </div>
     `;
     document.body.appendChild(bar);
@@ -167,11 +176,23 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
     closeWordPopover();
     document.querySelector('.feedback-bar')?.remove();
     stepIdx += 1;
+    try {
+      if (stepIdx >= steps.length - 1) {
+        sessionStorage.removeItem(ckptKey);
+      } else {
+        sessionStorage.setItem(ckptKey, String(stepIdx));
+      }
+    } catch {
+      // ignore storage errors
+    }
     renderStep();
   };
 
   const renderStep = () => {
     setKeyHandler(null);
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
     const cur = steps[stepIdx] ?? { kind: 'summary' };
     shell.setProgress((stepIdx / Math.max(1, steps.length - 1)) * 100, `${stepIdx + 1}/${steps.length}`);
 
@@ -505,6 +526,12 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
     // PATTERN PRACTICE STEP
     if (cur.kind === 'pattern') {
       const pat = lesson.patterns![cur.idx];
+      const answerTok = pat.slots.answerHanzi?.trim() ?? '';
+      const maskedExampleHanzi =
+        answerTok && pat.exampleHanzi.includes(answerTok)
+          ? pat.exampleHanzi.replace(answerTok, '___')
+          : pat.exampleHanzi;
+      const shouldMaskExample = maskedExampleHanzi !== pat.exampleHanzi;
       shell.body.innerHTML = `
         <div class="clay-card" style="padding:28px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -517,8 +544,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
           <div style="padding:14px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div>
-              <div class="hanzi" style="font-size:22px;font-weight:600;">${escapeHtml(pat.exampleHanzi)}</div>
-              <div class="pinyin">${colorizePinyin(pat.examplePinyin)}</div>
+              <div class="hanzi" data-pat-example-hanzi style="font-size:22px;font-weight:600;">${escapeHtml(maskedExampleHanzi)}</div>
+              <div class="pinyin" data-pat-example-pinyin ${shouldMaskExample ? 'hidden' : ''}>${colorizePinyin(pat.examplePinyin)}</div>
               <div style="font-size:14px;color:var(--ink-muted);">${escapeHtml(pat.exampleVi)}</div>
             </div>
             ${pat.audio ? `<button type="button" class="btn btn-sm btn-vocab" data-pat-play aria-label="Nghe mẫu câu">${iconSvg('speaker', 16)}</button>` : ''}
@@ -532,7 +559,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
               <button type="button" class="btn btn-soft" data-pat-choice="${escapeHtml(ch.hanzi)}" style="flex-direction:column;padding:14px;">
                 <span class="hanzi" style="font-size:24px;">${escapeHtml(ch.hanzi)}</span>
                 <span class="pinyin">${colorizePinyin(ch.pinyin)}</span>
-                ${hideVi ? '' : `<span style="font-size:13px;color:var(--ink-muted);">[${i + 1}] ${escapeHtml(ch.vi)}</span>`}
+                ${hideVi ? '' : `<span style="font-size:13px;color:var(--ink-muted);"><span class="kbd-hint">[${i + 1}] </span>${escapeHtml(ch.vi)}</span>`}
               </button>`
               )
               .join('')}
@@ -540,14 +567,33 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         </div>
       `;
       shell.body.querySelector('[data-pat-play]')?.addEventListener('click', () => pat.audio && audioService.play(pat.audio));
+      let patLocked = false;
+      const choiceBtns = Array.from(shell.body.querySelectorAll<HTMLButtonElement>('[data-pat-choice]'));
       const pick = (val: string) => {
+        if (patLocked) return;
+        patLocked = true;
         const ok = val === pat.slots.answerHanzi;
+        choiceBtns.forEach((btn) => {
+          btn.disabled = true;
+          if (btn.dataset.patChoice === pat.slots.answerHanzi) {
+            btn.classList.remove('btn-soft');
+            btn.classList.add('btn-read');
+          } else if (btn.dataset.patChoice === val && !ok) {
+            btn.classList.remove('btn-soft');
+            btn.classList.add('btn-comm');
+          }
+        });
+        const exH = shell.body.querySelector<HTMLElement>('[data-pat-example-hanzi]');
+        const exP = shell.body.querySelector<HTMLElement>('[data-pat-example-pinyin]');
+        if (exH) exH.textContent = pat.exampleHanzi;
+        if (exP) exP.hidden = false;
         renderFeedback(ok, `Đáp án đúng: ${pat.slots.answerHanzi}`, advance);
       };
-      shell.body.querySelectorAll<HTMLElement>('[data-pat-choice]').forEach((b) => {
+      choiceBtns.forEach((b) => {
         b.addEventListener('click', () => pick(b.dataset.patChoice!));
       });
       setKeyHandler((e) => {
+        if (patLocked) return;
         const n = Number(e.key);
         if (n >= 1 && n <= pat.slots.choices.length) {
           pick(pat.slots.choices[n - 1].hanzi);

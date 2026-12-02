@@ -184,7 +184,12 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
           <p style="margin:0 0 18px;color:var(--ink-muted);">Đã thêm ${chars.length} mặt thẻ viết vào Ôn tập.</p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
-            ${lesson.topicId < 28 ? `<a href="#/lesson/t${lesson.topicId + 1}-giao-tiep" class="btn btn-comm">🚀 Sang Chủ đề ${lesson.topicId + 1} →</a>` : ''}
+            ${(() => {
+              const trackPrefix = lesson.id.match(/^(nc-|bc-)/)?.[1] ?? '';
+              return lesson.topicId < 28
+                ? `<a href="#/lesson/${trackPrefix}t${lesson.topicId + 1}-giao-tiep" class="btn btn-comm">🚀 Sang Chủ đề ${lesson.topicId + 1} →</a>`
+                : '';
+            })()}
             <a href="#/" class="btn btn-write">Về bản đồ</a>
           </div>
         </div>

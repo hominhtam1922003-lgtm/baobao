@@ -98,6 +98,11 @@ export function renderAppShell(opts: {
               </a>
             </div>
           </header>
+          <nav class="mobile-skills-bar" aria-label="Kỹ năng luyện nhanh">
+            <a href="#/speaking" class="chip ${opts.activeTab === 'speak' ? 'is-active' : ''}" style="text-decoration:none;">🗣️ Luyện nói</a>
+            <a href="#/listening/t1-nghe" class="chip ${opts.activeTab === 'listen' ? 'is-active' : ''}" style="text-decoration:none;">🎧 Luyện nghe</a>
+            <a href="#/writing/t1-viet" class="chip ${opts.activeTab === 'write' ? 'is-active' : ''}" style="text-decoration:none;">✍️ Viết chữ</a>
+          </nav>
           <div data-shell-body></div>
           <footer class="clay-card" style="margin-top:26px;padding:20px;">
             <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">
@@ -141,13 +146,16 @@ export function renderAppShell(opts: {
   `;
 
   const bodyEl = opts.root.querySelector('[data-shell-body]') as HTMLElement;
-  opts.root.querySelector('[data-open-settings]')?.addEventListener('click', () => {
+  opts.root.querySelector('[data-open-settings]')?.addEventListener('click', (e) => {
     try {
       sessionStorage.setItem('baobao-open-settings', '1');
     } catch {
       // sessionStorage bị chặn thì vẫn còn sự kiện bên dưới
     }
-    window.dispatchEvent(new Event('baobao-open-settings'));
+    if (window.location.hash === '#/profile') {
+      e.preventDefault();
+      window.dispatchEvent(new Event('baobao-open-settings'));
+    }
   });
   opts.root.querySelectorAll<HTMLElement>('[data-footer-legal]').forEach((btn) => {
     btn.addEventListener('click', () => {

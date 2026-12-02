@@ -447,7 +447,7 @@ export async function handleVerifyTurnstile(request, env, fetchImpl = fetch) {
 /**
  * Bảng giá gốc phía server đồng bộ 100% đủ 70/70 món với `src/services/shopCatalog.ts`
  * (không bao giờ tin giá client gửi lên).
- * currency: 'xu' (Xu Tre học miễn phí), 'jade' (Ngọc Tre) hoặc 'pass' (độc quyền Sổ Mùa).
+ * currency: 'xu' (Xu Tre học miễn phí) hoặc 'ngoc' (Ngọc Tre / Study Pass).
  */
 export const SHOP_ITEM_CATALOG = Object.freeze({
   'bamboo-hat': { price: 50, currency: 'xu' },
@@ -457,7 +457,7 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'chef-hat': { price: 340, currency: 'xu' },
   'explorer-cap': { price: 450, currency: 'xu' },
   'grad-cap': { price: 550, currency: 'xu' },
-  crown: { price: 3000, currency: 'xu', jadePrice: 60 },
+  'crown': { price: 3000, currency: 'xu', jadePrice: 60 },
   'red-scarf': { price: 90, currency: 'xu' },
   'peach-hoodie': { price: 260, currency: 'xu' },
   'mint-sweater': { price: 320, currency: 'xu' },
@@ -505,7 +505,7 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'qipao-set': { price: 700, currency: 'xu' },
   'hanfu-set': { price: 850, currency: 'xu', jadePrice: 55 },
   'dragon-dance-set': { price: 2600, currency: 'xu', jadePrice: 70 },
-  tanghulu: { price: 100, currency: 'xu' },
+  'tanghulu': { price: 100, currency: 'xu' },
   'rattle-drum': { price: 140, currency: 'xu' },
   'calligraphy-brush': { price: 220, currency: 'xu' },
   'paper-kite': { price: 340, currency: 'xu' },
@@ -526,7 +526,7 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'moon-staff': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-robe': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-crown': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
-  // 7 tư thế tương tác 3D bán tại mục Tư thế trong Tiệm (Tự do, Chào hỏi, Ăn mừng miễn phí)
+  // 7 tư thế tương tác 3D bán bằng Xu Tre (đồng bộ 82/82 món với shopCatalog.ts)
   'pose-walk': { price: 120, currency: 'xu' },
   'pose-sit': { price: 160, currency: 'xu' },
   'pose-use-prop': { price: 190, currency: 'xu' },
@@ -681,7 +681,12 @@ export function computeVipLevelFromExp(effectiveExp) {
   return level;
 }
 
-/** Bảng giá Ngọc Tre mở nhanh một số món Huyền thoại (trừ trực tiếp từ sổ cái KV trên server). */
+/**
+ * Bảng giá Ngọc Tre (trừ trực tiếp từ sổ cái KV trên server).
+ * 10 món xe/nhà: giá Ngọc CHÍNH THỨC theo bảng giá 02/12/2026 (user duyệt 03:31 02/12).
+ * 5 món Xu cuối bảng: giá MỞ NHANH bằng Ngọc (mục 3 của bảng giá).
+ * Phải khớp 100% với catalog phía app — lệch một số là mua lỗi.
+ */
 export const JADE_SHOP_PRICES = Object.freeze({
   'xe-may': 120,
   'leu-mong-co': 150,
@@ -693,12 +698,49 @@ export const JADE_SHOP_PRICES = Object.freeze({
   'biet-thu': 450,
   'tu-hop-vien': 650,
   'lau-dai': 900,
-  crown: 60,
+  'crown': 60,
   'hanfu-set': 55,
   'dragon-dance-set': 70,
   'great-wall-bg': 50,
   'forbidden-city-bg': 60,
 });
+
+/**
+ * Món LIMITED — chỉ mở bán theo sự kiện. Cờ mở bán do Worker giữ trong
+ * biến LIMITED_OPEN_JSON (vd {"lau-dai":true}); mặc định ĐÓNG hết,
+ * cấu hình lỗi cũng đóng (fail-closed). Đồ đã sở hữu không bị ảnh hưởng.
+ */
+export const LIMITED_ITEMS = Object.freeze([
+  'lau-dai',
+  'thuyen-rong',
+  'xe-lua',
+  'dragon-dance-set',
+  'starry-night',
+  'forbidden-city-bg',
+]);
+
+export function limitedOpenMap(env) {
+  const open = {};
+  for (const id of LIMITED_ITEMS) open[id] = false;
+  if (env && env.LIMITED_OPEN_JSON) {
+    try {
+      const parsed = JSON.parse(env.LIMITED_OPEN_JSON);
+      if (parsed && typeof parsed === 'object') {
+        for (const id of LIMITED_ITEMS) {
+          if (parsed[id] === true) open[id] = true;
+        }
+      }
+    } catch {
+      // cấu hình lỗi → giữ đóng hết
+    }
+  }
+  return open;
+}
+
+export function isLimitedClosed(env, itemId) {
+  if (!LIMITED_ITEMS.includes(itemId)) return false;
+  return limitedOpenMap(env)[itemId] !== true;
+}
 
 const DEFAULT_GIFT_CODES = Object.freeze({
   LEARNFOREVER: { rewardXu: 1000, rewardItems: [] },
@@ -837,7 +879,10 @@ async function authenticateShopCaller(request, env, nowMs, fetchImpl) {
   const authHeader = request.headers.get('Authorization') || '';
   const m = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
   if (!m) return null;
-  return verifyFirebaseIdToken(m[1], env, nowMs, fetchImpl);
+  const idToken = m[1].trim();
+  const verified = await verifyFirebaseIdToken(idToken, env, nowMs, fetchImpl);
+  if (!verified) return null;
+  return { ...verified, idToken };
 }
 
 async function appendShopReceiptKv(kv, uid, entry) {
@@ -886,8 +931,11 @@ export async function handleShopValidatePurchase(
   if (!spec) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-item' });
   }
-  if (spec.currency !== 'xu' || spec.exclusive) {
-    return jsonResponse(request, env, 403, { ok: false, error: 'exclusive-item' });
+  if (spec.currency !== 'xu') {
+    return jsonResponse(request, env, 400, { ok: false, error: 'not-xu-purchasable', currency: spec.currency });
+  }
+  if (isLimitedClosed(env, itemId)) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'limited-closed', itemId });
   }
   if (!Number.isFinite(balance) || balance < 0 || !Number.isInteger(balance)) {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-balance' });
@@ -1841,6 +1889,10 @@ export async function handleBillingSpendJade(
     return jsonResponse(request, env, 404, { ok: false, error: 'item-not-jade-purchasable' });
   }
 
+  if (isLimitedClosed(env, itemId)) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'limited-closed', itemId });
+  }
+
   const lockKey = `shop:own:${caller.uid}:${itemId}`;
   if (await env.OTP_KV.get(lockKey)) {
     return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
@@ -1886,9 +1938,91 @@ export async function handleBillingSpendJade(
   });
 }
 
+function readFirestoreNumericField(field) {
+  if (!field || typeof field !== 'object') return NaN;
+  if (field.integerValue !== undefined) return Number(field.integerValue);
+  if (field.doubleValue !== undefined) return Number(field.doubleValue);
+  return NaN;
+}
+
+/**
+ * Đọc XP Sổ Mùa phía server trực tiếp từ hồ sơ Firestore `users/{uid}` của chính tài khoản đã xác thực
+ * (dùng Firebase ID Token đã kiểm chữ ký RS256). Fail-closed: nếu không đọc được nguồn server thì trả lỗi
+ * để từ chối claim — TUYỆT ĐỐI không tin `body.passXp` từ client.
+ */
+export async function fetchServerPassXpFromFirestore(
+  uid,
+  idToken,
+  seasonId,
+  env,
+  fetchImpl = fetch,
+) {
+  if (!uid || !idToken || typeof fetchImpl !== 'function') {
+    return { ok: false, error: 'server-xp-unavailable' };
+  }
+  const projectId = String((env && env.FIREBASE_PROJECT_ID) || DEFAULT_FIREBASE_PROJECT_ID).trim();
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/users/${encodeURIComponent(uid)}`;
+  let res;
+  try {
+    res = await fetchImpl(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+  } catch {
+    return { ok: false, error: 'server-xp-unavailable' };
+  }
+  if (!res) {
+    return { ok: false, error: 'server-xp-unavailable' };
+  }
+  if (res.status === 404) {
+    return { ok: true, found: false, passXp: 0 };
+  }
+  if (!res.ok) {
+    return { ok: false, error: 'server-xp-unavailable', status: res.status };
+  }
+  let doc;
+  try {
+    doc = await res.json();
+  } catch {
+    return { ok: false, error: 'server-xp-unavailable' };
+  }
+  const fields =
+    doc && typeof doc === 'object' && doc.fields && typeof doc.fields === 'object'
+      ? doc.fields
+      : null;
+  if (!fields) {
+    return { ok: false, error: 'server-xp-missing' };
+  }
+
+  const maxSeasonXp = SEASON_PASS_TIERS.length * PASS_XP_PER_LEVEL;
+  const docSeasonId =
+    typeof fields.passSeasonId?.stringValue === 'string'
+      ? fields.passSeasonId.stringValue.trim()
+      : '';
+  if (docSeasonId) {
+    if (docSeasonId !== seasonId) {
+      return { ok: true, found: true, passXp: 0 };
+    }
+    const rawPassXp = readFirestoreNumericField(fields.passXp);
+    if (!Number.isFinite(rawPassXp) || rawPassXp < 0) {
+      return { ok: false, error: 'server-xp-missing' };
+    }
+    return { ok: true, found: true, passXp: Math.min(maxSeasonXp, Math.floor(rawPassXp)) };
+  }
+
+  // Tài khoản đã đồng bộ trên bản cũ chưa có field passSeasonId/passXp: dùng `xp` thật từ hồ sơ Firestore.
+  const rawXp = readFirestoreNumericField(fields.xp);
+  if (!Number.isFinite(rawXp) || rawXp < 0) {
+    return { ok: false, error: 'server-xp-missing' };
+  }
+  return { ok: true, found: true, passXp: Math.min(maxSeasonXp, Math.floor(rawXp)) };
+}
+
 /**
  * Nhận quà 1 mốc trong Sổ Mùa (hàng Free hoặc hàng Pass Tháng).
- * Hàng Pass Tháng kiểm tra quyền sở hữu trực tiếp từ sổ cái `OTP_KV` — không thể giả mạo từ client.
+ * - Hàng Pass Tháng kiểm tra quyền sở hữu trực tiếp từ sổ cái `OTP_KV`.
+ * - XP Sổ Mùa CHỈ lấy từ nguồn server (`wallet.passBonusXp[seasonId]` trong KV + hồ sơ Firestore `users/{uid}`),
+ *   bỏ hoàn toàn việc tin `body.passXp` từ client; không đọc được nguồn server thì từ chối claim.
  */
 export async function handlePassClaim(
   request,
@@ -1909,7 +2043,6 @@ export async function handlePassClaim(
   const level = Number(body?.level);
   const track = body?.track === 'paid' ? 'paid' : 'free';
   const maxSeasonXp = SEASON_PASS_TIERS.length * PASS_XP_PER_LEVEL;
-  const reportedXp = Math.min(maxSeasonXp, Math.max(0, Math.floor(Number(body?.passXp) || 0)));
 
   if (!/^\d{4}-\d{2}$/.test(seasonId)) {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-season' });
@@ -1931,8 +2064,35 @@ export async function handlePassClaim(
     return jsonResponse(request, env, 403, { ok: false, error: 'pass-required' });
   }
 
-  const effectiveXp = reportedXp + Number(wallet.passBonusXp[seasonId] || 0);
+  const bonusXp = Math.max(0, Math.floor(Number(wallet.passBonusXp[seasonId]) || 0));
   const requiredXp = level * PASS_XP_PER_LEVEL;
+  let effectiveXp = bonusXp;
+
+  if (effectiveXp < requiredXp) {
+    const xpLookup = await fetchServerPassXpFromFirestore(
+      caller.uid,
+      caller.idToken,
+      seasonId,
+      env,
+      fetchImpl,
+    );
+    if (!xpLookup.ok) {
+      return jsonResponse(request, env, 503, {
+        ok: false,
+        error: xpLookup.error || 'server-xp-unavailable',
+      });
+    }
+    if (!xpLookup.found && bonusXp === 0) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'server-xp-not-found',
+        requiredXp,
+        effectiveXp: 0,
+      });
+    }
+    effectiveXp = Math.min(maxSeasonXp, xpLookup.passXp + bonusXp);
+  }
+
   if (effectiveXp < requiredXp) {
     return jsonResponse(request, env, 400, {
       ok: false,
@@ -2179,6 +2339,9 @@ export default {
     }
     if (url.pathname === '/shop/receipts' && request.method === 'GET') {
       return handleShopGetReceipts(request, env);
+    }
+    if (url.pathname === '/shop/limited' && request.method === 'GET') {
+      return jsonResponse(request, env, 200, { ok: true, open: limitedOpenMap(env) });
     }
     if (url.pathname === '/billing/wallet' && request.method === 'GET') {
       return handleBillingGetWallet(request, env);

@@ -7,11 +7,11 @@ function showUpdateBanner(waiting: ServiceWorker): void {
   bar.id = 'yubao-sw-update-banner';
   bar.setAttribute('role', 'status');
   bar.style.cssText =
-    'position:fixed;right:16px;bottom:84px;z-index:95;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:16px;background:var(--surface,#fff);border:2px solid var(--comm,#FF6B81);box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:13.5px;font-weight:700;color:var(--ink,#2d2a32);max-width:calc(100vw - 32px);';
+    'position:fixed;top:calc(env(safe-area-inset-top, 0px) + 10px);left:50%;transform:translateX(-50%);z-index:95;display:flex;align-items:center;gap:10px;padding:8px 14px;border-radius:999px;background:var(--surface,#fff);border:2px solid var(--comm,#FF6B81);box-shadow:0 8px 24px rgba(0,0,0,.14);font-size:13px;font-weight:700;color:var(--ink,#2d2a32);max-width:calc(100vw - 24px);white-space:nowrap;';
   bar.innerHTML = `
     <span>✨ Có bản Yubao mới</span>
-    <button type="button" data-sw-apply class="btn btn-sm btn-comm" style="padding:6px 12px;min-height:32px;font-size:12.5px;">Cập nhật</button>
-    <button type="button" data-sw-dismiss aria-label="Đóng" style="background:none;border:none;cursor:pointer;font-size:16px;line-height:1;padding:4px;color:var(--ink-muted,#666);">×</button>
+    <button type="button" data-sw-apply class="btn btn-sm btn-comm" style="padding:6px 12px;min-height:36px;font-size:12.5px;">Cập nhật</button>
+    <button type="button" data-sw-dismiss aria-label="Đóng" style="background:none;border:none;cursor:pointer;font-size:18px;line-height:1;min-width:36px;min-height:36px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink-muted,#666);">×</button>
   `;
   bar.querySelector('[data-sw-apply]')?.addEventListener('click', () => {
     bar.remove();

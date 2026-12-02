@@ -292,10 +292,9 @@ export async function claimPassRewardWithServer(params: {
   seasonId: string;
   level: number;
   track: 'free' | 'paid';
-  passXp: number;
 }): Promise<PassClaimResult> {
   if (typeof fetch === 'undefined' || !params.idToken) {
-    return { mode: 'local-fallback', ok: params.track === 'free', error: params.track === 'paid' ? 'pass-required' : undefined };
+    return { mode: 'server', ok: false, error: 'unauthorized' };
   }
   try {
     const res = await callBilling('/billing/pass/claim', {
@@ -305,23 +304,30 @@ export async function claimPassRewardWithServer(params: {
         seasonId: params.seasonId,
         level: params.level,
         track: params.track,
-        passXp: params.passXp,
       },
     });
-    if (res.status === 404 || res.status >= 500) {
+    let data: Partial<Omit<PassClaimResult, 'mode'>> | null = null;
+    try {
+      data = (await res.json()) as Partial<Omit<PassClaimResult, 'mode'>>;
+    } catch {
+      data = null;
+    }
+    if (res.status >= 500) {
       return {
-        mode: 'local-fallback',
-        ok: params.track === 'free',
-        error: params.track === 'paid' ? 'worker-not-updated' : undefined,
+        mode: 'server',
+        ok: false,
+        error: data?.error || 'server-xp-unavailable',
       };
     }
-    const data = (await res.json()) as Omit<PassClaimResult, 'mode'>;
+    if (!data) {
+      return { mode: 'server', ok: false, error: 'worker-unavailable' };
+    }
     return { mode: 'server', ...data, ok: !!data.ok };
   } catch {
     return {
-      mode: 'local-fallback',
-      ok: params.track === 'free',
-      error: params.track === 'paid' ? 'network-error' : undefined,
+      mode: 'server',
+      ok: false,
+      error: 'network-error',
     };
   }
 }

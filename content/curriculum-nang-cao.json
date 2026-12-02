@@ -62,9 +62,9 @@
         {
           "id": 2,
           "stage": 1,
-          "title": "Học tiếng Trung & mục tiêu HSK",
+          "title": "Học tiếng Trung & mục tiêu trình độ",
           "subtitle": "Đo trình độ, chuẩn bị bài trước, đăng ký thi và đặt mục tiêu điểm số",
-          "storyTagVi": "Ngày 2 · Bao đặt mục tiêu HSK ở Thâm Quyến",
+          "storyTagVi": "Ngày 2 · Bao đặt mục tiêu trình độ ở Thâm Quyến",
           "connectsFromVi": "Tiếp nối chủ đề 1: Giới thiệu bản thân nâng cao",
           "ready": true,
           "lessonIds": [
@@ -81,7 +81,7 @@
           "title": "Đặt bàn & khẩu vị",
           "subtitle": "Đặt phòng riêng, nói khẩu vị, báo dị ứng và dặn làm thanh đạm",
           "storyTagVi": "Ngày 3 · Bữa ăn của cả nhóm ở Quế Lâm",
-          "connectsFromVi": "Tiếp nối chủ đề 2: Học tiếng Trung & mục tiêu HSK",
+          "connectsFromVi": "Tiếp nối chủ đề 2: Học tiếng Trung & mục tiêu trình độ",
           "ready": true,
           "lessonIds": [
             "nc-t3-giao-tiep",

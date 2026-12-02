@@ -3018,14 +3018,14 @@
           "radicalNoteVi": "Bộ 口 (khẩu) trong chữ 回.",
           "lookalikes": [
             {
-              "hanzi": "人",
-              "pinyin": "rén",
-              "vi": "người"
+              "hanzi": "国",
+              "pinyin": "guó",
+              "vi": "đất nước"
             },
             {
-              "hanzi": "大",
-              "pinyin": "dà",
-              "vi": "to"
+              "hanzi": "因",
+              "pinyin": "yīn",
+              "vi": "nguyên nhân"
             }
           ]
         },
@@ -3035,8 +3035,16 @@
             "value": "回顾"
           },
           {
-            "label": "回顾",
-            "value": "回顾"
+            "label": "回忆",
+            "value": "回忆"
+          },
+          {
+            "label": "回答",
+            "value": "回答"
+          },
+          {
+            "label": "回来",
+            "value": "回来"
           }
         ],
         "answer": "回顾",

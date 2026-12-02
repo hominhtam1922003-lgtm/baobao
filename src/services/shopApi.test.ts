@@ -55,7 +55,7 @@ describe('shopApi', () => {
     expect(JSON.parse(init.body as string)).toEqual({ itemId: 'crown', balance: 450 });
   });
 
-  it('falls back gracefully to local-fallback when Worker returns 404 or network fails', async () => {
+  it('falls back gracefully for Xu purchase on route-404/network, and fails closed for gift codes', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(new Response('not found', { status: 404 }));
     expect(
       await validateShopPurchaseWithServer({ idToken: 'tok', itemId: 'crown', balance: 450 })
@@ -64,10 +64,28 @@ describe('shopApi', () => {
       ok: true,
     });
 
+    // Gift codes MUST fail-closed when Worker is unreachable/offline
     globalThis.fetch = vi.fn().mockRejectedValue(new Error('offline'));
     expect(await redeemGiftWithServer({ idToken: 'tok', code: 'learnforever' })).toEqual({
-      mode: 'local-fallback',
-      ok: true,
+      mode: 'server',
+      ok: false,
+      error: 'network-error',
+    });
+
+    // 404 JSON unknown-code returns server rejection (not local-fallback)
+    globalThis.fetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: false, error: 'unknown-code' }), {
+        status: 404,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    expect(await redeemGiftWithServer({ idToken: 'tok', code: 'WRONG' })).toEqual({
+      mode: 'server',
+      ok: false,
+      rewardXu: undefined,
+      rewardItems: undefined,
+      receipt: undefined,
+      error: 'unknown-code',
     });
   });
 

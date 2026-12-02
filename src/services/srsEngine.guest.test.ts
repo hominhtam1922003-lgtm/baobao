@@ -3,10 +3,11 @@ import 'fake-indexeddb/auto';
 
 // Điều khiển trạng thái khách qua mock cloudSync — srsEngine chỉ hỏi
 // isGuest() ở tầng trung tâm nên mock đúng 1 hàm này là đủ.
-const guestFlag = vi.hoisted(() => ({ value: true }));
+const guestFlag = vi.hoisted(() => ({ value: true, token: null as string | null }));
 vi.mock('./cloudSync', () => ({
   isGuest: () => guestFlag.value,
   getSyncState: () => (guestFlag.value ? { kind: 'signed-out' } : { kind: 'unconfigured' }),
+  getFirebaseIdToken: async () => (guestFlag.value ? null : guestFlag.token),
 }));
 
 import {
@@ -22,6 +23,7 @@ import { resetDbForTests } from './db';
 describe('chặn tích lũy cho khách (chưa đăng nhập)', () => {
   beforeEach(async () => {
     guestFlag.value = true;
+    guestFlag.token = null;
     await resetDbForTests();
   });
 
@@ -52,28 +54,41 @@ describe('chặn tích lũy cho khách (chưa đăng nhập)', () => {
   });
 
   it('redeemGiftCode: khách bị chặn thân thiện và mã KHÔNG bị đốt — đăng nhập xong dùng lại được', async () => {
-    const blocked = await redeemGiftCode('daybyday');
-    expect(blocked.ok).toBe(false);
-    expect(blocked.error).toContain('Đăng nhập');
-    expect(getCoins(blocked.progress)).toBe(20);
-    expect(blocked.progress.redeemedCodes ?? []).not.toContain('daybyday');
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: true, rewardXu: 500, rewardItems: [], receipt: 'rcpt.1' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    ) as typeof fetch;
+    try {
+      const blocked = await redeemGiftCode('daybyday');
+      expect(blocked.ok).toBe(false);
+      expect(blocked.error).toContain('Đăng nhập');
+      expect(getCoins(blocked.progress)).toBe(20);
+      expect(blocked.progress.redeemedCodes ?? []).not.toContain('daybyday');
 
-    guestFlag.value = false;
-    const ok = await redeemGiftCode('daybyday');
-    expect(ok.ok).toBe(true);
-    expect(ok.amount).toBe(500);
-    expect(getCoins(ok.progress)).toBe(520);
+      guestFlag.value = false;
+      guestFlag.token = 'mock-id-token';
+      const ok = await redeemGiftCode('daybyday');
+      expect(ok.ok).toBe(true);
+      expect(ok.amount).toBe(500);
+      expect(getCoins(ok.progress)).toBe(520);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 
   it('buyShopItem: khách bị chặn ở tầng xử lý dù ví đủ tiền', async () => {
     guestFlag.value = false;
-    await redeemGiftCode('learnforever'); // ví: 20 + 1000 = 1020 Xu
+    await recordStudyActivity({ xpEarned: 20, coinsEarned: 1000, skill: 'giaoTiep' });
+    const beforeCoins = getCoins(await ensureProgress());
     guestFlag.value = true;
 
     const res = await buyShopItem('rattan-slippers');
     expect(res.ok).toBe(false);
     expect(res.error).toContain('đăng nhập');
-    expect(getCoins(res.progress)).toBe(1020);
+    expect(getCoins(res.progress)).toBe(beforeCoins);
     expect(res.progress.ownedItems ?? []).not.toContain('rattan-slippers');
   });
 
