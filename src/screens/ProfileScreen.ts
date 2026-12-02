@@ -1615,7 +1615,10 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
         const msgAfter = backdrop.querySelector('[data-gift-msg]') as HTMLElement | null;
         if (msgAfter) {
           msgAfter.style.color = 'var(--read-lip)';
-          msgAfter.textContent = `🎉 Nhận được ${res.amount} Xu Tre! Vào Tiệm sắm đồ cho Bao thôi nào.`;
+          const giftParts: string[] = [];
+          if (res.amount) giftParts.push(`${res.amount} Xu Tre`);
+          if (res.jadeAmount) giftParts.push(`${res.jadeAmount} Ngọc Tre`);
+          msgAfter.textContent = `🎉 Nhận được ${giftParts.join(' + ') || 'quà'}! Vào Tiệm sắm đồ cho Bao thôi nào.`;
         }
       } else if (msg) {
         msg.style.color = 'var(--comm-ink)';

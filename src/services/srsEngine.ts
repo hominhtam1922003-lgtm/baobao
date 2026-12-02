@@ -740,7 +740,7 @@ export function normalizeGiftCode(raw: string): string {
 
 export async function redeemGiftCode(
   rawCode: string
-): Promise<{ ok: boolean; error?: string; amount?: number; progress: ProgressRecord }> {
+): Promise<{ ok: boolean; error?: string; amount?: number; jadeAmount?: number; progress: ProgressRecord }> {
   const db = await getDb();
   const cur = await ensureProgress();
   // Khách không nhận Xu Tre từ mã quà. Kiểm tra TRƯỚC khi đối chiếu mã
@@ -780,6 +780,7 @@ export async function redeemGiftCode(
   }
 
   const amount = typeof serverRes.rewardXu === 'number' ? serverRes.rewardXu : 0;
+  const jadeAmount = typeof serverRes.rewardJade === 'number' ? serverRes.rewardJade : 0;
   const rewardItems = Array.isArray(serverRes.rewardItems) ? serverRes.rewardItems : [];
   const receipt = serverRes.receipt;
 
@@ -796,12 +797,13 @@ export async function redeemGiftCode(
     xuEarnedTotal: nextTotalEarned,
     peakCoins: Math.max(cur.peakCoins ?? 0, balance + amount),
     ownedItems: Array.from(owned),
+    jadeCoins: (cur.jadeCoins ?? 0) + jadeAmount,
     redeemedCodes: [...redeemed, code],
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
   };
   await db.put('progress', next);
-  return { ok: true, amount, progress: next };
+  return { ok: true, amount, jadeAmount, progress: next };
 }
 
 export async function equipWardrobeItem(slot: WardrobeSlot, itemId: string): Promise<ProgressRecord> {

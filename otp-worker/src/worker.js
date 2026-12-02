@@ -1037,7 +1037,18 @@ export async function handleShopRedeemGift(
     return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
   }
 
+  // Mã dùng-một-lần-toàn-cục (gift.once): claim key riêng trên KV trước khi
+  // phát biên lai — tài khoản đầu tiên đổi thành công là khoá mã vĩnh viễn.
+  let onceKey = null;
+  if (gift.once === true) {
+    onceKey = `shop:gift-once:${code}`;
+    if (await env.OTP_KV.get(onceKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
+    }
+  }
+
   const rewardXu = Number(gift.rewardXu || 0);
+  const rewardJade = Number(gift.rewardJade || 0);
   const rewardItems = Array.isArray(gift.rewardItems) ? gift.rewardItems : [];
   const issuedAt = Math.floor(nowMs / 1000);
   const receipt = await signShopReceipt(env.HMAC_SECRET, {
@@ -1045,15 +1056,21 @@ export async function handleShopRedeemGift(
     uid,
     code,
     rewardXu,
+    rewardJade,
     rewardItems,
     iat: issuedAt,
   });
 
-  await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, iat: issuedAt, receipt }));
+  if (onceKey) {
+    await env.OTP_KV.put(onceKey, JSON.stringify({ code, uid, iat: issuedAt }));
+  }
+
+  await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, rewardJade, iat: issuedAt, receipt }));
   await appendShopReceiptKv(env.OTP_KV, uid, {
     kind: 'gift',
     code,
     rewardXu,
+    rewardJade,
     rewardItems,
     iat: issuedAt,
     receipt,
@@ -1062,6 +1079,7 @@ export async function handleShopRedeemGift(
     ok: true,
     code,
     rewardXu,
+    rewardJade,
     rewardItems,
     receipt,
   });

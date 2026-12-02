@@ -16,6 +16,7 @@ export interface ServerGiftResult {
   ok: boolean;
   rewardXu?: number;
   rewardItems?: string[];
+  rewardJade?: number;
   receipt?: string;
   error?: string;
 }
@@ -131,6 +132,7 @@ export async function redeemGiftWithServer(params: {
     type GiftPayload = {
       ok?: boolean;
       rewardXu?: number;
+      rewardJade?: number;
       rewardItems?: string[];
       receipt?: string;
       error?: string;
@@ -149,6 +151,7 @@ export async function redeemGiftWithServer(params: {
       ok: !!data.ok,
       rewardXu: data.rewardXu,
       rewardItems: data.rewardItems,
+      rewardJade: data.rewardJade,
       receipt: data.receipt,
       error: data.error ?? (res.status === 404 ? 'unknown-code' : undefined),
     };
