@@ -53,6 +53,9 @@ const XU_EXPECTED: Record<string, number> = {
   'mint-sweater': 320,
   'school-uniform': 450,
   'tang-suit': 750,
+  'panda-hoodie': 390,
+  'raincoat': 460,
+  'red-tang-top': 340,
   'bamboo-cape': 1900,
   'heart-blush': 110,
   'round-scholar': 240,
@@ -148,7 +151,7 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
 
   it('68 món Xu khớp bảng giá mới (gồm 4 món giữ nguyên + xe đạp/nhà tre đắt + 8 món Tết 02/12)', () => {
     const xuItems = SHOP_CATALOG.filter((i) => i.currency === 'xu' && !i.exclusiveSource && i.slot !== 'pose');
-    expect(xuItems.length).toBe(68);
+    expect(xuItems.length).toBe(71);
     for (const item of xuItems) {
       expect(item.price, item.id).toBe(XU_EXPECTED[item.id]);
     }
@@ -163,7 +166,7 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     }
     const poseItems = SHOP_CATALOG.filter((i) => i.slot === 'pose');
     expect(poseItems.length).toBe(7);
-    expect(SHOP_CATALOG.length).toBe(94);
+    expect(SHOP_CATALOG.length).toBe(97);
   });
 });
 

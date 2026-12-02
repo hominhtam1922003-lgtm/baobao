@@ -330,7 +330,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           </div>
           <div style="padding:12px 14px;border-radius:16px;background:linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
-              <div style="font-weight:800;font-size:14px;">🛍️ Tiệm Thời Trang Bao (${ownedCount}/${SHOP_CATALOG.length} món)</div>
+              <div style="font-weight:800;font-size:14px;">🛍️ Tiệm Thời Trang Bao (${ownedCount}/${SHOP_CATALOG.filter((i) => !i.hidden).length} món)</div>
               <div style="font-size:12px;color:var(--ink-muted);">Phối 9 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền · Biểu cảm</div>
             </div>
             <a href="#/shop" class="btn btn-sm btn-comm">Mở Tiệm →</a>

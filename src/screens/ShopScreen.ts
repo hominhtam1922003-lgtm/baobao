@@ -214,14 +214,15 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       return;
     }
 
-    const filteredItems: ShopItem[] = SHOP_CATALOG.filter((item) => {
+    const visibleCatalog: ShopItem[] = SHOP_CATALOG.filter((item) => !item.hidden);
+    const filteredItems: ShopItem[] = visibleCatalog.filter((item) => {
       if (activeTab === 'all') return true;
       if (activeTab === 'owned') return owned.has(item.id);
       return item.slot === activeTab;
     });
 
     const tabs: { id: FilterTab; label: string }[] = [
-      { id: 'all', label: `✨ Tất cả (${SHOP_CATALOG.length})` },
+      { id: 'all', label: `✨ Tất cả (${visibleCatalog.length})` },
       { id: 'hat', label: `${SLOT_LABELS.hat.emoji} ${SLOT_LABELS.hat.label}` },
       { id: 'outfit', label: `${SLOT_LABELS.outfit.emoji} ${SLOT_LABELS.outfit.label}` },
       { id: 'glasses', label: `${SLOT_LABELS.glasses.emoji} ${SLOT_LABELS.glasses.label}` },
@@ -262,7 +263,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
             </div>
             <div style="display:flex;align-items:center;gap:6px;">
               <a href="#/pass" class="btn btn-sm btn-review" style="padding:4px 10px;font-size:12px;">🎟️ Sổ Mùa</a>
-              <span class="chip" style="background:var(--bg);font-size:12px;">${owned.size}/${SHOP_CATALOG.length}</span>
+              <span class="chip" style="background:var(--bg);font-size:12px;">${owned.size}/${visibleCatalog.length}</span>
             </div>
           </div>
 

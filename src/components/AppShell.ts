@@ -113,7 +113,7 @@ export function renderAppShell(opts: {
                 <div style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:700;">
                   <span style="padding:4px 10px;border-radius:999px;background:var(--read-soft);border:1.5px solid var(--read);">🗺️ 34 ngày · 34 địa điểm</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--comm-soft);border:1.5px solid var(--comm);">📚 4 kỹ năng</span>
-                  <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm ${SHOP_CATALOG.length} món đồ 3D</span>
+                  <span style="padding:4px 10px;border-radius:999px;background:var(--review-soft);border:1.5px solid var(--review);">🎋 Tiệm ${SHOP_CATALOG.filter((i) => !i.hidden).length} món đồ 3D</span>
                   <span style="padding:4px 10px;border-radius:999px;background:var(--listen-soft);border:1.5px solid var(--listen);">☁️ Đồng bộ theo tài khoản</span>
                 </div>
               </div>

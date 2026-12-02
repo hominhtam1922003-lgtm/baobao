@@ -18,6 +18,8 @@ export interface ShopItem {
   currency: ShopCurrency;
   /** Món giới hạn: chỉ mở bán trong đợt sự kiện do Worker giữ cờ (GET /shop/limited). */
   limited?: boolean;
+  /** Ẩn tạm khỏi Tiệm: không hiện trong lưới, không mua/thử được. Dữ liệu giữ nguyên để mở lại sau. */
+  hidden?: boolean;
   /** Giá mở nhanh bằng Ngọc Tre (nếu món hỗ trợ thanh toán Ngọc Tre trực tiếp từ sổ cái server). */
   jadePrice?: number;
   /** Nguồn độc quyền (không bán bằng Xu Tre trong tiệm — nhận từ Sổ Mùa / Pass Tháng). */
@@ -157,10 +159,12 @@ export const SHOP_CATALOG: ShopItem[] = [
   {
     id: 'peach-hoodie', slot: 'outfit', nameVi: 'Áo hoodie đào pastel', nameZh: '卫衣', pinyin: 'wèi yī',
     descVi: 'Áo hoodie hồng đào năng động có túi trước siêu cute!', price: 260, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--comm)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'mint-sweater', slot: 'outfit', nameVi: 'Áo len lá tre mint', nameZh: '毛衣', pinyin: 'máo yī',
     descVi: 'Áo len xanh mint dịu mắt thêu chiếc lá tre may mắn.', price: 320, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--read)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'school-uniform', slot: 'outfit', nameVi: 'Đồng phục lớp học', nameZh: '校服', pinyin: 'xiào fú',
@@ -171,8 +175,21 @@ export const SHOP_CATALOG: ShopItem[] = [
     descVi: 'Trang phục truyền thống đỏ viền vàng rực rỡ dịp Trung Thu!', price: 750, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--comm)',
   },
   {
+    id: 'panda-hoodie', slot: 'outfit', nameVi: 'Áo hoodie gấu trúc', nameZh: '熊猫卫衣', pinyin: 'xióng māo wèi yī',
+    descVi: 'Áo hoodie tai gấu trúc mềm mịn — mặc vào là thành Bao phiên bản mini!', price: 390, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'raincoat', slot: 'outfit', nameVi: 'Áo mưa vàng vịt con', nameZh: '雨衣', pinyin: 'yǔ yī',
+    descVi: 'Áo mưa vàng tươi chống ướt — trời mưa vẫn dạo phố học chữ!', price: 460, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'red-tang-top', slot: 'outfit', nameVi: 'Áo đường đỏ ngắn', nameZh: '唐装上衣', pinyin: 'táng zhuāng shàng yī',
+    descVi: 'Áo đường đỏ viền vàng gọn nhẹ — bản rút gọn của Đường trang lễ hội.', price: 340, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--vocab)',
+  },
+  {
     id: 'bamboo-cape', slot: 'outfit', nameVi: 'Áo choàng siêu nhân tre', nameZh: '披风', pinyin: 'pī fēng',
     descVi: 'Siêu anh hùng Bao bay khắp 4 chặng không sợ chữ Hán khó!', price: 1900, currency: 'xu', rarity: 'huyen-thoai', tagColor: 'var(--write)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
 
   // GLASSES & FACE (4)
@@ -342,26 +359,32 @@ export const SHOP_CATALOG: ShopItem[] = [
   {
     id: 'pyjama-set', slot: 'outfit', nameVi: 'Bộ pyjama sao trăng', nameZh: '睡衣', pinyin: 'shuì yī',
     descVi: 'Bộ đồ ngủ mềm mại in sao trăng — Bao mặc khi ôn bài trước giờ đi ngủ.', price: 300, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--listen)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'sport-set', slot: 'outfit', nameVi: 'Bộ thể thao năng động', nameZh: '运动服', pinyin: 'yùn dòng fú',
     descVi: 'Bộ đồ thể thao khỏe khoắn cho những ngày vận động ngoài trời.', price: 360, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--review)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'kungfu-set', slot: 'outfit', nameVi: 'Bộ Kung Fu xanh ngọc', nameZh: '功夫服', pinyin: 'gōng fu fú',
     descVi: 'Bộ võ phục xanh viền vàng thắt đai đen — Bao tung cước như cao thủ Thiếu Lâm!', price: 480, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--comm)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'qipao-set', slot: 'outfit', nameVi: 'Sườn xám hoa mai', nameZh: '旗袍', pinyin: 'qí páo',
     descVi: 'Sườn xám cách tân thêu hoa mai, duyên dáng như cô nàng Thượng Hải xưa.', price: 700, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--vocab)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'hanfu-set', slot: 'outfit', nameVi: 'Hán phục lụa xanh', nameZh: '汉服', pinyin: 'hàn fú',
     descVi: 'Hán phục tay rộng thướt tha — mặc khi dạo phố cổ Tây An, Lạc Dương.', price: 850, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--comm)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'dragon-dance-set', slot: 'outfit', nameVi: 'Bộ múa rồng lễ hội', nameZh: '舞龙服', pinyin: 'wǔ lóng fú',
     descVi: 'Trang phục múa rồng vảy vàng lấp lánh, chỉ dành cho đội trưởng lễ hội!', price: 2600, currency: 'xu', limited: true, rarity: 'huyen-thoai', tagColor: 'var(--read)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'tanghulu', slot: 'prop', nameVi: 'Xiên kẹo hồ lô', nameZh: '糖葫芦', pinyin: 'táng hú lu',
@@ -439,6 +462,7 @@ export const SHOP_CATALOG: ShopItem[] = [
   {
     id: 'moon-robe', slot: 'outfit', nameVi: 'Áo Choàng Nguyệt Thần', nameZh: '月神礼服', pinyin: 'yuè shén lǐ fú',
     descVi: 'Mảnh 4/5 Set Nguyệt Thần (Mốc 35 Sổ Mùa): lễ phục đêm trăng thêu mây vàng quý tộc.', price: 0, currency: 'xu', exclusiveSource: 'monthly-pass', rarity: 'huyen-thoai', tagColor: 'var(--comm)',
+    hidden: true, // Ẩn tạm 02/12: outfit procedural hở vai/cổ mặt sau (builder ống dùng chung) — ẩn tới khi sửa builder
   },
   {
     id: 'moon-crown', slot: 'hat', nameVi: 'Vương Miện Nguyệt Thần', nameZh: '月神皇冠', pinyin: 'yuè shén huáng guān',

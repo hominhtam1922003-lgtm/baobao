@@ -206,6 +206,88 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
       return g;
     }
 
+    case 'panda-hoodie': {
+      const matP = createClayMaterial({ color: 0xfffdf9, roughness: 0.8 });
+      const matBlk = createClayMaterial({ color: 0x2b2d42, roughness: 0.78 });
+      const torso = markChroma(new THREE.Mesh(createBaoPearTorsoGeometry(0.014, 0.25, 0.96), matP), 'primary');
+      // Mũ trùm gấp sau gáy + 2 tai gấu trúc đen
+      const hood = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.045, 14, 28), matBlk), 'accent');
+      hood.rotation.x = Math.PI / 2 + 0.24;
+      hood.position.set(0, 0.162, -0.025);
+      for (const side of [-1, 1]) {
+        const ear = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 10), matBlk), 'accent');
+        ear.scale.set(1, 1, 0.55);
+        ear.position.set(side * 0.105, 0.205, -0.055);
+        g.add(ear);
+      }
+      // Mặt gấu trúc in trước ngực: 2 mắt đen + mũi
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), matBlk);
+        eye.scale.set(0.8, 1.15, 0.4);
+        eye.position.set(side * 0.052, 0.055, 0.218);
+        eye.rotation.x = -0.15;
+        g.add(eye);
+      }
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), matBlk);
+      nose.scale.set(1.25, 0.75, 0.5);
+      nose.position.set(0, 0.012, 0.228);
+      const hem = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.222, 0.022, 12, 30), matBlk), 'accent');
+      hem.rotation.x = Math.PI / 2;
+      hem.scale.set(1.04, 0.92, 1);
+      hem.position.y = -0.095;
+      g.add(torso, hood, nose, hem);
+      return g;
+    }
+
+    case 'raincoat': {
+      const matP = createClayMaterial({ color: 0xffc531, roughness: 0.34 });
+      const matA = createClayMaterial({ color: 0xfff7f0, roughness: 0.5 });
+      const torso = markChroma(new THREE.Mesh(createBaoPearTorsoGeometry(0.015, 0.25, 0.97), matP), 'primary');
+      // Mũ áo mưa gấp sau gáy
+      const hood = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.168, 0.042, 14, 28), matP), 'primary');
+      hood.rotation.x = Math.PI / 2 + 0.24;
+      hood.position.set(0, 0.162, -0.025);
+      // Khóa kéo trắng giữa thân
+      const zip = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.25, 6, 8), matA), 'accent');
+      zip.position.set(0, 0.03, 0.218);
+      zip.rotation.x = -0.14;
+      const hem = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.224, 0.02, 12, 30), matA), 'accent');
+      hem.rotation.x = Math.PI / 2;
+      hem.scale.set(1.04, 0.92, 1);
+      hem.position.y = -0.098;
+      g.add(torso, hood, zip, hem);
+      return g;
+    }
+
+    case 'red-tang-top': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.72 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.36, metalness: 0.42 });
+      const torso = markChroma(new THREE.Mesh(createBaoPearTorsoGeometry(0.015, 0.22, 0.98), matP), 'primary');
+      // Cổ đứng viền vàng (bản ngắn của tang-suit)
+      const collar = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.155, 0.056, 28), matA), 'accent');
+      collar.position.set(0, 0.175, 0);
+      const placket = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.24, 8, 10), matA), 'accent');
+      placket.position.set(0, 0.03, 0.212);
+      placket.rotation.x = -0.14;
+      for (const [y, z] of [
+        [0.105, 0.198],
+        [0.035, 0.216],
+      ]) {
+        const frog = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.01, 0.068, 8, 10), matA), 'accent');
+        frog.rotation.z = Math.PI / 2;
+        frog.position.set(0, y, z);
+        const knot = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 10), matA), 'accent');
+        knot.position.set(0, y, z + 0.008);
+        g.add(frog, knot);
+      }
+      const hem = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.018, 12, 32), matA), 'accent');
+      hem.rotation.x = Math.PI / 2;
+      hem.scale.set(1.04, 0.92, 1);
+      hem.position.y = -0.102;
+      g.add(torso, collar, placket, hem);
+      return g;
+    }
+
     case 'pyjama-set': {
       const matP = createClayMaterial({ color: 0x8ecae6, roughness: 0.62 });
       const starMat = createClayMaterial({ color: 0xffd166, roughness: 0.42 });

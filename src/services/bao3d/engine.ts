@@ -338,7 +338,7 @@ export class Bao3DController {
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.06;
+    this.renderer.toneMappingExposure = 0.95;
 
     // Hộp đèn studio PMREM giúp chất liệu nhựa mịn Pop Mart lên ánh mềm đẹp như ảnh studio
     try {
@@ -346,7 +346,7 @@ export class Bao3DController {
       const roomEnv = new RoomEnvironment();
       this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
       this.scene.environment = this.envRenderTarget.texture;
-      this.scene.environmentIntensity = 0.55;
+      this.scene.environmentIntensity = 0.42;
       roomEnv.dispose();
       pmrem.dispose();
     } catch {
