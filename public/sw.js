@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baobao-cache-v72';
+const CACHE_NAME = 'baobao-cache-v73';
 
 // Cache riêng cho audio nghe thụ động (ngoài CACHE_STAGE): trần 400 mục,
 // tỉa kiểu LRU đơn giản theo thứ tự keys() để audio không dồn vô hạn.

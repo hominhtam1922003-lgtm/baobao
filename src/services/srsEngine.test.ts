@@ -194,9 +194,9 @@ describe('srsEngine seam', () => {
     expect(getCoins(buyHat.progress)).toBe(185);
     expect(resolveWardrobe(buyHat.progress).hat).toBe('bamboo-hat');
 
-    const buyBoba = await buyShopItem('boba-tea'); // 100 coins
+    const buyBoba = await buyShopItem('boba-tea'); // 160 coins (bảng giá mới 02/12)
     expect(buyBoba.ok).toBe(true);
-    expect(getCoins(buyBoba.progress)).toBe(85);
+    expect(getCoins(buyBoba.progress)).toBe(25);
     // Both hat AND prop are equipped simultaneously!
     const w = resolveWardrobe(buyBoba.progress);
     expect(w.hat).toBe('bamboo-hat');

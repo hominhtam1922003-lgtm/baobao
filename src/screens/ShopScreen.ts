@@ -13,7 +13,7 @@ import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { getBao3DSpec, has3DSupport } from '../services/bao3d/catalog3d';
 import type { BaoWardrobe, WardrobeSlot } from '../services/db';
-import { getJadeCoins } from '../services/shopApi';
+import { getJadeCoins, isLimitedItemOpen, refreshLimitedStatus } from '../services/shopApi';
 import {
   getItemJadePrice,
   getOwnedItemIds,
@@ -328,11 +328,16 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                        const isPreviewing = previewWardrobe[item.slot] === item.id;
                        const canAfford = coins >= item.price;
                        const rarity = RARITY_LABELS[item.rarity];
+                       const isJadeItem = item.currency === 'jade';
+                       // LIMITED: cờ mở bán do Worker giữ — chưa đọc được = khoá.
+                       const limitedLocked = !!item.limited && !isLimitedItemOpen(item.id);
+                       const canAffordJade = getJadeCoins(progress) >= item.price;
 
                        return `
                          <article class="clay-card shop-item-card ${isEquipped ? 'is-equipped' : ''}">
                            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;">
                              <span class="chip" style="font-size:11px;padding:3px 9px;background:${rarity.bg};border-color:${rarity.border};">${escapeHtml(rarity.label)}</span>
+                             ${item.limited ? `<span class="chip" style="font-size:11px;padding:3px 9px;background:${limitedLocked ? '#ECEFF1' : '#FFF3E0'};border-color:${limitedLocked ? '#90A4AE' : '#FF9800'};">${limitedLocked ? '🔒 Giới hạn' : '🎉 Đang mở bán'}</span>` : ''}
                              <span style="font-size:12px;font-weight:800;color:var(--ink-muted);">${SLOT_LABELS[item.slot].emoji} ${SLOT_LABELS[item.slot].label}</span>
                            </div>
 
@@ -369,7 +374,21 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
                                       <a href="#/pass" class="btn btn-sm btn-review" style="flex:1;text-decoration:none;text-align:center;">
                                         🎟️ Quà Sổ Mùa
                                       </a>`
-                                   : `<button type="button" class="btn btn-sm ${isPreviewing ? 'btn-review' : 'btn-soft'}" data-try-item="${item.id}" title="Mặc thử lên Bao">
+                                   : limitedLocked
+                                     ? `<button type="button" class="btn btn-sm ${isPreviewing ? 'btn-review' : 'btn-soft'}" data-try-item="${item.id}" title="Mặc thử lên Bao">
+                                          ${isPreviewing ? 'Đang thử' : 'Thử'}
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-soft" style="flex:1;" disabled title="Món giới hạn chỉ mở bán trong sự kiện">
+                                          🔒 Giới hạn — chờ sự kiện
+                                        </button>`
+                                     : isJadeItem
+                                       ? `<button type="button" class="btn btn-sm ${isPreviewing ? 'btn-review' : 'btn-soft'}" data-try-item="${item.id}" title="Mặc thử lên Bao">
+                                            ${isPreviewing ? 'Đang thử' : 'Thử'}
+                                          </button>
+                                          <button type="button" class="btn btn-sm" data-buy-jade="${item.id}" title="Mua bằng Ngọc Tre" style="flex:1;border-color:#059669;${canAffordJade ? 'background:#10b981;color:#fff;' : 'color:#065f46;background:#ecfdf5;'}">
+                                            ${jadeIconSvg(15)} ${item.price} Ngọc
+                                          </button>`
+                                       : `<button type="button" class="btn btn-sm ${isPreviewing ? 'btn-review' : 'btn-soft'}" data-try-item="${item.id}" title="Mặc thử lên Bao">
                                         ${isPreviewing ? 'Đang thử' : 'Thử'}
                                       </button>
                                       <button type="button" class="btn btn-sm ${canAfford ? 'btn-comm' : 'btn-soft'}" data-buy-item="${item.id}" style="flex:1;">
@@ -590,6 +609,9 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   };
 
   render();
+  // Đọc cờ mở bán LIMITED từ Worker (cờ do server giữ) rồi vẽ lại lưới
+  // món. Đọc lỗi → cache rỗng → mọi món limited hiện khoá (fail-closed).
+  void refreshLimitedStatus().then(() => render());
   // Theo dõi trạng thái tài khoản trong lúc đang ở Tiệm: vừa đăng xuất
   // (ở tab khác / hết phiên) thì khoá ngay; vừa đăng nhập xong quay
   // lại thì mở khoá và vẽ lại lưới món như bình thường.

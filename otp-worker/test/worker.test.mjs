@@ -531,15 +531,15 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
-    expect(body.cost).toBe(100);
-    expect(body.nextBalance).toBe(150);
+    expect(body.cost).toBe(160);
+    expect(body.nextBalance).toBe(90);
     const verified = await verifyShopReceipt(SECRET, body.receipt);
-    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 100 });
+    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 160 });
     expect(await kv.get('shop:own:spoofed_victim_uid:boba-tea')).toBeNull();
 
     // Không cho mua lặp cùng món
     const dup = await handleShopValidatePurchase(
-      makeAuthReq({ itemId: 'boba-tea', balance: 150 }, tok),
+      makeAuthReq({ itemId: 'boba-tea', balance: 250 }, tok),
       env,
       2_001_000,
       jwksFetch,
@@ -753,7 +753,7 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(c5.rewardJade).toBe(20);
     expect(c5.wallet.jadeCoins).toBe(85);
 
-    // 9. Dùng Ngọc Tre trên sổ cái server mở nhanh 'crown' (45 Ngọc) -> còn 40 Ngọc
+    // 9. Dùng Ngọc Tre trên sổ cái server mở nhanh 'crown' (60 Ngọc) -> còn 25 Ngọc
     const spendOk = await handleBillingSpendJade(
       makeAuthReq({ itemId: 'crown' }, tok),
       env,
@@ -761,14 +761,14 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
       fetchCombo,
     );
     expect(spendOk.status).toBe(200);
-    expect((await spendOk.json()).jadeCoins).toBe(40);
+    expect((await spendOk.json()).jadeCoins).toBe(25);
 
-    // 10. Đọc ví tổng kết xác nhận jadeCoins = 40 và passActive = true
+    // 10. Đọc ví tổng kết xác nhận jadeCoins = 25 và passActive = true
     const wRes = await handleBillingGetWallet(makeAuthReq(null, tok, 'GET'), env, nowMs + 9000, fetchCombo);
     expect(wRes.status).toBe(200);
     const wBody = await wRes.json();
     expect(wBody.passActive).toBe(true);
-    expect(wBody.wallet.jadeCoins).toBe(40);
+    expect(wBody.wallet.jadeCoins).toBe(25);
   });
 
   it('SePay MB Bank chính thức: chặn tạo đơn khi chưa cấu hình, tự sinh ID YUBAOxxxxxx, quét webhook SePay và chống cộng đúp', async () => {

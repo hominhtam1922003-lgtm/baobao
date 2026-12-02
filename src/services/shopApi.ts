@@ -145,6 +145,58 @@ export interface ServerReceiptEntry {
   receipt: string;
 }
 
+/**
+ * ===== LIMITED: cờ mở bán do Worker giữ (GET /shop/limited, công khai) =====
+ * Worker là nguồn sự thật duy nhất cho lịch sự kiện — client chỉ đọc.
+ * FAIL-CLOSED: chưa đọc được, đọc lỗi hoặc dữ liệu lạ → coi như ĐANG ĐÓNG
+ * (Worker cũng chặn cứng ở spend-jade / validate-purchase bằng lỗi
+ * 'limited-closed' nếu client cố mua).
+ */
+let limitedOpenCache: Record<string, boolean> | null = null;
+
+/** Đọc trạng thái mở bán món limited từ Worker và ghi cache. Lỗi → cache rỗng (khoá hết). */
+export async function refreshLimitedStatus(): Promise<Record<string, boolean>> {
+  if (typeof fetch === 'undefined') {
+    limitedOpenCache = {};
+    return limitedOpenCache;
+  }
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 4500) : null;
+    try {
+      const res = await fetch(`${WORKER_BASE}/shop/limited`, {
+        method: 'GET',
+        signal: controller?.signal,
+      });
+      if (!res.ok) throw new Error('limited-status-http');
+      const data = (await res.json()) as { ok?: boolean; open?: Record<string, unknown> };
+      if (!data.ok || !data.open || typeof data.open !== 'object') {
+        throw new Error('limited-status-shape');
+      }
+      const map: Record<string, boolean> = {};
+      for (const [key, value] of Object.entries(data.open)) {
+        map[key] = value === true;
+      }
+      limitedOpenCache = map;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch {
+    limitedOpenCache = {};
+  }
+  return limitedOpenCache;
+}
+
+/** Cache trạng thái limited hiện tại (null = chưa từng đọc thành công hay thất bại). */
+export function getLimitedOpenCache(): Record<string, boolean> | null {
+  return limitedOpenCache;
+}
+
+/** Món limited có đang mở bán không — chưa có dữ liệu thì KHOÁ (fail-closed). */
+export function isLimitedItemOpen(itemId: string): boolean {
+  return limitedOpenCache?.[itemId] === true;
+}
+
 /** Đọc lịch sử biên lai HMAC đã lưu trên Cloudflare KV cho tài khoản hiện tại. */
 export async function fetchShopReceiptsFromServer(
   idToken: string
