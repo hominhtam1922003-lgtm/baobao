@@ -98,6 +98,15 @@ const XU_EXPECTED: Record<string, number> = {
   'west-lake-bg': 480,
   'great-wall-bg': 750,
   'forbidden-city-bg': 900,
+  // Đợt Tết 02/12 — 8 món mới của Hades
+  'lion-dance-hat': 560,
+  'tangerine-hat': 260,
+  'peach-blossom-crown': 420,
+  'couplet-headband': 160,
+  'red-envelope': 120,
+  'peach-branch': 340,
+  'mini-lantern': 280,
+  'red-embroidered-shoes': 270,
 };
 
 const LIMITED_EXPECTED = [
@@ -137,9 +146,9 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     expect(SHOP_BY_ID.get('nha-tre')?.currency).toBe('xu');
   });
 
-  it('60 món Xu khớp bảng giá mới (gồm 4 món giữ nguyên + xe đạp/nhà tre đắt)', () => {
+  it('68 món Xu khớp bảng giá mới (gồm 4 món giữ nguyên + xe đạp/nhà tre đắt + 8 món Tết 02/12)', () => {
     const xuItems = SHOP_CATALOG.filter((i) => i.currency === 'xu' && !i.exclusiveSource && i.slot !== 'pose');
-    expect(xuItems.length).toBe(60);
+    expect(xuItems.length).toBe(68);
     for (const item of xuItems) {
       expect(item.price, item.id).toBe(XU_EXPECTED[item.id]);
     }
@@ -154,7 +163,7 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     }
     const poseItems = SHOP_CATALOG.filter((i) => i.slot === 'pose');
     expect(poseItems.length).toBe(7);
-    expect(SHOP_CATALOG.length).toBe(86);
+    expect(SHOP_CATALOG.length).toBe(94);
   });
 });
 

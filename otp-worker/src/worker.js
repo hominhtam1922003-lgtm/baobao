@@ -538,6 +538,15 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'nha-may': { price: 780, currency: 'jade' },
   'nha-bang': { price: 240, currency: 'jade' },
   'xe-buyt': { price: 340, currency: 'jade' },
+  // Đợt Tết 02/12 — 8 món mới của Hades (đồng bộ 94/94 món với shopCatalog.ts)
+  'lion-dance-hat': { price: 560, currency: 'xu' },
+  'tangerine-hat': { price: 260, currency: 'xu' },
+  'peach-blossom-crown': { price: 420, currency: 'xu' },
+  'couplet-headband': { price: 160, currency: 'xu' },
+  'red-envelope': { price: 120, currency: 'xu' },
+  'peach-branch': { price: 340, currency: 'xu' },
+  'mini-lantern': { price: 280, currency: 'xu' },
+  'red-embroidered-shoes': { price: 270, currency: 'xu' },
 });
 
 /** Gói nạp Ngọc Tre & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */

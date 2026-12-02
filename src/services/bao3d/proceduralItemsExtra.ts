@@ -825,6 +825,145 @@ export function buildProceduralExtraItem(itemId: string): THREE.Group | null {
       return g;
     }
 
+    // ===== ĐỢT TẾT 02/12 — 8 MÓN HADES (dự phòng khi GLB chưa tải kịp) =====
+    case 'lion-dance-hat': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.56 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.5 });
+      const dome = markChroma(
+        new THREE.Mesh(new THREE.SphereGeometry(0.26, 26, 18, 0, Math.PI * 2, 0, Math.PI * 0.58), matP),
+        'primary',
+      );
+      dome.scale.set(1.08, 0.9, 1.02);
+      dome.position.y = -0.1;
+      const rim = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.034, 12, 28), matA), 'accent');
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = -0.045;
+      const horn = markChroma(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 14), matA), 'accent');
+      horn.position.set(0, 0.16, -0.02);
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 12, 10), createClayMaterial({ color: 0xfff6ec, roughness: 0.4 }));
+        eye.position.set(side * 0.11, 0.02, 0.225);
+        g.add(eye);
+      }
+      g.add(dome, rim, horn);
+      return g;
+    }
+
+    case 'tangerine-hat': {
+      const matP = createClayMaterial({ color: 0xf4842b, roughness: 0.55 });
+      const matA = createClayMaterial({ color: 0x2a9d8f, roughness: 0.58 });
+      const fruit = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 18), matP), 'primary');
+      fruit.scale.set(1.05, 0.85, 1.05);
+      fruit.position.y = -0.01;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.07, 10), createClayMaterial({ color: 0x8d5b2d, roughness: 0.7 }));
+      stem.position.y = 0.19;
+      const leaf = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), matA), 'accent');
+      leaf.scale.set(1.3, 0.35, 0.8);
+      leaf.position.set(0.06, 0.2, 0);
+      const coin = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.012, 18), createClayMaterial({ color: 0xffc531, roughness: 0.42 })), 'accent');
+      coin.rotation.x = Math.PI / 2;
+      coin.position.set(0, -0.02, 0.2);
+      g.add(fruit, stem, leaf, coin);
+      return g;
+    }
+
+    case 'peach-blossom-crown': {
+      const matP = createClayMaterial({ color: 0xff9ebb, roughness: 0.55 });
+      const matA = createClayMaterial({ color: 0xff6b81, roughness: 0.55 });
+      const ring = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.016, 10, 30), createClayMaterial({ color: 0x8d5b2d, roughness: 0.7 })), 'accent');
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.01;
+      g.add(ring);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const flower = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 10), i % 2 ? matA : matP), 'primary');
+        flower.scale.y = 0.55;
+        flower.position.set(Math.cos(a) * 0.155, 0.035, Math.sin(a) * 0.155);
+        g.add(flower);
+      }
+      return g;
+    }
+
+    case 'couplet-headband': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.56 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.48 });
+      const band = markChroma(new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.02, 10, 28, Math.PI), matP), 'primary');
+      band.position.y = -0.05;
+      const plaque = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.095, 0.016), matA), 'accent');
+      plaque.position.set(0, 0.03, 0.185);
+      g.add(band, plaque);
+      for (const side of [-1, 1]) {
+        const strip = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.012), matP), 'primary');
+        strip.position.set(side * 0.185, -0.06, 0.01);
+        g.add(strip);
+      }
+      return g;
+    }
+
+    case 'red-envelope': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.55 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.45 });
+      const body = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.15, 0.02), matP), 'primary');
+      body.position.y = 0.03;
+      const flap = markChroma(new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.045, 0.024), matA), 'accent');
+      flap.position.y = 0.095;
+      const coin = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.01, 16), matA), 'accent');
+      coin.rotation.x = Math.PI / 2;
+      coin.position.set(0, 0.02, 0.014);
+      g.add(body, flap, coin);
+      return g;
+    }
+
+    case 'peach-branch': {
+      const matP = createClayMaterial({ color: 0xff9ebb, roughness: 0.55 });
+      const branchMat = createClayMaterial({ color: 0x8d5b2d, roughness: 0.72 });
+      const branch = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.016, 0.27, 10), branchMat), 'accent');
+      branch.rotation.z = 0.32;
+      branch.position.y = 0.05;
+      g.add(branch);
+      const buds: Array<[number, number, number, number]> = [
+        [-0.055, 0.17, 0.01, 0.034],
+        [0.005, 0.145, 0.03, 0.028],
+        [-0.03, 0.1, -0.025, 0.03],
+        [0.035, 0.19, -0.01, 0.026],
+      ];
+      for (const [bx, by, bz, br] of buds) {
+        const bud = markChroma(new THREE.Mesh(new THREE.SphereGeometry(br, 12, 10), matP), 'primary');
+        bud.position.set(bx, by, bz);
+        g.add(bud);
+      }
+      return g;
+    }
+
+    case 'mini-lantern': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.52, emissive: 0xd62828, emissiveIntensity: 0.25 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.48 });
+      const body = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 16), matP), 'primary');
+      body.scale.y = 0.85;
+      body.position.y = 0.1;
+      const capTop = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.02, 14), matA), 'accent');
+      capTop.position.y = 0.168;
+      const capBot = markChroma(new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.032, 0.02, 14), matA), 'accent');
+      capBot.position.y = 0.032;
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.11, 8), createClayMaterial({ color: 0x8d5b2d, roughness: 0.7 }));
+      handle.position.y = -0.03;
+      g.add(body, capTop, capBot, handle);
+      return g;
+    }
+
+    case 'red-embroidered-shoes': {
+      const matP = createClayMaterial({ color: 0xd62828, roughness: 0.58 });
+      const matA = createClayMaterial({ color: 0xffc531, roughness: 0.5 });
+      const shoe = markChroma(new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.08, 12, 16), matP), 'primary');
+      shoe.rotation.x = Math.PI / 2;
+      shoe.position.set(0, 0.03, 0.025);
+      const toe = markChroma(new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 10), matA), 'accent');
+      toe.scale.set(1, 0.7, 1);
+      toe.position.set(0, 0.06, 0.095);
+      g.add(shoe, toe);
+      return g;
+    }
+
     default:
       return null;
   }

@@ -473,6 +473,39 @@ export const SHOP_CATALOG: ShopItem[] = [
     id: 'pose-kungfu', slot: 'pose', nameVi: 'Tư thế Kung Fu', nameZh: '功夫', pinyin: 'gōng fu',
     descVi: 'Chuỗi 3 chiêu võ liên hoàn: đấm thẳng, đá cao và tấn Hạc kèm tia khí hoàng kim!', price: 380, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--review)',
   },
+  // ===== ĐỢT TẾT 02/12 — 8 MÓN MỚI CỦA HADES (GLB 3D thật) =====
+  {
+    id: 'lion-dance-hat', slot: 'hat', nameVi: 'Mũ lân đỏ đón Tết', nameZh: '舞狮帽', pinyin: 'wǔ shī mào',
+    descVi: 'Đầu lân đỏ rực với sừng vàng và tua rua — đội vào là rước lộc đầu năm!', price: 560, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'tangerine-hat', slot: 'hat', nameVi: 'Mũ quả quýt vàng', nameZh: '橘子帽', pinyin: 'jú zi mào',
+    descVi: 'Quả quýt căng mọng đội đầu, kèm đồng tiền vàng chúc đại cát đại lợi!', price: 260, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--write)',
+  },
+  {
+    id: 'peach-blossom-crown', slot: 'hat', nameVi: 'Vương miện hoa đào', nameZh: '桃花冠', pinyin: 'táo huā guān',
+    descVi: 'Vòng hoa đào hồng nở rộ quanh đầu — biểu tượng mùa xuân phương Bắc!', price: 420, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'couplet-headband', slot: 'hat', nameVi: 'Băng đô câu đối đỏ', nameZh: '对联头带', pinyin: 'duì lián tóu dài',
+    descVi: 'Băng đô đỏ treo đôi câu đối vàng mini, học chữ Hán ngay trên đầu!', price: 160, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--read)',
+  },
+  {
+    id: 'red-envelope', slot: 'prop', nameVi: 'Bao lì xì đỏ may mắn', nameZh: '红包', pinyin: 'hóng bāo',
+    descVi: 'Bao lì xì đỏ gắn đồng tiền vàng — cầm vào là thấy Tết về!', price: 120, currency: 'xu', rarity: 'co-ban', tagColor: 'var(--review)',
+  },
+  {
+    id: 'peach-branch', slot: 'prop', nameVi: 'Cành đào Tết cầm tay', nameZh: '桃花枝', pinyin: 'táo huā zhī',
+    descVi: 'Cành đào hồng thắm đầy hoa và nụ, cầm đi chúc Tết khắp phố!', price: 340, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--comm)',
+  },
+  {
+    id: 'mini-lantern', slot: 'prop', nameVi: 'Đèn lồng mini cầm tay', nameZh: '小灯笼', pinyin: 'xiǎo dēng long',
+    descVi: 'Chiếc đèn lồng đỏ mini phát sáng, xách đi rước đèn đêm hội!', price: 280, currency: 'xu', rarity: 'le-hoi', tagColor: 'var(--listen)',
+  },
+  {
+    id: 'red-embroidered-shoes', slot: 'shoes', nameVi: 'Giày vải đỏ thêu hoa', nameZh: '红绣花鞋', pinyin: 'hóng xiù huā xié',
+    descVi: 'Đôi giày vải đỏ thêu hoa đế cong truyền thống — diện cùng Đường trang là trọn bộ Tết!', price: 270, currency: 'xu', rarity: 'de-thuong', tagColor: 'var(--vocab)',
+  },
 ];
 
 /**

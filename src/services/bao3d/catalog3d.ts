@@ -133,12 +133,15 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'round-scholar': {
     id: 'round-scholar',
+    glbPath: 'models/round-scholar.glb',
+    glbFit: { targetSize: 0, preservePivot: true },
     slot: 'glasses',
     socket: 'socket_glasses',
     metallic: true,
   },
   'heart-blush': {
     id: 'heart-blush',
+    glbPath: 'models/heart-blush.glb',
     slot: 'glasses',
     socket: 'socket_glasses',
     rarityFx: 'sakura',
@@ -176,6 +179,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'tang-suit': {
     id: 'tang-suit',
+    glbPath: 'models/tang-suit.glb',
+    glbFit: { preservePivot: true },
     slot: 'outfit',
     rarityFx: 'lantern',
     chromas: [
@@ -394,9 +399,11 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
     ],
     interaction: { zh: '金榜题名！', py: 'Jīn bǎng tí míng!', vi: 'Học giỏi đỗ đầu bảng vàng nhé!', anim: 'sparkle' },
   },
-  'plum-sticker': { id: 'plum-sticker', slot: 'glasses', socket: 'socket_glasses', rarityFx: 'sakura' },
+  'plum-sticker': { id: 'plum-sticker', glbPath: 'models/plum-sticker.glb', slot: 'glasses', socket: 'socket_glasses', rarityFx: 'sakura' },
   'sleep-mask': {
     id: 'sleep-mask',
+    glbPath: 'models/sleep-mask.glb',
+    glbFit: { targetSize: 0, preservePivot: true },
     slot: 'glasses',
     socket: 'socket_glasses',
     chromas: [
@@ -406,6 +413,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'opera-mask': {
     id: 'opera-mask',
+    glbPath: 'models/opera-mask.glb',
+    glbFit: { targetSize: 0, preservePivot: true },
     slot: 'glasses',
     socket: 'socket_glasses',
     rarityFx: 'lantern',
@@ -416,6 +425,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'school-uniform': {
     id: 'school-uniform',
+    glbPath: 'models/school-uniform.glb',
+    glbFit: { preservePivot: true },
     slot: 'outfit',
     chromas: [
       { id: 'classic', label: 'Thủy thủ trắng', hex: '#FFFDF9', accentHex: '#1D3557' },
@@ -497,6 +508,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'rattle-drum': {
     id: 'rattle-drum',
+    glbPath: 'models/rattle-drum.glb',
+    glbFit: { preservePivot: true },
     slot: 'prop',
     socket: 'socket_hand_R',
     interaction: { zh: '咚咚咚，真好玩！', py: 'Dōng dōng dōng, zhēn hǎo wán!', vi: 'Tùng tùng tùng, trống lắc vui quá!', anim: 'wave_prop' },
@@ -765,6 +778,100 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
       { id: 'sky', label: 'Trời xanh', hex: '#7BDFF2', accentHex: '#FFFBF3' },
     ],
     interaction: { zh: '坐双层巴士逛城市！', py: 'Zuò shuāngcéng bāshì guàng chéngshì!', vi: 'Ngồi xe buýt hai tầng dạo thành phố!', anim: 'sparkle' },
+  },
+
+  // ===== ĐỢT TẾT 02/12 — 8 MÓN MỚI CỦA HADES (GLB thật, gốc socket chuẩn) =====
+  'lion-dance-hat': {
+    id: 'lion-dance-hat',
+    glbPath: 'models/lion-dance-hat.glb',
+    glbFit: { preservePivot: true },
+    slot: 'hat',
+    socket: 'socket_hat',
+    hideEars: true,
+    hideHairTuft: true,
+    rarityFx: 'lantern',
+    chromas: [
+      { id: 'tet-red', label: 'Lân đỏ Tết', hex: '#D62828', accentHex: '#FFC531' },
+      { id: 'tet-gold', label: 'Lân vàng Tết', hex: '#FFC531', accentHex: '#D62828' },
+    ],
+    interaction: { zh: '舞狮迎新春！', py: 'Wǔ shī yíng xīn chūn!', vi: 'Múa lân đỏ đón xuân mới!', anim: 'bounce' },
+  },
+  'tangerine-hat': {
+    id: 'tangerine-hat',
+    glbPath: 'models/tangerine-hat.glb',
+    glbFit: { preservePivot: true },
+    slot: 'hat',
+    socket: 'socket_hat',
+    hideEars: true,
+    hideHairTuft: true,
+    chromas: [
+      { id: 'orange', label: 'Quýt vàng', hex: '#F4842B', accentHex: '#2A9D8F' },
+      { id: 'green', label: 'Quýt xanh', hex: '#74C69D', accentHex: '#F4842B' },
+    ],
+    interaction: { zh: '大吉大利！', py: 'Dà jí dà lì!', vi: 'Quýt vàng đại cát đại lợi!', anim: 'bounce' },
+  },
+  'peach-blossom-crown': {
+    id: 'peach-blossom-crown',
+    glbPath: 'models/peach-blossom-crown.glb',
+    glbFit: { preservePivot: true },
+    slot: 'hat',
+    socket: 'socket_hat',
+    hideHairTuft: true,
+    rarityFx: 'sakura',
+    chromas: [
+      { id: 'pink', label: 'Đào hồng', hex: '#FF9EBB', accentHex: '#FF6B81' },
+      { id: 'white', label: 'Đào trắng', hex: '#FFF6EC', accentHex: '#FF9EBB' },
+    ],
+    interaction: { zh: '桃花朵朵开！', py: 'Táo huā duǒ duǒ kāi!', vi: 'Hoa đào nở rộ đón xuân sang!', anim: 'sparkle' },
+  },
+  'couplet-headband': {
+    id: 'couplet-headband',
+    glbPath: 'models/couplet-headband.glb',
+    glbFit: { preservePivot: true },
+    slot: 'hat',
+    socket: 'socket_hat',
+    chromas: [
+      { id: 'red', label: 'Câu đối đỏ', hex: '#D62828', accentHex: '#FFC531' },
+      { id: 'gold', label: 'Câu đối vàng', hex: '#FFC531', accentHex: '#D62828' },
+    ],
+    interaction: { zh: '春联贴起来！', py: 'Chūn lián tiē qǐ lái!', vi: 'Dán câu đối đỏ đón Tết nào!', anim: 'bounce' },
+  },
+  'red-envelope': {
+    id: 'red-envelope',
+    glbPath: 'models/red-envelope.glb',
+    glbFit: { preservePivot: true },
+    slot: 'prop',
+    socket: 'socket_hand_R',
+    interaction: { zh: '红包拿来！', py: 'Hóng bāo ná lái!', vi: 'Bao lì xì đỏ may mắn đây rồi!', anim: 'sparkle' },
+  },
+  'peach-branch': {
+    id: 'peach-branch',
+    glbPath: 'models/peach-branch.glb',
+    glbFit: { preservePivot: true },
+    slot: 'prop',
+    socket: 'socket_hand_R',
+    rarityFx: 'sakura',
+    interaction: { zh: '桃花开，好运来！', py: 'Táo huā kāi, hǎo yùn lái!', vi: 'Cành đào nở, vận may tới!', anim: 'wave_prop' },
+  },
+  'mini-lantern': {
+    id: 'mini-lantern',
+    glbPath: 'models/mini-lantern.glb',
+    glbFit: { preservePivot: true },
+    slot: 'prop',
+    socket: 'socket_hand_R',
+    rarityFx: 'lantern',
+    interaction: { zh: '小灯笼亮起来！', py: 'Xiǎo dēng long liàng qǐ lái!', vi: 'Đèn lồng mini sáng lung linh!', anim: 'wave_prop' },
+  },
+  'red-embroidered-shoes': {
+    id: 'red-embroidered-shoes',
+    glbPath: 'models/red-embroidered-shoes.glb',
+    glbFit: { preservePivot: true },
+    slot: 'shoes',
+    chromas: [
+      { id: 'red', label: 'Đỏ thêu hoa', hex: '#D62828', accentHex: '#FFC531' },
+      { id: 'pink', label: 'Hồng thêu hoa', hex: '#FF9EBB', accentHex: '#D62828' },
+    ],
+    interaction: { zh: '穿上红绣鞋过年！', py: 'Chuān shàng hóng xiù xié guò nián!', vi: 'Mang giày thêu đỏ đón Tết thôi!', anim: 'bounce' },
   },
 
 };
