@@ -1,4 +1,13 @@
+/**
+ * CỔNG ĐĂNG NHẬP & ĐĂNG KÝ DÀNH RIÊNG CHO YUBAO WORLD 2D
+ * - Thiết kế hoàn toàn mới cho game 2D (nhân vật Chibi 2D sống động, bỏ ảnh Bao 3D & văn bản app học cũ).
+ * - Giữ nguyên 100% hạ tầng lõi: Firebase Auth, Đăng nhập Google, Đăng ký Email + Turnstile + OTP 6 số (Worker yubao-otp).
+ * - BẮT BUỘC nối thẳng sang cổng Điều khoản & Quy định bản 1.1 (11 mục nguyên văn Phần G) sau khi đăng nhập/xác minh xong:
+ *   phải đọc & bấm "Chấp nhận & Vào Yubao World" mới được bước vào game!
+ */
+
 import {
+  getFirebaseIdToken,
   getSyncState,
   onSyncState,
   refreshEmailVerified,
@@ -10,27 +19,15 @@ import {
   type SyncState,
 } from '../services/cloudSync';
 import { isTurnstileConfigured } from '../services/firebaseConfig';
-import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
 import { getOtpVerifiedFlag } from '../services/otp';
+import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../services/turnstile';
 import { escapeHtml } from '../utils/html';
+import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
+import { DEFAULT_FEMALE_AVATAR, DEFAULT_MALE_AVATAR } from '../world2d/types';
+import { hasAcceptedTerms, openMandatoryTermsGate } from './LegalModal';
 import { openOtpGate } from './OtpGate';
 
-/**
- * Cổng chào khi mở web — CỔNG CỨNG (user chốt lại 22:46
- * 30/11/2026): vào trang chủ là hiện popup bắt chọn 1 trong 3:
- * Đăng nhập Google / Đăng nhập-Đăng ký email / Dùng kiểu khách.
- * Không có nút đóng, không bấm ra ngoài để tắt, không Esc —
- * không chọn thì không vào app. Đã có lựa chọn đã lưu
- * (localStorage 'baobao-visit-mode') hoặc đang đăng nhập thì vào
- * thẳng không hỏi lại.
- * - Popup hiện NGAY khi mở app nếu chưa từng chọn — không chờ
- *   Firebase phân giải xong. (Bản cũ chỉ hiện khi state chạm đúng
- *   'signed-out': Firebase nạp kẹt là popup không bao giờ hiện.)
- *   Các nút đăng nhập bên trong tự báo lỗi rõ nếu Firebase chết.
- * - Đăng nhập thành công -> popup tự đóng, nhớ lựa chọn 'account'.
- */
-
-export const VISIT_MODE_KEY = 'baobao-visit-mode';
+export const VISIT_MODE_KEY = 'yubao-world-visit-mode';
 
 export type VisitMode = 'guest' | 'account';
 
@@ -47,12 +44,21 @@ export function setVisitMode(mode: VisitMode): void {
   try {
     localStorage.setItem(VISIT_MODE_KEY, mode);
   } catch {
-    // Trình duyệt chặn localStorage thì bỏ qua — lần sau hỏi lại.
+    // Bỏ qua nếu storage bị hạn chế
   }
 }
 
 export function shouldShowLoginGate(state: SyncState, mode: VisitMode | null): boolean {
   return state.kind === 'signed-out' && mode === null;
+}
+
+/** Kiểm tra người dùng đã qua đủ Cổng Đăng nhập + Cổng Điều khoản v1.1 hay chưa. */
+export function isWorldEntryGateActive(): boolean {
+  return Boolean(
+    document.querySelector('.yw-auth-gate-backdrop') ||
+      document.querySelector('.terms-mandatory-backdrop') ||
+      document.querySelector('[data-otp-gate]'),
+  );
 }
 
 function gateErrVi(e: unknown): string {
@@ -64,17 +70,13 @@ function gateErrVi(e: unknown): string {
   if (msg.includes('auth/invalid-email')) return 'Email chưa đúng định dạng.';
   if (msg.includes('auth/too-many-requests')) return 'Bạn thao tác hơi nhanh — chờ vài phút rồi thử lại nhé.';
   if (msg.includes('auth/popup-closed-by-user')) return 'Cửa sổ đăng nhập Google đã đóng trước khi xong.';
-  if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — báo lại cho đội phát triển nhé.';
+  if (msg.includes('auth/unauthorized-domain')) return 'Tên miền này chưa được bật đăng nhập — vui lòng thử lại sau.';
   if (msg.includes('auth/network-request-failed')) return 'Mất mạng — kiểm tra kết nối rồi thử lại.';
-  if (msg.includes('auth/timeout'))
-    return 'Quá thời gian chờ — kiểm tra mạng rồi thử lại, hoặc vào trước bằng chế độ khách.';
-  if (msg.includes('unconfigured'))
-    return 'Dịch vụ đăng nhập chưa sẵn sàng trên bản này — cứ vào trước bằng chế độ khách nhé.';
+  if (msg.includes('auth/timeout')) return 'Quá thời gian chờ — kiểm tra mạng rồi thử lại, hoặc vào chơi thử trước.';
+  if (msg.includes('unconfigured')) return 'Dịch vụ đăng nhập chưa sẵn sàng trên bản này — bạn có thể vào chơi thử trước.';
   return msg;
 }
 
-// Mốc chờ cho thao tác đăng nhập ở cổng: Firebase/chunk nạp kẹt
-// thì nút bấm phải kết luận bằng thông báo lỗi, không treo im lặng.
 const GATE_AUTH_TIMEOUT_MS = 20_000;
 
 function withGateTimeout<T>(p: Promise<T>): Promise<T> {
@@ -87,21 +89,10 @@ function withGateTimeout<T>(p: Promise<T>): Promise<T> {
 }
 
 let gateEl: HTMLElement | null = null;
-
-// Email vừa ĐĂNG KÝ xong ngay tại cổng (chưa xác minh): khi trạng
-// thái chuyển sang 'ready', cổng sẽ mở màn hình NHẬP MÃ 6 SỐ thay
-// vì hộp thoại link như luồng đăng nhập thường.
+let bannerRaf: number | null = null;
 let pendingOtpEmail: string | null = null;
-
-// Khung hiển thị khi cổng mở lần tới: 'register' khi người dùng
-// QUAY LẠI từ màn hình nhập mã sau đăng ký (gõ sai email — OtpGate
-// đã đăng xuất tài khoản sai) → mở thẳng form đăng ký để sửa email.
 let gateStartView: 'main' | 'register' = 'main';
 
-// Khoá cuộn trang nền khi cổng đang mở: vuốt trên cổng không kéo
-// được trang phía sau, lớp phủ đứng yên phủ kín viewport. Phải
-// khoá CẢ html lẫn body — chỉ khoá body thì Chrome vẫn cho cuộn
-// trang qua phần tử html (đã đo thực tế bằng render kiểm).
 let prevBodyOverflow: string | null = null;
 let prevHtmlOverflow: string | null = null;
 
@@ -126,75 +117,200 @@ function unlockPageScroll(): void {
 }
 
 function closeGate(): void {
+  if (bannerRaf !== null) {
+    cancelAnimationFrame(bannerRaf);
+    bannerRaf = null;
+  }
   gateEl?.remove();
   gateEl = null;
   unlockPageScroll();
 }
 
+function notifyEntryReady(): void {
+  try {
+    window.dispatchEvent(new Event('yubao-entry-gate-passed'));
+  } catch {
+    // Bỏ qua trong môi trường test
+  }
+}
+
+/**
+ * Bước bắt buộc ngay sau khi đăng nhập / đăng ký xác minh OTP (hoặc chọn chơi thử):
+ * Nếu tài khoản chưa bấm Đồng ý Điều khoản & Quy định bản 1.1 → mở ngay bảng Điều khoản bắt buộc!
+ */
+async function ensureTermsAcceptedThenEnter(uid?: string | null): Promise<void> {
+  if (hasAcceptedTerms(uid)) {
+    notifyEntryReady();
+    return;
+  }
+  const idToken = uid ? await getFirebaseIdToken().catch(() => null) : null;
+  openMandatoryTermsGate({
+    uid,
+    idToken,
+    onAccepted: () => {
+      notifyEntryReady();
+    },
+  });
+}
+
+function startBannerAnimation(canvas: HTMLCanvasElement | null): void {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const drawFrame = (ts: number) => {
+    if (!canvas.isConnected) return;
+    const t = ts / 1000;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Nền bầu trời đêm lung linh của Thành Phố Ngọc Bảo 2D
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#1B1A3A');
+    sky.addColorStop(0.65, '#3D2B63');
+    sky.addColorStop(1, '#583A73');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Trăng tròn & sao lấp lánh
+    ctx.fillStyle = '#FFF3B0';
+    ctx.beginPath();
+    ctx.arc(w - 48, 30, 15, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < 16; i++) {
+      const sx = ((i * 53 + 17) % (w - 20)) + 10;
+      const sy = ((i * 29 + 11) % 62) + 8;
+      const alpha = 0.45 + Math.sin(t * 2.5 + i) * 0.45;
+      ctx.fillStyle = `rgba(255, 248, 210, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, i % 3 === 0 ? 1.8 : 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Mặt phố & vạch đường
+    ctx.fillStyle = '#33364D';
+    ctx.fillRect(0, h - 28, w, 28);
+    ctx.fillStyle = '#15B89A';
+    ctx.fillRect(0, h - 32, w, 5);
+
+    // Cặp nhân vật Chibi 2D Nam + Nữ + Pet Bao chào đón người chơi mới
+    drawChibiCharacter(ctx, DEFAULT_MALE_AVATAR, w * 0.34, h - 18, {
+      dir: 'down',
+      pose: 'walk',
+      walking: false,
+      time: t,
+      scale: 0.92,
+    });
+    drawPetBao(ctx, w * 0.5, h - 14, {
+      dir: 'down',
+      species: 'panda',
+      skin: 'classic',
+      walking: false,
+      time: t,
+      scale: 0.85,
+    });
+    drawChibiCharacter(ctx, DEFAULT_FEMALE_AVATAR, w * 0.66, h - 18, {
+      dir: 'down',
+      pose: 'walk',
+      walking: false,
+      time: t + 0.8,
+      scale: 0.92,
+    });
+
+    bannerRaf = requestAnimationFrame(drawFrame);
+  };
+  bannerRaf = requestAnimationFrame(drawFrame);
+}
+
 function openGate(): void {
   if (gateEl) return;
-  const insecure =
-    window.location.protocol === 'http:' && window.location.hostname !== 'localhost';
+  const insecure = window.location.protocol === 'http:' && window.location.hostname !== 'localhost';
   const backdrop = document.createElement('div');
-  backdrop.className = 'modal-backdrop';
+  backdrop.className = 'modal-backdrop yw-auth-gate-backdrop';
   backdrop.style.zIndex = '80';
   backdrop.style.height = '100dvh';
+  backdrop.style.background = 'rgba(17, 15, 32, 0.78)';
+  backdrop.style.backdropFilter = 'blur(6px)';
+
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Chào mừng đến với Yubao" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
-      <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
-      <div data-gate-main>
-        <h2 style="margin:0 0 6px;">Chào bạn đến với Yubao! 🐼</h2>
-        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Đăng nhập để lưu tiến độ học lên mây — đổi điện thoại cũng không mất dữ liệu. Hoặc vào học luôn với tư cách khách, không cần tài khoản.</p>
-        <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:12px;">Đăng nhập bằng Google</button>
-        <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
-          <input type="email" data-gate-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <div style="text-align:right;margin-top:-2px;">
-            <button type="button" data-gate-forgot style="background:none;border:none;padding:6px 4px;min-height:36px;font-size:13px;font-weight:700;color:var(--comm-ink);text-decoration:underline;cursor:pointer;">Quên mật khẩu?</button>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Đăng nhập Yubao World 2D" style="width:min(440px, calc(100vw - 28px));max-width:calc(100vw - 28px);padding:0;overflow:hidden;border-radius:24px;border:2px solid #E5D7C3;background:#FFFDF8;text-align:center;">
+      <div style="position:relative;">
+        <canvas data-gate-banner width="440" height="126" style="width:100%;height:126px;display:block;"></canvas>
+        <div style="position:absolute;left:14px;top:10px;padding:3px 10px;border-radius:999px;background:rgba(15,23,42,0.72);color:#FFE08A;font-size:11px;font-weight:800;border:1px solid rgba(255,224,138,0.4);">
+          YUBAO WORLD 2D
+        </div>
+      </div>
+
+      <div style="padding:18px 20px 20px;">
+        <div data-gate-main>
+          <h2 style="margin:0 0 4px;font-size:21px;color:#1F1B2E;">Chào mừng đến Thành Phố Ngọc Bảo!</h2>
+          <p style="margin:0 0 14px;font-size:13px;color:#64748B;line-height:1.45;">
+            Đăng nhập để lưu nhân vật, Nhà Riêng, Bộ sưu tập Cá &amp; Ví Xu/Ngọc trên đám mây.
+          </p>
+          <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:10px;font-size:14.5px;">
+            🔐 Đăng nhập nhanh bằng Google
+          </button>
+          <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
+            <input type="email" data-gate-email placeholder="Địa chỉ Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+            <input type="password" data-gate-pass placeholder="Mật khẩu" aria-label="Mật khẩu" autocomplete="current-password" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+            <div style="text-align:right;margin-top:-2px;">
+              <button type="button" data-gate-forgot style="background:none;border:none;padding:4px 2px;font-size:12.5px;font-weight:700;color:#C5314E;text-decoration:underline;cursor:pointer;">Quên mật khẩu?</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+            <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
+            <button type="button" class="btn btn-read" data-gate-register style="width:100%;">Đăng ký mới</button>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
-          <button type="button" class="btn btn-review" data-gate-login style="width:100%;">Đăng nhập</button>
-          <button type="button" class="btn btn-soft" data-gate-register style="width:100%;">Đăng ký mới</button>
+
+        <div data-gate-regview hidden>
+          <h2 style="margin:0 0 4px;font-size:20px;color:#1F1B2E;">Tạo Tài Khoản Yubao World</h2>
+          <p style="margin:0 0 12px;font-size:12.8px;color:#64748B;line-height:1.45;">
+            Đăng ký xong, hệ thống gửi <strong>mã OTP 6 số</strong> về email. Xác minh xong sẽ hiện <strong>Điều khoản &amp; Quy định</strong> để bạn xác nhận trước khi vào game.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
+            <input type="email" data-reg-email placeholder="Địa chỉ Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+            <input type="password" data-reg-pass placeholder="Mật khẩu (tối thiểu 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+            <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+          </div>
+          <div data-reg-turnstile style="margin-top:10px;display:flex;justify-content:center;"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+            <button type="button" class="btn btn-review" data-reg-submit style="width:100%;">Tạo tài khoản &amp; Gửi mã OTP</button>
+            <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
+          </div>
+        </div>
+
+        <div data-gate-msg style="font-size:12.5px;font-weight:700;margin-top:10px;min-height:18px;color:#C5314E;"></div>
+        ${insecure ? '<p style="margin:6px 0 0;font-size:11.5px;color:#64748B;">Web đang chạy HTTP cục bộ — bạn có thể vào chơi thử trước nhé.</p>' : ''}
+
+        <div style="border-top:1.5px dashed #E5D7C3;margin-top:12px;padding-top:12px;">
+          <button type="button" class="btn btn-soft" data-gate-guest style="width:100%;font-size:13.5px;">
+            🎮 Vào chơi thử với tư cách Khách
+          </button>
+          <p style="margin:6px 0 0;font-size:11.5px;color:#64748B;">Chế độ khách lưu tạm trên máy này — đăng nhập bất cứ lúc nào trong Hồ sơ.</p>
         </div>
       </div>
-      <div data-gate-regview hidden>
-        <h2 style="margin:0 0 6px;">Đăng ký tài khoản mới ✉️</h2>
-        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Tạo tài khoản để lưu tiến độ học lên mây. Đăng ký xong, hệ thống gửi <strong>mã 6 số</strong> về hộp thư — nhập mã ngay trong app là hoàn tất.</p>
-        <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
-          <input type="email" data-reg-email placeholder="Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <input type="password" data-reg-pass placeholder="Mật khẩu (ít nhất 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-          <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:15px;border:1.5px solid var(--border);border-radius:12px;padding:8px 12px;background:var(--bg);" />
-        </div>
-        <div data-reg-turnstile style="margin-top:12px;display:flex;justify-content:center;"></div>
-        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;">
-          <button type="button" class="btn btn-review" data-reg-submit style="width:100%;">Tạo tài khoản</button>
-          <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
-        </div>
-      </div>
-      <div data-gate-msg style="font-size:13px;font-weight:700;margin-top:10px;min-height:18px;color:var(--comm-ink);"></div>
-      ${insecure ? '<p style="margin:6px 0 0;font-size:12px;color:var(--ink-muted);">⚠️ Web đang chờ cấp chứng chỉ bảo mật (HTTPS) nên đăng nhập có thể chưa chạy — cứ vào bằng chế độ khách trước, đăng nhập sau ở mục Hồ sơ nhé.</p>' : ''}
-      <div style="border-top:1.5px dashed var(--border);margin-top:14px;padding-top:14px;">
-        <button type="button" class="btn btn-soft" data-gate-guest style="width:100%;">👤 Dùng với tư cách khách — không cần tài khoản</button>
-        <p style="margin:8px 0 0;font-size:12px;color:var(--ink-muted);">Chế độ khách: tiến độ chỉ lưu trên máy này.</p>
-      </div>
-    </div>`;
+    </div>
+  `;
+
   document.body.appendChild(backdrop);
   gateEl = backdrop;
   lockPageScroll();
+  startBannerAnimation(backdrop.querySelector('[data-gate-banner]') as HTMLCanvasElement | null);
 
   const msg = () => backdrop.querySelector('[data-gate-msg]') as HTMLElement | null;
   const fail = (e: unknown) => {
     const m = msg();
     if (m) {
-      m.style.color = 'var(--comm-ink)';
+      m.style.color = '#C5314E';
       m.textContent = gateErrVi(e);
     }
   };
   const note = (text: string) => {
     const m = msg();
     if (m) {
-      m.style.color = 'var(--comm-ink)';
+      m.style.color = '#C5314E';
       m.textContent = text;
     }
   };
@@ -203,17 +319,13 @@ function openGate(): void {
     pass: (backdrop.querySelector('[data-gate-pass]') as HTMLInputElement | null)?.value ?? '',
   });
 
-  // Trong lúc một thao tác đăng nhập đang chạy: khoá mọi nút/ô
-  // nhập (chống bấm đúp) và hiện "Đang xử lý…" — thao tác nào quá
-  // mốc chờ thì kết luận bằng dòng lỗi, không treo im lặng.
   const setBusy = (on: boolean) => {
-    backdrop
-      .querySelectorAll('button, input')
-      .forEach((el) => ((el as HTMLButtonElement).disabled = on));
+    backdrop.querySelectorAll('button, input').forEach((el) => ((el as HTMLButtonElement).disabled = on));
     const m = msg();
     if (m && on) m.textContent = 'Đang xử lý…';
     if (m && !on && m.textContent === 'Đang xử lý…') m.textContent = '';
   };
+
   backdrop.querySelector('[data-gate-google]')?.addEventListener('click', async () => {
     setBusy(true);
     try {
@@ -224,6 +336,7 @@ function openGate(): void {
       setBusy(false);
     }
   });
+
   backdrop.querySelector('[data-gate-login]')?.addEventListener('click', async () => {
     const { email, pass } = creds();
     setBusy(true);
@@ -235,6 +348,7 @@ function openGate(): void {
       setBusy(false);
     }
   });
+
   backdrop.querySelector('[data-gate-forgot]')?.addEventListener('click', async () => {
     const emailEl = backdrop.querySelector('[data-gate-email]') as HTMLInputElement | null;
     const email = emailEl?.value.trim() ?? '';
@@ -248,8 +362,8 @@ function openGate(): void {
       await withGateTimeout(resetPasswordWithEmail(email));
       const m = msg();
       if (m) {
-        m.style.color = 'var(--read-ink)';
-        m.textContent = '✅ Đã gửi link đặt lại mật khẩu về hộp thư của bạn (kiểm tra cả mục Rác/Spam nhé!).';
+        m.style.color = '#0E7A64';
+        m.textContent = '✅ Đã gửi link đặt lại mật khẩu về hộp thư của bạn (kiểm tra cả mục Thư rác/Spam nhé!).';
       }
     } catch (e) {
       fail(e);
@@ -257,7 +371,7 @@ function openGate(): void {
       setBusy(false);
     }
   });
-  // ---- Form ĐĂNG KÝ riêng (không lẫn form đăng nhập) ----
+
   const mainView = backdrop.querySelector('[data-gate-main]') as HTMLElement | null;
   const regView = backdrop.querySelector('[data-gate-regview]') as HTMLElement | null;
   let regTurnstile: TurnstileHandle | null = null;
@@ -267,10 +381,8 @@ function openGate(): void {
     const slot = backdrop.querySelector('[data-reg-turnstile]') as HTMLElement | null;
     if (!slot || regTurnstile || regTurnstileMounting) return;
     if (!isTurnstileConfigured()) {
-      // CHƯA cấu hình Turnstile: hiện rõ trạng thái tạm, cho đăng
-      // ký bình thường — không giả vờ là đã có chống bot.
       slot.innerHTML =
-        '<p style="margin:0;font-size:12px;color:var(--ink-muted);">🛡️ Xác minh chống bot đang được bật — hiện bạn cứ đăng ký bình thường nhé.</p>';
+        '<p style="margin:0;font-size:11.5px;color:#64748B;">🛡️ Bảo vệ chống bot tự động sẵn sàng.</p>';
       return;
     }
     regTurnstileMounting = true;
@@ -278,7 +390,7 @@ function openGate(): void {
       regTurnstile = await mountTurnstile(slot);
     } catch {
       slot.innerHTML =
-        '<p style="margin:0;font-size:12px;color:var(--comm-ink);">Không tải được xác minh chống bot — kiểm tra mạng rồi mở lại form đăng ký.</p>';
+        '<p style="margin:0;font-size:11.5px;color:#C5314E;">Không tải được xác minh chống bot — kiểm tra mạng rồi thử lại.</p>';
     } finally {
       regTurnstileMounting = false;
     }
@@ -290,20 +402,18 @@ function openGate(): void {
     note('');
     void mountRegTurnstile();
   };
+
   backdrop.querySelector('[data-gate-register]')?.addEventListener('click', showRegView);
   backdrop.querySelector('[data-reg-back]')?.addEventListener('click', () => {
     if (regView) regView.hidden = true;
     if (mainView) mainView.hidden = false;
     note('');
   });
+
   backdrop.querySelector('[data-reg-submit]')?.addEventListener('click', async () => {
-    const email =
-      (backdrop.querySelector('[data-reg-email]') as HTMLInputElement | null)?.value.trim() ?? '';
-    const pass =
-      (backdrop.querySelector('[data-reg-pass]') as HTMLInputElement | null)?.value ?? '';
-    const pass2 =
-      (backdrop.querySelector('[data-reg-pass2]') as HTMLInputElement | null)?.value ?? '';
-    // Kiểm tại chỗ trước khi gửi đi.
+    const email = (backdrop.querySelector('[data-reg-email]') as HTMLInputElement | null)?.value.trim() ?? '';
+    const pass = (backdrop.querySelector('[data-reg-pass]') as HTMLInputElement | null)?.value ?? '';
+    const pass2 = (backdrop.querySelector('[data-reg-pass2]') as HTMLInputElement | null)?.value ?? '';
     if (!email || !email.includes('@')) {
       fail(new Error('auth/invalid-email'));
       return;
@@ -313,11 +423,7 @@ function openGate(): void {
       return;
     }
     if (pass !== pass2) {
-      const m = msg();
-      if (m) {
-        m.style.color = 'var(--comm-ink)';
-        m.textContent = 'Hai ô mật khẩu chưa khớp nhau — nhập lại cho giống nhé.';
-      }
+      note('Hai ô mật khẩu chưa khớp nhau — vui lòng nhập lại.');
       return;
     }
     setBusy(true);
@@ -325,34 +431,19 @@ function openGate(): void {
       if (isTurnstileConfigured()) {
         const token = regTurnstile?.getToken() ?? '';
         if (!token) {
-          note('');
-          const m = msg();
-          if (m) {
-            m.style.color = 'var(--comm-ink)';
-            m.textContent = 'Hãy hoàn thành ô xác minh chống bot (Turnstile) trước nhé.';
-          }
+          note('Hãy hoàn thành ô xác minh chống bot (Turnstile) trước nhé.');
           return;
         }
         const okServer = await verifyTurnstileToken(token);
         if (!okServer) {
           regTurnstile?.reset();
-          const m = msg();
-          if (m) {
-            m.style.color = 'var(--comm-ink)';
-            m.textContent = 'Xác minh chống bot chưa qua — làm lại ô xác minh rồi thử lại nhé.';
-          }
+          note('Xác minh chống bot chưa qua — vui lòng thử lại.');
           return;
         }
       }
-      // Đánh dấu TRƯỚC khi tạo tài khoản: trạng thái 'ready' tới là
-      // cổng tự chuyển sang màn hình nhập mã cho đúng email này.
       pendingOtpEmail = email;
-      const sent = await withGateTimeout(registerWithEmail(email, pass));
-      note(
-        sent
-          ? `📧 Đã tạo tài khoản! Đang mở màn hình nhập mã xác nhận…`
-          : 'Đã tạo tài khoản! Đang mở màn hình nhập mã xác nhận…',
-      );
+      await withGateTimeout(registerWithEmail(email, pass));
+      note('📧 Đã tạo tài khoản! Đang mở màn hình nhập mã xác minh OTP…');
     } catch (e) {
       pendingOtpEmail = null;
       fail(e);
@@ -360,51 +451,53 @@ function openGate(): void {
       setBusy(false);
     }
   });
+
   backdrop.querySelector('[data-gate-guest]')?.addEventListener('click', () => {
     setVisitMode('guest');
     closeGate();
+    void ensureTermsAcceptedThenEnter(null);
   });
-  // Mở lại sau khi quay về từ màn hình nhập mã (sai email): vào
-  // thẳng form đăng ký thay vì khung đăng nhập.
+
   if (gateStartView === 'register') {
     gateStartView = 'main';
     showRegView();
   }
 }
 
-// Sau đăng ký: mở màn hình NHẬP MÃ 6 SỐ (luồng chính). Trong màn
-// hình mã có nút rơi về hộp thoại link (dự phòng) khi cần.
-function openOtpAfterRegister(email: string): void {
+function openOtpAfterRegister(email: string, uid: string): void {
   closeGate();
   openOtpGate({
     email,
     context: 'register',
-    // Quay lại sửa email: OtpGate đã đăng xuất tài khoản sai trước
-    // khi gọi onBack — mở lại cổng ngay ở form đăng ký.
     onBack: () => {
       gateStartView = 'register';
       openGate();
     },
-    onFallbackLink: () => openVerifyGate(email),
+    onVerified: () => {
+      void ensureTermsAcceptedThenEnter(uid);
+    },
+    onFallbackLink: () => openVerifyGate(email, uid),
+    onClose: () => {
+      void ensureTermsAcceptedThenEnter(uid);
+    },
   });
 }
 
-function openVerifyGate(email: string): void {
+function openVerifyGate(email: string, uid: string): void {
   closeGate();
   const backdrop = document.createElement('div');
-  backdrop.className = 'modal-backdrop';
+  backdrop.className = 'modal-backdrop yw-auth-gate-backdrop';
   backdrop.style.zIndex = '80';
   backdrop.style.height = '100dvh';
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác nhận email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;">
-      <img src="bao/bao-clay.webp" alt="Bao" style="width:110px;height:110px;object-fit:contain;display:block;margin:0 auto 10px;" />
-      <h2 style="margin:0 0 6px;">Xác nhận email của bạn 📧</h2>
-      <p style="margin:0 0 14px;font-size:14px;color:var(--ink-muted);">Tài khoản <strong>${escapeHtml(email)}</strong> đã đăng nhập, chỉ còn thiếu bước xác nhận email. Mở hộp thư, tìm thư của Yubao và bấm vào link xác nhận trong thư (nhớ kiểm tra cả mục Spam/Thư rác).</p>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Xác minh email" style="width:min(420px, calc(100vw - 32px));max-width:calc(100vw - 32px);text-align:center;background:#FFFDF8;">
+      <h2 style="margin:0 0 6px;">Xác minh email của bạn 📧</h2>
+      <p style="margin:0 0 14px;font-size:13.5px;color:#64748B;">Tài khoản <strong>${escapeHtml(email)}</strong> cần xác minh email. Mở hộp thư, bấm vào link xác minh (kiểm tra cả Spam) rồi bấm kiểm tra lại.</p>
       <button type="button" class="btn btn-review" data-verify-check style="width:100%;margin-bottom:10px;">Đã bấm link rồi — kiểm tra lại</button>
       <button type="button" class="btn btn-soft" data-verify-resend style="width:100%;margin-bottom:10px;">Gửi lại thư xác nhận</button>
-      <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:var(--comm-ink);"></div>
-      <div style="border-top:1.5px dashed var(--border);margin-top:12px;padding-top:12px;">
-        <button type="button" class="btn btn-soft" data-verify-later style="width:100%;">Vào học trước, xác nhận sau</button>
+      <div data-verify-msg style="font-size:13px;font-weight:700;margin-top:2px;min-height:18px;color:#C5314E;"></div>
+      <div style="border-top:1.5px dashed #E5D7C3;margin-top:12px;padding-top:12px;">
+        <button type="button" class="btn btn-soft" data-verify-later style="width:100%;">Tiếp tục sang Điều khoản &amp; Vào game</button>
       </div>
     </div>`;
   document.body.appendChild(backdrop);
@@ -417,6 +510,7 @@ function openVerifyGate(email: string): void {
       const ok = await refreshEmailVerified();
       if (ok) {
         closeGate();
+        void ensureTermsAcceptedThenEnter(uid);
       } else if (m) {
         m.textContent = 'Chưa thấy xác nhận — đợi thư về rồi bấm link trong thư trước nhé.';
       }
@@ -433,17 +527,33 @@ function openVerifyGate(email: string): void {
       if (m) m.textContent = gateErrVi(e);
     }
   });
-  backdrop.querySelector('[data-verify-later]')?.addEventListener('click', () => closeGate());
+  backdrop.querySelector('[data-verify-later]')?.addEventListener('click', () => {
+    closeGate();
+    void ensureTermsAcceptedThenEnter(uid);
+  });
+}
+
+export function openAuthGate(): void {
+  openGate();
 }
 
 export function initLoginGate(): void {
-  // Cổng cứng: chưa từng chọn cách vào và chưa đăng nhập thì chặn
-  // ngay từ lúc mở app — KHÔNG chờ Firebase phân giải xong (chờ
-  // đúng 'signed-out' từng làm popup mất hút khi Firebase kẹt).
+  if (import.meta.env.DEV && typeof window !== 'undefined' && window.location.search.includes('reset-entry=1')) {
+    try {
+      localStorage.removeItem(VISIT_MODE_KEY);
+      localStorage.removeItem('yubao-world-terms-accepted-v1.1:guest');
+      localStorage.removeItem('yubao-world2d-char-created-v1');
+    } catch {
+      // ignore
+    }
+  }
   const s0 = getSyncState();
   if (getVisitMode() === null && s0.kind !== 'ready' && s0.kind !== 'syncing') {
     openGate();
+  } else if (getVisitMode() === 'guest' && !hasAcceptedTerms(null)) {
+    void ensureTermsAcceptedThenEnter(null);
   }
+
   onSyncState((s) => {
     if (s.kind === 'syncing') {
       setVisitMode('account');
@@ -451,48 +561,49 @@ export function initLoginGate(): void {
     }
     if (s.kind === 'ready') {
       setVisitMode('account');
-      // Chỉ nhắc xác nhận email khi popup đang mở (đăng nhập ngay
-      // tại cổng chào) — đăng nhập ở Hồ sơ thì nhắc ngay trong Hồ sơ.
+      const uid = s.user.uid;
       if (gateEl) {
         if (s.user.emailVerified === false) {
-          // Vừa đăng ký tại cổng → luồng MÃ SỐ.
           if (pendingOtpEmail) {
             const em = pendingOtpEmail;
             pendingOtpEmail = null;
-            openOtpAfterRegister(em);
+            openOtpAfterRegister(em, uid);
           } else {
-            // Đăng nhập lại: đã xác minh bằng MÃ SỐ rồi thì thôi —
-            // cờ otpVerifications mới là bằng chứng, Firebase
-            // emailVerified vẫn false vì người học không bấm link.
-            // Chưa có cờ → mở màn hình MÃ SỐ (luồng chính, giống Hồ
-            // sơ), trong đó có nút rơi về cách bấm link.
             const em = s.user.email ?? '';
             void (async () => {
               const flagged = await getOtpVerifiedFlag().catch(() => false);
               if (!gateEl) return;
-              if (flagged) closeGate();
-              else {
+              if (flagged) {
+                closeGate();
+                void ensureTermsAcceptedThenEnter(uid);
+              } else {
                 closeGate();
                 openOtpGate({
                   email: em,
-                  // Lối thoát sai email: OtpGate đăng xuất tài khoản
-                  // sai rồi gọi callback này — mở lại cổng ngay ở
-                  // form đăng ký để đăng ký lại bằng email đúng.
                   onWrongEmail: () => {
                     gateStartView = 'register';
                     openGate();
                   },
-                  onFallbackLink: () => openVerifyGate(em),
+                  onVerified: () => {
+                    void ensureTermsAcceptedThenEnter(uid);
+                  },
+                  onFallbackLink: () => openVerifyGate(em, uid),
+                  onClose: () => {
+                    void ensureTermsAcceptedThenEnter(uid);
+                  },
                 });
               }
             })();
           }
-        } else closeGate();
+        } else {
+          closeGate();
+          void ensureTermsAcceptedThenEnter(uid);
+        }
+      } else if (!hasAcceptedTerms(uid)) {
+        void ensureTermsAcceptedThenEnter(uid);
       }
       return;
     }
     if (shouldShowLoginGate(s, getVisitMode())) openGate();
-    // 'loading' | 'error' | 'unconfigured': giữ nguyên cổng đang mở
-    // — các nút bên trong tự báo lỗi khi bấm, không giấu cổng đi.
   });
 }

@@ -26,6 +26,8 @@ import {
   handleHousingSaveLayout,
   handleHousingSellFurniture,
   handleHousingState,
+  handleLegalAccept,
+  handleLegalStatus,
   handlePassCheckin,
   handlePassClaim,
   handlePayOsWebhook,
@@ -1772,5 +1774,40 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     ).json();
     expect(saveLay.ok).toBe(true);
     expect(saveLay.housing.activeHouseId).toBe('nha_pho_2_tang');
+
+    // 8. Lưu & kiểm tra bằng chứng chấp nhận Điều khoản & Quy định v1.1 trên server Worker/KV
+    const stBefore = await (
+      await handleLegalStatus(
+        new Request('https://otp.yubao.online/legal/status', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+        }),
+        env,
+        nowMs + 12000,
+        jwksFetch,
+      )
+    ).json();
+    expect(stBefore.accepted).toBe(false);
+
+    const accRes = await (
+      await handleLegalAccept(makeAuthReq({ version: '1.1' }, tok), env, nowMs + 13000, jwksFetch)
+    ).json();
+    expect(accRes.ok).toBe(true);
+    expect(accRes.uid).toBe('house_u1');
+    expect(accRes.version).toBe('1.1');
+
+    const stAfter = await (
+      await handleLegalStatus(
+        new Request('https://otp.yubao.online/legal/status', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+        }),
+        env,
+        nowMs + 14000,
+        jwksFetch,
+      )
+    ).json();
+    expect(stAfter.accepted).toBe(true);
+    expect(stAfter.version).toBe('1.1');
   });
 });

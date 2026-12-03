@@ -29,6 +29,8 @@ import { exportBackupJson, importBackupJson } from '../services/progressBackup';
 import { ensureSettings, noteFriendCount, saveSettings } from '../services/srsEngine';
 import { applySettingsToDocument } from '../utils/settingsDom';
 import { escapeHtml } from '../utils/html';
+import { openLegalModal, TERMS_VERSION } from '../components/LegalModal';
+import { openAuthGate } from '../components/LoginGate';
 
 export type SocialModalOpener = (html: string, wire?: (card: HTMLElement) => void) => void;
 
@@ -74,6 +76,7 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
             <div style="padding:12px 14px;border-radius:16px;background:#FFF7EB;border:1.5px solid #F5C443;margin-bottom:12px;font-size:13px;">
               Bạn đang chơi ở chế độ <strong>Khách cục bộ</strong>. Đăng nhập để đồng bộ tiến độ 34 ngày, kết bạn qua <strong>Friend ID</strong> và giữ Xu trên mọi thiết bị!
             </div>
+            <button type="button" class="btn btn-read" data-acc-open-gate style="width:100%;margin-bottom:8px;">🎮 Mở Cổng Đăng Nhập / Đăng Ký (Có OTP)</button>
             <button type="button" class="btn btn-comm" data-acc-google style="width:100%;margin-bottom:12px;">🔐 Đăng nhập nhanh bằng Google</button>
             <form data-acc-email-form style="display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;">
               <div style="font-weight:800;font-size:13px;">Hoặc đăng nhập bằng Email & Mật khẩu:</div>
@@ -162,7 +165,11 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
                 <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>${settings.sfxEnabled ? 'Đang BẬT' : 'Đang TẮT'}</button>
               </div>
               <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-                <span style="font-weight:800;font-size:13.5px;">💾 Sao lưu dữ liệu học JSON:</span>
+                <span style="font-weight:800;font-size:13.5px;">📜 Điều khoản & Quy định Yubao (Bản ${TERMS_VERSION})</span>
+                <button type="button" class="btn btn-sm btn-read" data-open-legal-doc>Đọc toàn văn</button>
+              </div>
+              <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                <span style="font-weight:800;font-size:13.5px;">💾 Sao lưu dữ liệu JSON:</span>
                 <div style="display:flex;gap:6px;">
                   <button type="button" class="btn btn-sm btn-vocab" data-exp-json>⬇️ Xuất JSON</button>
                   <label class="btn btn-sm btn-soft" style="cursor:pointer;">⬆️ Nhập JSON<input type="file" accept=".json" data-imp-json style="display:none;" /></label>
@@ -201,6 +208,10 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
     });
 
     // Account actions
+    card.querySelector('[data-acc-open-gate]')?.addEventListener('click', () => {
+      card.closest('.yw-modal-backdrop')?.remove();
+      openAuthGate();
+    });
     card.querySelector('[data-acc-google]')?.addEventListener('click', async () => {
       statusMsg = '';
       try {
@@ -322,6 +333,9 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
       const updated = await saveSettings({ sfxEnabled: !settings.sfxEnabled });
       applySettingsToDocument(updated);
       void render(card);
+    });
+    card.querySelector('[data-open-legal-doc]')?.addEventListener('click', () => {
+      openLegalModal('terms');
     });
     card.querySelector('[data-exp-json]')?.addEventListener('click', async () => {
       const json = await exportBackupJson();

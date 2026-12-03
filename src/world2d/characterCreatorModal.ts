@@ -4,7 +4,9 @@
  * 14 kiểu tóc, 9 màu tóc, 5 tông da, 6 kiểu mắt, 5 kiểu mặt, 5 trang phục khởi đầu & 4 quần/váy!
  */
 
+import { escapeHtml } from '../utils/html';
 import { drawChibiCharacter, drawPetBao } from './characterRenderer';
+import { validateDisplayName } from './chatModeration';
 import {
   markCharacterCreated,
   presetAvatarForGender,
@@ -77,11 +79,14 @@ export function openCharacterCreatorModal(
   initialAvatar: ChibiAvatarConfig,
   opts: {
     allowClose: boolean;
-    onComplete: (nextAvatar: ChibiAvatarConfig) => void;
+    initialName?: string;
+    onComplete: (nextAvatar: ChibiAvatarConfig, chosenName?: string) => void;
   },
 ): () => void {
   let draft: ChibiAvatarConfig = { ...initialAvatar };
   let dir: FacingDir = 'down';
+  let nameDraft = opts.initialName && opts.initialName !== 'Bạn mới' ? opts.initialName : '';
+  let nameError = '';
   let rafId: number | null = null;
 
   const backdrop = document.createElement('div');
@@ -130,7 +135,13 @@ export function openCharacterCreatorModal(
         <!-- Tuỳ chọn phong phú -->
         <div style="display:flex;flex-direction:column;gap:10px;max-height:430px;overflow-y:auto;padding-right:4px;">
           <div>
-            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">1. Chọn giới tính nhân vật</div>
+            <label for="cc-name-input" style="display:block;font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">1. Đặt tên nhân vật</label>
+            <input id="cc-name-input" type="text" data-cc-name value="${escapeHtml(nameDraft)}" maxlength="24" placeholder="Nhập tên nhân vật của bạn..." style="width:100%;padding:9px 12px;border-radius:12px;border:1.5px solid #D8CFC2;font:inherit;font-size:14px;font-weight:700;background:#FFFFFF;" />
+            ${nameError ? `<div style="font-size:11.5px;color:#C5314E;font-weight:700;margin-top:4px;">${escapeHtml(nameError)}</div>` : ''}
+          </div>
+
+          <div>
+            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">2. Chọn giới tính nhân vật</div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <button type="button" class="yw-item-btn ${draft.gender === 'male' ? 'is-active' : ''}" data-cc-gender="male" style="padding:10px;flex-direction:row;justify-content:center;gap:8px;font-size:14px;font-weight:800;color:#1F1B2E;">
                 <span>👦 Nhân vật Nam</span>
@@ -296,11 +307,24 @@ export function openCharacterCreatorModal(
         render();
       });
     });
+    card.querySelector('[data-cc-name]')?.addEventListener('input', (ev) => {
+      nameDraft = (ev.target as HTMLInputElement).value;
+      nameError = '';
+    });
     card.querySelector('[data-cc-confirm]')?.addEventListener('click', () => {
+      const trimmed = nameDraft.trim();
+      if (trimmed) {
+        const chk = validateDisplayName(trimmed);
+        if (!chk.allowed) {
+          nameError = chk.reason ?? 'Tên nhân vật chưa hợp lệ.';
+          render();
+          return;
+        }
+      }
       saveChibiAvatar(draft);
       markCharacterCreated();
       cleanup();
-      opts.onComplete(draft);
+      opts.onComplete(draft, trimmed || undefined);
     });
   };
 

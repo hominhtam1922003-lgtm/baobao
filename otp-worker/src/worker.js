@@ -3834,6 +3834,53 @@ export async function handleHousingSaveLayout(request, env, nowMs = Date.now(), 
   });
 }
 
+// ---------- Legal Terms Acceptance (Điều khoản & Quy định v1.1 — lưu bằng chứng uid · version · thời điểm) ----------
+
+export async function handleLegalAccept(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const version = String(body?.version ?? '1.1').trim().slice(0, 16) || '1.1';
+  const record = {
+    uid: caller.uid,
+    version,
+    acceptedAt: new Date(nowMs).toISOString(),
+  };
+  await env.OTP_KV.put(`legal:accept:${caller.uid}`, JSON.stringify(record));
+  return jsonResponse(request, env, 200, { ok: true, ...record });
+}
+
+export async function handleLegalStatus(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const raw = await env.OTP_KV.get(`legal:accept:${caller.uid}`);
+  if (!raw) {
+    return jsonResponse(request, env, 200, { ok: true, accepted: false, version: null, acceptedAt: null });
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      accepted: true,
+      uid: caller.uid,
+      version: parsed.version ?? null,
+      acceptedAt: parsed.acceptedAt ?? null,
+    });
+  } catch {
+    return jsonResponse(request, env, 200, { ok: true, accepted: false, version: null, acceptedAt: null });
+  }
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -3934,6 +3981,12 @@ export default {
     }
     if (url.pathname === '/housing/save-layout' && request.method === 'POST') {
       return handleHousingSaveLayout(request, env);
+    }
+    if (url.pathname === '/legal/accept' && request.method === 'POST') {
+      return handleLegalAccept(request, env);
+    }
+    if (url.pathname === '/legal/status' && request.method === 'GET') {
+      return handleLegalStatus(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

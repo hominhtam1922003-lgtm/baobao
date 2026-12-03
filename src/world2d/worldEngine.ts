@@ -34,6 +34,7 @@ import {
   type WeatherKind,
 } from './worldArt';
 import {
+  isChineseEnvScene,
   WORLD_SCENES,
   type InteriorStation,
   type SceneId,
@@ -1522,8 +1523,15 @@ export class WorldEngine {
 
   private drawSpeechBubble(ctx: CanvasRenderingContext2D, sx: number, sy: number, b: WorldSpeechBubble) {
     ctx.save();
-    const hasHanzi = /[\u4e00-\u9fff]/.test(b.zh);
-    const displayPy = !hasHanzi && !b.py.trim() ? '' : resolveDisplayPinyin(b.zh, b.py);
+    // LUẬT NGÔN NGỮ THEO KHU (Phần A mục 1): ngoài Khu Người Hoa & Trường Học Tiếng Trung → 100% bong bóng THUẦN TIẾNG VIỆT!
+    const zoneAllowsZh = isChineseEnvScene(this.scene.id);
+    const primaryText = zoneAllowsZh && b.zh.trim() ? b.zh : b.vi.trim() || b.zh.trim();
+    if (!primaryText) {
+      ctx.restore();
+      return;
+    }
+    const hasHanzi = zoneAllowsZh && /[\u4e00-\u9fff]/.test(primaryText);
+    const displayPy = !hasHanzi ? '' : resolveDisplayPinyin(primaryText, b.py);
     const maxContentW = Math.min(296, Math.max(200, this.viewW - 56));
     const zhFont = hasHanzi
       ? '700 13.5px "Noto Sans SC", "Microsoft YaHei", sans-serif'
@@ -1532,7 +1540,7 @@ export class WorldEngine {
     const pyFont = '600 11.5px "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif';
 
     ctx.font = zhFont;
-    const zhLines = this.wrapBubbleText(ctx, b.zh, maxContentW, !hasHanzi);
+    const zhLines = this.wrapBubbleText(ctx, primaryText, maxContentW, !hasHanzi);
     const zhMaxW = Math.max(0, ...zhLines.map((ln) => ctx.measureText(ln).width));
 
     ctx.font = pyFont;

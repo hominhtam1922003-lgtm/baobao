@@ -22,7 +22,7 @@ import { WORLD_HOUSE_BY_ID, WORLD_HOUSES, type HouseStyleId } from './types';
 import { drawHouseFacade2D } from './housingArt';
 import { drawFishShopStall, drawFishingRod, drawWaterFishShadow } from './fishingArt';
 import { drawWorldVehicleBack, drawWorldVehicleFront } from './vehicles2d';
-import type { WorldSceneDef } from './worldMaps';
+import { isChineseEnvScene, type WorldSceneDef } from './worldMaps';
 
 export const ART_INK = '#3A2832';
 
@@ -503,10 +503,10 @@ function drawInBetweenTownhouse(
   night: boolean,
 ) {
   const specs = [
-    { nameZh: '书店', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', accent: '#FFD046' },
-    { nameZh: '花店', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', accent: '#9FE3C8' },
-    { nameZh: '猫咖', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', accent: '#FFF3B0' },
-    { nameZh: '甜品', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', accent: '#FFE066' },
+    { nameZh: 'Nhà Sách', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', accent: '#FFD046' },
+    { nameZh: 'Tiệm Hoa', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', accent: '#9FE3C8' },
+    { nameZh: 'Cà Phê Mèo', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', accent: '#FFF3B0' },
+    { nameZh: 'Tiệm Bánh', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', accent: '#FFE066' },
   ];
   const sp = specs[variant % specs.length];
   const w = 132;
@@ -1547,15 +1547,23 @@ function drawAutoPlaque(
   textColor = '#FFFFFF',
 ) {
   ctx.save();
-  ctx.font = '700 14.5px "Noto Sans SC", sans-serif';
-  const w1 = ctx.measureText(line1).width;
+  const hasTop = Boolean(line1 && line1.trim());
+  const singleText = hasTop ? line1 : line2 ?? '';
+  const hasTwo = hasTop && Boolean(line2 && line2.trim() && line2.trim() !== line1.trim());
+
+  let w1 = 0;
   let w2 = 0;
-  if (line2) {
+  if (hasTwo) {
+    ctx.font = '700 14.5px "Noto Sans SC", sans-serif';
+    w1 = ctx.measureText(line1).width;
     ctx.font = '700 10.8px "Baloo 2", sans-serif';
-    w2 = ctx.measureText(line2).width;
+    w2 = ctx.measureText(line2!).width;
+  } else {
+    ctx.font = '800 13px "Be Vietnam Pro", "Baloo 2", sans-serif';
+    w1 = ctx.measureText(singleText).width;
   }
-  const boxW = Math.max(120, Math.max(w1, w2) + 30);
-  const boxH = line2 ? 38 : 26;
+  const boxW = Math.max(124, Math.max(w1, w2) + 30);
+  const boxH = hasTwo ? 38 : 30;
 
   ctx.shadowColor = 'rgba(28, 18, 38, 0.22)';
   ctx.shadowBlur = 7;
@@ -1578,15 +1586,15 @@ function drawAutoPlaque(
 
   ctx.textAlign = 'center';
   ctx.fillStyle = textColor;
-  if (line2) {
+  if (hasTwo) {
     ctx.font = '700 14.5px "Noto Sans SC", sans-serif';
     ctx.fillText(line1, x, y - 2);
     ctx.font = '700 10.8px "Baloo 2", sans-serif';
     ctx.fillStyle = 'rgba(255, 252, 240, 0.94)';
-    ctx.fillText(line2, x, y + 12.5);
+    ctx.fillText(line2!, x, y + 12.5);
   } else {
-    ctx.font = '700 13.2px "Noto Sans SC", sans-serif';
-    ctx.fillText(line1, x, y + 4.5);
+    ctx.font = '800 13px "Be Vietnam Pro", "Baloo 2", sans-serif';
+    ctx.fillText(singleText, x, y + 4.5);
   }
   ctx.restore();
 }
@@ -1845,7 +1853,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.arc(bay.x + 50, -30, 5.5, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 40, ['超', '级', '车', '库'], '#1AA3E8', '#FFFFFF', night);
+        // Bỏ biển dọc chữ Hán trên khu Gara phố thường (thuần tiếng Việt)
       } else if (isBoba) {
         // Mái ngói hồng dâu có sống ngói + ly trà sữa biểu tượng trên nóc!
         drawCurvedTiledRoof(ctx, w, -h + 10, 34, '#EA6485', '#C23D60', '#FFE08A');
@@ -1923,7 +1931,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
         ctx.fillStyle = '#FFE699';
         ctx.fillRect(-w / 2 - 19, -26, 12, 2.5);
         ctx.fillRect(-w / 2 - 19, -20, 9, 2.5);
-        drawVerticalSign(ctx, w / 2 + 20, -h + 44, ['奶', '茶', '小', '店'], '#EE5270', '#FFFFFF', night);
+        // Bỏ biển dọc chữ Hán trên Quán Trà Sữa phố thường (thuần tiếng Việt)
       } else if (isHair) {
         drawCurvedTiledRoof(ctx, w, -h + 10, 32, '#FF7FA0', '#D9557B', '#FFF5C2');
         drawUpperFloorWindows(ctx, w, -h + 38, night, '#FF7FA0', 3);
@@ -1949,7 +1957,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.fill();
           ctx.stroke();
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 44, ['美', '发', '沙', '龙'], '#FF6B93', '#FFFFFF', night);
+        // Bỏ biển dọc chữ Hán trên Salon Tóc phố thường (thuần tiếng Việt)
       } else if (isFashion) {
         drawCurvedTiledRoof(ctx, w, -h + 12, 38, '#C93552', '#96223A', '#FFD046');
         drawUpperFloorWindows(ctx, w, -h + 42, night, '#C93552', 3);
@@ -1974,7 +1982,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.fillStyle = d.trim;
           ctx.fillRect(d.x + 20, -52, 16, 4);
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 46, ['霓', '裳', '汉', '服'], '#C93552', '#FFE699', night);
+        // Bỏ biển dọc chữ Hán trên Tiệm Thời Trang phố thường (thuần tiếng Việt)
       } else if (isWings) {
         drawCurvedTiledRoof(ctx, w, -h + 12, 34, '#705FD1', '#4E3EA8', '#7CF4D8');
         ctx.save();
@@ -2002,7 +2010,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.arc(wx + 26, -54, 8, 0, Math.PI * 2);
           ctx.fill();
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 44, ['背', '饰', '工', '坊'], '#6B5BC7', '#FFE699', night);
+        // Bỏ biển dọc chữ Hán trên Tiệm Phụ Kiện phố thường (thuần tiếng Việt)
       } else if (isPet) {
         drawCurvedTiledRoof(ctx, w, -h + 12, 32, '#17B596', '#0E856D', '#FFE08A');
         ctx.fillStyle = '#2B2638';
@@ -2034,7 +2042,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.fill();
           ctx.stroke();
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 44, ['萌', '宠', '之', '家'], '#15B89A', '#FFFFFF', night);
+        // Bỏ biển dọc chữ Hán trên Tiệm Thú Cưng phố thường (thuần tiếng Việt)
       } else if (isRealEstate) {
         // TIỆM ĐỊA ỐC — Mái ngọc bảo sang trọng + biểu tượng Chìa Khóa & Ngôi Nhà + biển đèn tiếng Việt nổi bật
         drawCurvedTiledRoof(ctx, w, -h + 12, 34, '#0D9488', '#0F5E57', '#FFD046');
@@ -2190,7 +2198,9 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
           ctx.fill();
           ctx.stroke();
         }
-        drawVerticalSign(ctx, w / 2 + 20, -h + 48, vChars, p.accent, '#FFE699', night);
+        if (isChineseEnvScene(scene.id) || isChineseEnvScene(p.targetScene)) {
+          drawVerticalSign(ctx, w / 2 + 20, -h + 48, vChars, p.accent, '#FFE699', night);
+        }
       }
 
       // Trang trí ngoại thất đặc thù cho 4 tòa nhà chức năng mới: Đồn Cảnh Sát, Bệnh Viện, Thư Viện, Ngân Hàng!
@@ -2283,8 +2293,9 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
         ctx.stroke();
       }
 
-      // Biển hiệu chính auto-width (KHÔNG bao giờ tràn chữ!)
-      drawAutoPlaque(ctx, 0, -118, p.labelZh, p.labelVi, p.accent, '#FFD046', '#FFFFFF');
+      // Biển hiệu chính auto-width: CHỈ hiện chữ Hán tại Khu Người Hoa & Trường Học Tiếng Trung; phố thường 100% tiếng Việt!
+      const portalAllowZh = isChineseEnvScene(scene.id) || isChineseEnvScene(p.targetScene);
+      drawAutoPlaque(ctx, 0, -118, portalAllowZh ? p.labelZh : '', p.labelVi, p.accent, '#FFD046', '#FFFFFF');
 
       // Cửa chính 2 cánh gỗ kính vòm + chậu cây 2 bên + bậc đá tam cấp
       ctx.strokeStyle = ART_INK;
@@ -2498,7 +2509,7 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
     ctx.lineWidth = 1.8;
 
     if (st.vendorKind) {
-      drawStreetVendorCart(ctx, 0, 0, st.vendorKind, night, time);
+      drawStreetVendorCart(ctx, 0, 0, st.vendorKind, night, time, isChineseEnvScene(scene.id));
       drawArtPill(ctx, 0, -138, st.labelVi, isNear ? st.accent : '#FFFBF3', isNear ? '#FFFFFF' : ART_INK);
     } else if (st.action === 'open_tour_bus') {
       ctx.fillStyle = '#2B5E78';
@@ -2830,7 +2841,7 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
         ctx.fill();
         ctx.stroke();
       }
-      drawAutoPlaque(ctx, 0, -118, '玉宝邮局', 'Bưu Điện Giao Hàng', '#158A64', '#FFD046', '#FFFFFF');
+      drawAutoPlaque(ctx, 0, -118, '', 'Bưu Điện Giao Hàng', '#158A64', '#FFD046', '#FFFFFF');
       ctx.strokeStyle = ART_INK;
       ctx.lineWidth = 1.7;
       ctx.fillStyle = night ? '#FFE599' : '#D9F4FF';
@@ -2923,7 +2934,7 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
       drawTimberFraming(ctx, bw, bh, roofD, night);
       drawCurvedTiledRoof(ctx, bw, -bh + 12, 34, roofC, roofD, '#FFD046');
       drawUpperFloorWindows(ctx, bw, -bh + 38, night, roofC, 2);
-      drawAutoPlaque(ctx, 0, -108, st.labelZh, st.labelVi, roofC, '#FFD046', '#FFFFFF');
+      drawAutoPlaque(ctx, 0, -108, isChineseEnvScene(scene.id) ? st.labelZh : '', st.labelVi, roofC, '#FFD046', '#FFFFFF');
       ctx.fillStyle = isNear ? '#FFF3B0' : '#4E3B59';
       ctx.beginPath();
       ctx.roundRect(-28, -62, 56, 62, [22, 22, 0, 0]);
@@ -3779,9 +3790,9 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 22px "Noto Sans SC", sans-serif';
+    ctx.font = '800 17px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('玉宝派出所 · 安全护航', 705 - camX, wallTop + 66);
+    ctx.fillText('ĐỒN CẢNH SÁT NGỌC BẢO', 705 - camX, wallTop + 64);
     ctx.fillStyle = '#93C5FD';
     ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
     ctx.fillText('Đồn Cảnh Sát · Báo cáo vi phạm & Lỗi 24/7', 705 - camX, wallTop + 92);
@@ -3809,9 +3820,9 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     ctx.fillRect(584 - camX, wallTop + 42, 12, 34);
     ctx.fillRect(573 - camX, wallTop + 53, 34, 12);
     ctx.fillStyle = '#065F46';
-    ctx.font = '700 22px "Noto Sans SC", sans-serif';
+    ctx.font = '800 17px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('玉宝医院 · 诊疗中心', 730 - camX, wallTop + 62);
+    ctx.fillText('BỆNH VIỆN NGỌC BẢO', 730 - camX, wallTop + 60);
     ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
     ctx.fillText('Khám Y Tế · Chữa Từ Yếu FSRS · Thú Y Pet', 730 - camX, wallTop + 88);
     drawBookshelf(ctx, 430 - camX, floorTop, 114);
@@ -3852,9 +3863,9 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#FDE68A';
-    ctx.font = '700 22px "Noto Sans SC", sans-serif';
+    ctx.font = '800 17px "Be Vietnam Pro", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('玉宝银行 · 竹币金库', 690 - camX, wallTop + 64);
+    ctx.fillText('NGÂN HÀNG NGỌC BẢO', 690 - camX, wallTop + 62);
     ctx.font = '700 12px "Segoe UI", Arial, sans-serif';
     ctx.fillText('Nhận lãi suất Streak Xu hằng ngày!', 690 - camX, wallTop + 90);
     drawCozySeatingSet(ctx, 500 - camX, midFloorY + 22, '#D97706', '#FFFBEB');

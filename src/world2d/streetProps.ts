@@ -7,7 +7,7 @@
  * - Xe đẩy hàng rong, sạp Chợ Đêm rực đèn, chim bồ câu & mèo phố tương tác
  */
 
-import type { SceneId, ScenePortal } from './worldMaps';
+import { isChineseEnvScene, type SceneId, type ScenePortal } from './worldMaps';
 
 const INK = '#3B2A2E';
 
@@ -198,18 +198,21 @@ export function drawThemedDistrictGate(
     ctx.strokeRect(-rw * 0.32, ry - rh - 3, rw * 0.64, 4.5);
   }
 
-  // Biển hoành phi chữ Hán nổi bật sơn son thếp vàng
+  // Biển hoành phi cổng khu: CHỈ dùng chữ Hán cho cổng vào Khu Người Hoa / Khu Học Tiếng Trung; còn lại 100% tiếng Việt!
+  const gateAllowZh = isChineseEnvScene(p.targetScene) && Boolean(p.labelZh);
+  const gateSignText = gateAllowZh ? p.labelZh : p.labelVi.replace(/^Sang |^Về /, '');
+  ctx.font = gateAllowZh ? '700 13px "Noto Sans SC", sans-serif' : '800 11px "Be Vietnam Pro", sans-serif';
+  const gw = Math.max(92, ctx.measureText(gateSignText).width + 22);
   ctx.fillStyle = '#472622';
   ctx.strokeStyle = '#FFD65A';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.roundRect(-42, -153, 84, 24, 6);
+  ctx.roundRect(-gw / 2, -153, gw, 24, 6);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FFE999';
-  ctx.font = '700 13px "Noto Sans SC", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(p.labelZh, 0, -136);
+  ctx.fillText(gateSignText, 0, -136);
 
   const pulse = Math.sin(time * 4.2) * 2.5;
   drawPill(ctx, 0, -206 + pulse * 0.4, `${p.emoji} ${p.labelVi}`, p.accent, '#FFFFFF');
@@ -467,18 +470,18 @@ export function drawDetailedTree(
 // A6. 12 MẪU NHÀ PHỐ TRANG TRÍ XEN KẼ ĐA CHIỀU CAO (1.5–3 TẦNG)
 // ============================================================================
 const TOWNHOUSE_SPECS = [
-  { zh: '书店', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', floors: 2, w: 136, h: 162, style: 'modern' },
-  { zh: '花店', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', floors: 2, w: 132, h: 152, style: 'boutique' },
-  { zh: '猫咖', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', floors: 2, w: 140, h: 168, style: 'boutique' },
-  { zh: '甜品', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', floors: 2, w: 134, h: 158, style: 'boutique' },
-  { zh: '茶室', wall: '#FBF5E9', roof: '#2D6B5E', awning: '#8F5B32', floors: 2, w: 144, h: 176, style: 'classic' },
-  { zh: '中药堂', wall: '#F8EFE2', roof: '#7A3E36', awning: '#A64B38', floors: 2, w: 142, h: 174, style: 'classic' },
-  { zh: '瓷器坊', wall: '#F2F7FC', roof: '#2A5B8C', awning: '#3B7BB5', floors: 2, w: 136, h: 168, style: 'classic' },
-  { zh: '灯笼铺', wall: '#FFF2EA', roof: '#C43448', awning: '#EE5270', floors: 2, w: 138, h: 170, style: 'classic' },
-  { zh: '月饼铺', wall: '#FFF7E6', roof: '#C97A28', awning: '#E89B38', floors: 2, w: 132, h: 156, style: 'classic' },
-  { zh: '便利店', wall: '#F4FAFF', roof: '#1AA3E8', awning: '#15B89A', floors: 3, w: 148, h: 196, style: 'modern' },
-  { zh: '绣坊', wall: '#FFF4F7', roof: '#A63A6A', awning: '#D9628A', floors: 2, w: 140, h: 172, style: 'classic' },
-  { zh: '玉宝居', wall: '#F9F4EC', roof: '#5C6E8A', awning: '#34688A', floors: 3, w: 146, h: 204, style: 'modern' },
+  { zh: '书店', vi: 'Nhà Sách', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', floors: 2, w: 136, h: 162, style: 'modern' },
+  { zh: '花店', vi: 'Tiệm Hoa', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', floors: 2, w: 132, h: 152, style: 'boutique' },
+  { zh: '猫咖', vi: 'Cà Phê Mèo', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', floors: 2, w: 140, h: 168, style: 'boutique' },
+  { zh: '甜品', vi: 'Tiệm Bánh', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', floors: 2, w: 134, h: 158, style: 'boutique' },
+  { zh: '茶室', vi: 'Tiệm Trà', wall: '#FBF5E9', roof: '#2D6B5E', awning: '#8F5B32', floors: 2, w: 144, h: 176, style: 'classic' },
+  { zh: '中药堂', vi: 'Tiệm Thuốc', wall: '#F8EFE2', roof: '#7A3E36', awning: '#A64B38', floors: 2, w: 142, h: 174, style: 'classic' },
+  { zh: '瓷器坊', vi: 'Tiệm Gốm', wall: '#F2F7FC', roof: '#2A5B8C', awning: '#3B7BB5', floors: 2, w: 136, h: 168, style: 'classic' },
+  { zh: '灯笼铺', vi: 'Tiệm Đèn', wall: '#FFF2EA', roof: '#C43448', awning: '#EE5270', floors: 2, w: 138, h: 170, style: 'classic' },
+  { zh: '月饼铺', vi: 'Bánh Ngọt', wall: '#FFF7E6', roof: '#C97A28', awning: '#E89B38', floors: 2, w: 132, h: 156, style: 'classic' },
+  { zh: '便利店', vi: 'Tạp Hóa', wall: '#F4FAFF', roof: '#1AA3E8', awning: '#15B89A', floors: 3, w: 148, h: 196, style: 'modern' },
+  { zh: '绣坊', vi: 'Tiệm May', wall: '#FFF4F7', roof: '#A63A6A', awning: '#D9628A', floors: 2, w: 140, h: 172, style: 'classic' },
+  { zh: '玉宝居', vi: 'Nhà Phố', wall: '#F9F4EC', roof: '#5C6E8A', awning: '#34688A', floors: 3, w: 146, h: 204, style: 'modern' },
 ] as const;
 
 export function drawDecorativeTownhouse(
@@ -573,16 +576,19 @@ export function drawDecorativeTownhouse(
     }
   }
 
-  // Biển hiệu + mái hiên sọc tầng 1
+  // Biển hiệu + mái hiên sọc tầng 1 (CHỈ dùng chữ Hán ở Khu Người Hoa & Khu Học; phố thường 100% tiếng Việt!)
+  const useZh = isChineseEnvScene(sceneId);
+  const signLabel = useZh ? sp.zh : sp.vi;
+  ctx.font = useZh ? '700 11.5px "Noto Sans SC", sans-serif' : '800 10.5px "Be Vietnam Pro", sans-serif';
+  const signW = Math.min(w - 14, Math.max(76, ctx.measureText(signLabel).width + 18));
   ctx.fillStyle = sp.roof;
   ctx.beginPath();
-  ctx.roundRect(-38, -98, 76, 20, 6);
+  ctx.roundRect(-signW / 2, -98, signW, 20, 6);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FFFDF5';
-  ctx.font = '700 11.5px "Noto Sans SC", sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(sp.zh, 0, -84);
+  ctx.fillText(signLabel, 0, -84);
 
   const stripes = 6;
   const sw = (w + 8) / stripes;
@@ -664,8 +670,8 @@ export function drawGarageTracksideProp(
     ctx.textAlign = 'center';
     ctx.fillText('YUBAO RACING', 0, -52);
     ctx.fillStyle = '#8CE8FF';
-    ctx.font = '700 11px "Noto Sans SC", sans-serif';
-    ctx.fillText('玉宝极速车队', 0, -39);
+    ctx.font = '800 10px "Be Vietnam Pro", sans-serif';
+    ctx.fillText('ĐƯỜNG ĐUA NGỌC BẢO', 0, -39);
   } else if (kind === 1) {
     // Trạm Pit-Stop: Chồng lốp cao su + Tủ dụng cụ đỏ + Cây xăng mini
     for (let row = 0; row < 3; row++) {
@@ -735,6 +741,7 @@ export function drawStreetVendorCart(
   kind: 'tanghulu' | 'bbq' | 'jianbing' | 'lemon_tea' | 'cheap_fashion',
   night: boolean,
   time: number,
+  allowChinese = false,
 ) {
   ctx.save();
   ctx.translate(x, groundY);
@@ -742,11 +749,11 @@ export function drawStreetVendorCart(
   ctx.lineWidth = 1.65;
 
   const palette = {
-    tanghulu: { awning: '#EE4B6A', body: '#FFF1DC', title: '冰糖葫芦', accent: '#FFD046' },
-    bbq: { awning: '#D93B3B', body: '#F7E3CC', title: '夜市烧烤', accent: '#FF9F43' },
-    jianbing: { awning: '#E88B28', body: '#FFF5DF', title: '煎饼果子', accent: '#15B89A' },
-    lemon_tea: { awning: '#15B89A', body: '#EEFCF6', title: '手打柠檬茶', accent: '#FFE066' },
-    cheap_fashion: { awning: '#9B5DE5', body: '#FFF2FA', title: '平价潮衣摊', accent: '#FF8FAB' },
+    tanghulu: { awning: '#EE4B6A', body: '#FFF1DC', title: allowChinese ? '冰糖葫芦' : 'Kẹo Hồ Lô', accent: '#FFD046' },
+    bbq: { awning: '#D93B3B', body: '#F7E3CC', title: allowChinese ? '夜市烧烤' : 'Xiên Nướng', accent: '#FF9F43' },
+    jianbing: { awning: '#E88B28', body: '#FFF5DF', title: allowChinese ? '煎饼果子' : 'Bánh Kếp', accent: '#15B89A' },
+    lemon_tea: { awning: '#15B89A', body: '#EEFCF6', title: allowChinese ? '手打柠檬茶' : 'Trà Chanh', accent: '#FFE066' },
+    cheap_fashion: { awning: '#9B5DE5', body: '#FFF2FA', title: allowChinese ? '平价潮衣摊' : 'Sạp Thời Trang', accent: '#FF8FAB' },
   }[kind];
 
   // Bóng đổ

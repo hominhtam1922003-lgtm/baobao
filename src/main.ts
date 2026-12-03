@@ -14,7 +14,6 @@ import { purgeLegacyYubaoLocalData } from './services/db';
 import { startRouter } from './router';
 import { initCloud } from './services/cloudSync';
 import { initLoginGate } from './components/LoginGate';
-import { initOnboardingGate } from './components/OnboardingGate';
 import { initAchievementToasts } from './components/AchievementToasts';
 
 purgeLegacyYubaoLocalData();
@@ -63,4 +62,3 @@ if (app) {
   startRouter(app);
 }
 initLoginGate();
-initOnboardingGate();

@@ -15,9 +15,11 @@ import {
   NAME_CHANGE_COST,
   planNameChange,
   renameLearner,
+  saveSettings,
   spendWorldCoins,
   spendWorldJade,
 } from '../services/srsEngine';
+import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
@@ -88,6 +90,7 @@ import {
 } from '../world2d/vehicles2d';
 import { WorldEngine, type LiveNpc, type NearbyInteractable } from '../world2d/worldEngine';
 import {
+  isChineseEnvScene,
   OUTDOOR_DISTRICTS,
   type InteriorStation,
   type SceneId,
@@ -1092,8 +1095,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;font-size:20px;">🗺️ Bản Đồ Thành Phố Ngọc Bảo (8 Khu Phố)</h3>
-          <div style="font-size:13px;color:var(--ink-muted);">Dịch chuyển nhanh tới 1 trong 8 Khu Phố liên hoàn — hoặc tới <strong>Nhà Ga Liên Thành</strong> chuẩn bị sang Thành Phố mới!</div>
+          <h3 style="margin:0;font-size:20px;">🗺️ Bản Đồ Thành Phố Ngọc Bảo (${OUTDOOR_DISTRICTS.length} Khu Phố)</h3>
+          <div style="font-size:13px;color:var(--ink-muted);">Dịch chuyển nhanh tới các khu phố — tiếng Trung chỉ xuất hiện tại <strong>Khu Người Hoa</strong> và <strong>Khu Học Viện Tiếng Trung</strong>!</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
       </div>
@@ -1103,7 +1106,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <button type="button" class="yw-item-btn ${curId === d.id ? 'is-active' : ''}" data-travel="${d.id}" style="align-items:flex-start;text-align:left;padding:12px 14px;">
             <div style="font-size:24px;">${d.emoji}</div>
             <div style="font-weight:800;font-size:14.5px;color:#1F1B2E;">${escapeHtml(d.nameVi)}</div>
-            <div class="hanzi" style="font-size:12px;color:#C5314E;font-weight:700;">${escapeHtml(d.nameZh)}</div>
+            ${d.nameZh ? `<div class="hanzi" style="font-size:12px;color:#C5314E;font-weight:700;">${escapeHtml(d.nameZh)}</div>` : ''}
             <div style="font-size:12px;color:#6A637B;line-height:1.4;">${escapeHtml(d.desc)}</div>
           </button>`,
         ).join('')}
@@ -1117,7 +1120,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         </div>
         <div style="font-size:13px;font-weight:800;color:#186E8C;margin-bottom:8px;">🎣 3 Khu Câu Cá Hán Tự Lớn (Đông người câu quanh bờ & trên cầu · Có Tiệm Cá tại chỗ):</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="west_lake">🪷 Ao Sen Hồ Tây (30 loài)</button>
+          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="west_lake">🌸 Ao Sen Hồ Tây (30 loài)</button>
           <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="river">🏞️ Bến Sông Ngọc Bảo (30 loài)</button>
           <button type="button" class="btn btn-sm btn-comm" data-map-fish-zone="sea">🌊 Vịnh Biển Bắc Minh (51 loài · Cần 4+)</button>
         </div>
@@ -2484,7 +2487,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
               <button type="button" class="yw-pill yw-btn ${invTab === 'fashion' ? 'yw-btn-primary' : ''}" data-itab="fashion">👘 Thời trang</button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">🏎️ ${WORLD_VEHICLES.length} Xe</button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">🏠 8 Nhà</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">🏠 Nhà</button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'pet' ? 'yw-btn-primary' : ''}" data-itab="pet">🐾 Pet</button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'bag' ? 'yw-btn-primary' : ''}" data-itab="bag">🎒 Túi</button>
             </div>
@@ -3038,16 +3041,16 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         openArenaModal();
         break;
       case 'open_shop_hair':
-        openBoutiqueModal('shop_hair', '✂️ Salon Tóc & Biểu Cảm (美发屋)');
+        openBoutiqueModal('shop_hair', '✂️ Salon Tóc & Biểu Cảm');
         break;
       case 'open_shop_fashion':
-        openBoutiqueModal('shop_fashion', '🛍️ SHOP Thời Trang · Thử & Mua Tại Chỗ (汉服时装店)');
+        openBoutiqueModal('shop_fashion', '🛍️ Tiệm Thời Trang · Thử & Mua Tại Chỗ');
         break;
       case 'open_shop_wings':
-        openBoutiqueModal('shop_wings', '✨ SHOP Phụ Kiện Lưng · Hào Quang & Vệt Xe (背饰工坊)');
+        openBoutiqueModal('shop_wings', '✨ Tiệm Phụ Kiện Lưng · Hào Quang & Vệt Xe');
         break;
       case 'open_shop_pet':
-        openBoutiqueModal('shop_pet', '🐾 Quầy Mua & Đổi Pet Bao (宠物店)');
+        openBoutiqueModal('shop_pet', '🐾 Tiệm Thú Cưng Bao');
         break;
       case 'open_shop_realestate':
         openRealEstateShopModal(buildHousingModalContext());
@@ -3576,7 +3579,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     pop.style.maxHeight = 'calc(100vh - 96px)';
     pop.style.overflowY = 'auto';
 
-    const ph = npc.bubble ?? npc.def.phrases[0] ?? { zh: '你好！', py: 'Nǐ hǎo!', vi: 'Xin chào!' };
+    const ph = npc.bubble ?? npc.def.phrases[0] ?? { zh: '', py: '', vi: 'Xin chào bạn!' };
+    const npcAllowZh = isChineseEnvScene(engine.getScene().id) && /[\u4e00-\u9fff]/.test(ph.zh);
     const canRide = engine.getScene().allowVehicles && !npc.def.isPandaNpc;
     const questInfo = getNpcQuestStatus(npc.def.id);
     const friendAdded = isLocalFriend(npc.def.id);
@@ -3602,10 +3606,16 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         <button type="button" class="btn btn-sm btn-soft" data-npc-x style="padding:2px 8px;">✕</button>
       </div>
       <div style="padding:8px 10px;border-radius:12px;background:#F3EFE8;margin-bottom:10px;">
-        <div style="font-size:11px;color:#6A637B;margin-bottom:2px;">Bấm từ màu vàng để tra nghĩa & lưu Ôn tập:</div>
-        <div style="line-height:1.8;">${renderClickableHanzi(ph.zh)}</div>
-        <div style="font-size:12px;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;margin-top:2px;">${escapeHtml(resolveDisplayPinyin(ph.zh, ph.py))}</div>
-        <div style="font-size:11.5px;color:#6A637B;margin-top:3px;">${escapeHtml(ph.vi)}</div>
+        ${
+          npcAllowZh
+            ? `
+              <div style="font-size:11px;color:#6A637B;margin-bottom:2px;">Bấm từ màu vàng để tra nghĩa & lưu Ôn tập:</div>
+              <div style="line-height:1.8;">${renderClickableHanzi(ph.zh)}</div>
+              <div style="font-size:12px;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;margin-top:2px;">${escapeHtml(resolveDisplayPinyin(ph.zh, ph.py))}</div>
+              <div style="font-size:11.5px;color:#6A637B;margin-top:3px;">${escapeHtml(ph.vi)}</div>
+            `
+            : `<div style="font-size:13.5px;font-weight:700;color:#1F1B2E;line-height:1.5;">${escapeHtml(ph.vi || ph.zh)}</div>`
+        }
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
         ${
@@ -4067,22 +4077,35 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     joyBase.addEventListener('lostpointercapture', resetJoystick);
   }
 
-  // Mở màn Chọn Nhân Vật Nam / Nữ tự động nếu người chơi mới vào lần đầu!
+  // Mở màn Tạo Nhân Vật Nam / Nữ + Đặt tên CHỈ SAU KHI đã qua Cổng Đăng nhập & Đồng ý Điều khoản v1.1!
   let closeCreatorFn: (() => void) | null = null;
-  if (!hasCompletedCharacterCreation()) {
+  const maybeOpenCreator = () => {
+    if (closeCreatorFn || hasCompletedCharacterCreation() || isWorldEntryGateActive()) return;
     closeCreatorFn = openCharacterCreatorModal(avatar, {
       allowClose: true,
-      onComplete: (nextAvatar) => {
+      initialName: learnerName,
+      onComplete: (nextAvatar, chosenName) => {
+        closeCreatorFn = null;
         avatar = nextAvatar;
         engine.setAvatar(avatar);
+        if (chosenName) {
+          learnerName = chosenName;
+          engine.setPlayerName(learnerName);
+          const nameEl = root.querySelector('[data-yw-name]');
+          if (nameEl) nameEl.textContent = learnerName;
+          void saveSettings({ learnerName });
+        }
         refreshMiniPortrait();
         audioService.playSfx('ok');
         showWorldToast(`Chào mừng ${learnerName} gia nhập Thành Phố Ngọc Bảo!`);
       },
     });
-  }
+  };
+  maybeOpenCreator();
+  window.addEventListener('yubao-entry-gate-passed', maybeOpenCreator);
 
   return () => {
+    window.removeEventListener('yubao-entry-gate-passed', maybeOpenCreator);
     window.removeEventListener('pointerup', onWindowPointerEnd);
     window.removeEventListener('pointercancel', resetJoystick);
     window.removeEventListener('blur', resetJoystick);
