@@ -86,7 +86,7 @@ import {
 } from '../services/turnstile';
 import { openOtpGate } from '../components/OtpGate';
 import { getOtpVerifiedFlag, shouldShowLinkVerifyWarning } from '../services/otp';
-import { applySettingsToDocument } from '../utils/settingsDom';
+import { applySettingsToDocument, applyThemeToDocument, getSavedTheme } from '../utils/settingsDom';
 
 export { applySettingsToDocument };
 
@@ -111,6 +111,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
   let profileStage3d: Bao3DStageHandle | null = null;
   let friendModalStage3d: Bao3DStageHandle | null = null;
+  let activeProfileTab: 'overview' | 'friends' | 'settings' = 'overview';
 
   const setKey = (fn: ((e: KeyboardEvent) => void) | null) => {
     if (keyHandler) document.removeEventListener('keydown', keyHandler);
@@ -271,6 +272,11 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       (progress.showcaseBadges ?? []).filter((id) => achUnlocked.has(id)),
     );
 
+    const currentTheme = settings.theme ?? getSavedTheme();
+    if (profileStage3d && profileStage3d.element.parentNode) {
+      profileStage3d.element.remove();
+    }
+
     body.innerHTML = `
       ${
         activeMilestone
@@ -287,7 +293,13 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           : ''
       }
 
-      <div class="profile-grid">
+      <div class="yb-profile-tabs" role="tablist" aria-label="Mục Hồ sơ">
+        <button type="button" role="tab" aria-selected="${activeProfileTab === 'overview'}" class="yb-profile-tab ${activeProfileTab === 'overview' ? 'is-active' : ''}" data-profile-tab="overview">Tổng quan</button>
+        <button type="button" role="tab" aria-selected="${activeProfileTab === 'friends'}" class="yb-profile-tab ${activeProfileTab === 'friends' ? 'is-active' : ''}" data-profile-tab="friends">Bạn bè</button>
+        <button type="button" role="tab" aria-selected="${activeProfileTab === 'settings'}" class="yb-profile-tab ${activeProfileTab === 'settings' ? 'is-active' : ''}" data-profile-tab="settings">Cài đặt & Dữ liệu</button>
+      </div>
+
+      <div class="profile-grid" ${activeProfileTab === 'overview' ? '' : 'hidden'}>
         <!-- 1. Danh tính & Tủ đồ của Bao -->
         <section class="clay-card pf-id" style="padding:20px;min-width:0;">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap;">
@@ -328,7 +340,7 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
               <a href="#/achievements" class="btn btn-sm btn-review">🏆 Thành tựu (${achUnlocked.size}/${ACHIEVEMENTS.length})</a>
             </div>
           </div>
-          <div style="padding:12px 14px;border-radius:16px;background:linear-gradient(135deg, #D9F6EF 0%, #FFF6D6 100%);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="padding:12px 14px;border-radius:16px;background:var(--read-soft);border:1.5px solid var(--read);margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <div style="font-weight:800;font-size:14px;">🛍️ Tiệm Thời Trang Bao (${ownedCount}/${SHOP_CATALOG.filter((i) => !i.hidden).length} món)</div>
               <div style="font-size:12px;color:var(--ink-muted);">Phối 9 ngăn: Mũ · Áo · Kính · Phụ kiện · Giày · Xe · Nhà · Khung nền · Biểu cảm</div>
@@ -432,10 +444,41 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
       </div>
 
       <!-- 6. Bạn bè -->
-      <section class="clay-card" style="padding:22px;margin-top:18px;">
-        <h2 style="margin:0 0 8px;font-size:19px;">👯 Bạn bè</h2>
+      <section class="clay-card" style="padding:22px;margin-top:8px;" ${activeProfileTab === 'friends' ? '' : 'hidden'}>
+        <h2 style="margin:0 0 8px;font-size:19px;">Bạn bè</h2>
         <div data-friends-box>
           <p style="margin:0;font-size:14px;color:var(--ink-muted);">Đang kiểm tra tài khoản…</p>
+        </div>
+      </section>
+
+      <!-- 7. Cài đặt & Dữ liệu -->
+      <section class="clay-card" style="padding:22px;margin-top:8px;display:flex;flex-direction:column;gap:16px;" ${activeProfileTab === 'settings' ? '' : 'hidden'}>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--border);">
+          <div>
+            <h2 style="margin:0;font-size:18px;">Giao diện Sáng / Tối (Dark Mode)</h2>
+            <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);">Tông tím than ấm dịu mắt hơn khi học vào buổi tối.</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm ${currentTheme === 'light' ? 'btn-comm' : 'btn-soft'}" data-set-theme="light">${iconSvg('sun', 16)} Sáng</button>
+            <button type="button" class="btn btn-sm ${currentTheme === 'dark' ? 'btn-comm' : 'btn-soft'}" data-set-theme="dark">${iconSvg('moon', 16)} Tối</button>
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--border);">
+          <div>
+            <h3 style="margin:0;font-size:16px;font-weight:800;">Tài khoản, Đồng bộ mây, Đổi tên & Sao lưu</h3>
+            <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);">Quản lý đăng nhập Google/Email, xác minh OTP, mã quà tặng, cỡ chữ Hán, xuất/nhập dữ liệu hoặc xóa tài khoản.</p>
+          </div>
+          <button type="button" class="btn btn-comm" data-open-settings-full>${iconSvg('settings', 16)} Mở bảng Cài đặt đầy đủ</button>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <div style="font-size:13px;color:var(--ink-muted);">Tài liệu pháp lý & hỗ trợ (nihao@yubao.online)</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-soft" data-profile-legal="privacy">Bảo mật</button>
+            <button type="button" class="btn btn-sm btn-soft" data-profile-legal="terms">Điều khoản</button>
+            <button type="button" class="btn btn-sm btn-soft" data-profile-legal="refund">Hoàn tiền</button>
+          </div>
         </div>
       </section>
     `;
@@ -492,6 +535,34 @@ export async function renderProfileScreen(root: HTMLElement): Promise<() => void
           // ignore
         }
         window.location.hash = '#/pass';
+      });
+    });
+
+    body.querySelectorAll<HTMLElement>('[data-profile-tab]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const next = b.dataset.profileTab as 'overview' | 'friends' | 'settings';
+        if (next === activeProfileTab) return;
+        activeProfileTab = next;
+        render();
+      });
+    });
+
+    body.querySelectorAll<HTMLElement>('[data-set-theme]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const next = b.dataset.setTheme === 'dark' ? 'dark' : 'light';
+        applyThemeToDocument(next);
+        settings = await saveSettings({ theme: next });
+        render();
+      });
+    });
+
+    body.querySelector('[data-open-settings-full]')?.addEventListener('click', () => {
+      openSettingsModal();
+    });
+
+    body.querySelectorAll<HTMLElement>('[data-profile-legal]').forEach((b) => {
+      b.addEventListener('click', () => {
+        openLegalModal(b.dataset.profileLegal as LegalDocKind);
       });
     });
 

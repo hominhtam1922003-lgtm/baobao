@@ -36,6 +36,37 @@ export const RESEND_WINDOW_SECONDS = 1800; // cửa sổ gửi lại: 30 phút t
 export const TOKEN_TTL_SECONDS = 900; // token xác nhận sống 15 phút
 export const MAX_JSON_BODY_BYTES = 32_768; // chặn payload quá lớn gây cạn bộ nhớ
 export const MAX_ORDERS_PER_USER_HOUR = 10; // chống spam tạo đơn đốt quota KV/PayOS
+export const MAX_GIFT_ATTEMPTS_PER_USER_HOUR = 15; // chống dò brute-force mã quà tặng theo uid
+export const MAX_GIFT_ATTEMPTS_PER_IP_HOUR = 30; // chống dò brute-force mã quà tặng theo IP
+export const MAX_SHOP_PURCHASES_PER_USER_HOUR = 60; // chống spam ghi KV trên /shop/validate-purchase
+
+// Khóa tuần tự theo key trong phạm vi 1 isolate Worker để chặn race-condition / double-spend
+// khi nhiều request đồng thời đánh vào cùng 1 ví/đơn hàng trên cùng PoP.
+// (Lưu ý: để nguyên tử tuyệt đối đa-PoP khi scale lớn, nên nâng cấp sổ cái KV sang Durable Objects / D1.)
+const inFlightLocks = new Map();
+async function withKeyLock(key, fn) {
+  const prev = inFlightLocks.get(key) || Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => {
+    release = resolve;
+  });
+  const tail = prev.then(() => current);
+  inFlightLocks.set(key, tail);
+  await prev;
+  try {
+    return await fn();
+  } finally {
+    release();
+    if (inFlightLocks.get(key) === tail) {
+      inFlightLocks.delete(key);
+    }
+  }
+}
+
+function utcYmdh(nowMs) {
+  const d = new Date(nowMs);
+  return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}${String(d.getUTCHours()).padStart(2, '0')}`;
+}
 
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
@@ -262,91 +293,93 @@ export async function handleSendCode(request, env, nowMs = Date.now(), fetchImpl
   const kv = env.OTP_KV;
   const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
 
-  // Giới hạn theo IP (chống quét hàng loạt).
-  const iKey = ipKey(ip, nowMs);
-  const ipCount = Number((await kv.get(iKey)) || 0);
-  if (ipCount >= MAX_SENDS_PER_IP_HOUR) {
-    return jsonResponse(request, env, 429, { ok: false, error: 'ip-rate-limit' });
-  }
-
-  // Giới hạn GỬI LẠI: trong cửa sổ 30 phút từ mã đầu, chỉ thêm 3 lần
-  // gửi lại. Hết lượt → khoá tới khi cửa sổ qua. Bản ghi sống độc lập
-  // với mã (mã hết hạn không xoá bộ đếm); nhập đúng mã thì xoá bộ đếm.
-  let resendRec = null;
-  const rsndRaw = await kv.get(resendKey(email));
-  if (rsndRaw) {
-    try {
-      resendRec = JSON.parse(rsndRaw);
-    } catch {
-      resendRec = null;
+  return withKeyLock(`otp:${email}`, async () => {
+    // Giới hạn theo IP (chống quét hàng loạt).
+    const iKey = ipKey(ip, nowMs);
+    const ipCount = Number((await kv.get(iKey)) || 0);
+    if (ipCount >= MAX_SENDS_PER_IP_HOUR) {
+      return jsonResponse(request, env, 429, { ok: false, error: 'ip-rate-limit' });
     }
-  }
-  if (resendRec && nowMs - Number(resendRec.firstAt) >= RESEND_WINDOW_SECONDS * 1000) {
-    resendRec = null; // cửa sổ đã qua — tính như phiên gửi mới
-  }
-  if (resendRec && Number(resendRec.count) >= MAX_RESENDS) {
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((Number(resendRec.firstAt) + RESEND_WINDOW_SECONDS * 1000 - nowMs) / 1000),
-    );
-    return jsonResponse(request, env, 429, {
-      ok: false,
-      error: 'resend-limit',
-      retryAfter: retryAfterSeconds,
-      retryAfterSeconds,
-    });
-  }
 
-  // Cooldown 60 giây / email.
-  const cdRaw = await kv.get(cooldownKey(email));
-  if (cdRaw) {
-    const elapsed = Math.floor((nowMs - Number(cdRaw)) / 1000);
-    const retryAfter = Math.max(1, RESEND_COOLDOWN_SECONDS - elapsed);
-    if (elapsed < RESEND_COOLDOWN_SECONDS) {
+    // Giới hạn GỬI LẠI: trong cửa sổ 30 phút từ mã đầu, chỉ thêm 3 lần
+    // gửi lại. Hết lượt → khoá tới khi cửa sổ qua. Bản ghi sống độc lập
+    // với mã (mã hết hạn không xoá bộ đếm); nhập đúng mã thì xoá bộ đếm.
+    let resendRec = null;
+    const rsndRaw = await kv.get(resendKey(email));
+    if (rsndRaw) {
+      try {
+        resendRec = JSON.parse(rsndRaw);
+      } catch {
+        resendRec = null;
+      }
+    }
+    if (resendRec && nowMs - Number(resendRec.firstAt) >= RESEND_WINDOW_SECONDS * 1000) {
+      resendRec = null; // cửa sổ đã qua — tính như phiên gửi mới
+    }
+    if (resendRec && Number(resendRec.count) >= MAX_RESENDS) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((Number(resendRec.firstAt) + RESEND_WINDOW_SECONDS * 1000 - nowMs) / 1000),
+      );
       return jsonResponse(request, env, 429, {
         ok: false,
-        error: 'cooldown',
-        retryAfter,
-        retryAfterSeconds: retryAfter,
+        error: 'resend-limit',
+        retryAfter: retryAfterSeconds,
+        retryAfterSeconds,
       });
     }
-  }
 
-  // Tối đa 5 mã / ngày / email.
-  const dKey = dayKey(email, nowMs);
-  const dayCount = Number((await kv.get(dKey)) || 0);
-  if (dayCount >= MAX_CODES_PER_DAY) {
-    return jsonResponse(request, env, 429, { ok: false, error: 'daily-limit' });
-  }
+    // Cooldown 60 giây / email.
+    const cdRaw = await kv.get(cooldownKey(email));
+    if (cdRaw) {
+      const elapsed = Math.floor((nowMs - Number(cdRaw)) / 1000);
+      const retryAfter = Math.max(1, RESEND_COOLDOWN_SECONDS - elapsed);
+      if (elapsed < RESEND_COOLDOWN_SECONDS) {
+        return jsonResponse(request, env, 429, {
+          ok: false,
+          error: 'cooldown',
+          retryAfter,
+          retryAfterSeconds: retryAfter,
+        });
+      }
+    }
 
-  const code = generateCode();
-  const record = {
-    h: await hashCode(env.HMAC_SECRET, email, code),
-    exp: nowMs + CODE_TTL_SECONDS * 1000,
-    att: 0,
-  };
-  await kv.put(codeKey(email), JSON.stringify(record), { expirationTtl: CODE_TTL_SECONDS });
-  try {
-    await sendMailViaResend(env, email, code, fetchImpl);
-  } catch (e) {
-    // Gửi thư hỏng thì huỷ mã vừa lưu — người dùng gửi lại sẽ có mã mới sạch.
-    await kv.delete(codeKey(email));
-    return jsonResponse(request, env, 502, { ok: false, error: 'mail-send-failed' });
-  }
-  await kv.put(cooldownKey(email), String(nowMs), { expirationTtl: RESEND_COOLDOWN_SECONDS });
-  await kv.put(dKey, String(dayCount + 1), { expirationTtl: 90_000 });
-  await kv.put(iKey, String(ipCount + 1), { expirationTtl: 3_700 });
-  // Cập nhật bộ đếm gửi lại: phiên mới → count 0; gửi lại → count + 1.
-  const newResendRec = resendRec
-    ? { count: Number(resendRec.count) + 1, firstAt: Number(resendRec.firstAt), lastAt: nowMs }
-    : { count: 0, firstAt: nowMs, lastAt: nowMs };
-  await kv.put(resendKey(email), JSON.stringify(newResendRec), {
-    expirationTtl: RESEND_WINDOW_SECONDS,
-  });
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    ttlSeconds: CODE_TTL_SECONDS,
-    resendsLeft: MAX_RESENDS - newResendRec.count,
+    // Tối đa 5 mã / ngày / email.
+    const dKey = dayKey(email, nowMs);
+    const dayCount = Number((await kv.get(dKey)) || 0);
+    if (dayCount >= MAX_CODES_PER_DAY) {
+      return jsonResponse(request, env, 429, { ok: false, error: 'daily-limit' });
+    }
+
+    const code = generateCode();
+    const record = {
+      h: await hashCode(env.HMAC_SECRET, email, code),
+      exp: nowMs + CODE_TTL_SECONDS * 1000,
+      att: 0,
+    };
+    await kv.put(codeKey(email), JSON.stringify(record), { expirationTtl: CODE_TTL_SECONDS });
+    try {
+      await sendMailViaResend(env, email, code, fetchImpl);
+    } catch (e) {
+      // Gửi thư hỏng thì huỷ mã vừa lưu — người dùng gửi lại sẽ có mã mới sạch.
+      await kv.delete(codeKey(email));
+      return jsonResponse(request, env, 502, { ok: false, error: 'mail-send-failed' });
+    }
+    await kv.put(cooldownKey(email), String(nowMs), { expirationTtl: RESEND_COOLDOWN_SECONDS });
+    await kv.put(dKey, String(dayCount + 1), { expirationTtl: 90_000 });
+    await kv.put(iKey, String(ipCount + 1), { expirationTtl: 3_700 });
+    // Cập nhật bộ đếm gửi lại: phiên mới → count 0; gửi lại → count + 1.
+    const newResendRec = resendRec
+      ? { count: Number(resendRec.count) + 1, firstAt: Number(resendRec.firstAt), lastAt: nowMs }
+      : { count: 0, firstAt: nowMs, lastAt: nowMs };
+    await kv.put(resendKey(email), JSON.stringify(newResendRec), {
+      expirationTtl: RESEND_WINDOW_SECONDS,
+    });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      ttlSeconds: CODE_TTL_SECONDS,
+      resendsLeft: MAX_RESENDS - newResendRec.count,
+    });
   });
 }
 
@@ -361,44 +394,46 @@ export async function handleVerifyCode(request, env, nowMs = Date.now()) {
     return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
   }
   const kv = env.OTP_KV;
-  const raw = await kv.get(codeKey(email));
-  if (!raw) {
-    return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
-  }
-  let record;
-  try {
-    record = JSON.parse(raw);
-  } catch {
-    await kv.delete(codeKey(email));
-    return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
-  }
-  if (nowMs > record.exp) {
-    await kv.delete(codeKey(email));
-    return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
-  }
-  const candidate = await hashCode(env.HMAC_SECRET, email, code);
-  if (!timingSafeEqual(candidate, record.h)) {
-    const att = (record.att || 0) + 1;
-    if (att >= MAX_ATTEMPTS) {
-      await kv.delete(codeKey(email));
-      return jsonResponse(request, env, 400, { ok: false, error: 'too-many-attempts' });
+  return withKeyLock(`otp:${email}`, async () => {
+    const raw = await kv.get(codeKey(email));
+    if (!raw) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
     }
-    const remainTtl = Math.max(60, Math.ceil((record.exp - nowMs) / 1000));
-    await kv.put(codeKey(email), JSON.stringify({ ...record, att }), { expirationTtl: remainTtl });
-    return jsonResponse(request, env, 400, {
-      ok: false,
-      error: 'wrong-code',
-      attemptsLeft: MAX_ATTEMPTS - att,
+    let record;
+    try {
+      record = JSON.parse(raw);
+    } catch {
+      await kv.delete(codeKey(email));
+      return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
+    }
+    if (nowMs > record.exp) {
+      await kv.delete(codeKey(email));
+      return jsonResponse(request, env, 400, { ok: false, error: 'code-expired' });
+    }
+    const candidate = await hashCode(env.HMAC_SECRET, email, code);
+    if (!timingSafeEqual(candidate, record.h)) {
+      const att = (record.att || 0) + 1;
+      if (att >= MAX_ATTEMPTS) {
+        await kv.delete(codeKey(email));
+        return jsonResponse(request, env, 400, { ok: false, error: 'too-many-attempts' });
+      }
+      const remainTtl = Math.max(60, Math.ceil((record.exp - nowMs) / 1000));
+      await kv.put(codeKey(email), JSON.stringify({ ...record, att }), { expirationTtl: remainTtl });
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'wrong-code',
+        attemptsLeft: MAX_ATTEMPTS - att,
+      });
+    }
+    // Đúng mã: huỷ ngay (dùng 1 lần), xoá bộ đếm gửi lại, rồi cấp token.
+    await kv.delete(codeKey(email));
+    await kv.delete(resendKey(email));
+    const token = await signVerifyToken(env.HMAC_SECRET, email, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      token,
+      expiresInSeconds: TOKEN_TTL_SECONDS,
     });
-  }
-  // Đúng mã: huỷ ngay (dùng 1 lần), xoá bộ đếm gửi lại, rồi cấp token.
-  await kv.delete(codeKey(email));
-  await kv.delete(resendKey(email));
-  const token = await signVerifyToken(env.HMAC_SECRET, email, nowMs);
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    token,
-    expiresInSeconds: TOKEN_TTL_SECONDS,
   });
 }
 
@@ -677,6 +712,10 @@ export function computeEffectiveVipExp(wallet) {
   if (!wallet || typeof wallet !== 'object') return 0;
   const storedExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0));
   const jade = Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0));
+  const freeJade = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0));
+  // Chỉ Ngọc nạp/mua thật mới tính EXP VIP; Ngọc thưởng miễn phí (hàng Free Sổ Mùa,
+  // quà lên cấp VIP, mã quà tặng) không tự kích hoạt chuỗi leo VIP miễn phí.
+  const vipEligibleJade = Math.max(0, jade - freeJade);
   const paidOrdersExp = Array.isArray(wallet.orders)
     ? wallet.orders.reduce((sum, o) => {
         if (o && o.status === 'paid') {
@@ -685,7 +724,7 @@ export function computeEffectiveVipExp(wallet) {
         return sum;
       }, 0)
     : 0;
-  return Math.max(storedExp, paidOrdersExp, jade);
+  return Math.max(storedExp, paidOrdersExp, vipEligibleJade);
 }
 
 export function computeVipLevelFromExp(effectiveExp) {
@@ -699,7 +738,7 @@ export function computeVipLevelFromExp(effectiveExp) {
 
 /**
  * Bảng giá Ngọc Tre (trừ trực tiếp từ sổ cái KV trên server).
- * 10 món xe/nhà: giá Ngọc CHÍNH THỨC theo bảng giá 02/12/2026 (user duyệt 03:31 02/12).
+ * 14 món xe/nhà: giá Ngọc CHÍNH THỨC theo bảng giá 02/12/2026 (khớp 19/19 mục với shopCatalog.ts).
  * 5 món Xu cuối bảng: giá MỞ NHANH bằng Ngọc (mục 3 của bảng giá).
  * Phải khớp 100% với catalog phía app — lệch một số là mua lỗi.
  */
@@ -708,11 +747,15 @@ export const JADE_SHOP_PRICES = Object.freeze({
   'leu-mong-co': 150,
   'nha-co': 180,
   'thuyen-rong': 220,
+  'nha-bang': 240,
   'xe-hoi': 260,
   'khinh-khi-cau': 320,
+  'xe-buyt': 340,
   'xe-lua': 380,
   'biet-thu': 450,
+  'nha-cay': 620,
   'tu-hop-vien': 650,
+  'nha-may': 780,
   'lau-dai': 900,
   'crown': 60,
   'hanfu-set': 55,
@@ -966,44 +1009,54 @@ export async function handleShopValidatePurchase(
   }
 
   const lockKey = `shop:own:${uid}:${itemId}`;
-  if (await env.OTP_KV.get(lockKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
-  }
+  return withKeyLock(`shop:${uid}`, async () => {
+    const ymdh = utcYmdh(nowMs);
+    const rateKey = `shop:buyrate:${uid}:${ymdh}`;
+    const buyCount = Number((await env.OTP_KV.get(rateKey)) || 0);
+    if (buyCount >= MAX_SHOP_PURCHASES_PER_USER_HOUR) {
+      return jsonResponse(request, env, 429, { ok: false, error: 'purchase-rate-limit' });
+    }
+    if (await env.OTP_KV.get(lockKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
+    }
 
-  const nextBalance = balance - spec.price;
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'purchase',
-    uid,
-    itemId,
-    cost: spec.price,
-    currency: spec.currency,
-    nextBalance,
-    iat: issuedAt,
-  });
+    const nextBalance = balance - spec.price;
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'purchase',
+      uid,
+      itemId,
+      cost: spec.price,
+      currency: spec.currency,
+      nextBalance,
+      iat: issuedAt,
+    });
 
-  await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, cost: spec.price, iat: issuedAt, receipt }));
-  await appendShopReceiptKv(env.OTP_KV, uid, {
-    kind: 'purchase',
-    itemId,
-    cost: spec.price,
-    currency: spec.currency,
-    iat: issuedAt,
-    receipt,
-  });
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    itemId,
-    cost: spec.price,
-    currency: spec.currency,
-    nextBalance,
-    receipt,
+    await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, cost: spec.price, iat: issuedAt, receipt }));
+    await env.OTP_KV.put(rateKey, String(buyCount + 1), { expirationTtl: 3700 });
+    await appendShopReceiptKv(env.OTP_KV, uid, {
+      kind: 'purchase',
+      itemId,
+      cost: spec.price,
+      currency: spec.currency,
+      iat: issuedAt,
+      receipt,
+    });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      itemId,
+      cost: spec.price,
+      currency: spec.currency,
+      nextBalance,
+      receipt,
+    });
   });
 }
 
 /**
- * Đổi mã quà tặng chính chủ: bắt buộc Firebase ID Token (RS256), khóa chống nhập trùng theo uid thật
- * trên `OTP_KV` và lưu biên lai HMAC trực tiếp trong `OTP_KV`.
+ * Đổi mã quà tặng chính chủ: bắt buộc Firebase ID Token (RS256), giới hạn tốc độ chống dò mã,
+ * khóa chống nhập trùng theo uid thật trên `OTP_KV`, cộng Ngọc Tre thật vào ví KV (nếu có)
+ * và lưu biên lai HMAC trực tiếp trong `OTP_KV`.
  */
 export async function handleShopRedeemGift(
   request,
@@ -1019,12 +1072,32 @@ export async function handleShopRedeemGift(
     return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
   }
   const uid = caller.uid;
+  const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const ymdh = utcYmdh(nowMs);
+  const uidRateKey = `shop:giftrate:u:${uid}:${ymdh}`;
+  const ipRateKey = `shop:giftrate:ip:${ip}:${ymdh}`;
+  const [uidAttempts, ipAttempts] = await Promise.all([
+    env.OTP_KV.get(uidRateKey),
+    env.OTP_KV.get(ipRateKey),
+  ]);
+  const uidCount = Number(uidAttempts || 0);
+  const ipCount = Number(ipAttempts || 0);
+  if (uidCount >= MAX_GIFT_ATTEMPTS_PER_USER_HOUR || ipCount >= MAX_GIFT_ATTEMPTS_PER_IP_HOUR) {
+    return jsonResponse(request, env, 429, { ok: false, error: 'gift-rate-limit' });
+  }
+
   const body = await readJson(request);
   const code = String(body?.code ?? '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
 
   if (!code || code.length < 3 || code.length > 32) {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-code' });
   }
+
+  // Ghi nhận lượt thử TRƯỚC khi kiểm tra mã để chặn dò brute-force mã bí mật.
+  await Promise.all([
+    env.OTP_KV.put(uidRateKey, String(uidCount + 1), { expirationTtl: 3700 }),
+    env.OTP_KV.put(ipRateKey, String(ipCount + 1), { expirationTtl: 3700 }),
+  ]);
 
   const catalog = loadGiftCodes(env);
   const gift = hasOwn(catalog, code) ? catalog[code] : null;
@@ -1033,55 +1106,84 @@ export async function handleShopRedeemGift(
   }
 
   const redeemKey = `shop:gift:${uid}:${code}`;
-  if (await env.OTP_KV.get(redeemKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
-  }
+  const lockScope = gift.once === true ? `gift-once:${code}` : `wallet:${uid}`;
 
-  // Mã dùng-một-lần-toàn-cục (gift.once): claim key riêng trên KV trước khi
-  // phát biên lai — tài khoản đầu tiên đổi thành công là khoá mã vĩnh viễn.
-  let onceKey = null;
-  if (gift.once === true) {
-    onceKey = `shop:gift-once:${code}`;
-    if (await env.OTP_KV.get(onceKey)) {
+  return withKeyLock(lockScope, async () => {
+    if (await env.OTP_KV.get(redeemKey)) {
       return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
     }
-  }
 
-  const rewardXu = Number(gift.rewardXu || 0);
-  const rewardJade = Number(gift.rewardJade || 0);
-  const rewardItems = Array.isArray(gift.rewardItems) ? gift.rewardItems : [];
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'gift',
-    uid,
-    code,
-    rewardXu,
-    rewardJade,
-    rewardItems,
-    iat: issuedAt,
-  });
+    // Mã dùng-một-lần-toàn-cục (gift.once): claim key riêng trên KV trước khi
+    // phát biên lai — tài khoản đầu tiên đổi thành công là khoá mã vĩnh viễn.
+    let onceKey = null;
+    if (gift.once === true) {
+      onceKey = `shop:gift-once:${code}`;
+      if (await env.OTP_KV.get(onceKey)) {
+        return jsonResponse(request, env, 409, { ok: false, error: 'already-redeemed' });
+      }
+    }
 
-  if (onceKey) {
-    await env.OTP_KV.put(onceKey, JSON.stringify({ code, uid, iat: issuedAt }));
-  }
+    const rewardXu = Math.max(0, Math.floor(Number(gift.rewardXu || 0)));
+    const rewardJade = Math.max(0, Math.floor(Number(gift.rewardJade || 0)));
+    const rewardItems = Array.isArray(gift.rewardItems) ? gift.rewardItems : [];
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'gift',
+      uid,
+      code,
+      rewardXu,
+      rewardJade,
+      rewardItems,
+      iat: issuedAt,
+    });
 
-  await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, rewardJade, iat: issuedAt, receipt }));
-  await appendShopReceiptKv(env.OTP_KV, uid, {
-    kind: 'gift',
-    code,
-    rewardXu,
-    rewardJade,
-    rewardItems,
-    iat: issuedAt,
-    receipt,
-  });
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    code,
-    rewardXu,
-    rewardJade,
-    rewardItems,
-    receipt,
+    if (onceKey) {
+      await env.OTP_KV.put(onceKey, JSON.stringify({ code, uid, iat: issuedAt }));
+    }
+
+    await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, rewardJade, iat: issuedAt, receipt }));
+
+    // Nếu mã có Ngọc Tre -> cộng thẳng vào ví server trên KV (đánh dấu là Ngọc tặng miễn phí
+    // để không tự kích hoạt leo VIP không nạp tiền).
+    let wallet = undefined;
+    if (rewardJade > 0) {
+      const creditWallet = async () => {
+        const w = await loadBillingWallet(env.OTP_KV, uid, nowMs);
+        w.jadeCoins += rewardJade;
+        w.freeJadeCoins = Math.max(0, Math.floor(Number(w.freeJadeCoins) || 0)) + rewardJade;
+        return saveBillingWallet(env.OTP_KV, uid, w, nowMs);
+      };
+      wallet = lockScope === `wallet:${uid}` ? await creditWallet() : await withKeyLock(`wallet:${uid}`, creditWallet);
+    }
+
+    // Ghi nhận sở hữu phía server cho các món đồ tặng kèm để tránh mua trùng sau này.
+    for (const itemId of rewardItems) {
+      if (typeof itemId === 'string' && hasOwn(SHOP_ITEM_CATALOG, itemId)) {
+        const ownKey = `shop:own:${uid}:${itemId}`;
+        if (!(await env.OTP_KV.get(ownKey))) {
+          await env.OTP_KV.put(ownKey, JSON.stringify({ itemId, source: 'gift', code, iat: issuedAt, receipt }));
+        }
+      }
+    }
+
+    await appendShopReceiptKv(env.OTP_KV, uid, {
+      kind: 'gift',
+      code,
+      rewardXu,
+      rewardJade,
+      rewardItems,
+      iat: issuedAt,
+      receipt,
+    });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      code,
+      rewardXu,
+      rewardJade,
+      rewardItems,
+      ...(wallet ? { wallet } : {}),
+      receipt,
+    });
   });
 }
 
@@ -1138,6 +1240,7 @@ export function getYmdVn(nowMs = Date.now()) {
 function defaultWallet(nowMs = Date.now()) {
   return {
     jadeCoins: 0,
+    freeJadeCoins: 0,
     vipExp: 0,
     claimedVipLevels: [],
     studyPassUntil: null,
@@ -1161,6 +1264,7 @@ async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
           ...defaultWallet(nowMs),
           ...parsed,
           jadeCoins: Math.max(0, Math.floor(Number(parsed.jadeCoins) || 0)),
+          freeJadeCoins: Math.max(0, Math.floor(Number(parsed.freeJadeCoins) || 0)),
           vipExp: Math.max(0, Math.floor(Number(parsed.vipExp) || 0)),
           claimedVipLevels: Array.isArray(parsed.claimedVipLevels)
             ? parsed.claimedVipLevels.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
@@ -1189,9 +1293,12 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
   const keptOrders = [...paidOrders, ...otherOrders].sort(
     (a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0),
   );
+  const jadeCoins = Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0));
+  const freeJadeCoins = Math.min(jadeCoins, Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)));
   const next = {
     ...wallet,
-    jadeCoins: Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0)),
+    jadeCoins,
+    freeJadeCoins,
     vipExp: Math.max(0, Math.floor(Number(wallet.vipExp) || 0)),
     claimedVipLevels: Array.from(new Set((wallet.claimedVipLevels || []).map((n) => Number(n))))
       .filter((n) => Number.isInteger(n) && n >= 1)
@@ -1300,145 +1407,149 @@ async function fulfillBillingOrder({
   allowCancelled = false,
 }) {
   const orderCode = String(order.orderCode);
-  const paidLockKey = `billing:paid:${orderCode}`;
-  if (await env.OTP_KV.get(paidLockKey)) {
-    return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
-  }
-  if (order.status === 'cancelled' && !allowCancelled) {
-    // Lưu vết kiểm toán khi tiền thật đã vào tài khoản nhưng khách lỡ bấm huỷ đơn trước đó
-    // để admin tra cứu và chốt lại thủ công qua /billing/admin/confirm-order.
-    await env.OTP_KV.put(
-      `billing:orphan:${orderCode}`,
-      JSON.stringify({
+  return withKeyLock(`order:${orderCode}`, () =>
+    withKeyLock(`wallet:${order.uid}`, async () => {
+      const paidLockKey = `billing:paid:${orderCode}`;
+      if (await env.OTP_KV.get(paidLockKey)) {
+        return { status: 200, body: { ok: true, duplicate: true, orderCode: Number(orderCode) } };
+      }
+      if (order.status === 'cancelled' && !allowCancelled) {
+        // Lưu vết kiểm toán khi tiền thật đã vào tài khoản nhưng khách lỡ bấm huỷ đơn trước đó
+        // để admin tra cứu và chốt lại thủ công qua /billing/admin/confirm-order.
+        await env.OTP_KV.put(
+          `billing:orphan:${orderCode}`,
+          JSON.stringify({
+            orderCode: Number(orderCode),
+            transferCode: order.transferCode || null,
+            uid: order.uid,
+            productId: order.productId,
+            paidAmount,
+            provider,
+            externalRef,
+            receivedAt: Math.floor(nowMs / 1000),
+          }),
+          { expirationTtl: 86400 * 90 },
+        );
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            ignored: true,
+            reason: 'order-cancelled',
+            loggedOrphan: true,
+            orderCode: Number(orderCode),
+          },
+        };
+      }
+
+      const product = hasOwn(BILLING_PRODUCTS, order.productId) ? BILLING_PRODUCTS[order.productId] : null;
+      if (!product) {
+        return { status: 400, body: { ok: false, error: 'unknown-product' } };
+      }
+      if (paidAmount < product.amountVnd) {
+        return {
+          status: 400,
+          body: { ok: false, error: 'amount-mismatch', required: product.amountVnd, received: paidAmount },
+        };
+      }
+
+      const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
+      const issuedAt = Math.floor(nowMs / 1000);
+      let jadeAdded = 0;
+      let passLevelsAdded = 0;
+      const vipExpAdded = Math.max(1, Math.floor(paidAmount / 1000));
+
+      if (product.kind === 'jade') {
+        jadeAdded = product.jadeAmount;
+        wallet.jadeCoins += jadeAdded;
+      } else if (product.kind === 'pass') {
+        jadeAdded = product.bonusJade || 0;
+        wallet.jadeCoins += jadeAdded;
+        const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
+        wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
+        const targetSeason = order.seasonId || getSeasonIdVn(nowMs);
+        wallet.passSeasons[targetSeason] = true;
+        passLevelsAdded = Math.max(0, Math.floor(Number(product.bonusLevels) || 0));
+        if (passLevelsAdded > 0) {
+          wallet.passBonusXp[targetSeason] =
+            Number(wallet.passBonusXp[targetSeason] || 0) + passLevelsAdded * PASS_XP_PER_LEVEL;
+        }
+      }
+      wallet.vipExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0)) + vipExpAdded;
+
+      const receipt = await signShopReceipt(env.HMAC_SECRET, {
+        kind: 'billing',
+        uid: order.uid,
         orderCode: Number(orderCode),
         transferCode: order.transferCode || null,
-        uid: order.uid,
-        productId: order.productId,
-        paidAmount,
+        productId: product.id,
+        amountVnd: paidAmount,
+        jadeAdded,
+        passLevelsAdded,
+        vipExpAdded,
         provider,
         externalRef,
-        receivedAt: Math.floor(nowMs / 1000),
-      }),
-      { expirationTtl: 86400 * 90 },
-    );
-    return {
-      status: 200,
-      body: {
-        ok: true,
-        ignored: true,
-        reason: 'order-cancelled',
-        loggedOrphan: true,
+        iat: issuedAt,
+      });
+
+      order.status = 'paid';
+      order.paidAt = issuedAt;
+      order.provider = provider;
+      order.externalRef = externalRef;
+      order.receipt = receipt;
+      await env.OTP_KV.put(
+        paidLockKey,
+        JSON.stringify({ orderCode, transferCode: order.transferCode || null, uid: order.uid, provider, iat: issuedAt, receipt }),
+      );
+      await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order));
+
+      const idx = wallet.orders.findIndex((o) => String(o.orderCode) === orderCode);
+      if (idx >= 0) {
+        wallet.orders[idx] = { ...wallet.orders[idx], status: 'paid', paidAt: issuedAt, provider, receipt };
+      } else {
+        wallet.orders.push({
+          orderCode: Number(orderCode),
+          transferCode: order.transferCode || undefined,
+          productId: product.id,
+          labelVi: product.labelVi,
+          amountVnd: paidAmount,
+          status: 'paid',
+          provider,
+          createdAt: order.createdAt,
+          paidAt: issuedAt,
+          receipt,
+        });
+      }
+      await saveBillingWallet(env.OTP_KV, order.uid, wallet, nowMs);
+      await appendShopReceiptKv(env.OTP_KV, order.uid, {
+        kind: 'billing',
         orderCode: Number(orderCode),
-      },
-    };
-  }
+        transferCode: order.transferCode || null,
+        productId: product.id,
+        amountVnd: paidAmount,
+        jadeAdded,
+        provider,
+        iat: issuedAt,
+        receipt,
+      });
 
-  const product = hasOwn(BILLING_PRODUCTS, order.productId) ? BILLING_PRODUCTS[order.productId] : null;
-  if (!product) {
-    return { status: 400, body: { ok: false, error: 'unknown-product' } };
-  }
-  if (paidAmount < product.amountVnd) {
-    return {
-      status: 400,
-      body: { ok: false, error: 'amount-mismatch', required: product.amountVnd, received: paidAmount },
-    };
-  }
-
-  const wallet = await loadBillingWallet(env.OTP_KV, order.uid, nowMs);
-  const issuedAt = Math.floor(nowMs / 1000);
-  let jadeAdded = 0;
-  let passLevelsAdded = 0;
-  const vipExpAdded = Math.max(1, Math.floor(paidAmount / 1000));
-
-  if (product.kind === 'jade') {
-    jadeAdded = product.jadeAmount;
-    wallet.jadeCoins += jadeAdded;
-  } else if (product.kind === 'pass') {
-    jadeAdded = product.bonusJade || 0;
-    wallet.jadeCoins += jadeAdded;
-    const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
-    wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
-    const targetSeason = order.seasonId || getSeasonIdVn(nowMs);
-    wallet.passSeasons[targetSeason] = true;
-    passLevelsAdded = Math.max(0, Math.floor(Number(product.bonusLevels) || 0));
-    if (passLevelsAdded > 0) {
-      wallet.passBonusXp[targetSeason] =
-        Number(wallet.passBonusXp[targetSeason] || 0) + passLevelsAdded * PASS_XP_PER_LEVEL;
-    }
-  }
-  wallet.vipExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0)) + vipExpAdded;
-
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'billing',
-    uid: order.uid,
-    orderCode: Number(orderCode),
-    transferCode: order.transferCode || null,
-    productId: product.id,
-    amountVnd: paidAmount,
-    jadeAdded,
-    passLevelsAdded,
-    vipExpAdded,
-    provider,
-    externalRef,
-    iat: issuedAt,
-  });
-
-  order.status = 'paid';
-  order.paidAt = issuedAt;
-  order.provider = provider;
-  order.externalRef = externalRef;
-  order.receipt = receipt;
-  await env.OTP_KV.put(
-    paidLockKey,
-    JSON.stringify({ orderCode, transferCode: order.transferCode || null, uid: order.uid, provider, iat: issuedAt, receipt }),
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          orderCode: Number(orderCode),
+          transferCode: order.transferCode || null,
+          provider,
+          jadeAdded,
+          passLevelsAdded,
+          vipExpAdded,
+          vipExp: computeEffectiveVipExp(wallet),
+          vipLevel: computeVipLevelFromExp(computeEffectiveVipExp(wallet)),
+          receipt,
+        },
+      };
+    }),
   );
-  await env.OTP_KV.put(`billing:order:${orderCode}`, JSON.stringify(order));
-
-  const idx = wallet.orders.findIndex((o) => String(o.orderCode) === orderCode);
-  if (idx >= 0) {
-    wallet.orders[idx] = { ...wallet.orders[idx], status: 'paid', paidAt: issuedAt, provider, receipt };
-  } else {
-    wallet.orders.push({
-      orderCode: Number(orderCode),
-      transferCode: order.transferCode || undefined,
-      productId: product.id,
-      labelVi: product.labelVi,
-      amountVnd: paidAmount,
-      status: 'paid',
-      provider,
-      createdAt: order.createdAt,
-      paidAt: issuedAt,
-      receipt,
-    });
-  }
-  await saveBillingWallet(env.OTP_KV, order.uid, wallet, nowMs);
-  await appendShopReceiptKv(env.OTP_KV, order.uid, {
-    kind: 'billing',
-    orderCode: Number(orderCode),
-    transferCode: order.transferCode || null,
-    productId: product.id,
-    amountVnd: paidAmount,
-    jadeAdded,
-    provider,
-    iat: issuedAt,
-    receipt,
-  });
-
-  return {
-    status: 200,
-    body: {
-      ok: true,
-      orderCode: Number(orderCode),
-      transferCode: order.transferCode || null,
-      provider,
-      jadeAdded,
-      passLevelsAdded,
-      vipExpAdded,
-      vipExp: computeEffectiveVipExp(wallet),
-      vipLevel: computeVipLevelFromExp(computeEffectiveVipExp(wallet)),
-      receipt,
-    },
-  };
 }
 
 /** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng, cấp VIP và lịch sử đơn hàng chính chủ từ KV. */
@@ -1521,11 +1632,29 @@ export async function handleBillingCreateOrder(
     });
   }
 
-  const orderCode = generateOrderCode(nowMs);
-  let transferCode = generateTransferCode();
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (!(await env.OTP_KV.get(`billing:code:${transferCode}`))) break;
-    transferCode = generateTransferCode();
+  // Kiểm tra chống trùng orderCode & transferCode để 2 đơn tạo cùng lúc không bao giờ ghi đè nhau.
+  let orderCode = 0;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidate = generateOrderCode(nowMs);
+    if (!(await env.OTP_KV.get(`billing:order:${candidate}`))) {
+      orderCode = candidate;
+      break;
+    }
+  }
+  if (!orderCode) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'order-code-collision' });
+  }
+
+  let transferCode = '';
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const candidate = generateTransferCode();
+    if (!(await env.OTP_KV.get(`billing:code:${candidate}`))) {
+      transferCode = candidate;
+      break;
+    }
+  }
+  if (!transferCode) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'transfer-code-collision' });
   }
   const seasonId = getSeasonIdVn(nowMs);
   const createdAt = Math.floor(nowMs / 1000);
@@ -1774,9 +1903,10 @@ export async function handlePayOsWebhook(request, env, nowMs = Date.now()) {
   const data = payload.data || {};
   const orderCode = String(data.orderCode ?? '').trim();
   const paidAmount = Number(data.amount ?? 0);
-  const code = String(payload.code ?? data.code ?? '');
+  // Chỉ tin `data.code` nằm BÊN TRONG payload.data đã ký HMAC (không tin top-level payload.code chưa ký).
+  const signedCode = String(data.code ?? '').trim();
 
-  if (code !== '00' || !orderCode) {
+  if (payload.success === false || signedCode !== '00' || !orderCode) {
     return jsonResponse(request, env, 200, { ok: true, ignored: true });
   }
 
@@ -1818,17 +1948,16 @@ export async function handleSePayWebhook(request, env, nowMs = Date.now()) {
   if (!payload || typeof payload !== 'object') {
     return jsonResponse(request, env, 400, { ok: false, error: 'invalid-payload' });
   }
-  const transferType = String(payload.transferType ?? '').toLowerCase();
-  if (transferType && transferType !== 'in') {
+  // Fail-closed: bắt buộc giao dịch tiền vào ('in') và khớp đúng STK MB Bank đã cấu hình.
+  const transferType = String(payload.transferType ?? '').trim().toLowerCase();
+  if (transferType !== 'in') {
     return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'not-incoming' });
   }
 
   const bank = getBankReceiver(env);
-  if (payload.accountNumber) {
-    const incomingAcc = String(payload.accountNumber).replace(/\s+/g, '');
-    if (incomingAcc && incomingAcc !== bank.accountNumber) {
-      return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'account-mismatch' });
-    }
+  const incomingAcc = String(payload.accountNumber ?? '').replace(/\s+/g, '');
+  if (!incomingAcc || incomingAcc !== bank.accountNumber) {
+    return jsonResponse(request, env, 200, { ok: true, ignored: true, reason: 'account-mismatch' });
   }
 
   const rawText = [payload.code, payload.content, payload.description].filter(Boolean).join(' ');
@@ -1928,47 +2057,52 @@ export async function handleBillingSpendJade(
   }
 
   const lockKey = `shop:own:${caller.uid}:${itemId}`;
-  if (await env.OTP_KV.get(lockKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
-  }
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    if (await env.OTP_KV.get(lockKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
+    }
 
-  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
-  if (wallet.jadeCoins < jadeCost) {
-    return jsonResponse(request, env, 400, {
-      ok: false,
-      error: 'insufficient-jade',
-      required: jadeCost,
-      jadeCoins: wallet.jadeCoins,
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    if (wallet.jadeCoins < jadeCost) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'insufficient-jade',
+        required: jadeCost,
+        jadeCoins: wallet.jadeCoins,
+      });
+    }
+
+    // Ưu tiên trừ vào phần Ngọc miễn phí trước để không làm lệch phần Ngọc nạp tính VIP.
+    const freeUsed = Math.min(Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)), jadeCost);
+    wallet.jadeCoins -= jadeCost;
+    wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0) - freeUsed);
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'jade-purchase',
+      uid: caller.uid,
+      itemId,
+      costJade: jadeCost,
+      remainingJade: wallet.jadeCoins,
+      iat: issuedAt,
     });
-  }
 
-  wallet.jadeCoins -= jadeCost;
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'jade-purchase',
-    uid: caller.uid,
-    itemId,
-    costJade: jadeCost,
-    remainingJade: wallet.jadeCoins,
-    iat: issuedAt,
-  });
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, costJade: jadeCost, iat: issuedAt, receipt }));
+    await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+      kind: 'jade-purchase',
+      itemId,
+      costJade: jadeCost,
+      iat: issuedAt,
+      receipt,
+    });
 
-  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
-  await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, costJade: jadeCost, iat: issuedAt, receipt }));
-  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
-    kind: 'jade-purchase',
-    itemId,
-    costJade: jadeCost,
-    iat: issuedAt,
-    receipt,
-  });
-
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    itemId,
-    costJade: jadeCost,
-    jadeCoins: wallet.jadeCoins,
-    receipt,
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      itemId,
+      costJade: jadeCost,
+      jadeCoins: wallet.jadeCoins,
+      receipt,
+    });
   });
 }
 
@@ -2041,7 +2175,11 @@ export async function fetchServerPassXpFromFirestore(
     if (!Number.isFinite(rawPassXp) || rawPassXp < 0) {
       return { ok: false, error: 'server-xp-missing' };
     }
-    return { ok: true, found: true, passXp: Math.min(maxSeasonXp, Math.floor(rawPassXp)) };
+    // Nếu có trường tổng `xp`, passXp trong 1 mùa không bao giờ được vượt tổng XP tích lũy.
+    const rawTotalXp = readFirestoreNumericField(fields.xp);
+    const boundedPassXp =
+      Number.isFinite(rawTotalXp) && rawTotalXp >= 0 ? Math.min(rawPassXp, rawTotalXp) : rawPassXp;
+    return { ok: true, found: true, passXp: Math.min(maxSeasonXp, Math.floor(boundedPassXp)) };
   }
 
   // Tài khoản đã đồng bộ trên bản cũ chưa có field passSeasonId/passXp: dùng `xp` thật từ hồ sơ Firestore.
@@ -2093,106 +2231,112 @@ export async function handlePassClaim(
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-tier' });
   }
 
-  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
-  if (track === 'paid' && !isPassActiveForSeason(wallet, seasonId, nowMs)) {
-    return jsonResponse(request, env, 403, { ok: false, error: 'pass-required' });
-  }
-
-  const bonusXp = Math.max(0, Math.floor(Number(wallet.passBonusXp[seasonId]) || 0));
-  const requiredXp = level * PASS_XP_PER_LEVEL;
-  let effectiveXp = bonusXp;
-
-  if (effectiveXp < requiredXp) {
-    const xpLookup = await fetchServerPassXpFromFirestore(
-      caller.uid,
-      caller.idToken,
-      seasonId,
-      env,
-      fetchImpl,
-    );
-    if (!xpLookup.ok) {
-      return jsonResponse(request, env, 503, {
-        ok: false,
-        error: xpLookup.error || 'server-xp-unavailable',
-      });
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    if (track === 'paid' && !isPassActiveForSeason(wallet, seasonId, nowMs)) {
+      return jsonResponse(request, env, 403, { ok: false, error: 'pass-required' });
     }
-    if (!xpLookup.found && bonusXp === 0) {
+
+    const bonusXp = Math.max(0, Math.floor(Number(wallet.passBonusXp[seasonId]) || 0));
+    const requiredXp = level * PASS_XP_PER_LEVEL;
+    let effectiveXp = bonusXp;
+
+    if (effectiveXp < requiredXp) {
+      const xpLookup = await fetchServerPassXpFromFirestore(
+        caller.uid,
+        caller.idToken,
+        seasonId,
+        env,
+        fetchImpl,
+      );
+      if (!xpLookup.ok) {
+        return jsonResponse(request, env, 503, {
+          ok: false,
+          error: xpLookup.error || 'server-xp-unavailable',
+        });
+      }
+      if (!xpLookup.found && bonusXp === 0) {
+        return jsonResponse(request, env, 400, {
+          ok: false,
+          error: 'server-xp-not-found',
+          requiredXp,
+          effectiveXp: 0,
+        });
+      }
+      effectiveXp = Math.min(maxSeasonXp, xpLookup.passXp + bonusXp);
+    }
+
+    if (effectiveXp < requiredXp) {
       return jsonResponse(request, env, 400, {
         ok: false,
-        error: 'server-xp-not-found',
+        error: 'level-not-reached',
         requiredXp,
-        effectiveXp: 0,
+        effectiveXp,
       });
     }
-    effectiveXp = Math.min(maxSeasonXp, xpLookup.passXp + bonusXp);
-  }
 
-  if (effectiveXp < requiredXp) {
-    return jsonResponse(request, env, 400, {
-      ok: false,
-      error: 'level-not-reached',
-      requiredXp,
-      effectiveXp,
+    const claimKey = `billing:pass:${caller.uid}:${seasonId}:${track}:${level}`;
+    if (await env.OTP_KV.get(claimKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
+    }
+
+    const reward = track === 'paid' ? tier.paid : tier.free;
+    const rewardXu = Number(reward.xu || 0);
+    const rewardJade = Number(reward.jade || 0);
+    const rewardFreezes = Number(reward.freezes || 0);
+    const rewardItemId = reward.itemId || null;
+
+    if (rewardJade > 0) {
+      wallet.jadeCoins += rewardJade;
+      // Ngọc thưởng từ hàng Miễn phí không tính EXP VIP (chống cày/giả XP để tự mở VIP miễn phí).
+      if (track === 'free') {
+        wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+      }
+    }
+    const bucket = track === 'paid' ? wallet.claimedPaid : wallet.claimedFree;
+    const list = Array.isArray(bucket[seasonId]) ? bucket[seasonId].slice() : [];
+    if (!list.includes(level)) list.push(level);
+    bucket[seasonId] = list.sort((a, b) => a - b);
+
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'pass-claim',
+      uid: caller.uid,
+      seasonId,
+      track,
+      level,
+      rewardXu,
+      rewardJade,
+      rewardItemId,
+      iat: issuedAt,
     });
-  }
 
-  const claimKey = `billing:pass:${caller.uid}:${seasonId}:${track}:${level}`;
-  if (await env.OTP_KV.get(claimKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
-  }
+    await env.OTP_KV.put(claimKey, JSON.stringify({ level, track, iat: issuedAt, receipt }));
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+      kind: 'pass-claim',
+      seasonId,
+      track,
+      level,
+      rewardXu,
+      rewardJade,
+      rewardItemId,
+      iat: issuedAt,
+      receipt,
+    });
 
-  const reward = track === 'paid' ? tier.paid : tier.free;
-  const rewardXu = Number(reward.xu || 0);
-  const rewardJade = Number(reward.jade || 0);
-  const rewardFreezes = Number(reward.freezes || 0);
-  const rewardItemId = reward.itemId || null;
-
-  if (rewardJade > 0) {
-    wallet.jadeCoins += rewardJade;
-  }
-  const bucket = track === 'paid' ? wallet.claimedPaid : wallet.claimedFree;
-  const list = Array.isArray(bucket[seasonId]) ? bucket[seasonId].slice() : [];
-  if (!list.includes(level)) list.push(level);
-  bucket[seasonId] = list.sort((a, b) => a - b);
-
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'pass-claim',
-    uid: caller.uid,
-    seasonId,
-    track,
-    level,
-    rewardXu,
-    rewardJade,
-    rewardItemId,
-    iat: issuedAt,
-  });
-
-  await env.OTP_KV.put(claimKey, JSON.stringify({ level, track, iat: issuedAt, receipt }));
-  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
-  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
-    kind: 'pass-claim',
-    seasonId,
-    track,
-    level,
-    rewardXu,
-    rewardJade,
-    rewardItemId,
-    iat: issuedAt,
-    receipt,
-  });
-
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    seasonId,
-    track,
-    level,
-    rewardXu,
-    rewardJade,
-    rewardFreezes,
-    rewardItemId,
-    wallet,
-    receipt,
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      seasonId,
+      track,
+      level,
+      rewardXu,
+      rewardJade,
+      rewardFreezes,
+      rewardItemId,
+      wallet,
+      receipt,
+    });
   });
 }
 
@@ -2213,52 +2357,57 @@ export async function handlePassCheckin(
   const ymd = getYmdVn(nowMs);
   const seasonId = getSeasonIdVn(nowMs);
   const lockKey = `billing:checkin:${caller.uid}:${ymd}`;
-  if (await env.OTP_KV.get(lockKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-checked-in', ymd });
-  }
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    if (await env.OTP_KV.get(lockKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-checked-in', ymd });
+    }
 
-  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
-  const passActive = isPassActiveForSeason(wallet, seasonId, nowMs);
-  const rewardXu = passActive ? 25 : 15;
-  const rewardJade = passActive ? 5 : 0;
-  const rewardPassXp = 30;
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    const passActive = isPassActiveForSeason(wallet, seasonId, nowMs);
+    const rewardXu = passActive ? 25 : 15;
+    const rewardJade = passActive ? 5 : 0;
+    const rewardPassXp = 30;
 
-  wallet.jadeCoins += rewardJade;
-  if (!wallet.checkinDates.includes(ymd)) wallet.checkinDates.push(ymd);
-  wallet.passBonusXp[seasonId] = Number(wallet.passBonusXp[seasonId] || 0) + rewardPassXp;
+    wallet.jadeCoins += rewardJade;
+    if (rewardJade > 0) {
+      wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+    }
+    if (!wallet.checkinDates.includes(ymd)) wallet.checkinDates.push(ymd);
+    wallet.passBonusXp[seasonId] = Number(wallet.passBonusXp[seasonId] || 0) + rewardPassXp;
 
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'pass-checkin',
-    uid: caller.uid,
-    ymd,
-    rewardXu,
-    rewardJade,
-    rewardPassXp,
-    iat: issuedAt,
-  });
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'pass-checkin',
+      uid: caller.uid,
+      ymd,
+      rewardXu,
+      rewardJade,
+      rewardPassXp,
+      iat: issuedAt,
+    });
 
-  await env.OTP_KV.put(lockKey, JSON.stringify({ ymd, rewardXu, rewardJade, iat: issuedAt }), {
-    expirationTtl: 86400 * 45,
-  });
-  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    await env.OTP_KV.put(lockKey, JSON.stringify({ ymd, rewardXu, rewardJade, iat: issuedAt }), {
+      expirationTtl: 86400 * 45,
+    });
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
 
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    ymd,
-    seasonId,
-    passActive,
-    rewardXu,
-    rewardJade,
-    rewardPassXp,
-    wallet,
-    receipt,
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      ymd,
+      seasonId,
+      passActive,
+      rewardXu,
+      rewardJade,
+      rewardPassXp,
+      wallet,
+      receipt,
+    });
   });
 }
 
 /**
- * Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..8).
- * Xác thực điểm VIP trực tiếp từ sổ cái server (`Math.max(vipExp từ đơn nạp, số Ngọc Tre hiện có)`).
+ * Nhận quà lên mốc VIP (1 lần duy nhất cho mỗi cấp VIP 1..15).
+ * Xác thực điểm VIP trực tiếp từ sổ cái server (chỉ tính tiền nạp & Ngọc nạp thật, không tính Ngọc thưởng miễn phí).
  */
 export async function handleVipClaim(
   request,
@@ -2280,68 +2429,72 @@ export async function handleVipClaim(
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-vip-tier' });
   }
 
-  const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
-  const effectiveExp = computeEffectiveVipExp(wallet);
-  if (effectiveExp < tier.minExp) {
-    return jsonResponse(request, env, 400, {
-      ok: false,
-      error: 'vip-level-not-reached',
-      requiredExp: tier.minExp,
-      currentExp: effectiveExp,
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    const effectiveExp = computeEffectiveVipExp(wallet);
+    if (effectiveExp < tier.minExp) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'vip-level-not-reached',
+        requiredExp: tier.minExp,
+        currentExp: effectiveExp,
+      });
+    }
+
+    const claimKey = `billing:vip:${caller.uid}:${level}`;
+    if (await env.OTP_KV.get(claimKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
+    }
+
+    const rewardXu = Number(tier.reward.xu || 0);
+    const rewardJade = Number(tier.reward.jade || 0);
+    const rewardFreezes = Number(tier.reward.freezes || 0);
+
+    wallet.vipExp = Math.max(wallet.vipExp, effectiveExp);
+    if (rewardJade > 0) {
+      wallet.jadeCoins += rewardJade;
+      // Ngọc thưởng lên cấp VIP không tự cộng dồn vào EXP VIP để leo cấp kế tiếp.
+      wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+    }
+    const claimed = Array.isArray(wallet.claimedVipLevels) ? wallet.claimedVipLevels.slice() : [];
+    if (!claimed.includes(level)) claimed.push(level);
+    wallet.claimedVipLevels = claimed.sort((a, b) => a - b);
+
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'vip-claim',
+      uid: caller.uid,
+      level,
+      rewardXu,
+      rewardJade,
+      rewardFreezes,
+      iat: issuedAt,
     });
-  }
 
-  const claimKey = `billing:vip:${caller.uid}:${level}`;
-  if (await env.OTP_KV.get(claimKey)) {
-    return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
-  }
+    await env.OTP_KV.put(claimKey, JSON.stringify({ level, iat: issuedAt, receipt }));
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+      kind: 'vip-claim',
+      level,
+      rewardXu,
+      rewardJade,
+      rewardFreezes,
+      iat: issuedAt,
+      receipt,
+    });
 
-  const rewardXu = Number(tier.reward.xu || 0);
-  const rewardJade = Number(tier.reward.jade || 0);
-  const rewardFreezes = Number(tier.reward.freezes || 0);
-
-  wallet.vipExp = Math.max(wallet.vipExp, effectiveExp);
-  if (rewardJade > 0) {
-    wallet.jadeCoins += rewardJade;
-  }
-  const claimed = Array.isArray(wallet.claimedVipLevels) ? wallet.claimedVipLevels.slice() : [];
-  if (!claimed.includes(level)) claimed.push(level);
-  wallet.claimedVipLevels = claimed.sort((a, b) => a - b);
-
-  const issuedAt = Math.floor(nowMs / 1000);
-  const receipt = await signShopReceipt(env.HMAC_SECRET, {
-    kind: 'vip-claim',
-    uid: caller.uid,
-    level,
-    rewardXu,
-    rewardJade,
-    rewardFreezes,
-    iat: issuedAt,
-  });
-
-  await env.OTP_KV.put(claimKey, JSON.stringify({ level, iat: issuedAt, receipt }));
-  await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
-  await appendShopReceiptKv(env.OTP_KV, caller.uid, {
-    kind: 'vip-claim',
-    level,
-    rewardXu,
-    rewardJade,
-    rewardFreezes,
-    iat: issuedAt,
-    receipt,
-  });
-
-  const nextExp = computeEffectiveVipExp(wallet);
-  return jsonResponse(request, env, 200, {
-    ok: true,
-    level,
-    rewardXu,
-    rewardJade,
-    rewardFreezes,
-    vipExp: nextExp,
-    vipLevel: computeVipLevelFromExp(nextExp),
-    wallet,
-    receipt,
+    const nextExp = computeEffectiveVipExp(wallet);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      level,
+      rewardXu,
+      rewardJade,
+      rewardFreezes,
+      vipExp: nextExp,
+      vipLevel: computeVipLevelFromExp(nextExp),
+      wallet,
+      receipt,
+    });
   });
 }
 

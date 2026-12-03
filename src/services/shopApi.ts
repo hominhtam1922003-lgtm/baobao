@@ -17,6 +17,7 @@ export interface ServerGiftResult {
   rewardXu?: number;
   rewardItems?: string[];
   rewardJade?: number;
+  wallet?: { jadeCoins?: number };
   receipt?: string;
   error?: string;
 }
@@ -134,6 +135,7 @@ export async function redeemGiftWithServer(params: {
       rewardXu?: number;
       rewardJade?: number;
       rewardItems?: string[];
+      wallet?: { jadeCoins?: number };
       receipt?: string;
       error?: string;
     };
@@ -152,6 +154,7 @@ export async function redeemGiftWithServer(params: {
       rewardXu: data.rewardXu,
       rewardItems: data.rewardItems,
       rewardJade: data.rewardJade,
+      wallet: data.wallet,
       receipt: data.receipt,
       error: data.error ?? (res.status === 404 ? 'unknown-code' : undefined),
     };

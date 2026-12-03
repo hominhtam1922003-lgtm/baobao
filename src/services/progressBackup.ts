@@ -55,6 +55,38 @@ function validateBackup(data: unknown): data is BackupPayload {
   );
 }
 
+const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isNonNegativeFinite(v: unknown): boolean {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0;
+}
+
+function isOptionalNonNegativeFinite(v: unknown): boolean {
+  return v === undefined || isNonNegativeFinite(v);
+}
+
+function sanitizeNumberMap(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (FORBIDDEN_RECORD_KEYS.has(k)) continue;
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function sanitizeStringMap(raw: unknown): Record<string, string> | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (FORBIDDEN_RECORD_KEYS.has(k)) continue;
+    if (typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
 export async function importBackupJson(rawJson: string): Promise<{ ok: boolean; error?: string }> {
   let parsed: unknown;
   try {
@@ -97,19 +129,31 @@ export async function importBackupJson(rawJson: string): Promise<{ ok: boolean; 
     if (
       p &&
       p.id === 'main' &&
-      Number.isFinite(p.xp) &&
-      Number.isFinite(p.streak) &&
-      Number.isFinite(p.bestStreak) &&
-      Number.isFinite(p.freezesLeft) &&
+      isNonNegativeFinite(p.xp) &&
+      isNonNegativeFinite(p.streak) &&
+      isNonNegativeFinite(p.bestStreak) &&
+      isNonNegativeFinite(p.freezesLeft) &&
+      isOptionalNonNegativeFinite(p.coins) &&
+      isOptionalNonNegativeFinite(p.jadeCoins) &&
+      isOptionalNonNegativeFinite(p.vipExp) &&
+      isOptionalNonNegativeFinite(p.passXp) &&
       p.skillXp &&
-      Number.isFinite(p.skillXp.giaoTiep) &&
-      Number.isFinite(p.skillXp.doc) &&
-      Number.isFinite(p.skillXp.nghe) &&
-      Number.isFinite(p.skillXp.viet)
+      isNonNegativeFinite(p.skillXp.giaoTiep) &&
+      isNonNegativeFinite(p.skillXp.doc) &&
+      isNonNegativeFinite(p.skillXp.nghe) &&
+      isNonNegativeFinite(p.skillXp.viet)
     ) {
-      await tx.objectStore('progress').put(p);
+      const cleanWardrobe = sanitizeStringMap(p.wardrobe);
+      const cleanProgress: ProgressRecord = {
+        ...p,
+        lessonProgress: sanitizeNumberMap(p.lessonProgress),
+        storyBookmarks: sanitizeNumberMap(p.storyBookmarks),
+        ...(cleanWardrobe ? { wardrobe: cleanWardrobe as unknown as ProgressRecord['wardrobe'] } : {}),
+      };
+      await tx.objectStore('progress').put(cleanProgress);
     } else {
       tx.abort();
+      await tx.done.catch(() => {});
       return { ok: false, error: 'Dữ liệu tiến độ trong file bị hỏng hoặc sai kiểu số.' };
     }
   }
@@ -169,8 +213,6 @@ function maxNum(a: unknown, b: unknown): number {
   const y = typeof b === 'number' && Number.isFinite(b) ? b : 0;
   return Math.max(x, y);
 }
-
-const FORBIDDEN_RECORD_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function maxRecord(a: unknown, b: unknown): Record<string, number> {
   const out: Record<string, number> = {};
@@ -245,6 +287,27 @@ function mergeProgress(a: ProgressRecord, b: ProgressRecord): ProgressRecord {
   merged.celebratedMilestones = unionNumbers(ra.celebratedMilestones, rb.celebratedMilestones);
   merged.vipClaimedLevels = unionNumbers(ra.vipClaimedLevels, rb.vipClaimedLevels).sort((x, y) => x - y);
   for (const f of MAX_FIELDS) merged[f] = maxNum(ra[f], rb[f]);
+
+  // Chống nhân bản Xu Tre khi tiêu ở thiết bị A rồi gộp với thiết bị B chưa đồng bộ:
+  // khi có phát sinh chi tiêu (xuSpentTotal > 0), số dư không vượt (tổng kiếm - tổng tiêu).
+  const mergedEarned = Math.max(
+    maxNum(ra.xuEarnedTotal, rb.xuEarnedTotal),
+    maxNum(ra.totalCoinsEarned, rb.totalCoinsEarned),
+  );
+  const mergedSpent = maxNum(ra.xuSpentTotal, rb.xuSpentTotal);
+  if (mergedSpent > 0 && mergedEarned > 0) {
+    merged.coins = Math.max(0, Math.min(maxNum(ra.coins, rb.coins), mergedEarned - mergedSpent));
+  }
+
+  // Chống nhân bản lá chắn đóng băng khi đã dùng ở 1 thiết bị rồi gộp với thiết bị cũ:
+  // trừ số ngày đóng băng mới phát sinh trong hợp nhất vào từng phía trước khi lấy max.
+  const frozenA = Array.isArray(ra.frozenDates) ? ra.frozenDates.filter((v) => typeof v === 'string') : [];
+  const frozenB = Array.isArray(rb.frozenDates) ? rb.frozenDates.filter((v) => typeof v === 'string') : [];
+  const mergedFrozen = merged.frozenDates as string[];
+  const adjFreezesA = Math.max(0, maxNum(ra.freezesLeft, 0) - Math.max(0, mergedFrozen.length - frozenA.length));
+  const adjFreezesB = Math.max(0, maxNum(rb.freezesLeft, 0) - Math.max(0, mergedFrozen.length - frozenB.length));
+  merged.freezesLeft = Math.max(adjFreezesA, adjFreezesB);
+
   merged.skillXp = maxRecord(ra.skillXp, rb.skillXp);
   merged.lessonProgress = maxRecord(ra.lessonProgress, rb.lessonProgress);
   merged.storyBookmarks = maxRecord(ra.storyBookmarks, rb.storyBookmarks);

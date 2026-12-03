@@ -7,13 +7,6 @@ import {
 } from '../components/Bao3DStage';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { baoStageLayers, renderBaoStage } from '../components/BaoStage';
-import { probeGlbAsset } from '../services/bao3d/probeGlb';
-import {
-  getOwnedItemIds,
-  getUnlockedPoses,
-  resolveEquippedPose,
-  resolveWardrobe,
-} from '../services/shopCatalog';
 import { iconSvg } from '../components/Icons';
 import { sceneArtHtml, wireSceneArt } from '../components/SceneArt';
 import {
@@ -28,6 +21,7 @@ import {
   type JourneyNode,
 } from '../data/journey';
 import { audioService } from '../services/audioPlayer';
+import { probeGlbAsset } from '../services/bao3d/probeGlb';
 import {
   collectStageAssetUrls,
   loadCurriculum,
@@ -35,35 +29,31 @@ import {
 } from '../services/contentLoader';
 import { precacheStageAssets, requestPersistentStorage } from '../services/pwa';
 import {
+  getOwnedItemIds,
+  getUnlockedPoses,
+  resolveEquippedPose,
+  resolveWardrobe,
+} from '../services/shopCatalog';
+import {
   ensureProgress,
   ensureSettings,
   filterQueue,
   getAllCards,
-  getCoins,
-  getTodayXp,
   passLessons,
 } from '../services/srsEngine';
 import type { StageMeta } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 
-/** Màu huy hiệu số chặng trong danh sách ngày (trình bày thuần). */
-const LEG_BADGE: { bg: string; lip: string }[] = [
-  { bg: 'var(--comm)', lip: 'var(--comm-lip)' },
-  { bg: 'var(--read)', lip: 'var(--read-lip)' },
-  { bg: 'var(--listen)', lip: 'var(--listen-lip)' },
-  { bg: 'var(--vocab)', lip: 'var(--vocab-lip)' },
-  { bg: 'var(--write)', lip: 'var(--write-lip)' },
-  { bg: 'var(--review)', lip: 'var(--review-lip)' },
-  { bg: 'var(--comm)', lip: 'var(--comm-lip)' },
-  { bg: 'var(--read)', lip: 'var(--read-lip)' },
+const LEG_ACCENT: { bg: string; fg: string }[] = [
+  { bg: 'var(--comm-soft)', fg: 'var(--comm-ink)' },
+  { bg: 'var(--read-soft)', fg: 'var(--read-ink)' },
+  { bg: 'var(--listen-soft)', fg: 'var(--listen)' },
+  { bg: 'var(--vocab-soft)', fg: 'var(--vocab-lip)' },
+  { bg: 'var(--write-soft)', fg: 'var(--write-lip)' },
+  { bg: 'var(--review-soft)', fg: 'var(--review-lip)' },
+  { bg: 'var(--comm-soft)', fg: 'var(--comm-ink)' },
+  { bg: 'var(--read-soft)', fg: 'var(--read-ink)' },
 ];
-
-const STAGE_PALETTE: Record<string, { bg: string; lip: string }> = {
-  comm: { bg: 'var(--comm-soft)', lip: 'var(--comm)' },
-  read: { bg: 'var(--read-soft)', lip: 'var(--read)' },
-  review: { bg: 'var(--review-soft)', lip: 'var(--review)' },
-  write: { bg: 'var(--write-soft)', lip: 'var(--write)' },
-};
 
 export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   const [curriculum, progress, settings, cards] = await Promise.all([
@@ -74,19 +64,10 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   ]);
 
   const completedSet = new Set(progress.completedLessons);
-  const coins = getCoins(progress);
-
   const nodes = buildJourney(curriculum);
   const doneTopicIds = completedTopicIds(curriculum, completedSet);
   const current = currentNode(nodes, completedSet);
   const journeyDone = isJourneyComplete(nodes, completedSet);
-
-  const stageCompletionRatio = (st: StageMeta): number => {
-    const ids = st.topics.flatMap((t) => t.lessonIds);
-    if (ids.length === 0) return 0;
-    const done = ids.filter((id) => completedSet.has(id)).length;
-    return done / ids.length;
-  };
 
   let activeModal: HTMLElement | null = null;
   let keyHandler: ((e: KeyboardEvent) => void) | null = null;
@@ -103,16 +84,21 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   };
 
   const dueCount = filterQueue(cards, 'due').length;
-  const goalXp = settings.dailyGoalMinutes * 4;
-  const pct = Math.min(100, Math.round((getTodayXp(progress) / Math.max(1, goalXp)) * 100));
 
   const body = renderAppShell({
     root,
     activeTab: 'map',
-    title: 'Hành trình du học cùng Bao',
+    title: 'Bản đồ hành trình',
     progress,
     settings,
   });
+
+  // Map each leg to its matching curriculum stage (for Grammar Notebook / Stage Test / Offline cache)
+  const stageForLeg = (legNodes: JourneyNode[]): StageMeta | undefined => {
+    const topicIds = new Set(legNodes.map((n) => n.topic?.id).filter((id): id is number => typeof id === 'number'));
+    if (topicIds.size === 0) return undefined;
+    return curriculum.stages.find((st) => st.topics.some((t) => topicIds.has(t.id)));
+  };
 
   const pinHtml = (node: JourneyNode) => {
     const done = isNodeDone(node, completedSet, doneTopicIds);
@@ -125,28 +111,21 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     ]
       .filter(Boolean)
       .join(' ');
-    const label =
-      node.kind === 'topic'
-        ? `Ngày ${node.day}: ${node.place.name} — Chủ đề ${node.topic?.id ?? ''} ${node.topic?.title ?? ''}`
-        : `Ngày ${node.day}: ${node.place.name} — Ngày ôn tập`;
-    // Ghim LUÔN hiện số ngày; trạng thái chỉ qua màu nền + huy hiệu góc nhỏ
-    // (✓ = đã xong, ↺ = ngày ôn tập) — không còn cảnh ↺ thay số ngày.
+    const label = `Ngày ${node.day} — ${node.place.name}`;
+    const pinLabel = done ? '<span class="sr-only">Đã hoàn thành · </span>' : '';
     const badge = done
-      ? '<span class="journey-pin-badge is-done-badge" aria-hidden="true">✓</span>'
+      ? '<span class="pin-badge is-done-badge" aria-hidden="true">✓</span>'
       : node.kind === 'review'
-        ? '<span class="journey-pin-badge is-review-badge" aria-hidden="true">↺</span>'
+        ? '<span class="pin-badge is-review-badge" aria-hidden="true">↺</span>'
         : '';
-    const pinLabel = isCurrent
-      ? `<span class="journey-pin-label">📍 ${escapeHtml(node.place.name)}</span>`
-      : '';
     const topicLine =
       node.kind === 'topic'
-        ? `Chủ đề ${node.topic?.id ?? ''}: ${escapeHtml(node.topic?.title ?? '')}`
-        : `↻ Ngày ôn tập${node.uptoTopic ? ` · tới Chủ đề ${node.uptoTopic.id}` : ''}`;
+        ? `Chủ đề ${node.topic?.id ?? ''} · ${escapeHtml(node.topic?.title ?? '')}`
+        : `Ôn tập tổng hợp${node.uptoTopic ? ` (tới Chủ đề ${node.uptoTopic.id})` : ''}`;
     const statusChip = done
-      ? '<span class="chip journey-status is-done">✓ Đã xong</span>'
+      ? '<span class="chip journey-status is-done">✓ Đã hoàn thành</span>'
       : isCurrent
-        ? '<span class="chip journey-status is-current">▶ Đang tới</span>'
+        ? '<span class="chip journey-status is-current">▶ Đang học</span>'
         : '<span class="chip journey-status">Chưa học</span>';
     return `
       <div class="journey-pin-wrap" style="left:${node.place.x}%;top:${node.place.y}%;" data-pin-wrap>
@@ -168,109 +147,109 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       </div>`;
   };
 
-  const legHtml = (legIndex: number) => {
+  const legAccordionHtml = (legIndex: number) => {
     const leg = JOURNEY_LEGS[legIndex];
     const legNodes = nodes.filter((n) => n.legIndex === legIndex);
     const legDone = legNodes.filter((n) => isNodeDone(n, completedSet, doneTopicIds)).length;
     const legPct = legNodes.length ? Math.round((legDone / legNodes.length) * 100) : 0;
-    const badge = LEG_BADGE[legIndex % LEG_BADGE.length];
+    const isCurrentLeg = !journeyDone && legIndex === current.legIndex;
+    const isAllDone = legNodes.length > 0 && legDone === legNodes.length;
+    const isOpen = isCurrentLeg || (journeyDone && legIndex === JOURNEY_LEGS.length - 1);
+    const accent = LEG_ACCENT[legIndex % LEG_ACCENT.length];
+    const firstDay = legNodes[0]?.day ?? 1;
+    const lastDay = legNodes[legNodes.length - 1]?.day ?? firstDay;
+    const linkedStage = stageForLeg(legNodes);
+    const testId = linkedStage?.stageTestId ?? (linkedStage ? `stage-${linkedStage.id}-test` : '');
+    const testDone = testId ? completedSet.has(testId) : false;
+
+    const statusBadge = isAllDone
+      ? `<span class="chip journey-status is-done">✓ Xong ${legDone}/${legNodes.length}</span>`
+      : isCurrentLeg
+        ? `<span class="chip journey-status is-current">Đang học · ${legDone}/${legNodes.length}</span>`
+        : `<span class="chip journey-status">${legDone}/${legNodes.length} ngày</span>`;
+
     return `
-      <section class="clay-card journey-leg">
-        <div class="journey-leg-head">
-          <span class="journey-leg-badge" style="background:${badge.bg};box-shadow:0 3px 0 ${badge.lip};">${legIndex + 1}</span>
-          <h3>${escapeHtml(leg.title)}</h3>
-          <span class="journey-leg-progress">
-            <span class="journey-leg-bar"><i style="--p:${legPct / 100};"></i></span>
-            Xong ${legDone}/${legNodes.length}
-          </span>
-        </div>
-        ${legNodes
-          .map((node) => {
-            const done = isNodeDone(node, completedSet, doneTopicIds);
-            const isCurrent = node.day === current.day && !done;
-            const sub =
-              node.kind === 'topic'
-                ? `Chủ đề ${node.topic?.id ?? ''} · ${escapeHtml(node.topic?.title ?? '')}`
-                : `↻ Ôn tập ${node.uptoTopic ? `tới Chủ đề ${node.uptoTopic.id}` : 'toàn bộ đã học'}`;
-            // Huy hiệu dòng ngày cũng luôn giữ số ngày + huy hiệu góc nhỏ, đồng bộ với ghim bản đồ.
-            const rowBadge = done
-              ? '<span class="journey-row-badge is-done-badge" aria-hidden="true">✓</span>'
-              : node.kind === 'review'
-                ? '<span class="journey-row-badge is-review-badge" aria-hidden="true">↺</span>'
-                : '';
-            const rowCls = [
-              'journey-row',
-              done ? 'is-done' : '',
-              isCurrent ? 'is-current' : '',
-              node.kind === 'review' ? 'is-review' : '',
-            ]
-              .filter(Boolean)
-              .join(' ');
-            return `
-              <a href="#/day/${node.day}" class="${rowCls}">
-                <span class="journey-row-thumb">${sceneArtHtml(node.place, node.legIndex, { mini: true })}<span class="journey-row-day">${node.day}</span>${rowBadge}</span>
-                <span class="journey-row-main">
-                  <span class="journey-row-name">${escapeHtml(node.place.name)}</span>
-                  <span class="journey-row-sub">${sub}</span>
-                </span>
-                ${
-                  done
-                    ? '<span class="chip journey-status is-done">✓ Xong</span>'
-                    : isCurrent
-                      ? '<span class="chip journey-status is-current">▶ Tiếp theo</span>'
-                      : '<span class="chip journey-status">Chưa học</span>'
-                }
-                <span class="journey-row-arrow" aria-hidden="true">›</span>
-              </a>
-            `;
-          })
-          .join('')}
-      </section>
-    `;
-  };
-
-  const stageCardHtml = (st: StageMeta) => {
-    const palette = STAGE_PALETTE[st.colorToken] ?? STAGE_PALETTE.comm;
-    const ratioPct = Math.round(stageCompletionRatio(st) * 100);
-    const storyId = st.storyChapter.readingId ?? `story-c${st.id}`;
-    const testId = st.stageTestId ?? `stage-${st.id}-test`;
-    const testDone = completedSet.has(testId);
-    const storyDone = (progress.completedStories ?? []).includes(storyId);
-    return `
-      <section class="clay-card" style="padding:18px;background:${palette.bg};border-color:${palette.lip};">
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-          <h3 style="margin:0;font-size:18px;font-weight:800;">${escapeHtml(st.title)}</h3>
-          <span class="chip" style="font-size:12px;">${ratioPct}% hoàn thành</span>
-        </div>
-        <p style="margin:0 0 12px;color:var(--ink-muted);font-size:13.5px;">${escapeHtml(st.subtitle)}</p>
-
-        <div style="padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <strong style="font-size:14px;">🗣️ Luyện nói: ${escapeHtml(st.storyChapter.title)}</strong>
-            ${storyDone ? iconSvg('crown', 16) : ''}
+      <section class="yb-acc-card ${isOpen ? 'is-open' : ''}" data-acc-card="${legIndex}">
+        <button type="button" class="yb-acc-head" data-acc-toggle="${legIndex}" aria-expanded="${isOpen ? 'true' : 'false'}">
+          <div class="yb-acc-left">
+            <span class="yb-acc-num" style="background:${isAllDone ? 'var(--read-soft)' : accent.bg};color:${isAllDone ? 'var(--read-ink)' : accent.fg};">
+              ${isAllDone ? iconSvg('check', 16) : legIndex + 1}
+            </span>
+            <div class="yb-acc-title-wrap">
+              <div class="yb-acc-title">
+                <span>${escapeHtml(leg.title)}</span>
+                ${statusBadge}
+              </div>
+              <div class="yb-acc-meta">Ngày ${firstDay}–${lastDay}${linkedStage ? ` · ${escapeHtml(linkedStage.title)}` : ''}</div>
+            </div>
           </div>
-          <p style="margin:4px 0 10px;font-size:12.5px;color:var(--ink-muted);">${escapeHtml(st.storyChapter.teaserVi)}</p>
-          <a href="#/speaking" class="btn btn-sm btn-comm" style="width:100%;">Tới Luyện nói →</a>
-        </div>
-
-        <div style="padding:12px;border-radius:14px;background:var(--surface);border:1.5px solid var(--border);margin-bottom:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <strong style="font-size:14px;">🏆 Kiểm tra cuối chặng</strong>
-            ${testDone ? iconSvg('crown', 16) : ''}
+          <div style="display:flex;align-items:center;gap:12px;flex-shrink:0;">
+            <span class="journey-leg-bar hide-xs" style="width:74px;"><i style="--p:${legPct / 100};"></i></span>
+            <span class="yb-acc-chev">${iconSvg('chevron-down', 18)}</span>
           </div>
-          <p style="margin:4px 0 10px;font-size:12.5px;color:var(--ink-muted);">8 câu trộn 4 kỹ năng (+60 XP, +100 Xu Tre & huy hiệu).</p>
-          <a href="#/stage-test/${escapeHtml(testId)}" class="btn btn-sm btn-review" style="width:100%;">${testDone ? 'Làm lại kiểm tra' : 'Kiểm tra cuối chặng →'}</a>
-        </div>
+        </button>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div class="yb-acc-body" data-acc-body="${legIndex}" ${isOpen ? '' : 'hidden'}>
           ${
-            st.grammarNotes.length > 0
-              ? `<button type="button" class="btn btn-sm btn-soft" data-open-notebook="${st.id}">${iconSvg('book', 16)} Sổ tay ngữ pháp</button>`
+            linkedStage
+              ? `
+            <div class="yb-acc-tools">
+              <span style="color:var(--ink-muted);font-weight:700;">${escapeHtml(linkedStage.title)}: ${escapeHtml(linkedStage.subtitle)}</span>
+              <div class="yb-acc-tool-btns">
+                ${
+                  linkedStage.grammarNotes.length > 0
+                    ? `<button type="button" class="btn btn-sm btn-soft" data-open-notebook="${linkedStage.id}">${iconSvg('book', 15)} Sổ tay ngữ pháp</button>`
+                    : ''
+                }
+                <a href="#/stage-test/${escapeHtml(testId)}" class="btn btn-sm btn-review">${testDone ? 'Làm lại kiểm tra' : 'Kiểm tra chặng'}</a>
+                <button type="button" class="btn btn-sm btn-soft" data-cache-stage="${linkedStage.id}">${iconSvg('download', 15)} Tải offline</button>
+              </div>
+            </div>
+            <div data-cache-status="${linkedStage.id}" style="font-size:12.5px;color:var(--ink-muted);"></div>`
               : ''
           }
-          <button type="button" class="btn btn-sm btn-soft" data-cache-stage="${st.id}">${iconSvg('download', 16)} Tải offline</button>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${legNodes
+              .map((node) => {
+                const done = isNodeDone(node, completedSet, doneTopicIds);
+                const isCurrent = node.day === current.day && !done;
+                const sub =
+                  node.kind === 'topic'
+                    ? `Chủ đề ${node.topic?.id ?? ''} · ${escapeHtml(node.topic?.title ?? '')}`
+                    : `↻ Ôn tập ${node.uptoTopic ? `tới Chủ đề ${node.uptoTopic.id}` : 'toàn bộ đã học'}`;
+                const rowBadge = done
+                  ? '<span class="journey-row-badge is-done-badge" aria-hidden="true">✓</span>'
+                  : node.kind === 'review'
+                    ? '<span class="journey-row-badge is-review-badge" aria-hidden="true">↺</span>'
+                    : '';
+                const rowCls = [
+                  'journey-row',
+                  done ? 'is-done' : '',
+                  isCurrent ? 'is-current' : '',
+                  node.kind === 'review' ? 'is-review' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ');
+                return `
+                  <a href="#/day/${node.day}" class="${rowCls}">
+                    <span class="journey-row-thumb">${sceneArtHtml(node.place, node.legIndex, { mini: true })}<span class="journey-row-day">${node.day}</span>${rowBadge}</span>
+                    <span class="journey-row-main">
+                      <span class="journey-row-name">${escapeHtml(node.place.name)}</span>
+                      <span class="journey-row-sub">${sub}</span>
+                    </span>
+                    ${
+                      done
+                        ? '<span class="chip journey-status is-done">✓ Xong</span>'
+                        : isCurrent
+                          ? '<span class="chip journey-status is-current">▶ Tiếp theo</span>'
+                          : '<span class="chip journey-status">Chưa học</span>'
+                    }
+                    <span class="journey-row-arrow" aria-hidden="true">›</span>
+                  </a>`;
+              })
+              .join('')}
+          </div>
         </div>
-        <div data-cache-status="${st.id}" style="margin-top:8px;font-size:13px;color:var(--ink-muted);"></div>
       </section>
     `;
   };
@@ -282,70 +261,72 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
 
   const heroWardrobe = resolveWardrobe(progress);
   const heroHasWardrobe = baoStageLayers(heroWardrobe).applied.length > 0;
+  const doneDaysCount = nodes.filter((n) => isNodeDone(n, completedSet, doneTopicIds)).length;
 
   body.innerHTML = `
-    <!-- Hero: Bao tương tác + tiến độ hành trình + điểm đến tiếp theo -->
-    <section class="clay-card journey-hero">
-      <div class="hero-grid">
-        <div class="hero-bao" data-map-bao>
+    <!-- WIDE OPEN INTERACTIVE 3D BAO DIORAMA HERO (Bao + Nhà + Xe + Phụ kiện) -->
+    <section class="yb-diorama-hero">
+      <div class="yb-diorama-stage-host" data-map-bao-3d>
+        <div style="display:flex;align-items:center;justify-content:center;min-height:320px;padding:18px;" data-map-bao-fallback>
           ${
             heroHasWardrobe
-              ? renderBaoStage(heroWardrobe, { height: 170, chips: false })
-              : renderBaoPhoto({ size: 160 })
+              ? renderBaoStage(heroWardrobe, { height: 260, chips: false })
+              : renderBaoPhoto({ size: 220 })
           }
         </div>
-        <div class="hero-main">
-          <div class="hero-greeting">✨ Chào ${escapeHtml(settings.learnerName)}!</div>
-          <h2 class="hero-title">Hành trình 34 ngày vòng quanh Trung Quốc</h2>
-          <div class="hero-chips">
-            ${journeyDone
-              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🏁 Đã hoàn thành 34/34 ngày</span>`
-              : `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📍 Ngày ${current.day}/34 · Chặng ${current.legIndex + 1}/8</span>`}
-            <span class="chip" style="background:var(--read-soft);border-color:var(--read);">✓ Đã xong ${doneTopicIds.size}/28 chủ đề</span>
-            <span class="chip coin-chip">🎋 ${coins} Xu Tre</span>
+      </div>
+
+      <div class="yb-diorama-hud-bar">
+        <div class="yb-diorama-hud-meta">
+          <div class="yb-diorama-kicker">
+            ${
+              journeyDone
+                ? `<span>Chào ${escapeHtml(settings.learnerName)} · Đã về đích 34/34 ngày</span>`
+                : `<span>Chào ${escapeHtml(settings.learnerName)} · Ngày ${current.day}/34 · Chặng ${current.legIndex + 1}/8</span>`
+            }
           </div>
-          ${journeyDone
-            ? `<p class="hero-next-line">
-            🎉 Bạn đã đi hết 34 ngày — từ Quảng Châu tới Lhasa!
-            Tiếp theo: giữ lửa bằng Ôn tập nhanh mỗi ngày — thẻ nào đến hạn, Bao sẽ nhắc bạn.
-          </p>`
-            : `<p class="hero-next-line">
-            Tiếp theo: <strong style="color:var(--ink);">Ngày ${current.day} — ${escapeHtml(current.place.name)}</strong>
-            ${current.kind === 'topic' ? `· Chủ đề ${current.topic?.id ?? ''}: ${escapeHtml(current.topic?.title ?? '')}` : '· Ngày ôn tập củng cố kiến thức'}
-          </p>`}
-          <div class="hero-cta">
-            ${journeyDone
-              ? `<a href="#/review/quick" class="btn btn-comm btn-lg" data-journey-start>⚡ Ôn tập nhanh →</a>`
-              : `<a href="#/day/${current.day}" class="btn btn-comm btn-lg" data-journey-start>Tới Ngày ${current.day} →</a>`}
-            <a href="#/shop" class="btn btn-review">🛍️ Tiệm Bao</a>
-            <a href="#/review" class="btn btn-soft">Ôn tập (${dueCount})</a>
+          <h2 class="yb-diorama-title">
+            ${journeyDone ? 'Hoàn thành vòng quanh Trung Quốc cùng Bao!' : escapeHtml(current.place.name)}
+          </h2>
+          <div class="yb-diorama-sub">
+            ${journeyDone ? '34/34 ngày · 28/28 chủ đề đã hoàn thành — giữ nhịp bằng ôn tập nhanh mỗi ngày.' : `${heroNextSub} · Đã xong ${doneTopicIds.size}/28 chủ đề`}
           </div>
         </div>
-        ${journeyDone
-          ? `<a class="hero-next" href="#/review/quick">
-          <div class="hero-next-media">${sceneArtHtml(current.place, current.legIndex, { alt: `Cảnh 3D ${current.place.name}` })}</div>
-          <div class="hero-next-body">
-            <div class="hero-next-kicker">🏁 ĐÃ VỀ ĐÍCH · LHASA</div>
-            <div class="hero-next-name">Bạn đã hoàn thành hành trình!</div>
-            <div class="hero-next-sub">34 ngày · 34 địa điểm · 28 chủ đề tiếng Trung — từ lời chào đầu tiên ở Quảng Châu tới tình huống khẩn cấp ở Lhasa, bạn đã đi hết một vòng Trung Quốc cùng Bao.</div>
-          </div>
-        </a>`
-          : `<a class="hero-next" href="#/day/${current.day}">
-          <div class="hero-next-media">${sceneArtHtml(current.place, current.legIndex, { alt: `Cảnh 3D ${current.place.name}` })}</div>
-          <div class="hero-next-body">
-            <div class="hero-next-kicker">📍 Điểm đến tiếp theo · Ngày ${current.day}/34</div>
-            <div class="hero-next-name">${escapeHtml(current.place.name)}</div>
-            <div class="hero-next-sub">${heroNextSub}</div>
-          </div>
-        </a>`}
+
+        <div class="yb-diorama-actions">
+          ${
+            journeyDone
+              ? `<a href="#/review/quick" class="btn btn-comm" data-journey-start>${iconSvg('play', 16)} Ôn tập nhanh</a>`
+              : `<a href="#/day/${current.day}" class="btn btn-comm" data-journey-start>${iconSvg('play', 16)} Tiếp tục Ngày ${current.day}</a>`
+          }
+          <a href="#/review" class="btn btn-sm btn-soft">${iconSvg('review', 16)} Ôn tập (${dueCount})</a>
+          <a href="#/shop" class="btn btn-sm btn-soft">${iconSvg('shop', 16)} Phối đồ · Nhà · Xe</a>
+        </div>
       </div>
     </section>
 
-    <!-- Bản đồ hành trình 34 ngày -->
-    <section class="clay-card journey-map-card">
+    <!-- LỘ TRÌNH 34 NGÀY: MẶC ĐỊNH ACCORDION GỌN | TAB PHỤ BẢN ĐỒ 34 ĐIỂM -->
+    <div class="yb-section-head">
+      <div>
+        <h2>Lộ trình 34 ngày (8 chặng)</h2>
+        <div style="font-size:13px;color:var(--ink-muted);margin-top:2px;">Đã đi ${doneDaysCount}/34 ngày · Bấm vào từng chặng để mở rộng hoặc chuyển sang bản đồ địa danh.</div>
+      </div>
+      <div class="segmented" role="tablist" aria-label="Chế độ xem hành trình">
+        <button type="button" role="tab" aria-selected="true" class="is-active" data-view-tab="list">Danh sách chặng</button>
+        <button type="button" role="tab" aria-selected="false" data-view-tab="map">Bản đồ 34 điểm</button>
+      </div>
+    </div>
+
+    <!-- VIEW 1 (DEFAULT): 8-STAGE ACCORDION -->
+    <div class="yb-accordion-list" data-view-panel="list">
+      ${JOURNEY_LEGS.map((_, idx) => legAccordionHtml(idx)).join('')}
+    </div>
+
+    <!-- VIEW 2 (OPTIONAL TAB): 34-PIN ILLUSTRATED CHINA MAP -->
+    <section class="clay-card journey-map-card" data-view-panel="map" hidden>
       <div class="journey-map-head">
-        <h2>🗺️ Bản đồ hành trình</h2>
-        <span class="chip" style="background:var(--listen-soft);border-color:var(--listen);">34 ngày · 8 chặng</span>
+        <h2>Bản đồ hành trình Trung Quốc</h2>
+        <span class="chip">34 ngày · 8 chặng</span>
       </div>
       <div class="journey-map">
         <img src="${MAP_IMAGE_URL}" alt="Bản đồ 3D Trung Quốc — hành trình 34 ngày của Bao" />
@@ -355,78 +336,32 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
           <span><i class="dot" style="background:var(--read);"></i>Đã xong <b class="legend-badge is-done-badge">✓</b></span>
           <span><i class="dot" style="background:var(--comm);"></i>Đang tới</span>
           <span><i class="dot" style="background:var(--review);"></i>Ngày ôn tập <b class="legend-badge is-review-badge">↺</b></span>
-          <span><i class="dot" style="background:#FFFFFF;border:1.5px solid var(--border-path);"></i>Chưa học</span>
+          <span><i class="dot" style="background:var(--surface);border:1.5px solid var(--border-path);"></i>Chưa học</span>
         </div>
       </div>
-      <p class="journey-map-hint">Di chuột hoặc chạm vào ghim số ngày để xem trước thông tin địa điểm — bấm “Mở ngày này” trong thẻ bật lên (hoặc dòng ngày bên dưới) để vào bài học của ngày đó.</p>
+      <p class="journey-map-hint">Chạm vào ghim số ngày để xem địa điểm và mở bài học (hoặc dùng nút Pass để khôi phục tiến độ ngày cũ).</p>
     </section>
-
-    <div style="display:grid;grid-template-columns:minmax(0,750px) minmax(260px,330px);gap:24px;align-items:start;" class="map-grid">
-      <div>
-        ${JOURNEY_LEGS.map((_, idx) => legHtml(idx)).join('')}
-      </div>
-
-      <aside style="display:flex;flex-direction:column;gap:16px;position:sticky;top:20px;">
-        <div class="clay-card" style="padding:18px;text-align:center;background:linear-gradient(180deg, #FFFFFF 0%, #FFF6D6 100%);border-color:var(--review);">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span class="chip" style="font-size:12px;background:var(--surface);">🐼 Gấu trúc Bao</span>
-            <span class="chip coin-chip" style="font-size:13px;">🎋 ${coins} Xu</span>
-          </div>
-          <div data-bao-card style="display:flex;justify-content:center;">${renderBaoPhoto({ size: 120 })}</div>
-          <p style="margin:6px 0 12px;font-size:13px;color:var(--ink-muted);">Học thêm bài để nhận Xu Tre sắm mũ, áo hoodie, kính sao & trà sữa cho Bao!</p>
-          <a href="#/shop" class="btn btn-comm btn-sm" style="width:100%;">🛍️ Mở Tiệm Thời Trang Bao</a>
-        </div>
-
-        <div class="clay-card" style="padding:18px;">
-          <h2 style="margin:0 0 12px;font-size:18px;">Mục tiêu hôm nay</h2>
-          <div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;">
-            <div style="width:62px;height:62px;border-radius:999px;background:conic-gradient(var(--read) ${pct * 3.6}deg, var(--border) 0deg);display:flex;align-items:center;justify-content:center;">
-              <div style="width:46px;height:46px;border-radius:999px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;">${pct}%</div>
-            </div>
-            <div>
-              <div style="font-weight:800;">${settings.dailyGoalMinutes} phút/ngày (+40 Xu)</div>
-              <div style="font-size:13px;color:var(--ink-muted);">${dueCount} thẻ đến hạn ôn tập</div>
-            </div>
-          </div>
-          <a href="#/review" class="btn btn-review btn-sm" style="width:100%;">Ôn tập Flashcard (${dueCount})</a>
-        </div>
-      </aside>
-    </div>
-
-    <!-- Chặng học: truyện dài kỳ, kiểm tra, sổ tay, tải offline -->
-    <h2 style="margin:26px 0 12px;font-size:20px;font-weight:800;">📚 Các chặng học & kiểm tra</h2>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:28px;">
-      ${curriculum.stages.map(stageCardHtml).join('')}
-    </div>
-
-    <style>
-      @media (max-width: 960px) {
-        .map-grid { grid-template-columns: 1fr !important; }
-      }
-    </style>
   `;
 
-  // Ảnh cảnh và Bao đều đăng ký disposer để dọn listener khi đổi route.
   const disposers: Array<() => void> = [wireSceneArt(body)];
-  const baoScope = body.querySelector('[data-map-bao]');
-  if (baoScope) {
-    disposers.push(wireBaoPhoto(baoScope, {
-      reducedMotion: settings.reducedMotion,
-      onTap: () => {
-        audioService.playSfx('pop');
-        if (!settings.reducedMotion) {
-          confetti({ particleCount: 14, spread: 45, origin: { x: 0.25, y: 0.25 } });
-        }
-      },
-    }));
-  }
 
-  const cardBaoScope = body.querySelector('[data-bao-card]');
-  if (cardBaoScope) {
-    disposers.push(wireBaoPhoto(cardBaoScope, {
-      reducedMotion: settings.reducedMotion,
-      onTap: () => audioService.playSfx('pop'),
-    }));
+  // Mount SINGLE wide interactive 3D Bao Diorama (Bao + House + Vehicle + Wearables)
+  const stageHost = body.querySelector<HTMLElement>('[data-map-bao-3d]');
+  const fallbackScope = body.querySelector('[data-map-bao-fallback]');
+  if (fallbackScope) {
+    disposers.push(
+      wireBaoPhoto(fallbackScope, {
+        reducedMotion: settings.reducedMotion,
+        onTap: () => {
+          audioService.playSfx('pop');
+          if (!settings.reducedMotion) {
+            confetti({ particleCount: 14, spread: 45, origin: { x: 0.5, y: 0.3 } });
+          }
+        },
+      }),
+    );
+  }
+  if (stageHost) {
     let mapDisposed = false;
     let mapStage3d: Bao3DStageHandle | null = null;
     disposers.push(() => {
@@ -435,12 +370,14 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       mapStage3d = null;
     });
     void probeGlbAsset().then((hasGlb) => {
-      if (!hasGlb || mapDisposed || !cardBaoScope.isConnected) return;
+      if (!hasGlb || mapDisposed || !stageHost.isConnected) return;
       const ownedIds = getOwnedItemIds(progress);
+      const isNarrow = window.innerWidth < 720;
       mapStage3d = createBao3DStage({
-        height: 190,
+        height: isNarrow ? 300 : 370,
         wardrobe: heroWardrobe,
         mood: 'happy',
+        showPoseBar: true,
         initialPose: resolveEquippedPose(heroWardrobe, ownedIds),
         unlockedPoses: getUnlockedPoses(ownedIds),
         chromas: loadSavedChromas(),
@@ -449,33 +386,33 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         getCaption: () => ({
           zh: `第${current.day}天：${current.place.name}！`,
           py: 'Yì qǐ lǚ xíng xué Zhōng wén!',
-          vi: `Ngày ${current.day}/36 tại ${current.place.name}`,
+          vi: `Ngày ${current.day}/34 tại ${current.place.name}`,
         }),
       });
-      cardBaoScope.innerHTML = '';
-      cardBaoScope.appendChild(mapStage3d.element);
+      stageHost.innerHTML = '';
+      stageHost.appendChild(mapStage3d.element);
     });
   }
 
-  body.querySelector('[data-journey-start]')?.addEventListener('click', () => {
-    requestPersistentStorage();
+  // Accordion toggle
+  body.querySelectorAll<HTMLButtonElement>('[data-acc-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = btn.dataset.accToggle;
+      const card = body.querySelector<HTMLElement>(`[data-acc-card="${idx}"]`);
+      const panel = body.querySelector<HTMLElement>(`[data-acc-body="${idx}"]`);
+      if (!card || !panel) return;
+      const willOpen = panel.hidden;
+      panel.hidden = !willOpen;
+      card.classList.toggle('is-open', willOpen);
+      btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
   });
 
-  // Ăn mừng hoàn thành hành trình: confetti đúng 1 lần mỗi phiên mở web
-  // (cờ sessionStorage, không lưu thêm trường DB nào).
-  if (journeyDone && !settings.reducedMotion) {
-    try {
-      if (!sessionStorage.getItem('baobao-journey-celebrated')) {
-        sessionStorage.setItem('baobao-journey-celebrated', '1');
-        confetti({ particleCount: 90, spread: 75, origin: { y: 0.3 } });
-      }
-    } catch {
-      /* sessionStorage không khả dụng — bỏ qua màn ăn mừng */
-    }
-  }
-
-  // Popup thông tin ghim: hover do CSS lo; chạm/bấm thì bật-tắt trạng thái mở
+  // View tab switcher (Danh sách chặng | Bản đồ 34 điểm)
+  const listPanel = body.querySelector<HTMLElement>('[data-view-panel="list"]');
+  const mapPanel = body.querySelector<HTMLElement>('[data-view-panel="map"]');
   const pinWraps = Array.from(body.querySelectorAll<HTMLElement>('[data-pin-wrap]'));
+
   const closeAllPops = () => {
     pinWraps.forEach((w) => {
       w.classList.remove('is-open');
@@ -483,100 +420,54 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     });
   };
 
-  // Định vị popup: ĐO kích thước thật của popup và khung bản đồ rồi CLAMP vị
-  // trí (thay cơ chế lật hướng theo ngưỡng % cũ — không đo nên tràn/cắt ở mọi
-  // cỡ màn hình và mọi vị trí ghim). Popup luôn nằm trọn trong khung bản đồ
-  // với lề tối thiểu 8px: ưu tiên mở lên trên ghim, thiếu chỗ thì mở xuống
-  // dưới, vẫn thiếu thì clamp sát lề. Mobile (≤640px) dùng thẻ cố định giữa
-  // màn hình theo CSS nên gỡ inline để CSS lo.
-  const mapEl = body.querySelector<HTMLElement>('.journey-map');
-  const mobilePopQuery = window.matchMedia('(max-width: 640px)');
-  const POP_MARGIN = 8;
-  const POP_GAP = 12;
   const positionPop = (wrap: HTMLElement) => {
+    const mapEl = body.querySelector<HTMLElement>('.journey-map');
     const pop = wrap.querySelector<HTMLElement>('.journey-pop');
-    if (!pop || !mapEl) return;
-    if (mobilePopQuery.matches) {
-      pop.style.left = '';
-      pop.style.top = '';
-      pop.style.transformOrigin = '';
-      return;
-    }
+    if (!mapEl || !pop) return;
     const mapRect = mapEl.getBoundingClientRect();
     const wrapRect = wrap.getBoundingClientRect();
-    const popW = pop.offsetWidth;
-    const popH = pop.offsetHeight;
-    if (!popW || !popH || !mapRect.width || !mapRect.height) return;
-    const pinCx = wrapRect.left + wrapRect.width / 2 - mapRect.left;
-    const pinTop = wrapRect.top - mapRect.top;
-    const pinBottom = pinTop + wrapRect.height;
-    // Ngang: canh giữa theo tâm ghim, clamp vào [lề, bề rộng − lề − popup].
-    const maxLeft = Math.max(POP_MARGIN, mapRect.width - POP_MARGIN - popW);
-    const leftInMap = Math.min(Math.max(pinCx - popW / 2, POP_MARGIN), maxLeft);
-    // Dọc: trên ghim trước; không đủ thì dưới ghim; không đủ nữa thì clamp.
-    // transform-origin hướng về phía ghim để hiệu ứng scale mở popup
-    // "mọc" từ ghim: popup nằm trên ghim → origin ở đáy; dưới ghim → ở đỉnh.
-    let topInMap = pinTop - POP_GAP - popH;
-    let originY = '100%';
-    if (topInMap < POP_MARGIN) {
-      const maxTop = Math.max(POP_MARGIN, mapRect.height - POP_MARGIN - popH);
-      topInMap = Math.min(Math.max(pinBottom + POP_GAP, POP_MARGIN), maxTop);
-      originY = '0%';
-    }
-    pop.style.transformOrigin = `50% ${originY}`;
-    // Đổi từ toạ độ khung bản đồ sang toạ độ cục bộ của wrap (gốc là hộp
-    // viền của wrap — transform của wrap là tịnh tiến thuần nên cộng trừ 1:1).
-    pop.style.left = `${Math.round(leftInMap - (wrapRect.left - mapRect.left))}px`;
-    pop.style.top = `${Math.round(topInMap - (wrapRect.top - mapRect.top))}px`;
+    if (mapRect.width === 0 || mapRect.height === 0) return;
+    const rx = (wrapRect.left + wrapRect.width / 2 - mapRect.left) / mapRect.width;
+    const ry = (wrapRect.top + wrapRect.height / 2 - mapRect.top) / mapRect.height;
+    pop.classList.toggle('align-left', rx < 0.28);
+    pop.classList.toggle('align-right', rx > 0.72);
+    pop.classList.toggle('align-below', ry < 0.36);
   };
+
   const positionAllPops = () => pinWraps.forEach(positionPop);
-  pinWraps.forEach((wrap) => {
-    const onEnter = () => positionPop(wrap);
-    wrap.addEventListener('mouseenter', onEnter);
-    wrap.addEventListener('focusin', onEnter);
-    disposers.push(() => {
-      wrap.removeEventListener('mouseenter', onEnter);
-      wrap.removeEventListener('focusin', onEnter);
+
+  body.querySelectorAll<HTMLButtonElement>('[data-view-tab]').forEach((tabBtn) => {
+    tabBtn.addEventListener('click', () => {
+      const target = tabBtn.dataset.viewTab;
+      body.querySelectorAll<HTMLButtonElement>('[data-view-tab]').forEach((b) => {
+        const active = b.dataset.viewTab === target;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      if (listPanel) listPanel.hidden = target !== 'list';
+      if (mapPanel) mapPanel.hidden = target !== 'map';
+      closeAllPops();
+      if (target === 'map') {
+        requestAnimationFrame(positionAllPops);
+      }
     });
   });
-  positionAllPops();
-  const mapImg = mapEl?.querySelector('img');
-  if (mapImg && !mapImg.complete) {
-    const onMapLoad = () => positionAllPops();
-    mapImg.addEventListener('load', onMapLoad);
-    disposers.push(() => mapImg.removeEventListener('load', onMapLoad));
-  }
 
-  // Pulse của ghim "đang tới": chỉ chạy khi ghim nằm trong khung nhìn
-  // và tab đang hiện — trước đây animation chạy thường trực khiến
-  // compositor không được nghỉ kể cả khi ghim ở ngoài màn hình.
-  const currentWrap = pinWraps.find((w) => w.querySelector('.journey-pin.is-current'));
-  if (currentWrap) {
-    if ('IntersectionObserver' in window) {
-      const io = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((en) => {
-            currentWrap.classList.toggle('pulse-live', en.isIntersecting && !document.hidden);
-          });
-        },
-        { threshold: 0.2 },
-      );
-      io.observe(currentWrap);
-      disposers.push(() => io.disconnect());
-      const onVisPulse = () => {
-        if (document.hidden) {
-          currentWrap.classList.remove('pulse-live');
-        } else {
-          io.unobserve(currentWrap);
-          io.observe(currentWrap);
-        }
-      };
-      document.addEventListener('visibilitychange', onVisPulse);
-      disposers.push(() => document.removeEventListener('visibilitychange', onVisPulse));
-    } else {
-      currentWrap.classList.add('pulse-live');
+  body.querySelector('[data-journey-start]')?.addEventListener('click', () => {
+    requestPersistentStorage();
+  });
+
+  if (journeyDone && !settings.reducedMotion) {
+    try {
+      if (!sessionStorage.getItem('baobao-journey-celebrated')) {
+        sessionStorage.setItem('baobao-journey-celebrated', '1');
+        confetti({ particleCount: 90, spread: 75, origin: { y: 0.3 } });
+      }
+    } catch {
+      /* sessionStorage không khả dụng */
     }
   }
+
   const onWinResize = () => positionAllPops();
   window.addEventListener('resize', onWinResize);
   disposers.push(() => window.removeEventListener('resize', onWinResize));
@@ -595,6 +486,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
     };
     btn.addEventListener('click', onBtnClick);
     disposers.push(() => btn.removeEventListener('click', onBtnClick));
+
     const closeBtn = wrap.querySelector<HTMLButtonElement>('[data-pop-close]');
     if (closeBtn) {
       const onCloseClick = () => {
@@ -604,6 +496,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       closeBtn.addEventListener('click', onCloseClick);
       disposers.push(() => closeBtn.removeEventListener('click', onCloseClick));
     }
+
     const passBtn = wrap.querySelector<HTMLButtonElement>('[data-pass-day]');
     if (passBtn) {
       const onPassClick = async () => {
@@ -611,8 +504,6 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
         if (!node) return;
         passBtn.disabled = true;
         passBtn.textContent = 'Đang qua…';
-        // Ngày chủ đề: qua đúng chủ đề đó. Ngày ôn tập: qua mọi chủ đề
-        // tính tới mốc ôn (đúng điều kiện isReviewNodeDone).
         const ids =
           node.kind === 'topic'
             ? (node.topic?.lessonIds ?? [])
@@ -627,18 +518,20 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       disposers.push(() => passBtn.removeEventListener('click', onPassClick));
     }
   });
+
   const onDocClick = (e: MouseEvent) => {
     if (!(e.target as HTMLElement).closest('[data-pin-wrap]')) closeAllPops();
   };
   document.addEventListener('click', onDocClick);
   disposers.push(() => document.removeEventListener('click', onDocClick));
+
   const onDocKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') closeAllPops();
   };
   document.addEventListener('keydown', onDocKey);
   disposers.push(() => document.removeEventListener('keydown', onDocKey));
 
-  // Grammar notebook modal on any stage
+  // Grammar notebook modal (pure grammar only — separate from LegalModal!)
   body.querySelectorAll<HTMLElement>('[data-open-notebook]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const sid = Number(btn.dataset.openNotebook);
@@ -648,21 +541,21 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       const backdrop = document.createElement('div');
       backdrop.className = 'modal-backdrop';
       backdrop.innerHTML = `
-        <div class="modal-card" role="dialog" aria-label="Sổ tay ngữ pháp">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <h2 style="margin:0;">Sổ tay: ${escapeHtml(stObj.title)}</h2>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-label="Sổ tay ngữ pháp">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+            <h2 style="margin:0;font-size:20px;">Sổ tay: ${escapeHtml(stObj.title)}</h2>
             <button type="button" class="btn btn-sm btn-soft" data-close-modal aria-label="Đóng sổ tay">${iconSvg('close', 16)}</button>
           </div>
           ${stObj.grammarNotes
             .map(
               (n) => `
-            <div style="padding:14px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:12px;">
+            <div style="padding:14px;border-radius:16px;background:var(--surface-2);border:1.5px solid var(--border);margin-bottom:12px;">
               <div style="font-weight:800;margin-bottom:4px;">${escapeHtml(n.title)}</div>
               <div style="font-size:13px;color:var(--vocab-lip);font-weight:700;margin-bottom:6px;">${escapeHtml(n.pattern)}</div>
               <div style="font-size:14px;margin-bottom:8px;">${escapeHtml(n.explainVi)}</div>
               <div class="hanzi" style="font-size:20px;font-weight:600;">${escapeHtml(n.exampleHanzi)}</div>
               <div style="font-size:13px;color:var(--ink-muted);">${escapeHtml(n.exampleVi)}</div>
-            </div>`
+            </div>`,
             )
             .join('')}
         </div>
@@ -687,7 +580,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
   body.querySelectorAll<HTMLButtonElement>('[data-cache-stage]').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const sid = Number(btn.dataset.cacheStage);
-      const statusEl = body.querySelector(`[data-cache-status="${sid}"]`) as HTMLElement;
+      const statusEl = body.querySelector(`[data-cache-status="${sid}"]`) as HTMLElement | null;
       btn.disabled = true;
       const bundle = await loadStageBundle(sid);
       const urls = collectStageAssetUrls(sid, bundle.words, bundle.lessons, bundle.readings);

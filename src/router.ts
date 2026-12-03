@@ -48,6 +48,12 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         const { renderDialogueScreen } = await import('./screens/DialogueScreen');
         if (seq !== navSeq) return;
         cleanup = await renderDialogueScreen(root, parts[1]);
+      } else if (parts[0] === 'practice' || parts[0] === 'vocab') {
+        const { renderPracticeHubScreen } = await import('./screens/PracticeHubScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderPracticeHubScreen(root, {
+          initialTab: parts[0] === 'vocab' ? 'vocab' : 'hub',
+        });
       } else if (parts[0] === 'speaking') {
         const { renderSpeakingScreen } = await import('./screens/SpeakingScreen');
         if (seq !== navSeq) return;

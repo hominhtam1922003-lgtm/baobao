@@ -37,6 +37,39 @@ service cloud.firestore {
     function validName(n) {
       return n is string && n.size() >= 1 && n.size() <= 80;
     }
+    function validIsoDate(s) {
+      return s is string && s.size() >= 1 && s.size() <= 40;
+    }
+    function validWardrobeSlot(w, key) {
+      return !(key in w) || (w[key] is string && w[key].size() <= 40);
+    }
+    function validWardrobe(w) {
+      return w is map
+        && w.keys().hasOnly(['hat', 'outfit', 'glasses', 'prop', 'bg', 'xe', 'nha', 'shoes', 'pose'])
+        && validWardrobeSlot(w, 'hat')
+        && validWardrobeSlot(w, 'outfit')
+        && validWardrobeSlot(w, 'glasses')
+        && validWardrobeSlot(w, 'prop')
+        && validWardrobeSlot(w, 'bg')
+        && validWardrobeSlot(w, 'xe')
+        && validWardrobeSlot(w, 'nha')
+        && validWardrobeSlot(w, 'shoes')
+        && validWardrobeSlot(w, 'pose');
+    }
+    function validShowcase(s) {
+      return s is list && s.size() <= 3
+        && (s.size() < 1 || (s[0] is string && s[0].size() <= 50))
+        && (s.size() < 2 || (s[1] is string && s[1].size() <= 50))
+        && (s.size() < 3 || (s[2] is string && s[2].size() <= 50));
+    }
+    function validUserMeta(d) {
+      return d.keys().hasOnly(['chunks', 'xp', 'passSeasonId', 'passXp', 'updatedAt'])
+        && d.chunks is int && d.chunks >= 0 && d.chunks <= 50
+        && d.xp is int && d.xp >= 0 && d.xp <= 10000000
+        && validIsoDate(d.updatedAt)
+        && (!('passSeasonId' in d) || (d.passSeasonId is string && d.passSeasonId.matches('^[0-9]{4}-[0-9]{2}$')))
+        && (!('passXp' in d) || (d.passXp is int && d.passXp >= 0 && d.passXp <= 3200));
+    }
     function validFriendEntry(d, expectedUid) {
       return d.uid == expectedUid
         && d.friendId is string && d.friendId.size() <= 16
@@ -44,9 +77,10 @@ service cloud.firestore {
         && d.xp is int && d.xp >= 0
         && d.streak is int && d.streak >= 0
         && d.level is int && d.level >= 1
-        && d.since is string && d.since.size() <= 40
-        && (!('showcase' in d) || (d.showcase is list && d.showcase.size() <= 3))
-        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0))
+        && validIsoDate(d.since)
+        && (!('wardrobe' in d) || validWardrobe(d.wardrobe))
+        && (!('showcase' in d) || validShowcase(d.showcase))
+        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0 && d.badgeCount <= 500))
         && d.keys().hasOnly([
           'uid', 'friendId', 'name', 'xp', 'streak', 'level',
           'wardrobe', 'showcase', 'badgeCount', 'since'
@@ -60,9 +94,10 @@ service cloud.firestore {
         && d.xp is int && d.xp >= 0
         && d.streak is int && d.streak >= 0
         && d.level is int && d.level >= 1
-        && (!('showcase' in d) || (d.showcase is list && d.showcase.size() <= 3))
-        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0))
-        && (!('updatedAt' in d) || (d.updatedAt is string && d.updatedAt.size() <= 40))
+        && (!('wardrobe' in d) || validWardrobe(d.wardrobe))
+        && (!('showcase' in d) || validShowcase(d.showcase))
+        && (!('badgeCount' in d) || (d.badgeCount is int && d.badgeCount >= 0 && d.badgeCount <= 500))
+        && (!('updatedAt' in d) || validIsoDate(d.updatedAt))
         && d.keys().hasOnly([
           'friendId', 'uid', 'name', 'xp', 'streak', 'level',
           'wardrobe', 'showcase', 'badgeCount', 'updatedAt'
@@ -71,7 +106,8 @@ service cloud.firestore {
 
     // ---- Tiến độ + danh sách bạn của từng tài khoản ----
     match /users/{uid} {
-      allow read, write: if isSelf(uid);
+      allow read, delete: if isSelf(uid);
+      allow create, update: if isSelf(uid) && validUserMeta(request.resource.data);
 
       match /chunks/{chunkId} {
         allow read, delete: if isSelf(uid);
@@ -100,30 +136,38 @@ service cloud.firestore {
       }
     }
 
-    // ---- Tra ngược uid → Friend ID ----
+    // ---- Tra ngược uid → Friend ID (cố định mỗi tài khoản, chống đổi ID để chiếm nhiều publicProfiles) ----
     match /friendIds/{uid} {
       allow read, delete: if isSelf(uid);
-      allow create, update: if isSelf(uid)
+      allow create: if isSelf(uid)
+        && validFriendIdFormat(request.resource.data.friendId)
+        && request.resource.data.keys().hasOnly(['friendId']);
+      allow update: if isSelf(uid)
+        && !validFriendIdFormat(resource.data.friendId)
         && validFriendIdFormat(request.resource.data.friendId)
         && request.resource.data.keys().hasOnly(['friendId']);
     }
 
-    // ---- Cờ xác minh email bằng mã OTP ----
+    // ---- Cờ xác minh email bằng mã OTP (ghi một lần, bất biến) ----
     match /otpVerifications/{uid} {
       allow read: if isSelf(uid);
-      allow create, update: if isSelf(uid)
+      allow create: if isSelf(uid)
         && request.resource.data.email == request.auth.token.email
         && request.resource.data.method == 'email-code'
+        && validIsoDate(request.resource.data.verifiedAt)
         && request.resource.data.keys().hasOnly(['email', 'method', 'verifiedAt']);
-      allow delete: if false;
+      allow update, delete: if false;
     }
 
     // ---- Hồ sơ công khai tối thiểu theo Friend ID ----
     // CHỈ cho get theo đúng ID (cấm list để chặn thu thập toàn bộ người dùng).
+    // Khi create: bắt buộc friendId khớp friendIds/{uid} sau giao dịch (mỗi tài khoản tối đa 1 publicProfile).
     match /publicProfiles/{friendId} {
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn() && validPublicProfile(request.resource.data, friendId);
+      allow create: if signedIn()
+        && validPublicProfile(request.resource.data, friendId)
+        && getAfter(/databases/$(database)/documents/friendIds/$(request.auth.uid)).data.friendId == friendId;
       allow update: if signedIn()
         && resource.data.uid == request.auth.uid
         && validPublicProfile(request.resource.data, friendId);
@@ -137,6 +181,10 @@ service cloud.firestore {
         && (request.auth.uid == resource.data.fromUid
             || request.auth.uid == resource.data.toUid);
       allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userA', 'userB', 'fromUid', 'toUid', 'fromFriendId', 'toFriendId',
+          'fromName', 'toName', 'status', 'createdAt', 'updatedAt'
+        ])
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
         && request.resource.data.fromUid != request.resource.data.toUid
@@ -145,20 +193,27 @@ service cloud.firestore {
         && validName(request.resource.data.fromName)
         && validName(request.resource.data.toName)
         && validFriendIdFormat(request.resource.data.fromFriendId)
-        && validFriendIdFormat(request.resource.data.toFriendId);
+        && validFriendIdFormat(request.resource.data.toFriendId)
+        && request.resource.data.fromFriendId == get(/databases/$(database)/documents/friendIds/$(request.auth.uid)).data.friendId
+        && validIsoDate(request.resource.data.createdAt)
+        && validIsoDate(request.resource.data.updatedAt);
       allow update: if signedIn()
         && (
-          // Duyệt hoặc từ chối: CHỈ người nhận (toUid), không đổi cặp fromUid/toUid.
+          // Duyệt hoặc từ chối: CHỈ người nhận (toUid), chỉ được đổi đúng status + updatedAt.
           (
             resource.data.status == 'pending'
             && request.auth.uid == resource.data.toUid
-            && request.resource.data.fromUid == resource.data.fromUid
-            && request.resource.data.toUid == resource.data.toUid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
             && request.resource.data.status in ['accepted', 'declined']
+            && validIsoDate(request.resource.data.updatedAt)
           )
-          // Mở lại lời mời sau khi từng bị từ chối: phải là 1 trong 2 người của cặp.
+          // Mở lại lời mời sau khi từng bị từ chối: phải là 1 trong 2 người của cặp, không cho nhồi trường lạ.
           || (
             resource.data.status == 'declined'
+            && request.resource.data.keys().hasOnly([
+              'userA', 'userB', 'fromUid', 'toUid', 'fromFriendId', 'toFriendId',
+              'fromName', 'toName', 'status', 'createdAt', 'updatedAt'
+            ])
             && (request.auth.uid == resource.data.fromUid || request.auth.uid == resource.data.toUid)
             && request.resource.data.fromUid == request.auth.uid
             && request.resource.data.toUid in [resource.data.fromUid, resource.data.toUid]
@@ -167,6 +222,10 @@ service cloud.firestore {
             && request.resource.data.status == 'pending'
             && validName(request.resource.data.fromName)
             && validName(request.resource.data.toName)
+            && validFriendIdFormat(request.resource.data.fromFriendId)
+            && validFriendIdFormat(request.resource.data.toFriendId)
+            && request.resource.data.fromFriendId == get(/databases/$(database)/documents/friendIds/$(request.auth.uid)).data.friendId
+            && validIsoDate(request.resource.data.updatedAt)
           )
         );
       allow delete: if signedIn()

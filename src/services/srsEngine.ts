@@ -771,11 +771,13 @@ export async function redeemGiftCode(
     const err =
       serverRes.error === 'already-redeemed'
         ? 'Mã này bạn đã dùng rồi.'
-        : serverRes.error === 'unauthorized'
-          ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
-          : serverRes.error === 'network-error' || serverRes.error === 'worker-unavailable'
-            ? 'Không kết nối được máy chủ kiểm tra mã. Kiểm tra mạng rồi thử lại nhé!'
-            : 'Mã chưa đúng, kiểm tra lại nhé.';
+        : serverRes.error === 'gift-rate-limit'
+          ? 'Bạn đã thử quá nhiều mã trong 1 giờ — đợi một lát rồi thử lại nhé!'
+          : serverRes.error === 'unauthorized'
+            ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+            : serverRes.error === 'network-error' || serverRes.error === 'worker-unavailable'
+              ? 'Không kết nối được máy chủ kiểm tra mã. Kiểm tra mạng rồi thử lại nhé!'
+              : 'Mã chưa đúng, kiểm tra lại nhé.';
     return { ok: false, error: err, progress: cur };
   }
 
@@ -790,6 +792,10 @@ export async function redeemGiftCode(
   }
   const balance = getCoins(cur);
   const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + amount;
+  const nextJadeCoins =
+    typeof serverRes.wallet?.jadeCoins === 'number' && Number.isFinite(serverRes.wallet.jadeCoins)
+      ? Math.max(0, Math.floor(serverRes.wallet.jadeCoins))
+      : (cur.jadeCoins ?? 0) + jadeAmount;
   const next: ProgressRecord = {
     ...cur,
     coins: balance + amount,
@@ -797,7 +803,7 @@ export async function redeemGiftCode(
     xuEarnedTotal: nextTotalEarned,
     peakCoins: Math.max(cur.peakCoins ?? 0, balance + amount),
     ownedItems: Array.from(owned),
-    jadeCoins: (cur.jadeCoins ?? 0) + jadeAmount,
+    jadeCoins: nextJadeCoins,
     redeemedCodes: [...redeemed, code],
     shopReceipts: appendShopReceipt(cur.shopReceipts, receipt),
     updatedAt: new Date().toISOString(),
@@ -1255,7 +1261,8 @@ export async function syncWalletIntoProgress(
     new Set([...(cur.vipClaimedLevels ?? []), ...(wallet.claimedVipLevels ?? [])])
   ).sort((a, b) => a - b);
   const nextJade = Math.max(0, Math.floor(wallet.jadeCoins ?? 0));
-  const nextVipExp = Math.max(cur.vipExp ?? 0, Math.floor(wallet.vipExp ?? 0), nextJade);
+  // Lấy sổ cái máy chủ làm nguồn sự thật cho EXP VIP & mốc VIP (tránh giữ vipExp giả từ backup cục bộ).
+  const nextVipExp = Math.max(0, Math.floor(wallet.vipExp ?? 0));
 
   const next: ProgressRecord = {
     ...cur,

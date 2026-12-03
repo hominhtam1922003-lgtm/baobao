@@ -94,4 +94,43 @@ describe('progressBackup seam', () => {
     const stillThere = await db.get('settings', 'user');
     expect(stillThere?.learnerName).toBe('An Toàn');
   });
+
+  it('rejects negative numeric fields and strips prototype pollution keys on import', async () => {
+    const negPayload = JSON.stringify({
+      version: 1,
+      exportedAt: '2026-12-03T00:00:00.000Z',
+      stores: {
+        cards: [],
+        reviewLog: [],
+        progress: [
+          {
+            id: 'main',
+            xp: -50,
+            streak: 1,
+            bestStreak: 1,
+            freezesLeft: 2,
+            skillXp: { giaoTiep: 0, doc: 0, nghe: 0, viet: 0 },
+            completedLessons: [],
+            lessonProgress: {},
+            storyBookmarks: {},
+            unlockedAccessories: [],
+            equippedAccessory: 'none',
+            badges: [],
+            activeDates: [],
+            updatedAt: '2026-12-03T00:00:00.000Z',
+          },
+        ],
+        settings: [],
+      },
+    });
+    expect((await importBackupJson(negPayload)).ok).toBe(false);
+
+    const poisonedPayload =
+      '{"version":1,"exportedAt":"2026-12-03T00:00:00.000Z","stores":{"cards":[],"reviewLog":[],"progress":[{"id":"main","xp":10,"streak":1,"bestStreak":1,"freezesLeft":1,"skillXp":{"giaoTiep":10,"doc":0,"nghe":0,"viet":0},"completedLessons":[],"lessonProgress":{"__proto__":99,"t1":1},"storyBookmarks":{},"unlockedAccessories":[],"equippedAccessory":"none","badges":[],"activeDates":[],"updatedAt":"2026-12-03T00:00:00.000Z"}],"settings":[]}}';
+    expect((await importBackupJson(poisonedPayload)).ok).toBe(true);
+    const db = await getDb();
+    const restored = await db.get('progress', 'main');
+    expect(restored?.lessonProgress.t1).toBe(1);
+    expect(Object.prototype.hasOwnProperty.call(restored?.lessonProgress ?? {}, '__proto__')).toBe(false);
+  });
 });

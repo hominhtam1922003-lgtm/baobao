@@ -1,4 +1,4 @@
-const CACHE_NAME = 'baobao-cache-v81';
+const CACHE_NAME = 'baobao-cache-v82';
 const STAGE_FALLBACK_CACHE = 'baobao-stage-cache-v2';
 
 // Cache riêng cho audio nghe thụ động (ngoài CACHE_STAGE): trần 400 mục,
@@ -157,7 +157,21 @@ self.addEventListener('message', (event) => {
   }
   if (data.type !== 'CACHE_STAGE' || !Array.isArray(data.urls)) return;
 
-  const urls = data.urls;
+  // Chỉ chấp nhận URL cùng origin và giới hạn số lượng tối đa để chống lạm dụng cache/SSRF qua postMessage.
+  const MAX_CACHE_STAGE_URLS = 500;
+  const urls = [];
+  for (let i = 0; i < data.urls.length && urls.length < MAX_CACHE_STAGE_URLS; i++) {
+    const raw = data.urls[i];
+    if (typeof raw !== 'string' || !raw) continue;
+    try {
+      const parsed = new URL(raw, self.location.origin);
+      if (parsed.origin === self.location.origin && (parsed.protocol === 'https:' || parsed.protocol === 'http:')) {
+        urls.push(parsed.toString());
+      }
+    } catch {
+      // bỏ qua URL không hợp lệ
+    }
+  }
   const source = event.source;
   event.waitUntil(
     (async () => {

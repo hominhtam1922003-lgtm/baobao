@@ -30,7 +30,11 @@ export type IconName =
   | 'settings'
   | 'copy'
   | 'chevron-down'
-  | 'search';
+  | 'search'
+  | 'sun'
+  | 'moon'
+  | 'eye'
+  | 'eye-off';
 
 const PATHS: Record<IconName, string> = {
   map: `<path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z"/><path d="M9 4v13.5M15 6.5V20"/>`,
@@ -65,6 +69,10 @@ const PATHS: Record<IconName, string> = {
   copy: `<rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>`,
   'chevron-down': `<path d="m6 9 6 6 6-6"/>`,
   search: `<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>`,
+  sun: `<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>`,
+  moon: `<path d="M20 14.5A8 8 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/>`,
+  eye: `<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>`,
+  'eye-off': `<path d="M3 3l18 18"/><path d="M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4"/><path d="M9.9 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.3 4.1"/><path d="M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 4.3-1"/>`,
 };
 
 export function iconSvg(name: IconName, size = 20, filled = false): string {

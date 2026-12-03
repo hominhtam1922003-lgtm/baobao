@@ -275,6 +275,17 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     const owned = getOwnedItemIds(progress);
     const ownedMoonCount = MOON_SET_ITEM_IDS.filter((id) => owned.has(id)).length;
 
+    const claimablePassTiers: { level: number; track: 'free' | 'paid' }[] = [];
+    for (const tier of SEASON_PASS_TIERS) {
+      if (tier.level > passProg.level) continue;
+      if (tier.free && !claimedFree.has(tier.level)) {
+        claimablePassTiers.push({ level: tier.level, track: 'free' });
+      }
+      if (passActive && tier.paid && !claimedPaid.has(tier.level)) {
+        claimablePassTiers.push({ level: tier.level, track: 'paid' });
+      }
+    }
+
     const showcaseWardrobe: BaoWardrobe =
       previewMode === 'full-set'
         ? { ...MOON_SET_SHOWCASE_WARDROBE }
@@ -346,6 +357,13 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
           </div>
 
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+            ${
+              claimablePassTiers.length > 0
+                ? `<button type="button" class="btn btn-read" data-claim-all-pass>
+                    ✨ Nhận tất cả (${claimablePassTiers.length} mốc)
+                  </button>`
+                : ''
+            }
             ${
               !passActive
                 ? `<button type="button" class="btn btn-comm" data-buy-pack="pass-monthly" ${creatingOrderId ? 'disabled' : ''}>
@@ -693,8 +711,8 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
                 ${checkingOrderNow ? 'Đang kiểm tra…' : 'Tôi đã chuyển khoản'}
               </button>
               ${
-                activeOrder.checkoutUrl
-                  ? `<a href="${escapeHtml(activeOrder.checkoutUrl)}" target="_blank" rel="noopener" class="btn btn-comm btn-sm">Mở trang thanh toán ↗</a>`
+                activeOrder.checkoutUrl && /^https:\/\//i.test(activeOrder.checkoutUrl)
+                  ? `<a href="${escapeHtml(activeOrder.checkoutUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-comm btn-sm">Mở trang thanh toán ↗</a>`
                   : ''
               }
               <button type="button" class="btn btn-soft btn-sm" data-close-qr>Đóng</button>
@@ -777,6 +795,30 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
       } else {
         audioService.playSfx('err');
         setToast(res.error ?? 'Chưa điểm danh được.', false);
+      }
+      render();
+    });
+
+    body.querySelector<HTMLButtonElement>('[data-claim-all-pass]')?.addEventListener('click', async (ev) => {
+      if (isGuest()) {
+        navigateToLogin();
+        return;
+      }
+      const btn = ev.currentTarget as HTMLButtonElement;
+      btn.disabled = true;
+      let claimedCount = 0;
+      for (const item of claimablePassTiers) {
+        const res = await claimSeasonPassTier(item.level, item.track, serverBonusXp);
+        progress = res.progress;
+        if (res.ok) claimedCount += 1;
+      }
+      if (claimedCount > 0) {
+        audioService.playSfx('coin');
+        setToast(`✨ Đã nhận tất cả ${claimedCount} mốc phần thưởng Sổ Mùa!`, true);
+        if (!settings.reducedMotion) confetti({ particleCount: 80, spread: 85, origin: { y: 0.6 } });
+        void syncServerWallet();
+      } else {
+        setToast('Không còn mốc phần thưởng nào chưa nhận.', false);
       }
       render();
     });

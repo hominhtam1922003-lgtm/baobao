@@ -48,6 +48,7 @@ const BG_CARD_SWATCH: Record<string, { gradient: string; emoji: string }> = {
 };
 
 type FilterTab = 'all' | WardrobeSlot | 'owned';
+type CurrencyFilter = 'all' | 'xu' | 'jade' | 'afford';
 
 
 const base = import.meta.env.BASE_URL;
@@ -66,6 +67,8 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   const settings = await ensureSettings();
 
   let activeTab: FilterTab = 'all';
+  let searchQuery = '';
+  let currencyFilter: CurrencyFilter = 'all';
   try {
     const requestedTab = sessionStorage.getItem('baobao-shop-tab');
     if (requestedTab === 'pose') {
@@ -85,7 +88,6 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
   // nhập + bảng khoá, không thấy lưới món. 'loading' không tính là
   // khách — trạng thái được cập nhật qua onSyncState bên dưới.
   let guest = isGuest();
-  let guestPopupDismissed = false;
   let guestPopupEl: HTMLElement | null = null;
   let quoteIdx = 0;
   let activeQuote = BAO_QUOTES[0];
@@ -146,7 +148,6 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       </div>`;
     backdrop.querySelector('[data-guest-login]')?.addEventListener('click', goToLogin);
     backdrop.querySelector('[data-guest-later]')?.addEventListener('click', () => {
-      guestPopupDismissed = true;
       closeGuestPopup();
     });
     document.body.appendChild(backdrop);
@@ -195,30 +196,31 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
       settings,
     });
 
-    // KHÁCH: hiện BẢNG KHOÁ thay cho lưới món (khách không thấy món để
-    // tránh bấm mua hụt) + popup mời đăng nhập ở lần render đầu.
-    if (guest) {
-      if (stage3d) {
-        stage3d.dispose();
-        stage3d = null;
-      }
-      body.innerHTML = `
-        <div class="clay-card" style="padding:36px;text-align:center;max-width:560px;margin:24px auto;">
-          ${renderBaoSvg({ mood: 'wave', size: 120 })}
-          <h2 style="margin:12px 0 8px;">🔐 Tiệm chỉ mở cho tài khoản đã đăng nhập</h2>
-          <p style="color:var(--ink-muted);margin:0 0 18px;">Bạn ơi, cần đăng nhập để tích lũy Xu Tre mua sắm cho Bao nhé! Xu Tre kiếm được khi học bài — và chỉ cộng vào ví khi bạn đã đăng nhập.</p>
-          <button type="button" class="btn btn-comm" data-guest-login>Đăng nhập ngay</button>
-        </div>`;
-      body.querySelector('[data-guest-login]')?.addEventListener('click', goToLogin);
-      if (!guestPopupDismissed) showGuestPopup();
-      return;
-    }
+    // Khách ghé thăm vẫn được mặc thử 3D toàn bộ đồ/nhà/xe; chỉ yêu cầu đăng nhập khi bấm Mua.
+    const guestBannerHtml = guest
+      ? `<div class="clay-card" style="padding:14px 18px;margin-bottom:16px;background:var(--vocab-soft);border-color:var(--vocab);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+           <div style="font-size:13.5px;font-weight:700;">Bạn đang ở chế độ Khách: mặc thử 3D toàn bộ trang phục, nhà và xe tự do — đăng nhập để tích Xu Tre và lưu đồ về tủ nhé!</div>
+           <button type="button" class="btn btn-sm btn-comm" data-guest-login>Đăng nhập ngay</button>
+         </div>`
+      : '';
 
     const visibleCatalog: ShopItem[] = SHOP_CATALOG.filter((item) => !item.hidden);
+    const q = searchQuery.trim().toLowerCase();
+    const jadeNow = getJadeCoins(progress);
     const filteredItems: ShopItem[] = visibleCatalog.filter((item) => {
-      if (activeTab === 'all') return true;
-      if (activeTab === 'owned') return owned.has(item.id);
-      return item.slot === activeTab;
+      if (activeTab === 'owned' && !owned.has(item.id)) return false;
+      if (activeTab !== 'all' && activeTab !== 'owned' && item.slot !== activeTab) return false;
+      if (currencyFilter === 'xu' && item.currency === 'jade') return false;
+      if (currencyFilter === 'jade' && item.currency !== 'jade') return false;
+      if (currencyFilter === 'afford') {
+        const affordable = item.currency === 'jade' ? jadeNow >= item.price : coins >= item.price;
+        if (!affordable && !owned.has(item.id)) return false;
+      }
+      if (q) {
+        const hay = `${item.nameVi} ${item.nameZh} ${item.pinyin} ${SLOT_LABELS[item.slot].label}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
 
     const tabs: { id: FilterTab; label: string }[] = [
@@ -243,6 +245,7 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
     ];
 
     body.innerHTML = `
+      ${guestBannerHtml}
       ${
         toastMsg
           ? `<div data-shop-toast class="clay-card milestone-banner" style="padding:12px 18px;margin-bottom:16px;background:${
@@ -294,20 +297,20 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
               .join('')}
           </div>
 
-          <!-- Active 5 slots bar -->
-          <div style="width:100%;margin-top:14px;padding:12px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);">
+          <!-- Active 9 named slots bar -->
+          <div style="width:100%;margin-top:14px;padding:12px;border-radius:16px;background:var(--surface-2);border:1.5px solid var(--border);">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
               <strong style="font-size:13px;">Đang phối (9 ngăn đồ):</strong>
-              <button type="button" class="btn btn-sm btn-soft" data-reset-wardrobe style="min-height:28px;padding:2px 10px;font-size:12px;">Mặc nguyên bản</button>
+              <button type="button" class="btn btn-sm btn-soft" data-reset-wardrobe style="min-height:30px;padding:2px 10px;font-size:12px;">Mặc nguyên bản</button>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
+            <div class="yb-slot-dock">
               ${(['hat', 'outfit', 'glasses', 'prop', 'shoes', 'bg', 'xe', 'nha', 'pose'] as WardrobeSlot[])
                 .map((slot) => {
                   const activeId = displayedWardrobe[slot];
                   const activeItem = SHOP_CATALOG.find((x) => x.id === activeId);
-                  return `<button type="button" data-unequip-slot="${slot}" title="${activeItem ? `Tháo ${activeItem.nameVi}` : SLOT_LABELS[slot].label}" style="border:1.5px solid ${activeItem ? 'var(--comm)' : 'var(--border)'};background:${activeItem ? 'var(--comm-soft)' : 'var(--surface)'};border-radius:12px;padding:6px 4px;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px;">
-                    <span style="font-size:15px;">${SLOT_LABELS[slot].emoji}</span>
-                    <span style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${activeItem ? 'Đang đeo' : 'Trống'}</span>
+                  return `<button type="button" class="yb-slot-chip ${activeItem ? 'is-equipped' : ''}" data-unequip-slot="${slot}" title="${activeItem ? `Bấm để tháo ${activeItem.nameVi}` : SLOT_LABELS[slot].label}">
+                    <div class="yb-slot-chip-label">${escapeHtml(SLOT_LABELS[slot].label)}</div>
+                    <div class="yb-slot-chip-name">${activeItem ? escapeHtml(activeItem.nameVi) : 'Trống'}</div>
                   </button>`;
                 })
                 .join('')}
@@ -327,6 +330,23 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
 
         <!-- Right: Shop Catalog Grid -->
         <div>
+          <div class="yb-shop-search-bar">
+            <input type="search" class="yb-shop-search-input" data-shop-search value="${escapeHtml(searchQuery)}" placeholder="Tìm món đồ (Hán Phục, Vương miện, Khinh khí cầu, Nhà Cây...)" aria-label="Tìm kiếm món đồ trong Tiệm" />
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${([
+                ['all', 'Mọi loại tiền'],
+                ['xu', 'Xu Tre'],
+                ['jade', 'Ngọc Tre'],
+                ['afford', 'Đủ mua'],
+              ] as [CurrencyFilter, string][])
+                .map(
+                  ([id, lbl]) =>
+                    `<button type="button" class="btn btn-sm ${currencyFilter === id ? 'btn-read' : 'btn-soft'}" data-shop-currency="${id}">${lbl}</button>`,
+                )
+                .join('')}
+            </div>
+          </div>
+
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;" role="tablist" aria-label="Danh mục cửa hàng">
             ${tabs
               .map(
@@ -604,6 +624,29 @@ export async function renderShopScreen(root: HTMLElement): Promise<() => void> {
           audioService.playSfx('pop');
           render();
         }
+      });
+    });
+
+    body.querySelector('[data-guest-login]')?.addEventListener('click', goToLogin);
+
+    const searchInput = body.querySelector<HTMLInputElement>('[data-shop-search]');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        const pos = searchInput.selectionStart ?? searchInput.value.length;
+        searchQuery = searchInput.value;
+        render();
+        const nextInput = root.querySelector<HTMLInputElement>('[data-shop-search]');
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(pos, pos);
+        }
+      });
+    }
+
+    body.querySelectorAll<HTMLElement>('[data-shop-currency]').forEach((b) => {
+      b.addEventListener('click', () => {
+        currencyFilter = (b.dataset.shopCurrency as CurrencyFilter) ?? 'all';
+        render();
       });
     });
 

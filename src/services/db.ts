@@ -191,6 +191,8 @@ export interface SettingsRecord {
   sfxEnabled: boolean;
   reducedMotion: boolean;
   hanziSize: 'sm' | 'md' | 'lg';
+  /** Giao diện sáng hoặc tối (Dark Mode). Mặc định 'light'. */
+  theme?: 'light' | 'dark';
   /** Popup giới thiệu sau đăng nhập đã điền chưa — null/chưa có = chưa điền. */
   onboarding?: OnboardingRecord | null;
   /** Tầng giáo trình đang áp dụng (suy ra từ onboarding). Mặc định 'co-ban'. */

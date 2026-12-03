@@ -1,67 +1,68 @@
 :root {
-  /* Surfaces & Ink */
-  --bg: #FFFBF3;
+  /* Surfaces & Ink — Sứ Ấm Hiện Đại (Modern Porcelain × Pop Mart) */
+  --bg: #F8F5F0;
   --surface: #FFFFFF;
-  --border: #F1E4D8;
-  --border-path: #EAD9C8;
-  --locked: #D8D2CC;
-  --locked-lip: #BDB5AE;
-  --ink: #3D3654;
-  --ink-muted: #6E657E;
-  /* Đậm hơn bản cũ #8A8198 (3.6:1) để chữ pinyin đạt tương phản ≥4.5:1 trên nền kem/trắng */
-  --ink-pinyin: #71657F;
-  /* Mực đậm nhất: chữ NẰM TRÊN nền màu kỹ năng sáng (nút hồng/cam/mint/tím oải hương)
-     — đạt ≥4.5:1 trên cả 4 màu comm/read/write/listen (5.91 / 7.62 / 7.41 / 4.77). */
-  --ink-deep: #241C38;
+  --surface-2: #F3EFE8;
+  --glass-bg: rgba(255, 255, 255, 0.84);
+  --hud-glass: rgba(255, 255, 255, 0.86);
+  --hud-border: rgba(31, 27, 46, 0.10);
+  --border: #EAE2D7;
+  --border-path: #E3D7C8;
+  --locked: #DBD5CE;
+  --locked-lip: #C0B8B0;
+  --ink: #1F1B2E;
+  --ink-muted: #6A637B;
+  /* Đủ tương phản ≥4.5:1 trên nền sứ/trắng */
+  --ink-pinyin: #675E7B;
+  /* Mực đậm nhất cho chữ nằm trên nền màu kỹ năng sáng */
+  --ink-deep: #1D1530;
   --reading-hl: #FFF3B0;
+  --card-warm-grad: linear-gradient(135deg, #FFF7F4 0%, #FFFFFF 55%, #EFFAF7 100%);
+  --diorama-sky: linear-gradient(180deg, #D5F0FF 0%, #EEF9FF 48%, #FFF8EC 82%, #E8F5E1 100%);
 
-  /* Lesson Type Colors: Giao tiếp (Hồng đào) */
-  --comm: #FF6B81;
-  --comm-lip: #E04E66;
-  --comm-soft: #FFE3E8;
-  --comm-chat-bg: #FFF1F3;
-  /* Màu chữ hồng đậm: dùng cho NHÃN chữ nhỏ (kicker/greeting/hint) cần ≥4.5:1;
-     --comm-lip chỉ còn dùng cho viền/bóng đổ trang trí. */
-  --comm-ink: #C93A53;
-  /* Màu chữ mint đậm cho chip trạng thái "đã xong" trên nền read-soft */
+  /* Lesson Type Colors: Giao tiếp (Hồng san hô) */
+  --comm: #EE5270;
+  --comm-lip: #C93552;
+  --comm-soft: #FDECEF;
+  --comm-chat-bg: #FFF2F5;
+  --comm-ink: #C5314E;
   --read-ink: #0E7A64;
 
-  /* Đọc (Mint) */
-  --read: #1FC8A9;
-  --read-lip: #14A388;
-  --read-soft: #D9F6EF;
+  /* Đọc (Ngọc bích / Mint) */
+  --read: #15B89A;
+  --read-lip: #0E967D;
+  --read-soft: #E3F8F3;
 
   /* Nghe (Tím oải hương) */
-  --listen: #8F82C8;
-  --listen-lip: #6F62AC;
-  --listen-soft: #EFEAF9;
+  --listen: #7E6FD1;
+  --listen-lip: #6152B3;
+  --listen-soft: #F0EDFC;
 
-  /* Viết (Cam) */
-  --write: #FF9600;
-  --write-lip: #D97E06;
-  --write-soft: #FFF0D9;
+  /* Viết (Hổ phách / Cam ấm) */
+  --write: #F59414;
+  --write-lip: #CE7708;
+  --write-soft: #FEF3E2;
 
-  /* Ôn tập (Vàng) */
-  --review: #FFC531;
-  --review-lip: #E0A800;
-  --review-soft: #FFF6D6;
+  /* Ôn tập (Vàng mật) */
+  --review: #F5B82E;
+  --review-lip: #D49A0E;
+  --review-soft: #FEF7DE;
 
-  /* Từ & mẫu câu (Xanh dương) */
-  --vocab: #1CB0F6;
-  --vocab-lip: #1899D6;
-  --vocab-soft: #E1F5FE;
+  /* Từ & mẫu câu (Xanh trời) */
+  --vocab: #1AA3E8;
+  --vocab-lip: #1285C2;
+  --vocab-soft: #E6F6FE;
 
   /* Semantic feedback */
-  --ok-bg: #D9F6EF;
-  --ok-accent: #14A388;
-  --err-bg: #FFE3E8;
-  --err-accent: #E04E66;
+  --ok-bg: #E3F8F3;
+  --ok-accent: #0E967D;
+  --err-bg: #FDECEF;
+  --err-accent: #C93552;
 
   /* Typography */
   --font-ui: 'Baloo 2', system-ui, -apple-system, sans-serif;
   --font-hanzi: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --hanzi-scale: 1;
-  /* Thang cỡ chữ + chiều cao dòng chuẩn */
   --fs-xs: 12px;
   --fs-sm: 13.5px;
   --fs-base: 15px;
@@ -90,16 +91,14 @@
   --r-pill: 999px;
 
   /* Depth */
-  --lip-h: 4px;
-  --shadow-clay: 0 5px 0 rgba(61, 54, 84, .055), 0 18px 32px -18px rgba(61, 54, 84, .20);
-  --shadow-pop: 0 12px 28px -10px rgba(61, 54, 84, .22);
-  /* Thang bóng đổ chuẩn hoá theo cấp (1: nhẹ dán bề mặt · 2: thẻ · 3: popup nổi) */
-  --shadow-1: 0 2px 0 rgba(61, 54, 84, .09);
+  --lip-h: 3px;
+  --shadow-clay: 0 2px 6px rgba(24, 18, 42, 0.04), 0 14px 30px -18px rgba(24, 18, 42, 0.16);
+  --shadow-pop: 0 18px 40px -14px rgba(24, 18, 42, 0.24);
+  --shadow-1: 0 1px 3px rgba(24, 18, 42, 0.07);
   --shadow-2: var(--shadow-clay);
   --shadow-3: var(--shadow-pop);
 
-  /* Motion — mọi transition nằm trong 160–250ms (trừ --t-fast cho micro-feedback),
-     chỉ animate transform/opacity, easing lấy từ 3 token này. */
+  /* Motion */
   --t-fast: 150ms;
   --t-base: 220ms;
   --t-flip: 250ms;
@@ -108,7 +107,64 @@
   --ease-pop: cubic-bezier(.2, .9, .25, 1.2);
 
   /* Layout */
-  --sidebar-w: 252px;
+  --sidebar-w: 248px;
   --shell-max: 1400px;
   --focus-max: 880px;
+}
+
+/* ═══ DARK MODE — Warm Midnight Lacquer ═══ */
+html[data-theme="dark"] {
+  --bg: #12101B;
+  --surface: #1B1828;
+  --surface-2: #242035;
+  --glass-bg: rgba(27, 24, 40, 0.86);
+  --hud-glass: rgba(24, 20, 38, 0.82);
+  --hud-border: rgba(255, 255, 255, 0.12);
+  --border: #2F2944;
+  --border-path: #3B3454;
+  --locked: #2E2940;
+  --locked-lip: #221E30;
+  --ink: #F5F2FC;
+  --ink-muted: #A49CBA;
+  --ink-pinyin: #B6ABD0;
+  --ink-deep: #161124;
+  --reading-hl: rgba(251, 191, 36, 0.26);
+  --card-warm-grad: linear-gradient(135deg, #261C33 0%, #1D1A2D 55%, #15262B 100%);
+  --diorama-sky: linear-gradient(180deg, #171836 0%, #24224A 52%, #2F274F 80%, #1F383D 100%);
+
+  --comm: #FF6380;
+  --comm-lip: #C73552;
+  --comm-soft: rgba(255, 99, 128, 0.16);
+  --comm-chat-bg: rgba(255, 99, 128, 0.12);
+  --comm-ink: #FF8AA0;
+  --read-ink: #3DE0C0;
+
+  --read: #28CFAF;
+  --read-lip: #169E84;
+  --read-soft: rgba(40, 207, 175, 0.15);
+
+  --listen: #9E8FF6;
+  --listen-lip: #7261D4;
+  --listen-soft: rgba(158, 143, 246, 0.16);
+
+  --write: #FBA826;
+  --write-lip: #CA7B08;
+  --write-soft: rgba(251, 168, 38, 0.15);
+
+  --review: #FBBF24;
+  --review-lip: #C8900A;
+  --review-soft: rgba(251, 191, 36, 0.15);
+
+  --vocab: #38BDF8;
+  --vocab-lip: #0E89C2;
+  --vocab-soft: rgba(56, 189, 248, 0.15);
+
+  --ok-bg: rgba(40, 207, 175, 0.15);
+  --ok-accent: #28CFAF;
+  --err-bg: rgba(255, 99, 128, 0.16);
+  --err-accent: #FF6380;
+
+  --shadow-clay: 0 2px 10px rgba(0, 0, 0, 0.28), 0 18px 36px -18px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 24px 56px -14px rgba(0, 0, 0, 0.72);
+  --shadow-1: 0 2px 6px rgba(0, 0, 0, 0.32);
 }

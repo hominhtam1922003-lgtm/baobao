@@ -1265,4 +1265,92 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(legitBody.rewardJade).toBe(10);
     expect(legitBody.wallet.jadeCoins).toBe(10);
   });
+
+  it('SEC-02 bảo mật toàn diện: PayOS signed code, SePay fail-closed, 4 món Ngọc mới, gift rate-limit + rewardJade vào ví, chặn leo VIP bằng Ngọc Free & chống double-spend đồng thời', async () => {
+    const kv = makeKv();
+    const env = {
+      ...makeEnv(kv),
+      PAYOS_CLIENT_ID: 'cid_sec',
+      PAYOS_API_KEY: 'key_sec',
+      PAYOS_CHECKSUM_KEY: 'checksum_sec_0123456789',
+      SEPAY_API_KEY: 'sepay_sec_0123456789',
+      SHOP_GIFT_CODES_JSON: JSON.stringify({
+        JADEGIFT: { rewardXu: 50, rewardJade: 60, rewardItems: ['boba-tea'] },
+      }),
+    };
+    const nowMs = Date.UTC(2026, 11, 3, 4, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'sec_hardening_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. PayOS: từ chối nếu data.code (nằm trong chữ ký) !== '00' dù top-level payload.code bị giả là '00'
+    const badPayOsData = { orderCode: 123456789, amount: 59000, code: '01' };
+    const badPayOsSig = await signPayOsData(env.PAYOS_CHECKSUM_KEY, badPayOsData);
+    const forgedPayOs = await handlePayOsWebhook(
+      makeAuthReq({ code: '00', data: badPayOsData, signature: badPayOsSig }, null),
+      env,
+      nowMs,
+    );
+    expect(forgedPayOs.status).toBe(200);
+    expect((await forgedPayOs.json()).ignored).toBe(true);
+
+    // 2. SePay: fail-closed khi thiếu transferType hoặc thiếu accountNumber
+    const missingType = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_sec_0123456789' },
+        body: JSON.stringify({ accountNumber: '0866688454', transferAmount: 59000, content: 'YUBAO123456' }),
+      }),
+      env,
+      nowMs,
+    );
+    expect((await missingType.json()).reason).toBe('not-incoming');
+
+    const missingAcc = await handleSePayWebhook(
+      new Request('https://otp.yubao.online/billing/webhook/sepay', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Apikey sepay_sec_0123456789' },
+        body: JSON.stringify({ transferType: 'in', transferAmount: 59000, content: 'YUBAO123456' }),
+      }),
+      env,
+      nowMs,
+    );
+    expect((await missingAcc.json()).reason).toBe('account-mismatch');
+
+    // 3. Gift code có rewardJade -> cộng thẳng vào ví server KV, NHƯNG là freeJade nên KHÔNG tự mở VIP 1/2!
+    const giftRes = await handleShopRedeemGift(makeAuthReq({ code: 'JADEGIFT' }, tok), env, nowMs, jwksFetch);
+    expect(giftRes.status).toBe(200);
+    const giftBody = await giftRes.json();
+    expect(giftBody.wallet.jadeCoins).toBe(60);
+    expect(await kv.get('shop:own:sec_hardening_u1:boba-tea')).not.toBeNull();
+
+    const freeVipBlocked = await handleVipClaim(makeAuthReq({ level: 1 }, tok), env, nowMs + 1000, jwksFetch);
+    expect(freeVipBlocked.status).toBe(400);
+    expect((await freeVipBlocked.json()).error).toBe('vip-level-not-reached');
+
+    // 4. Chống double-spend đồng thời trên /billing/spend-jade (chỉ có 60 Ngọc, gửi mua 2 món 55 & 60 Ngọc cùng lúc)
+    const [sp1, sp2] = await Promise.all([
+      handleBillingSpendJade(makeAuthReq({ itemId: 'hanfu-set' }, tok), env, nowMs + 2000, jwksFetch),
+      handleBillingSpendJade(makeAuthReq({ itemId: 'crown' }, tok), env, nowMs + 2000, jwksFetch),
+    ]);
+    const statuses = [sp1.status, sp2.status].sort();
+    expect(statuses).toEqual([200, 400]);
+
+    // 5. Kiểm tra 4 món Ngọc mới (nha-bang 240, xe-buyt 340, nha-cay 620, nha-may 780) đã nằm trong JADE_SHOP_PRICES
+    const newJadeItem = await handleBillingSpendJade(makeAuthReq({ itemId: 'nha-bang' }, tok), env, nowMs + 3000, jwksFetch);
+    expect(newJadeItem.status).toBe(400);
+    expect((await newJadeItem.json())).toMatchObject({ error: 'insufficient-jade', required: 240 });
+
+    // 6. Rate-limit chống brute-force /shop/redeem-gift (đã dùng 1 lượt ở trên, thêm 14 lượt nữa là chạm ngưỡng 15/giờ)
+    for (let i = 0; i < 14; i++) {
+      const r = await handleShopRedeemGift(makeAuthReq({ code: `BADCODE${i}` }, tok), env, nowMs + 4000 + i, jwksFetch);
+      expect(r.status).toBe(404);
+    }
+    const blockedGift = await handleShopRedeemGift(makeAuthReq({ code: 'BADCODE99' }, tok), env, nowMs + 5000, jwksFetch);
+    expect(blockedGift.status).toBe(429);
+    expect((await blockedGift.json()).error).toBe('gift-rate-limit');
+  });
 });

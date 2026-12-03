@@ -151,4 +151,31 @@ describe('mergeBackupJson — gộp đồng bộ không mất tiến độ', () 
     expect(Object.prototype.hasOwnProperty.call(lp, 'constructor')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(lp, 'prototype')).toBe(false);
   });
+
+  it('chống nhân bản Xu Tre và lá chắn đóng băng khi tiêu ở máy A rồi gộp với máy B cũ', () => {
+    const devA = payload({
+      coins: 100,
+      xuEarnedTotal: 1000,
+      totalCoinsEarned: 1000,
+      xuSpentTotal: 900,
+      ownedItems: ['tang-suit'],
+      freezesLeft: 1,
+      frozenDates: ['2026-12-01'],
+      updatedAt: '2026-12-02T10:00:00.000Z',
+    });
+    const devB = payload({
+      coins: 1000,
+      xuEarnedTotal: 1000,
+      totalCoinsEarned: 1000,
+      xuSpentTotal: 0,
+      ownedItems: [],
+      freezesLeft: 2,
+      frozenDates: [],
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    });
+    const p = mergedProgress(devA, devB);
+    expect(p.ownedItems).toEqual(expect.arrayContaining(['tang-suit']));
+    expect(p.coins).toBe(100);
+    expect(p.freezesLeft).toBe(1);
+  });
 });
