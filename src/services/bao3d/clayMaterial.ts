@@ -176,7 +176,7 @@ let loadedTextureAnisotropy = 8;
 
 export function setLoadedTextureAnisotropy(maxAnisotropy: number): void {
   const v = Math.floor(Number(maxAnisotropy) || 0);
-  if (v >= 1) loadedTextureAnisotropy = Math.min(8, v);
+  if (v >= 1) loadedTextureAnisotropy = Math.min(4, v);
 }
 
 export function getLoadedTextureAnisotropy(): number {
@@ -234,7 +234,7 @@ function applyLoadedTextureSampling(m: THREE.MeshStandardMaterial): void {
  */
 export function normalizeLoadedVinylMaterials(
   root: THREE.Object3D,
-  opts?: { metallic?: boolean; chromaHex?: string },
+  opts?: { metallic?: boolean; chromaHex?: string; isCharacter?: boolean },
 ): void {
   root.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return;
@@ -257,12 +257,17 @@ export function normalizeLoadedVinylMaterials(
           m.clearcoatRoughness = 0.06;
         }
       } else if (!isMetal) {
-        // Nhựa vinyl mịn lì kiểu Pop Mart: GIỮ NGUYÊN roughnessMap/metalnessMap của
-        // nguồn (kết cấu bề mặt thật của model); chỉ đặt roughness/metalness mặc định
-        // cho vật liệu KHÔNG có map tương ứng. Mipmaps + anisotropy được khôi phục
-        // bởi applyLoadedTextureSampling() ở cuối vòng lặp.
-        if (!m.roughnessMap) m.roughness = 0.62;
-        if (!m.metalnessMap) m.metalness = 0.0;
+        if (opts?.isCharacter) {
+          // bao-master.glb (TRELLIS.2 xatlas): TẮT mipmaps + bỏ roughnessMap/metalnessMap loang lổ
+          // để chống loang đốm trắng giữa các đảo UV sát nhau trên nền lông đen/trắng của Bao.
+          m.roughnessMap = null;
+          m.metalnessMap = null;
+          m.roughness = 0.62;
+          m.metalness = 0.0;
+        } else {
+          if (!m.roughnessMap) m.roughness = 0.62;
+          if (!m.metalnessMap) m.metalness = 0.0;
+        }
         m.envMapIntensity = 0.62;
         if (m instanceof THREE.MeshPhysicalMaterial) {
           m.sheen = Math.max(m.sheen, 0.16);
@@ -272,7 +277,17 @@ export function normalizeLoadedVinylMaterials(
         m.envMapIntensity = 1.0;
       }
 
-      applyLoadedTextureSampling(m);
+      if (opts?.isCharacter) {
+        if (m.map) {
+          m.map.generateMipmaps = false;
+          m.map.minFilter = THREE.LinearFilter;
+          m.map.magFilter = THREE.LinearFilter;
+          m.map.anisotropy = 1;
+          m.map.needsUpdate = true;
+        }
+      } else {
+        applyLoadedTextureSampling(m);
+      }
 
       if (opts?.chromaHex && !obj.userData.keepOriginalColor) {
         m.color.set(opts.chromaHex);

@@ -374,7 +374,7 @@ export async function renderMapScreen(root: HTMLElement): Promise<() => void> {
       const ownedIds = getOwnedItemIds(progress);
       const isNarrow = window.innerWidth < 720;
       mapStage3d = createBao3DStage({
-        height: isNarrow ? 300 : 370,
+        height: isNarrow ? 260 : 320,
         wardrobe: heroWardrobe,
         mood: 'happy',
         showPoseBar: true,

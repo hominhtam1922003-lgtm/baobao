@@ -86,6 +86,10 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         const { renderShopScreen } = await import('./screens/ShopScreen');
         if (seq !== navSeq) return;
         cleanup = await renderShopScreen(root);
+      } else if (parts[0] === 'town') {
+        const { renderTownScreen } = await import('./screens/TownScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderTownScreen(root);
       } else if (parts[0] === 'pass') {
         const { renderPassScreen } = await import('./screens/PassScreen');
         if (seq !== navSeq) return;

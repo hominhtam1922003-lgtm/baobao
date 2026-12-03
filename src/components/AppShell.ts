@@ -8,10 +8,11 @@ import { jadeIconSvg } from './CurrencyIcons';
 import { iconSvg, type IconName } from './Icons';
 import { openLegalModal, type LegalDocKind } from './LegalModal';
 
-export type NavTab = 'map' | 'practice' | 'pass' | 'speak' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
+export type NavTab = 'map' | 'town' | 'practice' | 'pass' | 'speak' | 'listen' | 'write' | 'review' | 'shop' | 'profile';
 
 const SIDEBAR_ITEMS: { id: NavTab; label: string; mobileLabel: string; href: string; icon: IconName }[] = [
   { id: 'map', label: 'Bản đồ học', mobileLabel: 'Bản đồ', href: '#/', icon: 'map' },
+  { id: 'town', label: 'Phố Yubao 2D', mobileLabel: 'Phố 2D', href: '#/town', icon: 'sparkle' },
   { id: 'practice', label: 'Luyện tập & Sổ từ', mobileLabel: 'Luyện tập', href: '#/practice', icon: 'target' },
   { id: 'review', label: 'Ôn tập', mobileLabel: 'Ôn tập', href: '#/review', icon: 'review' },
   { id: 'shop', label: 'Tiệm của Bao', mobileLabel: 'Tiệm Bao', href: '#/shop', icon: 'shop' },

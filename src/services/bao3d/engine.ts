@@ -334,9 +334,8 @@ export class Bao3DController {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    // Đăng ký trần anisotropy thật của GPU để texture GLB nạp ngoài được lấy mẫu
-    // sắc nét ở góc xiên (clayMaterial kẹp ở mức tối đa 8).
+    const maxDpr = width > 640 ? 1.25 : 1.5;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     setLoadedTextureAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1712,18 +1711,28 @@ export class Bao3DController {
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
     if (w < 20 || h < 20) return;
+    const maxDpr = w > 640 ? 1.25 : 1.5;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
   }
 
+  private lastFrameTs = 0;
+
   private updateLoopState(): void {
     const shouldRun = !this.disposed && !this.contextLost && !document.hidden && this.visibleInViewport;
     if (shouldRun && this.rafId === null) {
       this.clock.getDelta();
-      const tick = () => {
+      this.lastFrameTs = 0;
+      const tick = (now: number) => {
         if (this.disposed) return;
         this.rafId = window.requestAnimationFrame(tick);
+        // Giới hạn ~36 FPS khi đứng yên (nhịp thở nhẹ) và ~60 FPS khi người dùng đang kéo xoay
+        // để không bao giờ ngốn 100% GPU trên màn 120Hz/144Hz hay điện thoại.
+        const minInterval = this.dragging ? 16 : 27;
+        if (this.lastFrameTs && now - this.lastFrameTs < minInterval) return;
+        this.lastFrameTs = now;
         this.step();
       };
       this.rafId = window.requestAnimationFrame(tick);

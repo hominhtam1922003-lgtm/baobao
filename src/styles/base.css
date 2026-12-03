@@ -13,7 +13,6 @@ body {
     radial-gradient(circle at 8% 8%, rgba(255, 107, 129, 0.08) 0%, transparent 32%),
     radial-gradient(circle at 92% 14%, rgba(31, 200, 169, 0.09) 0%, transparent 34%),
     radial-gradient(circle at 85% 88%, rgba(255, 197, 49, 0.1) 0%, transparent 36%);
-  background-attachment: fixed;
   color: var(--ink);
   font-family: var(--font-ui);
   font-size: 16px;
@@ -251,9 +250,8 @@ button.chip {
 .sidebar {
   width: var(--sidebar-w);
   flex: 0 0 var(--sidebar-w);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 251, 243, 0.95) 100%);
-  backdrop-filter: blur(8px);
-  border-right: 2px solid var(--border-path);
+  background: var(--surface);
+  border-right: 1.5px solid var(--border);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
@@ -3837,10 +3835,8 @@ html.reduced-motion *::after {
   justify-content: space-between;
   gap: 12px;
   padding: 14px 18px;
-  background: var(--hud-glass);
-  border-top: 1px solid var(--hud-border);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
 }
 .yb-diorama-hud-meta {
   display: flex;
@@ -4112,11 +4108,7 @@ html.reduced-motion *::after {
   box-shadow: var(--shadow-1);
 }
 
-/* Polished Frosted Glass Modals (LoginGate, OtpGate, OnboardingGate, LegalModal) */
-.modal-backdrop {
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-}
+/* Polished Modals (solid translucent backdrop without expensive GPU blur) */
 .modal-card {
   border-radius: 26px !important;
   box-shadow: var(--shadow-pop) !important;

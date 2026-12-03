@@ -81,7 +81,7 @@ export async function loadCharacterGlb(
   try {
     const entry = await loadCachedGltf(resolveBaoGlbUrl(pathOrUrl));
     const instance = cloneEntryScene(entry);
-    normalizeLoadedVinylMaterials(instance);
+    normalizeLoadedVinylMaterials(instance, { isCharacter: true });
     return {
       scene: instance,
       animations: entry.animations.map((clip) => clip.clone()),
