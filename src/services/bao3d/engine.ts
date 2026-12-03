@@ -7,7 +7,7 @@ import { loadCharacterGlb, loadModularGlb } from './assetLoader';
 import { MASTER_BAO_GLB_PATH } from './probeGlb';
 import { buildProceduralClayBao } from './baoRig';
 import { getBao3DSpec } from './catalog3d';
-import { applyChromaToObject, disposeObject3D } from './clayMaterial';
+import { applyChromaToObject, disposeObject3D, setLoadedTextureAnisotropy } from './clayMaterial';
 import { Bao3DEffects } from './effects';
 import {
   bindSkinnedOutfitToMaster,
@@ -334,7 +334,10 @@ export class Bao3DController {
       preserveDrawingBuffer: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // Đăng ký trần anisotropy thật của GPU để texture GLB nạp ngoài được lấy mẫu
+    // sắc nét ở góc xiên (clayMaterial kẹp ở mức tối đa 8).
+    setLoadedTextureAnisotropy(this.renderer.capabilities.getMaxAnisotropy());
     this.renderer.setSize(width, height, false);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

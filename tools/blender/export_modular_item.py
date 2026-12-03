@@ -1,13 +1,16 @@
 """
 Xuất tự động 1 món phụ kiện/trang phục 3D từ file .blend (đã ướm trên Bao_Master_Rigged.blend)
 ra `public/models/<id>.glb`:
-- Kiểm tra ngân sách tam giác (tự thêm Decimate nếu vượt quá `--max-tris`, mặc định 1500)
+- MẶC ĐỊNH KHÔNG decimate — giữ nguyên chi tiết nguồn. Chỉ khi truyền `--max-tris <trần nhóm>`
+  và lưới vượt trần thì mới decimate, và chỉ khi ratio cần thiết >= 0.7 (cấm hạ sâu phá chi tiết);
+  nếu ratio < 0.7 thì GIỮ NGUYÊN lưới và cảnh báo (món phải qua QC riêng).
 - Đưa Origin của phụ kiện về đúng vị trí `socket_*` đã chỉ định rồi đưa về gốc (0, 0, 0)
-- Áp vật liệu nhựa mịn Pop Mart (Roughness = 0.56, Smooth Shading)
-- Xuất `.glb` nén Draco khóa UV 16-bit (không bị rạn chấm viền UV).
+- MẶC ĐỊNH GIỮ NGUYÊN vật liệu nguồn. Chỉ khi truyền `--normalize-material` mới ép vật liệu
+  nhựa mịn Pop Mart (Roughness = 0.56, Metallic = 0; `--metallic` giữ ánh kim khi ép).
+- Smooth Shading + xuất `.glb` nén Draco khóa UV 16-bit (không bị rạn chấm viền UV).
 
 Cách chạy (Blender 4.x LTS miễn phí):
-  blender tools/blender/Bao_Master_Rigged.blend --background --python tools/blender/export_modular_item.py -- --object CrownMesh --id crown --socket socket_hat --max-tris 1500
+  blender tools/blender/Bao_Master_Rigged.blend --background --python tools/blender/export_modular_item.py -- --object CrownMesh --id crown --socket socket_hat
 """
 import argparse
 import os
@@ -21,8 +24,9 @@ def parse_args():
     p.add_argument("--object", required=True, help="Tên object món đồ trong scene Blender")
     p.add_argument("--id", required=True, help="ID món trong SHOP_CATALOG (vd: crown, boba-tea)")
     p.add_argument("--socket", default="", help="Tên Empty socket_* để căn gốc tọa độ (bỏ trống nếu là SkinnedMesh outfit)")
-    p.add_argument("--max-tris", type=int, default=1500, help="Giới hạn tối đa số tam giác")
-    p.add_argument("--metallic", action="store_true", help="Giữ nguyên chất liệu ánh kim (vương miện, rồng vàng)")
+    p.add_argument("--max-tris", type=int, default=0, help="Trần tam giác theo nhóm (0 = KHÔNG decimate, giữ nguyên chi tiết nguồn)")
+    p.add_argument("--normalize-material", action="store_true", help="Ép vật liệu nhựa mịn Pop Mart (Roughness=0.56/Metallic=0). Mặc định GIỮ NGUYÊN vật liệu nguồn")
+    p.add_argument("--metallic", action="store_true", help="Khi dùng --normalize-material: giữ nguyên chất liệu ánh kim (vương miện, rồng vàng)")
     return p.parse_args(argv)
 
 
@@ -42,24 +46,29 @@ def main():
     if not item or item.type != "MESH":
         raise SystemExit(f"Không tìm thấy MESH có tên '{args.object}'.")
 
-    # 1. Kiểm tra & giảm lưới tự động nếu vượt ngân sách tam giác
+    # 1. Ngân sách tam giác: MẶC ĐỊNH không decimate. Chỉ decimate khi có trần nhóm
+    #    tường minh (--max-tris > 0), lưới vượt trần VÀ ratio cần thiết >= 0.7.
+    #    Ratio < 0.7 = phải phá sâu chi tiết -> giữ nguyên lưới, cảnh báo để QC xử lý riêng.
     tris = count_triangles(item)
-    if tris > args.max_tris and args.max_tris > 0:
-        ratio = max(0.05, args.max_tris / float(tris))
-        mod = item.modifiers.new(name="YubaoDecimate", type="DECIMATE")
-        mod.ratio = ratio
-        bpy.context.view_layer.objects.active = item
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-        print(f"[Budget] Đã tối ưu lưới '{item.name}': {tris} -> {count_triangles(item)} tam giác")
+    if args.max_tris > 0 and tris > args.max_tris:
+        ratio = args.max_tris / float(tris)
+        if ratio >= 0.7:
+            mod = item.modifiers.new(name="YubaoDecimate", type="DECIMATE")
+            mod.ratio = ratio
+            bpy.context.view_layer.objects.active = item
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+            print(f"[Budget] Đã decimate nhẹ '{item.name}': {tris} -> {count_triangles(item)} tam giác (ratio {ratio:.2f})")
+        else:
+            print(f"[Budget] CẢNH BÁO: '{item.name}' {tris} tam giác vượt trần {args.max_tris} nhưng ratio {ratio:.2f} < 0.7 — GIỮ NGUYÊN lưới, không phá chi tiết. Món cần QC riêng.")
     else:
-        print(f"[Budget] '{item.name}': {tris} tam giác (đạt chuẩn <= {args.max_tris})")
+        print(f"[Budget] '{item.name}': {tris} tam giác (không decimate)")
 
-    # 2. Smooth shading + vật liệu nhựa mịn Pop Mart
+    # 2. Smooth shading; vật liệu GIỮ NGUYÊN nguồn trừ khi có cờ --normalize-material
     bpy.ops.object.select_all(action="DESELECT")
     item.select_set(True)
     bpy.context.view_layer.objects.active = item
     bpy.ops.object.shade_smooth()
-    if not args.metallic:
+    if args.normalize_material and not args.metallic:
         for slot in item.material_slots:
             mat = slot.material
             if not mat or not mat.use_nodes:

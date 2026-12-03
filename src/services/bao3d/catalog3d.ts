@@ -652,6 +652,8 @@ export const CATALOG_3D: Record<string, Bao3DItemSpec> = {
   },
   'khinh-khi-cau': {
     id: 'khinh-khi-cau',
+    glbPath: 'models/khinh-khi-cau.glb',
+    glbFit: { targetSize: 3.0, rotationY: 0.25, groundY: true },
     slot: 'xe',
     poseOverride: 'sit_car',
     rarityFx: 'stars',

@@ -169,6 +169,64 @@ export function createClayMaterial(opts: ClayMaterialOptions): THREE.MeshPhysica
 const GLOSSY_PART_RE = /(eye|pupil|cornea|iris|lens|glass|gloss|highlight|bead)/i;
 
 /**
+ * Trần anisotropy cho texture của GLB tải ngoài. Engine đăng ký max thật của GPU
+ * qua `setLoadedTextureAnisotropy()`; mặc định 8 (WebGL tự kẹp xuống mức GPU hỗ trợ).
+ */
+let loadedTextureAnisotropy = 8;
+
+export function setLoadedTextureAnisotropy(maxAnisotropy: number): void {
+  const v = Math.floor(Number(maxAnisotropy) || 0);
+  if (v >= 1) loadedTextureAnisotropy = Math.min(8, v);
+}
+
+export function getLoadedTextureAnisotropy(): number {
+  return loadedTextureAnisotropy;
+}
+
+const TEXTURE_SLOTS = [
+  'map',
+  'roughnessMap',
+  'metalnessMap',
+  'normalMap',
+  'bumpMap',
+  'emissiveMap',
+  'aoMap',
+  'alphaMap',
+  'displacementMap',
+  'lightMap',
+  'clearcoatMap',
+  'clearcoatRoughnessMap',
+  'clearcoatNormalMap',
+  'sheenColorMap',
+  'sheenRoughnessMap',
+  'specularIntensityMap',
+  'specularColorMap',
+  'transmissionMap',
+  'thicknessMap',
+  'iridescenceMap',
+  'iridescenceThicknessMap',
+] as const;
+
+/**
+ * Khôi phục lấy mẫu texture đầy đủ cho GLB tải ngoài: BẬT mipmaps (chống vỡ/nhoè
+ * khi nhìn xa & xiên góc) + anisotropy cao (chống mờ xiên góc). Áp cho MỌI slot
+ * texture của vật liệu, không riêng map màu.
+ */
+function applyLoadedTextureSampling(m: THREE.MeshStandardMaterial): void {
+  const rec = m as unknown as Record<string, unknown>;
+  for (const slot of TEXTURE_SLOTS) {
+    const tex = rec[slot];
+    if (tex instanceof THREE.Texture) {
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = loadedTextureAnisotropy;
+      tex.needsUpdate = true;
+    }
+  }
+}
+
+/**
  * Chuẩn hóa toàn bộ vật liệu của một model .glb tải ngoài (từ TRELLIS/Mixamo/Blender)
  * theo chất liệu nhựa mịn lì Pop Mart (Soft-Matte Vinyl):
  * - Bề mặt trơn mịn (không hạt nhiễu đất nặn), ánh sáng mềm đều
@@ -199,20 +257,13 @@ export function normalizeLoadedVinylMaterials(
           m.clearcoatRoughness = 0.06;
         }
       } else if (!isMetal) {
-        // Nhựa vinyl mịn lì kiểu Pop Mart: bỏ roughnessMap/metalnessMap loang lổ từ AI 3D
-        // để toàn thân mịn đều như đồ chơi vinyl thật, giữ nguyên màu gốc (m.map) sắc nét.
-        m.roughnessMap = null;
-        m.metalnessMap = null;
-        m.roughness = 0.62;
-        m.metalness = 0.0;
+        // Nhựa vinyl mịn lì kiểu Pop Mart: GIỮ NGUYÊN roughnessMap/metalnessMap của
+        // nguồn (kết cấu bề mặt thật của model); chỉ đặt roughness/metalness mặc định
+        // cho vật liệu KHÔNG có map tương ứng. Mipmaps + anisotropy được khôi phục
+        // bởi applyLoadedTextureSampling() ở cuối vòng lặp.
+        if (!m.roughnessMap) m.roughness = 0.62;
+        if (!m.metalnessMap) m.metalness = 0.0;
         m.envMapIntensity = 0.62;
-        if (m.map) {
-          // Chống loang chấm trắng/đen giữa các đảo UV xatlas sát nhau (TRELLIS.2)
-          m.map.generateMipmaps = false;
-          m.map.minFilter = THREE.LinearFilter;
-          m.map.magFilter = THREE.LinearFilter;
-          m.map.needsUpdate = true;
-        }
         if (m instanceof THREE.MeshPhysicalMaterial) {
           m.sheen = Math.max(m.sheen, 0.16);
           m.sheenRoughness = 0.8;
@@ -220,6 +271,8 @@ export function normalizeLoadedVinylMaterials(
       } else {
         m.envMapIntensity = 1.0;
       }
+
+      applyLoadedTextureSampling(m);
 
       if (opts?.chromaHex && !obj.userData.keepOriginalColor) {
         m.color.set(opts.chromaHex);
