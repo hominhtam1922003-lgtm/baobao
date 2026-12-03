@@ -27,7 +27,7 @@ const DOCS: Record<LegalDocKind, { title: string; updated: string; sections: { h
     sections: [
       {
         heading: '1. Cam kết học tập không chặn tường trả phí',
-        body: 'Yubao cam kết giữ lộ trình học cốt lõi (nghe, nói, đọc, viết, ôn tập SRS) miễn phí, không áp dụng cơ chế Tim/Năng lượng phạt người học. Các gói trả phí (Sổ Mùa / Pass Tháng, Ngọc Tre) dùng để mở trang phục sưu tầm 3D, hiệu ứng trang trí Bao và ủng hộ duy trì máy chủ.',
+        body: 'Yubao cam kết giữ lộ trình học cốt lõi (nghe, nói, đọc, viết, ôn tập SRS) miễn phí, không áp dụng cơ chế Tim/Năng lượng phạt người học. Các gói trả phí (Sổ Mùa / Pass Tháng, Ngọc) dùng để mở trang phục sưu tầm 3D, hiệu ứng trang trí Bao và ủng hộ duy trì máy chủ.',
       },
       {
         heading: '2. Tài khoản & hành vi công bằng',
@@ -35,7 +35,7 @@ const DOCS: Record<LegalDocKind, { title: string; updated: string; sections: { h
       },
       {
         heading: '3. Thay đổi nội dung',
-        body: 'Yubao có thể cập nhật giáo trình, mẫu vật phẩm 3D và cấu trúc phần thưởng Sổ Mùa theo từng tháng nhằm nâng cao trải nghiệm học tập, nhưng luôn bảo lưu đầy đủ các vật phẩm và số dư Ngọc Tre mà bạn đã sở hữu hợp lệ.',
+        body: 'Yubao có thể cập nhật giáo trình, mẫu vật phẩm 3D và cấu trúc phần thưởng Sổ Mùa theo từng tháng nhằm nâng cao trải nghiệm học tập, nhưng luôn bảo lưu đầy đủ các vật phẩm và số dư Ngọc mà bạn đã sở hữu hợp lệ.',
       },
     ],
   },
@@ -45,7 +45,7 @@ const DOCS: Record<LegalDocKind, { title: string; updated: string; sections: { h
     sections: [
       {
         heading: '1. Thanh toán an toàn qua VietQR',
-        body: 'Mọi giao dịch trên web sử dụng mã VietQR kèm mã giao dịch duy nhất. Hệ thống tự động cộng Ngọc Tre hoặc kích hoạt Sổ Mùa ngay sau khi nhận được xác nhận chuyển khoản thành công từ ngân hàng (thường sau 3–10 giây).',
+        body: 'Mọi giao dịch trên web sử dụng mã VietQR kèm mã giao dịch duy nhất. Hệ thống tự động cộng Ngọc hoặc kích hoạt Sổ Mùa ngay sau khi nhận được xác nhận chuyển khoản thành công từ ngân hàng (thường sau 3–10 giây).',
       },
       {
         heading: '2. Xử lý sự cố & hoàn tiền',

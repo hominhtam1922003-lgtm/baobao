@@ -50,15 +50,15 @@ function progressWith(patch: Partial<ProgressRecord>): ProgressRecord {
   return { ...createDefaultProgress(), ...patch };
 }
 
-describe('danh mục 109 thành tựu', () => {
-  it('đủ 109 cái, id không trùng, chia tầng đúng 20/30/28/22/9', () => {
-    expect(ACHIEVEMENTS.length).toBe(109);
-    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(109);
+describe('danh mục 111 thành tựu (109 gốc + 2 sưu tầm Sổ Cá)', () => {
+  it('đủ 111 cái, id không trùng, chia tầng đúng 20/30/29/23/9', () => {
+    expect(ACHIEVEMENTS.length).toBe(111);
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(111);
     const byTier = [1, 2, 3, 4, 5].map((t) => ACHIEVEMENTS.filter((a) => a.tier === t).length);
-    expect(byTier).toEqual([20, 30, 28, 22, 9]);
+    expect(byTier).toEqual([20, 30, 29, 23, 9]);
   });
 
-  it('chia nhóm đúng 5/9/7/12/6/8/17/19/11/4/11', () => {
+  it('chia nhóm đúng 5/9/7/12/6/8/17/21/11/4/11', () => {
     const counts = Object.fromEntries(
       ['khoi-dau', 'chuoi-ngay', 'xp', 'bai-hoc', 'on-tap', 'hanh-trinh', 'ky-nang', 'suu-tam', 'kinh-te', 'ban-be', 'dac-biet'].map(
         (g) => [g, ACHIEVEMENTS.filter((a) => a.group === g).length],
@@ -72,7 +72,7 @@ describe('danh mục 109 thành tựu', () => {
       'on-tap': 6,
       'hanh-trinh': 8,
       'ky-nang': 17,
-      'suu-tam': 19,
+      'suu-tam': 21,
       'kinh-te': 11,
       'ban-be': 4,
       'dac-biet': 11,

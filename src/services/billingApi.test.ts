@@ -10,7 +10,7 @@ function order(partial: Partial<BillingOrderSummary>): BillingOrderSummary {
   return {
     orderCode: 123,
     productId: 'jade-60',
-    labelVi: 'Túi 60 Ngọc Tre',
+    labelVi: 'Túi 60 Ngọc',
     amountVnd: 29000,
     status: 'pending',
     createdAt: 1_000_000,

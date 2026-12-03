@@ -32,10 +32,10 @@ export async function startRouter(root: HTMLElement): Promise<void> {
 
     try {
       let cleanup: (() => void) | void = undefined;
-      if (parts.length === 0) {
-        const { renderMapScreen } = await import('./screens/MapScreen');
+      if (parts.length === 0 || parts[0] === 'world' || parts[0] === 'shop' || parts[0] === 'profile') {
+        const { renderWorldScreen } = await import('./screens/WorldScreen');
         if (seq !== navSeq) return;
-        cleanup = await renderMapScreen(root);
+        cleanup = await renderWorldScreen(root);
       } else if (parts[0] === 'day' && parts[1]) {
         const { renderJourneyDayScreen } = await import('./screens/JourneyDayScreen');
         if (seq !== navSeq) return;
@@ -82,14 +82,6 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         const { renderReviewScreen } = await import('./screens/ReviewScreen');
         if (seq !== navSeq) return;
         cleanup = await renderReviewScreen(root, { quick: parts[1] === 'quick' });
-      } else if (parts[0] === 'shop') {
-        const { renderShopScreen } = await import('./screens/ShopScreen');
-        if (seq !== navSeq) return;
-        cleanup = await renderShopScreen(root);
-      } else if (parts[0] === 'town') {
-        const { renderTownScreen } = await import('./screens/TownScreen');
-        if (seq !== navSeq) return;
-        cleanup = await renderTownScreen(root);
       } else if (parts[0] === 'pass') {
         const { renderPassScreen } = await import('./screens/PassScreen');
         if (seq !== navSeq) return;
@@ -98,22 +90,14 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         const { renderAchievementsScreen } = await import('./screens/AchievementsScreen');
         if (seq !== navSeq) return;
         cleanup = await renderAchievementsScreen(root);
-      } else if (parts[0] === 'profile') {
-        const { renderProfileScreen } = await import('./screens/ProfileScreen');
-        if (seq !== navSeq) return;
-        cleanup = await renderProfileScreen(root);
       } else if (import.meta.env.DEV && parts[0] === 'design') {
         const { renderDesignScreen } = await import('./screens/DesignScreen');
         if (seq !== navSeq) return;
         renderDesignScreen(root);
-      } else if (import.meta.env.DEV && parts[0] === 'demo-3d') {
-        const { renderDemo3DScreen } = await import('./screens/Demo3DScreen');
-        if (seq !== navSeq) return;
-        cleanup = await renderDemo3DScreen(root);
       } else {
-        const { renderMapScreen } = await import('./screens/MapScreen');
+        const { renderWorldScreen } = await import('./screens/WorldScreen');
         if (seq !== navSeq) return;
-        cleanup = await renderMapScreen(root);
+        cleanup = await renderWorldScreen(root);
       }
 
       if (seq !== navSeq) {

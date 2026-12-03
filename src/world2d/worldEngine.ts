@@ -1,0 +1,1622 @@
+﻿/**
+ * Engine 2.5D Màn Hình Ngang Đa Scene cho Yubao World 2D (60 FPS, Full-Screen).
+ * Tích hợp:
+ * - 5 Khu Phố ngoài trời + 9 Không gian Nội thất đi lại được (chuyển cảnh fade mượt).
+ * - Hệ thống Giờ Giấc Thật (Bình minh · Ban ngày · Hoàng hôn · Ban đêm theo đồng hồ thật).
+ * - Hệ thống Thời Tiết Động 5 trạng thái (Quang đãng · Hoa đào bay · Mưa phùn · Tuyết rơi · Đèn trời).
+ * - 5 NPC Gấu Trúc Bao biểu tượng (Hiệu Trưởng, Bác Tài, Bưu Tá, Lão Ngư, Sư Phụ) + Nhân vật Chibi 14 lớp + Pet Bao.
+ */
+
+import { drawChibiCharacter, drawPetBao, drawSpecialPandaNpc } from './characterRenderer';
+import { getNpcQuestStatus } from './npcQuests';
+import { resolveDisplayPinyin } from './pinyinEngine';
+import {
+  DEFAULT_CHIBI_AVATAR,
+  type ChibiAvatarConfig,
+  type FacingDir,
+  type WorldEmote,
+} from './types';
+import {
+  drawWorldVehicleBack,
+  drawWorldVehicleFront,
+  WORLD_VEHICLE_BY_ID,
+  WORLD_VEHICLES,
+  type WorldVehicleSpec,
+} from './vehicles2d';
+import {
+  ART_INK,
+  drawRichInteriorRoom,
+  drawRichStreetBackdrop,
+  drawRichStreetFloor,
+  drawRichStreetLandmarks,
+  drawRichStreetPortals,
+  type DayPeriod,
+  type WeatherKind,
+} from './worldArt';
+import {
+  WORLD_SCENES,
+  type InteriorStation,
+  type SceneId,
+  type SceneNpcDef,
+  type ScenePortal,
+  type StationActionId,
+  type WorldSceneDef,
+} from './worldMaps';
+
+export interface WorldSpeechBubble {
+  zh: string;
+  py: string;
+  vi: string;
+  until: number;
+}
+
+export interface LiveNpc {
+  def: SceneNpcDef;
+  avatar: ChibiAvatarConfig;
+  x: number;
+  lane: number;
+  homeX: number;
+  vx: number;
+  dir: FacingDir;
+  emote: WorldEmote;
+  emoteUntil: number;
+  phraseIdx: number;
+  bubble: WorldSpeechBubble | null;
+  nextTalkAt: number;
+  ridingPlayer: boolean;
+}
+
+export interface NearbyInteractable {
+  kind: 'portal' | 'station';
+  id: string;
+  label: string;
+  emoji: string;
+  accent: string;
+  portal?: ScenePortal;
+  station?: InteriorStation;
+}
+
+export interface WorldEngineCallbacks {
+  onSceneChange?: (scene: WorldSceneDef) => void;
+  onNearbyChange?: (near: NearbyInteractable | null) => void;
+  onStationTrigger?: (action: StationActionId, station?: InteriorStation) => void;
+  onNpcClick?: (npc: LiveNpc, screenX: number, screenY: number) => void;
+  onHudUpdate?: (st: {
+    mounted: boolean;
+    allowVehicles: boolean;
+    vehicleId: string;
+    speedKmh: number;
+    altitudeM: number;
+    passengerName: string | null;
+    night: boolean;
+    dayPeriod: DayPeriod;
+    clockLabel: string;
+    autoClock: boolean;
+    weather: WeatherKind;
+  }) => void;
+}
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: string;
+  kind: 'dot' | 'heart' | 'star' | 'leaf';
+}
+
+interface WeatherDrop {
+  x: number;
+  y: number;
+  r: number;
+  speed: number;
+  phase: number;
+}
+
+function realClockDayPeriod(now: Date): DayPeriod {
+  const h = now.getHours();
+  if (h >= 5 && h < 8) return 'dawn';
+  if (h >= 8 && h < 17) return 'day';
+  if (h >= 17 && h < 19) return 'sunset';
+  return 'night';
+}
+
+const DAY_CYCLE: ('auto' | DayPeriod)[] = ['auto', 'dawn', 'day', 'sunset', 'night'];
+const WEATHER_CYCLE: WeatherKind[] = ['petals', 'rain', 'snow', 'lanterns', 'clear'];
+
+export class WorldEngine {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private rafId: number | null = null;
+  private lastTs = 0;
+  private time = 0;
+  private disposed = false;
+
+  private viewW = 1280;
+  private viewH = 720;
+  private dpr = 1;
+  private camX = 0;
+
+  // Scene, real-time clock & weather
+  private scene: WorldSceneDef = WORLD_SCENES.street_plaza;
+  private fadeAlpha = 0;
+  private pendingTransition: { target: SceneId; x: number; keepMount: boolean } | null = null;
+  private onTransitionComplete: (() => void) | null = null;
+  private dayModeIdx = 0; // 0 = auto theo giờ thật trên máy
+  private weatherIdx = 0; // mặc định hoa đào bay nhẹ nhàng
+
+  // Player
+  private playerName = 'Bạn';
+  private playerRankTitle = '🌱 Học Sinh Mới';
+  private avatar: ChibiAvatarConfig = { ...DEFAULT_CHIBI_AVATAR };
+  private playerX = 640;
+  private playerLane = 0.56;
+  private playerVx = 0;
+  private playerVy = 0;
+  private playerDir: FacingDir = 'right';
+  private playerAlt = 0;
+  private playerAltVel = 0;
+  private wheelAngle = 0;
+  private boostTimer = 0;
+  private playerEmote: WorldEmote = 'none';
+  private playerEmoteUntil = 0;
+  private playerBubble: WorldSpeechBubble | null = null;
+
+  // Pet Bao follower
+  private petX = 590;
+  private petLane = 0.56;
+  private petDir: FacingDir = 'right';
+
+  // Vehicle
+  private mounted = false;
+  private activeVehicleId = 'xe-hoi';
+  private vehicleColors: Record<string, string> = {};
+  private passengerNpc: LiveNpc | null = null;
+
+  // World entities & weather particles
+  private npcs: LiveNpc[] = [];
+  private particles: Particle[] = [];
+  private weatherDrops: WeatherDrop[] = [];
+  private nearby: NearbyInteractable | null = null;
+  private lastHudPush = 0;
+
+  // Input
+  private keys = new Set<string>();
+  private joyVec = { x: 0, y: 0 };
+  private moveTarget: { x: number; lane: number; alt?: number; onArrive?: () => void } | null = null;
+
+  private cb: WorldEngineCallbacks;
+  private boundKeyDown: (e: KeyboardEvent) => void;
+  private boundKeyUp: (e: KeyboardEvent) => void;
+  private boundResize: () => void;
+  private boundPointerDown: (e: PointerEvent) => void;
+  private boundBlur: () => void;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    opts: {
+      playerName: string;
+      rankTitle: string;
+      avatar: ChibiAvatarConfig;
+      initialScene?: SceneId;
+      initialVehicleId?: string;
+      callbacks?: WorldEngineCallbacks;
+    },
+  ) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Không khởi tạo được Canvas 2D');
+    this.ctx = ctx;
+    this.playerName = opts.playerName;
+    this.playerRankTitle = opts.rankTitle;
+    this.avatar = { ...opts.avatar };
+    if (opts.initialVehicleId && WORLD_VEHICLE_BY_ID.has(opts.initialVehicleId)) {
+      this.activeVehicleId = opts.initialVehicleId;
+    }
+    this.cb = opts.callbacks ?? {};
+
+    for (let i = 0; i < 42; i++) {
+      this.weatherDrops.push({
+        x: Math.random() * 1600,
+        y: Math.random() * 800,
+        r: 2.5 + Math.random() * 3.5,
+        speed: 24 + Math.random() * 34,
+        phase: Math.random() * Math.PI * 2,
+      });
+    }
+
+    this.boundKeyDown = this.onKeyDown.bind(this);
+    this.boundKeyUp = this.onKeyUp.bind(this);
+    this.boundResize = this.resize.bind(this);
+    this.boundPointerDown = this.onPointerDown.bind(this);
+    this.boundBlur = () => this.clearInputs();
+
+    window.addEventListener('keydown', this.boundKeyDown);
+    window.addEventListener('keyup', this.boundKeyUp);
+    window.addEventListener('resize', this.boundResize);
+    window.addEventListener('blur', this.boundBlur);
+    document.addEventListener('visibilitychange', this.boundBlur);
+    this.canvas.addEventListener('pointerdown', this.boundPointerDown);
+
+    this.resize();
+    this.loadSceneImmediate(opts.initialScene ?? 'street_plaza', 640, false);
+
+    queueMicrotask(() => {
+      if (this.disposed) return;
+      this.cb.onSceneChange?.(this.scene);
+      this.pushHud(true);
+    });
+
+    this.lastTs = performance.now();
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  public resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(320, Math.round(rect.width || window.innerWidth));
+    const h = Math.max(240, Math.round(rect.height || window.innerHeight));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (
+      this.viewW === w &&
+      this.viewH === h &&
+      this.dpr === dpr &&
+      this.canvas.width === targetW &&
+      this.canvas.height === targetH
+    ) {
+      return;
+    }
+    this.viewW = w;
+    this.viewH = h;
+    this.dpr = dpr;
+    this.canvas.width = targetW;
+    this.canvas.height = targetH;
+  }
+
+  public getDayPeriod(): DayPeriod {
+    const mode = DAY_CYCLE[this.dayModeIdx];
+    return mode === 'auto' ? realClockDayPeriod(new Date()) : mode;
+  }
+
+  public isNightLike(): boolean {
+    const p = this.getDayPeriod();
+    return p === 'night';
+  }
+
+  public getWeather(): WeatherKind {
+    return WEATHER_CYCLE[this.weatherIdx];
+  }
+
+  public cycleDayPeriod(): DayPeriod {
+    this.dayModeIdx = (this.dayModeIdx + 1) % DAY_CYCLE.length;
+    this.pushHud(true);
+    return this.getDayPeriod();
+  }
+
+  public cycleWeather(): WeatherKind {
+    this.weatherIdx = (this.weatherIdx + 1) % WEATHER_CYCLE.length;
+    this.pushHud(true);
+    return this.getWeather();
+  }
+
+  public getScene(): WorldSceneDef {
+    return this.scene;
+  }
+
+  public getAvatar(): ChibiAvatarConfig {
+    return { ...this.avatar };
+  }
+
+  public setAvatar(cfg: ChibiAvatarConfig) {
+    this.avatar = { ...cfg };
+    this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 36, '#FFD046', 'star', 10);
+  }
+
+  public setPlayerName(name: string) {
+    const clean = name.trim();
+    if (clean) this.playerName = clean;
+  }
+
+  public getActiveVehicle(): WorldVehicleSpec {
+    return WORLD_VEHICLE_BY_ID.get(this.activeVehicleId) ?? WORLD_VEHICLES[0];
+  }
+
+  public getVehicleColor(vehicleId: string): string {
+    return this.vehicleColors[vehicleId] ?? WORLD_VEHICLE_BY_ID.get(vehicleId)?.defaultColor ?? '#FFD046';
+  }
+
+  public setVehicleColor(vehicleId: string, hex: string) {
+    this.vehicleColors[vehicleId] = hex;
+  }
+
+  public selectVehicle(vehicleId: string, autoMount = false) {
+    if (!WORLD_VEHICLE_BY_ID.has(vehicleId)) return;
+    this.activeVehicleId = vehicleId;
+    const veh = this.getActiveVehicle();
+    if (veh.seats < 2 && this.passengerNpc) this.dropPassenger();
+    if (autoMount && this.scene.allowVehicles) {
+      this.mounted = true;
+      this.playerEmote = 'none';
+      this.playerAlt = veh.baseHoverY;
+      this.playerAltVel = 0;
+      this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 24, '#15B89A', 'star', 12);
+    }
+    this.pushHud(true);
+  }
+
+  public toggleMount(): boolean {
+    if (!this.scene.allowVehicles) {
+      this.sayPlayer({
+        zh: '室内不能开车哦！出去街上开吧！',
+        py: 'Shì nèi bù néng kāi chē o! Chū qù jiē shàng kāi ba!',
+        vi: 'Trong tòa nhà không chạy xe được, ra ngoài phố lái nhé!',
+      });
+      return false;
+    }
+    const veh = this.getActiveVehicle();
+    this.mounted = !this.mounted;
+    if (this.mounted) {
+      this.playerEmote = 'none';
+      if (veh.controller === 'fly') {
+        this.playerAlt = Math.max(this.playerAlt, veh.baseHoverY);
+        this.playerAltVel = 0;
+      }
+      this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 24, '#15B89A', 'star', 12);
+    } else {
+      this.dropPassenger();
+      this.playerAltVel = -40;
+      this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - 12, '#FFFFFF', 'dot', 8);
+    }
+    this.pushHud(true);
+    return this.mounted;
+  }
+
+  public launchGarageTestDrive(vehicleId: string) {
+    this.activeVehicleId = vehicleId;
+    this.transitionTo('street_garage', 1150, false, () => {
+      this.mounted = true;
+      const veh = this.getActiveVehicle();
+      this.playerAlt = veh.controller === 'fly' ? veh.baseHoverY : 0;
+      this.playerDir = 'right';
+      this.boostTimer = 0.8;
+      this.sayPlayer({
+        zh: '试驾出发！冲鸭！',
+        py: 'Shì jià chū fā! Chōng ya!',
+        vi: `Đang chạy thử ${veh.nameVi} trên Đường Đua Gara!`,
+      });
+      this.pushHud(true);
+    });
+  }
+
+  public travelToScene(target: SceneId, targetX?: number) {
+    const dest = WORLD_SCENES[target];
+    if (!dest) return;
+    const spawnX = targetX ?? (dest.kind === 'interior' ? 240 : Math.min(640, dest.width * 0.3));
+    this.transitionTo(target, spawnX, dest.allowVehicles && this.mounted);
+  }
+
+  public setJoystick(dx: number, dy: number) {
+    this.joyVec.x = Math.max(-1, Math.min(1, dx));
+    this.joyVec.y = Math.max(-1, Math.min(1, dy));
+    if (Math.abs(dx) > 0.04 || Math.abs(dy) > 0.04) this.moveTarget = null;
+  }
+
+  public clearInputs() {
+    this.keys.clear();
+    this.joyVec.x = 0;
+    this.joyVec.y = 0;
+    this.moveTarget = null;
+  }
+
+  public triggerPrimaryAction() {
+    if (this.mounted) {
+      const veh = this.getActiveVehicle();
+      this.boostTimer = 0.75;
+      if (veh.controller === 'fly') {
+        this.playerAlt = Math.min(this.maxFlyAltitude(), this.playerAlt + 24);
+      } else {
+        const sign = this.playerDir === 'left' ? -1 : 1;
+        this.playerVx += sign * 155;
+      }
+      this.sayPlayer(veh.actionBubble);
+      this.spawnBurst(
+        this.playerX - (this.playerDir === 'left' ? -30 : 30),
+        this.laneToY(this.playerLane) - this.playerAlt - 22,
+        this.getVehicleColor(veh.id),
+        veh.id === 'xe-may' ? 'heart' : 'star',
+        10,
+      );
+    } else if (this.playerAlt <= 1) {
+      this.playerAltVel = 360;
+      this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - 4, '#FFFFFF', 'dot', 6);
+    }
+  }
+
+  public triggerNearbyInteract() {
+    if (!this.nearby) return;
+    if (this.nearby.kind === 'portal' && this.nearby.portal) {
+      const p = this.nearby.portal;
+      const keepMount = p.style === 'gate' && this.mounted;
+      this.transitionTo(p.targetScene, p.targetX, keepMount);
+    } else if (this.nearby.kind === 'station' && this.nearby.station) {
+      this.cb.onStationTrigger?.(this.nearby.station.action, this.nearby.station);
+    }
+  }
+
+  public triggerEmote(emote: WorldEmote) {
+    this.playerEmote = emote;
+    this.playerEmoteUntil = this.time + 3.0;
+    const py = this.laneToY(this.playerLane) - this.playerAlt - 56;
+    if (emote === 'heart') {
+      this.spawnBurst(this.playerX, py, '#EE5270', 'heart', 9);
+      this.sayPlayer({ zh: '太喜欢大家了！', py: 'Tài xǐ huan dà jiā le!', vi: 'Thích mọi người quá đi!' });
+    } else if (emote === 'wave') {
+      this.sayPlayer({ zh: '你好呀！很高兴认识你！', py: 'Nǐ hǎo ya! Hěn gāo xìng rèn shi nǐ!', vi: 'Chào bạn! Rất vui được làm quen!' });
+    } else if (emote === 'dance') {
+      this.spawnBurst(this.playerX, py, '#7E6FD1', 'star', 8);
+      this.sayPlayer({ zh: '一起跳舞吧！', py: 'Yì qǐ tiào wǔ ba!', vi: 'Cùng nhảy múa nào!' });
+    } else if (emote === 'cheer') {
+      this.spawnBurst(this.playerX, py, '#FFD046', 'star', 10);
+      this.sayPlayer({ zh: '加油！天天向上！', py: 'Jiā yóu! Tiān tiān xiàng shàng!', vi: 'Cố lên! Ngày càng tiến bộ!' });
+    }
+  }
+
+  public sayPlayer(phrase: { zh: string; py: string; vi: string }) {
+    this.playerBubble = { ...phrase, until: this.time + 4.8 };
+  }
+
+  public inviteNpcToCar(npcId: string) {
+    const npc = this.npcs.find((n) => n.def.id === npcId);
+    if (!npc || !this.scene.allowVehicles) return;
+    const curVeh = this.getActiveVehicle();
+    if (!this.mounted || curVeh.seats < 2) {
+      this.selectVehicle('xe-hoi', true);
+    }
+    if (this.passengerNpc && this.passengerNpc.def.id !== npc.def.id) {
+      this.dropPassenger();
+    }
+    npc.ridingPlayer = true;
+    this.passengerNpc = npc;
+    npc.bubble = {
+      zh: '太好了！一起兜风吧！',
+      py: 'Tài hǎo le! Yì qǐ dōu fēng ba!',
+      vi: 'Tuyệt quá! Cùng đi hóng gió thôi!',
+      until: this.time + 4.2,
+    };
+    this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - 42, '#EE5270', 'heart', 10);
+    this.pushHud(true);
+  }
+
+  public dropPassenger() {
+    if (!this.passengerNpc) return;
+    this.passengerNpc.ridingPlayer = false;
+    this.passengerNpc.x = Math.max(120, Math.min(this.scene.width - 120, this.playerX - 54));
+    this.passengerNpc.lane = this.playerLane;
+    this.passengerNpc = null;
+    this.pushHud(true);
+  }
+
+  public reactNpc(npcId: string, emote: 'wave' | 'dance') {
+    const npc = this.npcs.find((n) => n.def.id === npcId);
+    if (!npc) return;
+    npc.emote = emote;
+    npc.emoteUntil = this.time + 3.2;
+    npc.dir = this.playerX >= npc.x ? 'right' : 'left';
+    const ph = npc.def.phrases[npc.phraseIdx % npc.def.phrases.length];
+    npc.phraseIdx++;
+    npc.bubble = { ...ph, until: this.time + 4.8 };
+    this.triggerEmote(emote);
+    this.spawnBurst(npc.x, this.laneToY(npc.lane) - 52, '#EE5270', 'heart', 8);
+  }
+
+  public dispose() {
+    this.disposed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    window.removeEventListener('keydown', this.boundKeyDown);
+    window.removeEventListener('keyup', this.boundKeyUp);
+    window.removeEventListener('resize', this.boundResize);
+    window.removeEventListener('blur', this.boundBlur);
+    document.removeEventListener('visibilitychange', this.boundBlur);
+    this.canvas.removeEventListener('pointerdown', this.boundPointerDown);
+  }
+
+  // ==================== SCENE TRANSITIONS ====================
+
+  private transitionTo(target: SceneId, x: number, keepMount: boolean, after?: () => void) {
+    if (this.pendingTransition) return;
+    this.pendingTransition = { target, x, keepMount };
+    this.onTransitionComplete = after ?? null;
+    this.moveTarget = null;
+  }
+
+  private loadSceneImmediate(sceneId: SceneId, spawnX: number, keepMount: boolean) {
+    const def = WORLD_SCENES[sceneId];
+    this.scene = def;
+    this.playerX = Math.max(80, Math.min(def.width - 80, spawnX));
+    this.playerLane = def.kind === 'interior' ? 0.56 : 0.58;
+    this.playerVx = 0;
+    this.playerVy = 0;
+    this.playerAlt = 0;
+    this.playerAltVel = 0;
+    this.petX = Math.max(50, this.playerX - 46);
+    this.petLane = this.playerLane;
+    this.passengerNpc = null;
+
+    if (!def.allowVehicles || !keepMount) {
+      this.mounted = false;
+    } else if (this.mounted) {
+      const veh = this.getActiveVehicle();
+      this.playerAlt = veh.baseHoverY;
+    }
+
+    this.camX = Math.max(0, Math.min(Math.max(0, def.width - this.viewW), this.playerX - this.viewW * 0.45));
+    this.particles = [];
+    this.nearby = null;
+
+    this.npcs = def.npcs.map((n, i) => ({
+      def: n,
+      avatar: { ...DEFAULT_CHIBI_AVATAR, ...n.avatar },
+      x: n.x,
+      lane: n.lane,
+      homeX: n.x,
+      vx: n.walkSpeed,
+      dir: n.walkSpeed >= 0 ? 'right' : 'left',
+      emote: 'none',
+      emoteUntil: 0,
+      phraseIdx: 0,
+      bubble: null,
+      nextTalkAt: this.time + 1.5 + i * 2.2,
+      ridingPlayer: false,
+    }));
+
+    this.cb.onSceneChange?.(def);
+    this.cb.onNearbyChange?.(null);
+    this.pushHud(true);
+  }
+
+  // ==================== GEOMETRY ====================
+
+  private floorTopY(): number {
+    if (this.viewH < 480) {
+      return Math.round(this.viewH * (this.scene.kind === 'interior' ? 0.48 : 0.49));
+    }
+    return Math.round(this.viewH * (this.scene.kind === 'interior' ? 0.52 : 0.54));
+  }
+
+  private floorBotY(): number {
+    return Math.round(this.viewH * (this.viewH < 480 ? 0.92 : 0.96));
+  }
+
+  private laneToY(lane: number): number {
+    const top = this.floorTopY();
+    const bot = this.floorBotY();
+    return top + Math.max(0, Math.min(1, lane)) * (bot - top);
+  }
+
+  private maxFlyAltitude(): number {
+    const topSpace = this.floorTopY() - 210;
+    return Math.max(58, Math.min(145, topSpace));
+  }
+
+  // ==================== INPUT ====================
+
+  private onKeyDown(e: KeyboardEvent) {
+    const tag = (e.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+    const code = e.code;
+    const k = e.key.toLowerCase();
+    const moveCodes = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(code) || k === ' ') {
+      e.preventDefault();
+    }
+    if (moveCodes.includes(code)) {
+      this.keys.add(code);
+      this.moveTarget = null;
+    }
+    if ((code === 'Space' || k === ' ') && !e.repeat) {
+      this.triggerPrimaryAction();
+    } else if ((code === 'KeyF' || k === 'f') && !e.repeat) {
+      this.toggleMount();
+    } else if ((code === 'KeyE' || k === 'e') && !e.repeat) {
+      this.triggerNearbyInteract();
+    }
+  }
+
+  private onKeyUp(e: KeyboardEvent) {
+    this.keys.delete(e.code);
+  }
+
+  private onPointerDown(e: PointerEvent) {
+    if (this.pendingTransition || e.button !== 0) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    // Bỏ qua các cú bấm trong vùng HUD trên/dưới, vùng cần gạt trái & cụm nút phải (tránh tự chạy sang trái!)
+    if (sy < 68 || sy > this.viewH - 78) return;
+    if (sx < 190 && sy > this.viewH - 195) return;
+    if (sx > this.viewW - 210 && sy > this.viewH - 195) return;
+    const wx = sx + this.camX;
+    const topY = this.floorTopY();
+    const botY = this.floorBotY();
+
+    // 1. Click trúng NPC
+    for (let i = this.npcs.length - 1; i >= 0; i--) {
+      const npc = this.npcs[i];
+      if (npc.ridingPlayer) continue;
+      const ny = this.laneToY(npc.lane);
+      if (Math.abs(wx - npc.x) < 40 && sy >= ny - 95 && sy <= ny + 14) {
+        this.cb.onNpcClick?.(npc, sx, sy);
+        return;
+      }
+    }
+
+    // 2. Click trúng Trạm tương tác (bắt buộc lại sát trạm mới mở, đứng xa thì tự chạy lại gần trước!)
+    for (const st of this.scene.stations) {
+      const syPos = this.laneToY(st.yLane);
+      if (Math.abs(wx - st.x) < 70 && sy >= syPos - 115 && sy <= syPos + 30) {
+        const trigger = () => this.cb.onStationTrigger?.(st.action, st);
+        const closeEnough =
+          Math.abs(this.playerX - st.x) < 76 &&
+          Math.abs(this.playerLane - st.yLane) < 0.22 &&
+          this.playerAlt < 55;
+        if (closeEnough) {
+          trigger();
+        } else {
+          this.moveTarget = {
+            x: st.x,
+            lane: Math.max(0.12, Math.min(0.86, st.yLane + 0.08)),
+            onArrive: trigger,
+          };
+        }
+        return;
+      }
+    }
+
+    // 3. Click trúng Cổng chuyển khu hoặc Cửa "Vào" / "Ra phố" (PHẢI đứng sát cửa; đứng xa thì chạy lại thảm cửa rồi mới ra/vào!)
+    for (const p of this.scene.portals) {
+      if (Math.abs(wx - p.x) < Math.max(62, p.width * 0.46) && sy >= topY - 175 && sy <= topY + 42) {
+        const trigger = () => this.transitionTo(p.targetScene, p.targetX, p.style === 'gate' && this.mounted);
+        if (p.style === 'gate') {
+          if (Math.abs(this.playerX - p.x) < 62) {
+            trigger();
+          } else {
+            this.moveTarget = {
+              x: p.x,
+              lane: Math.max(0.24, Math.min(0.76, this.playerLane)),
+              onArrive: trigger,
+            };
+          }
+        } else {
+          const atDoorMat =
+            Math.abs(this.playerX - p.x) < 58 && this.playerLane < 0.24 && this.playerAlt < 50;
+          if (atDoorMat) {
+            trigger();
+          } else {
+            this.moveTarget = { x: p.x, lane: 0.11, onArrive: trigger };
+          }
+        }
+        return;
+      }
+    }
+
+    // 4. Click mặt đường / bầu trời để đi tới
+    const veh = this.getActiveVehicle();
+    if (this.mounted && veh.controller === 'fly' && sy < topY) {
+      const desiredAlt = Math.max(36, Math.min(this.maxFlyAltitude(), topY - sy + 24));
+      this.moveTarget = {
+        x: Math.max(60, Math.min(this.scene.width - 60, wx)),
+        lane: this.playerLane,
+        alt: desiredAlt,
+      };
+    } else {
+      const lane = Math.max(0.08, Math.min(0.94, (sy - topY) / Math.max(1, botY - topY)));
+      this.moveTarget = {
+        x: Math.max(60, Math.min(this.scene.width - 60, wx)),
+        lane,
+      };
+    }
+    this.spawnBurst(wx, sy, '#1AA3E8', 'dot', 4);
+  }
+
+  private spawnBurst(x: number, y: number, color: string, kind: Particle['kind'], count: number) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 30 + Math.random() * 80;
+      this.particles.push({
+        x,
+        y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 30,
+        life: 0,
+        maxLife: 0.5 + Math.random() * 0.4,
+        size: 3.5 + Math.random() * 4,
+        color,
+        kind,
+      });
+    }
+  }
+
+  // ==================== UPDATE & RENDER LOOP ====================
+
+  private loop = (ts: number) => {
+    if (this.disposed) return;
+    this.resize();
+    const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
+    this.lastTs = ts;
+    this.time += dt;
+
+    this.update(dt);
+    this.render();
+    this.rafId = requestAnimationFrame(this.loop);
+  };
+
+  private update(dt: number) {
+    if (this.pendingTransition) {
+      this.fadeAlpha = Math.min(1, this.fadeAlpha + dt * 5.2);
+      if (this.fadeAlpha >= 1) {
+        const next = this.pendingTransition;
+        this.pendingTransition = null;
+        this.loadSceneImmediate(next.target, next.x, next.keepMount);
+        this.onTransitionComplete?.();
+        this.onTransitionComplete = null;
+      }
+      return;
+    } else if (this.fadeAlpha > 0) {
+      this.fadeAlpha = Math.max(0, this.fadeAlpha - dt * 4.5);
+    }
+
+    let ix = this.joyVec.x;
+    let iy = this.joyVec.y;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) ix -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) ix += 1;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) iy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) iy += 1;
+
+    const veh = this.getActiveVehicle();
+    const isFly = this.mounted && veh.controller === 'fly';
+
+    if (Math.abs(ix) < 0.05 && Math.abs(iy) < 0.05 && this.moveTarget) {
+      const dx = this.moveTarget.x - this.playerX;
+      const dl = this.moveTarget.lane - this.playerLane;
+      const arriveTol = this.mounted ? 34 : 18;
+      if (Math.abs(dx) > arriveTol) {
+        ix = Math.sign(dx) * Math.min(1, Math.abs(dx) / (this.mounted ? 90 : 32));
+      }
+      if (isFly && this.moveTarget.alt !== undefined) {
+        const da = this.moveTarget.alt - this.playerAlt;
+        if (Math.abs(da) > 12) iy = -Math.sign(da);
+      } else if (Math.abs(dl) > 0.03) {
+        iy = Math.sign(dl) * Math.min(1, Math.abs(dl) / 0.12);
+      }
+      const reachedX = Math.abs(dx) <= arriveTol;
+      const reachedY =
+        isFly && this.moveTarget.alt !== undefined
+          ? Math.abs(this.moveTarget.alt - this.playerAlt) <= 14
+          : Math.abs(dl) <= 0.045;
+      if (reachedX && reachedY) {
+        const cb = this.moveTarget.onArrive;
+        this.moveTarget = null;
+        if (this.mounted) this.playerVx *= 0.25;
+        cb?.();
+      }
+    }
+
+    if (this.mounted && this.scene.allowVehicles) {
+      const maxSpd = veh.maxSpeed * (this.boostTimer > 0 ? 1.32 : 1);
+      if (Math.abs(ix) > 0.05) {
+        this.playerVx += ix * veh.accel * dt;
+        this.playerDir = ix > 0 ? 'right' : 'left';
+      } else {
+        this.playerVx -= this.playerVx * Math.min(1, veh.friction * dt);
+        if (Math.abs(this.playerVx) < 4) this.playerVx = 0;
+      }
+      this.playerVx = Math.max(-maxSpd, Math.min(maxSpd, this.playerVx));
+      this.playerX = Math.max(48, Math.min(this.scene.width - 48, this.playerX + this.playerVx * dt));
+      this.wheelAngle += (this.playerVx * dt) / 15;
+
+      if (veh.controller === 'fly') {
+        if (Math.abs(iy) > 0.05) {
+          this.playerAlt = Math.max(32, Math.min(this.maxFlyAltitude(), this.playerAlt - iy * 130 * dt));
+        }
+      } else {
+        this.playerLane = Math.max(0.08, Math.min(0.94, this.playerLane + iy * 0.72 * dt));
+        const targetAlt = veh.controller === 'boat' ? veh.baseHoverY : 0;
+        this.playerAlt += (targetAlt - this.playerAlt) * Math.min(1, 8 * dt);
+      }
+
+      const trail = this.avatar.vehicleTrail ?? 'none';
+      if (Math.abs(this.playerVx) > 25 && trail !== 'none' && Math.random() < 0.72) {
+        const sign = this.playerDir === 'left' ? -1 : 1;
+        const baseX = this.playerX - sign * 42;
+        const baseY = this.laneToY(this.playerLane) - this.playerAlt - 12 + (Math.random() - 0.5) * 14;
+        const rainbow = ['#FF5978', '#FFB703', '#3DF2D0', '#3AB4F2', '#A678F2'];
+        const cfgMap: Record<string, { color: string; kind: Particle['kind']; size: number }> = {
+          rainbow_neon: { color: rainbow[Math.floor(this.time * 12) % rainbow.length], kind: 'dot', size: 6.5 },
+          sakura_drift: { color: '#FF9EBB', kind: 'leaf', size: 5.8 },
+          cyber_lightning: { color: '#3DF2D0', kind: 'star', size: 5.8 },
+          dragon_flame: { color: Math.random() < 0.5 ? '#FF5E36' : '#FFD046', kind: 'dot', size: 7.0 },
+          galaxy_stars: { color: Math.random() < 0.5 ? '#9EE7FF' : '#FFE082', kind: 'star', size: 5.5 },
+          bamboo_breeze: { color: '#2AC99C', kind: 'leaf', size: 5.5 },
+          heart_ribbon: { color: '#FF6B93', kind: 'heart', size: 5.2 },
+          firework_sparks: { color: rainbow[Math.floor(Math.random() * rainbow.length)], kind: 'star', size: 6.0 },
+          jade_lotus: { color: Math.random() < 0.5 ? '#6BF0C8' : '#FFB3D1', kind: 'leaf', size: 5.8 },
+        };
+        const tSpec = cfgMap[trail] ?? cfgMap.rainbow_neon;
+        this.particles.push({
+          x: baseX,
+          y: baseY,
+          vx: -sign * (32 + Math.random() * 48),
+          vy: -12 + (Math.random() - 0.5) * 28,
+          life: 0,
+          maxLife: 0.52,
+          size: tSpec.size,
+          color: tSpec.color,
+          kind: tSpec.kind,
+        });
+      } else if (Math.abs(this.playerVx) > 130 && Math.random() < 0.35) {
+        const sign = this.playerDir === 'left' ? -1 : 1;
+        this.particles.push({
+          x: this.playerX - sign * 38,
+          y: this.laneToY(this.playerLane) - this.playerAlt - 12,
+          vx: -sign * (28 + Math.random() * 35),
+          vy: -10 - Math.random() * 14,
+          life: 0,
+          maxLife: 0.42,
+          size: veh.id === 'ngu-kiem' ? 5 : 5.5,
+          color: veh.id === 'ngu-kiem' ? this.getVehicleColor('ngu-kiem') : 'rgba(255,255,255,0.85)',
+          kind: veh.id === 'ngu-kiem' ? 'leaf' : 'dot',
+        });
+      }
+    } else {
+      const walkSpeed = 205;
+      this.playerVx = ix * walkSpeed;
+      this.playerVy = iy * 0.85;
+      if (Math.abs(ix) > Math.abs(iy) && Math.abs(ix) > 0.08) {
+        this.playerDir = ix > 0 ? 'right' : 'left';
+      } else if (Math.abs(iy) > 0.08) {
+        this.playerDir = iy > 0 ? 'down' : 'up';
+      }
+      this.playerX = Math.max(48, Math.min(this.scene.width - 48, this.playerX + this.playerVx * dt));
+      this.playerLane = Math.max(0.06, Math.min(0.94, this.playerLane + this.playerVy * dt));
+
+      if (this.playerAlt > 0 || this.playerAltVel !== 0) {
+        this.playerAlt += this.playerAltVel * dt;
+        this.playerAltVel -= 1020 * dt;
+        if (this.playerAlt <= 0) {
+          this.playerAlt = 0;
+          this.playerAltVel = 0;
+        }
+      }
+    }
+
+    if (this.boostTimer > 0) this.boostTimer = Math.max(0, this.boostTimer - dt);
+    if (this.playerEmote !== 'none' && this.time > this.playerEmoteUntil) this.playerEmote = 'none';
+    if (this.playerBubble && this.time > this.playerBubble.until) this.playerBubble = null;
+
+    // Pet Bao follower (đảo đối xứng chuẩn logic khi quay trước / sau / trái / phải)
+    const petSideOffset =
+      this.playerDir === 'left' || this.playerDir === 'down' ? 46 : -46;
+    const desiredPetX = this.playerX + petSideOffset;
+    const desiredPetLane = Math.min(0.94, this.playerLane + 0.03);
+    const pdx = desiredPetX - this.petX;
+    const pdl = desiredPetLane - this.petLane;
+    if (Math.abs(pdx) > 3) {
+      this.petX += pdx * Math.min(1, 5.2 * dt);
+      this.petDir = pdx > 0 ? 'right' : 'left';
+    } else {
+      this.petDir = this.playerDir === 'up' ? 'up' : 'down';
+    }
+    this.petLane += pdl * Math.min(1, 5.2 * dt);
+
+    // Camera
+    if (this.scene.width <= this.viewW) {
+      this.camX = -(this.viewW - this.scene.width) / 2;
+    } else {
+      const targetCam = Math.max(0, Math.min(this.scene.width - this.viewW, this.playerX - this.viewW * 0.48));
+      this.camX += (targetCam - this.camX) * Math.min(1, 8 * dt);
+    }
+
+    // Nearby portal / station (kiểm tra CẢ X lẫn Y — phải đứng sát thảm cửa / sát trạm!)
+    let nextNear: NearbyInteractable | null = null;
+    for (const st of this.scene.stations) {
+      if (
+        Math.abs(this.playerX - st.x) < 78 &&
+        Math.abs(this.playerLane - st.yLane) < 0.22 &&
+        this.playerAlt < 55
+      ) {
+        nextNear = {
+          kind: 'station',
+          id: st.id,
+          label: `${st.emoji} ${st.labelVi}`,
+          emoji: st.emoji,
+          accent: st.accent,
+          station: st,
+        };
+        break;
+      }
+    }
+    if (!nextNear) {
+      for (const p of this.scene.portals) {
+        if (p.style === 'gate') {
+          if (Math.abs(this.playerX - p.x) < 76 && this.playerAlt < 70) {
+            if (Math.abs(this.playerX - p.x) < 38) {
+              this.transitionTo(p.targetScene, p.targetX, this.mounted);
+              return;
+            }
+            nextNear = {
+              kind: 'portal',
+              id: p.id,
+              label: `${p.emoji} ${p.labelVi}`,
+              emoji: p.emoji,
+              accent: p.accent,
+              portal: p,
+            };
+            break;
+          }
+        } else {
+          // Cửa 'door' và 'exit': BẮT BUỘC đứng sát thảm cửa (X < 58px VÀ playerLane < 0.24)!
+          if (
+            Math.abs(this.playerX - p.x) < 58 &&
+            this.playerLane < 0.24 &&
+            this.playerAlt < 50
+          ) {
+            nextNear = {
+              kind: 'portal',
+              id: p.id,
+              label: `${p.emoji} ${p.style === 'door' ? 'Vào ' : ''}${p.labelVi}`,
+              emoji: p.emoji,
+              accent: p.accent,
+              portal: p,
+            };
+            break;
+          }
+        }
+      }
+    }
+    if (nextNear?.id !== this.nearby?.id) {
+      this.nearby = nextNear;
+      this.cb.onNearbyChange?.(nextNear);
+    }
+
+    // NPCs
+    for (const npc of this.npcs) {
+      if (npc.ridingPlayer) {
+        npc.x = this.playerX;
+        npc.lane = this.playerLane;
+        npc.dir = this.playerDir;
+        if (npc.bubble && this.time > npc.bubble.until) npc.bubble = null;
+        continue;
+      }
+      if (npc.vx !== 0) {
+        npc.x += npc.vx * dt;
+        if (npc.x > npc.homeX + npc.def.walkRange) {
+          npc.vx = -Math.abs(npc.vx);
+          npc.dir = 'left';
+        } else if (npc.x < npc.homeX - npc.def.walkRange) {
+          npc.vx = Math.abs(npc.vx);
+          npc.dir = 'right';
+        }
+      }
+      if (npc.bubble && this.time > npc.bubble.until) {
+        npc.bubble = null;
+        npc.nextTalkAt = this.time + 5 + Math.random() * 5;
+      } else if (!npc.bubble && this.time > npc.nextTalkAt && npc.def.phrases.length > 0) {
+        const ph = npc.def.phrases[npc.phraseIdx % npc.def.phrases.length];
+        npc.phraseIdx++;
+        npc.bubble = { ...ph, until: this.time + 4.5 };
+      }
+      if (npc.emote !== 'none' && this.time > npc.emoteUntil) npc.emote = 'none';
+    }
+
+    // Particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life += dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vy += 55 * dt;
+      if (pt.life >= pt.maxLife) this.particles.splice(i, 1);
+    }
+
+    // Thời tiết động ngoài trời
+    if (this.scene.kind === 'street') {
+      const w = this.getWeather();
+      for (const d of this.weatherDrops) {
+        if (w === 'rain') {
+          d.y += d.speed * 11 * dt;
+          d.x -= d.speed * 2.2 * dt;
+          if (d.y > this.viewH) {
+            d.y = -18;
+            d.x = Math.random() * (this.viewW + 180);
+          }
+        } else if (w === 'lanterns') {
+          // Đèn trời Khổng Minh bay chậm từ dưới lên trời!
+          d.y -= d.speed * 0.65 * dt;
+          d.x += Math.sin(this.time * 1.1 + d.phase) * 10 * dt;
+          if (d.y < -30) {
+            d.y = this.floorTopY() + 30 + Math.random() * 60;
+            d.x = Math.random() * this.viewW;
+          }
+        } else if (w === 'snow' || w === 'petals') {
+          d.y += d.speed * (w === 'snow' ? 0.9 : 0.72) * dt;
+          d.x += Math.sin(this.time * 1.5 + d.phase) * 16 * dt;
+          if (d.y > this.viewH) {
+            d.y = -12;
+            d.x = Math.random() * (this.viewW + 80);
+          }
+        }
+      }
+    }
+
+    if (this.time - this.lastHudPush > 0.14) {
+      this.pushHud(false);
+    }
+  }
+
+  private pushHud(force: boolean) {
+    if (!force && this.time - this.lastHudPush < 0.12) return;
+    this.lastHudPush = this.time;
+    const now = new Date();
+    const mode = DAY_CYCLE[this.dayModeIdx];
+    const period = this.getDayPeriod();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    const periodNames: Record<DayPeriod, string> = {
+      dawn: 'Bình minh',
+      day: 'Ban ngày',
+      sunset: 'Hoàng hôn',
+      night: 'Ban đêm',
+    };
+    const clockLabel = mode === 'auto' ? `${hh}:${mm}` : periodNames[period];
+
+    this.cb.onHudUpdate?.({
+      mounted: this.mounted,
+      allowVehicles: this.scene.allowVehicles,
+      vehicleId: this.activeVehicleId,
+      speedKmh: Math.round(Math.abs(this.playerVx) * 0.14),
+      altitudeM: Math.round(this.playerAlt * 0.25),
+      passengerName: this.passengerNpc?.def.name ?? null,
+      night: this.isNightLike(),
+      dayPeriod: period,
+      clockLabel,
+      autoClock: mode === 'auto',
+      weather: this.getWeather(),
+    });
+  }
+
+  // ==================== RENDER ====================
+
+  private render() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+
+    const period = this.getDayPeriod();
+    const weather = this.getWeather();
+    const night = period === 'night';
+
+    const artCtx = {
+      ctx,
+      scene: this.scene,
+      viewW: this.viewW,
+      viewH: this.viewH,
+      camX: this.camX,
+      floorTop: this.floorTopY(),
+      floorBot: this.floorBotY(),
+      time: this.time,
+      dayPeriod: period,
+      weather,
+      night,
+      nearId: this.nearby?.id ?? null,
+      getVehicleColor: (id: string) => this.getVehicleColor(id),
+      houseStyle: this.avatar.houseStyle,
+    };
+
+    if (this.scene.kind === 'street') {
+      drawRichStreetBackdrop(artCtx);
+      drawRichStreetFloor(artCtx);
+      drawRichStreetLandmarks(artCtx);
+      drawRichStreetPortals(artCtx);
+    } else {
+      drawRichInteriorRoom(artCtx);
+    }
+
+    // Y-Sorting chuẩn cho nhân vật, Pet Bao & NPC
+    type YItem = { y: number; draw: () => void };
+    const yList: YItem[] = [];
+
+    for (const npc of this.npcs) {
+      if (npc.ridingPlayer) continue;
+      yList.push({
+        y: this.laneToY(npc.lane),
+        draw: () => this.drawNpcEntity(ctx, npc, night),
+      });
+    }
+
+    if (!this.mounted) {
+      yList.push({
+        y: this.laneToY(this.petLane) - 1,
+        draw: () => {
+          const psx = this.petX - this.camX;
+          const psy = this.laneToY(this.petLane);
+          const petWalking = Math.abs(this.petX - this.playerX) > 54;
+          drawPetBao(ctx, psx, psy, {
+            dir: this.petDir,
+            species: this.avatar.petSpecies,
+            skin: this.avatar.petSkin,
+            walking: petWalking,
+            time: this.time,
+            scale: 1.04,
+          });
+        },
+      });
+    }
+
+    yList.push({
+      y: this.laneToY(this.playerLane) + 1,
+      draw: () => this.drawPlayerEntity(ctx, night),
+    });
+
+    yList.sort((a, b) => a.y - b.y);
+    for (const it of yList) it.draw();
+
+    this.drawParticles(ctx);
+
+    if (this.scene.kind === 'street') {
+      this.drawWeatherLayer(ctx, weather, period);
+    }
+
+    // Bóng thoại luôn trên cùng để rõ nét nhất
+    this.drawAllSpeechBubbles(ctx);
+
+    if (this.fadeAlpha > 0.01) {
+      ctx.fillStyle = `rgba(24, 18, 38, ${this.fadeAlpha.toFixed(2)})`;
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+    }
+
+    ctx.restore();
+  }
+
+  private drawPlayerEntity(ctx: CanvasRenderingContext2D, night: boolean) {
+    const sx = this.playerX - this.camX;
+    const groundY = this.laneToY(this.playerLane);
+
+    if (this.mounted && this.scene.allowVehicles) {
+      const veh = this.getActiveVehicle();
+      const faceSign = this.playerDir === 'left' ? -1 : 1;
+      const bob =
+        veh.controller === 'fly' || veh.controller === 'boat'
+          ? Math.sin(this.time * 3.4) * veh.bobAmp
+          : Math.abs(this.playerVx) > 20
+            ? Math.sin(this.time * 18) * veh.bobAmp
+            : Math.sin(this.time * 3) * 0.8;
+      const bodyY = groundY - this.playerAlt + bob;
+
+      const shScale = Math.max(0.35, 1 - this.playerAlt / 260);
+      ctx.fillStyle = `rgba(31, 27, 46, ${(0.24 * shScale).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 56 : 40) * shScale, 9 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const speedRatio = this.playerVx / Math.max(1, veh.maxSpeed);
+      const vst = {
+        time: this.time,
+        wheelAngle: this.wheelAngle * faceSign,
+        speedRatio,
+        boostTimer: this.boostTimer,
+        paintColor: this.getVehicleColor(veh.id),
+        night,
+      };
+
+      ctx.save();
+      ctx.translate(sx, bodyY);
+      const tilt =
+        -speedRatio * veh.tiltAmount * faceSign -
+        (this.boostTimer > 0 && veh.id === 'xe-may' ? 0.14 * faceSign : 0);
+      ctx.rotate(tilt);
+      ctx.scale(faceSign * 1.14, 1.14);
+
+      drawWorldVehicleBack(ctx, veh.id, vst);
+
+      if (this.passengerNpc && veh.passengerSeat) {
+        drawChibiCharacter(ctx, this.passengerNpc.avatar, veh.passengerSeat.x, veh.passengerSeat.y, {
+          dir: 'right',
+          pose: veh.riderPose,
+          walking: false,
+          time: this.time,
+          emote: 'wave',
+          scale: veh.passengerSeat.scale,
+          hideShadow: true,
+          hideShoes: veh.hideShoes,
+          hideProp: true,
+        });
+      } else {
+        drawPetBao(ctx, veh.petSeat.x, veh.petSeat.y, {
+          dir: 'right',
+          species: this.avatar.petSpecies,
+          skin: this.avatar.petSkin,
+          walking: false,
+          time: this.time,
+          onCloud: veh.petSeat.onCloud,
+          scale: veh.petSeat.scale,
+          hideShadow: true,
+        });
+      }
+
+      drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
+        dir: 'right',
+        pose: veh.riderPose,
+        walking: Math.abs(this.playerVx) > 8,
+        pedalAngle: this.wheelAngle * faceSign * 1.15,
+        time: this.time,
+        emote: this.playerEmote,
+        scale: veh.driverSeat.scale,
+        hideShadow: true,
+        hideShoes: veh.hideShoes,
+        hideProp: true,
+      });
+
+      drawWorldVehicleFront(ctx, veh.id, vst);
+      ctx.restore();
+
+      this.drawNameTag(ctx, sx, groundY + 19, `${this.playerRankTitle} · ${this.playerName}`, true);
+    } else {
+      const walking = Math.abs(this.playerVx) > 8 || Math.abs(this.playerVy) > 0.05;
+      const shScale = Math.max(0.45, 1 - this.playerAlt / 220);
+      ctx.fillStyle = `rgba(31, 27, 46, ${(0.22 * shScale).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(sx, groundY + 1, 20 * shScale, 7 * shScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawChibiCharacter(ctx, this.avatar, sx, groundY - this.playerAlt, {
+        dir: this.playerDir,
+        pose: 'walk',
+        walking,
+        time: this.time,
+        emote: this.playerEmote,
+        scale: 1.14,
+        hideShadow: true,
+      });
+      this.drawNameTag(ctx, sx, groundY + 20, `${this.playerRankTitle} · ${this.playerName}`, true);
+    }
+  }
+
+  private drawNpcEntity(ctx: CanvasRenderingContext2D, npc: LiveNpc, night: boolean) {
+    const sx = npc.x - this.camX;
+    if (sx < -120 || sx > this.viewW + 120) return;
+    const gy = this.laneToY(npc.lane);
+
+    if (npc.def.isPandaNpc) {
+      const role = npc.def.pandaRole ?? 'classic';
+      const roleIcon =
+        role === 'driver'
+          ? '🦊'
+          : role === 'postman'
+            ? '🐕'
+            : role === 'fisher'
+              ? '🐱'
+              : role === 'master'
+                ? '🐯'
+                : '🐼';
+      drawSpecialPandaNpc(ctx, sx, gy, role, this.time, 1.46);
+      this.drawNameTag(ctx, sx, gy + 19, `${roleIcon} ${npc.def.name}`, false);
+      return;
+    }
+
+    if (npc.def.vehicleId && WORLD_VEHICLE_BY_ID.has(npc.def.vehicleId)) {
+      const veh = WORLD_VEHICLE_BY_ID.get(npc.def.vehicleId)!;
+      const sign = npc.dir === 'left' ? -1 : 1;
+      const bob = Math.sin(this.time * 3.5 + npc.homeX) * veh.bobAmp;
+      const vst = {
+        time: this.time,
+        wheelAngle: this.time * 5 * sign,
+        speedRatio: npc.vx / veh.maxSpeed,
+        boostTimer: 0,
+        paintColor: veh.defaultColor,
+        night,
+      };
+      ctx.save();
+      ctx.translate(sx, gy - veh.baseHoverY + bob);
+      ctx.scale(sign * 1.14, 1.14);
+      drawWorldVehicleBack(ctx, veh.id, vst);
+      drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
+        dir: 'right',
+        pose: veh.riderPose,
+        walking: Math.abs(npc.vx) > 4,
+        pedalAngle: this.time * 6.5,
+        time: this.time,
+        emote: npc.emote,
+        scale: veh.driverSeat.scale,
+        hideShadow: true,
+        hideShoes: veh.hideShoes,
+        hideProp: true,
+      });
+      drawWorldVehicleFront(ctx, veh.id, vst);
+      ctx.restore();
+    } else {
+      drawChibiCharacter(ctx, npc.avatar, sx, gy, {
+        dir: npc.dir,
+        pose: 'walk',
+        walking: Math.abs(npc.vx) > 4,
+        time: this.time,
+        phase: npc.homeX * 0.01,
+        emote: npc.emote,
+        scale: 1.14,
+      });
+    }
+
+    this.drawNameTag(ctx, sx, gy + 20, `${npc.def.name} 🔥${npc.def.streak}`, false);
+
+    // Huy hiệu Nhiệm vụ `!` (chưa nhận) / `?` (sẵn sàng trả thưởng) nhấp nháy nổi bật trên đầu NPC
+    const qInfo = getNpcQuestStatus(npc.def.id);
+    if (qInfo && (qInfo.status === 'available' || qInfo.status === 'ready')) {
+      const bobQ = Math.sin(this.time * 5.2) * 3.5;
+      const qy = gy - 104 + bobQ;
+      ctx.save();
+      ctx.fillStyle = qInfo.status === 'ready' ? '#15B89A' : '#FFD046';
+      ctx.strokeStyle = ART_INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sx, qy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = qInfo.status === 'ready' ? '#FFFFFF' : '#3B2A2E';
+      ctx.font = '900 14px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(qInfo.status === 'ready' ? '?' : '!', sx, qy + 5);
+      ctx.restore();
+    }
+  }
+
+  private drawWeatherLayer(ctx: CanvasRenderingContext2D, weather: WeatherKind, period: DayPeriod) {
+    if (weather === 'clear') return;
+    ctx.save();
+
+    if (weather === 'rain') {
+      // Màn phủ mát nhẹ + hạt mưa rơi xiên + vòng nước bắn lăn tăn trên mặt đường!
+      ctx.fillStyle = period === 'night' ? 'rgba(20, 35, 65, 0.14)' : 'rgba(130, 165, 200, 0.10)';
+      ctx.fillRect(0, 0, this.viewW, this.viewH);
+      ctx.strokeStyle = period === 'night' ? 'rgba(180, 225, 255, 0.45)' : 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.6;
+      const roadTop = this.floorTopY() + 24;
+      for (const d of this.weatherDrops) {
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x - 4, d.y + 15);
+        ctx.stroke();
+        if (d.y > roadTop && d.y < this.floorBotY() && Math.sin(this.time * 12 + d.phase) > 0.75) {
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y, 6, 2, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    } else if (weather === 'snow') {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      for (const d of this.weatherDrops) {
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r * 0.85, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (weather === 'lanterns') {
+      // Đèn trời Khổng Minh phát sáng bay lên bầu trời cực lung linh!
+      for (let i = 0; i < 14; i++) {
+        const d = this.weatherDrops[i];
+        const glow = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, 24);
+        glow.addColorStop(0, 'rgba(255, 210, 105, 0.78)');
+        glow.addColorStop(1, 'rgba(255, 160, 75, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 24, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#FF9F43';
+        ctx.strokeStyle = '#B84A24';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(d.x - 6, d.y - 9, 12, 15, [6, 6, 3, 3]);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#FFF5B8';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y + 3, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (weather === 'petals') {
+      if (period === 'night') {
+        // Đom đóm đêm lung linh phát sáng mềm gần hàng cây & vỉa hè (KHÔNG còn vẽ mảnh bầu dục vàng xỉn!)
+        for (let i = 0; i < 16; i++) {
+          const d = this.weatherDrops[i];
+          const fx = (d.x + Math.sin(this.time * 0.9 + d.phase) * 28 + this.viewW) % this.viewW;
+          const fy = this.floorTopY() - 120 + ((d.y * 0.45 + Math.cos(this.time * 1.2 + d.phase) * 18) % 210);
+          const pulse = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 2.6 + d.phase));
+          const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 11);
+          fg.addColorStop(0, `rgba(255, 245, 165, ${(0.88 * pulse).toFixed(2)})`);
+          fg.addColorStop(0.45, `rgba(195, 255, 140, ${(0.32 * pulse).toFixed(2)})`);
+          fg.addColorStop(1, 'rgba(195, 255, 140, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255, 255, 224, ${(0.95 * pulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = this.scene.id === 'street_lakeside' ? '#8CE8BC' : '#FF9EBB';
+        ctx.globalAlpha = 0.68;
+        for (let i = 0; i < 18; i++) {
+          const d = this.weatherDrops[i];
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y, d.r * 0.95, d.r * 0.48, this.time + d.phase, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private drawAllSpeechBubbles(ctx: CanvasRenderingContext2D) {
+    for (const npc of this.npcs) {
+      if (!npc.bubble) continue;
+      const sx = (npc.ridingPlayer ? this.playerX - 38 : npc.x) - this.camX;
+      if (sx < -60 || sx > this.viewW + 60) continue;
+      const sy =
+        this.laneToY(npc.ridingPlayer ? this.playerLane : npc.lane) - (npc.ridingPlayer ? this.playerAlt + 128 : 96);
+      this.drawSpeechBubble(ctx, sx, sy, npc.bubble);
+    }
+
+    if (this.playerBubble) {
+      const sx = this.playerX - this.camX;
+      const extraTop = this.mounted && this.activeVehicleId === 'khinh-khi-cau' ? 196 : 102;
+      const sy = this.laneToY(this.playerLane) - this.playerAlt - extraTop;
+      this.drawSpeechBubble(ctx, sx, sy, this.playerBubble);
+    }
+  }
+
+  private drawNameTag(ctx: CanvasRenderingContext2D, sx: number, sy: number, text: string, isSelf: boolean) {
+    ctx.save();
+    ctx.font = '800 11.5px "Baloo 2", sans-serif';
+    const w = ctx.measureText(text).width + 16;
+    ctx.fillStyle = isSelf ? 'rgba(238, 82, 112, 0.94)' : 'rgba(255, 251, 243, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(sx - w / 2, sy - 11, w, 19, 999);
+    ctx.fill();
+    ctx.fillStyle = isSelf ? '#FFFFFF' : ART_INK;
+    ctx.textAlign = 'center';
+    ctx.fillText(text, sx, sy + 2);
+    ctx.restore();
+  }
+
+  private wrapBubbleText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxW: number,
+    splitByWord: boolean,
+  ): string[] {
+    if (!text) return [];
+    if (ctx.measureText(text).width <= maxW) return [text];
+
+    const tokens = splitByWord ? text.split(/\s+/) : Array.from(text);
+    const lines: string[] = [];
+    let current = '';
+
+    for (const tok of tokens) {
+      const next = current ? (splitByWord ? `${current} ${tok}` : `${current}${tok}`) : tok;
+      if (ctx.measureText(next).width <= maxW || !current) {
+        current = next;
+      } else {
+        lines.push(current);
+        current = tok;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  private drawSpeechBubble(ctx: CanvasRenderingContext2D, sx: number, sy: number, b: WorldSpeechBubble) {
+    ctx.save();
+    const hasHanzi = /[\u4e00-\u9fff]/.test(b.zh);
+    const displayPy = !hasHanzi && !b.py.trim() ? '' : resolveDisplayPinyin(b.zh, b.py);
+    const maxContentW = Math.min(296, Math.max(200, this.viewW - 56));
+    const zhFont = hasHanzi
+      ? '700 13.5px "Noto Sans SC", "Microsoft YaHei", sans-serif'
+      : '700 13px "Segoe UI", "Noto Sans", Arial, sans-serif';
+    // BẮT BUỘC dùng hệ font Latin chuẩn đầy đủ dấu thanh Pinyin (ā ē ī ō ū ǎ ě ǐ ǒ ǔ) — TUYỆT ĐỐI KHÔNG dùng "Baloo 2"!
+    const pyFont = '600 11.5px "Segoe UI", "Noto Sans", "Helvetica Neue", Arial, sans-serif';
+
+    ctx.font = zhFont;
+    const zhLines = this.wrapBubbleText(ctx, b.zh, maxContentW, !hasHanzi);
+    const zhMaxW = Math.max(0, ...zhLines.map((ln) => ctx.measureText(ln).width));
+
+    ctx.font = pyFont;
+    const pyLines = displayPy ? this.wrapBubbleText(ctx, displayPy, maxContentW, true) : [];
+    const pyMaxW = Math.max(0, ...pyLines.map((ln) => ctx.measureText(ln).width));
+
+    const padX = 14;
+    const padY = 9;
+    const zhLineH = 18;
+    const pyLineH = 15;
+    const boxW = Math.min(maxContentW + padX * 2, Math.max(96, Math.max(zhMaxW, pyMaxW) + padX * 2));
+    const boxH = padY * 2 + zhLines.length * zhLineH + (pyLines.length > 0 ? 3 + pyLines.length * pyLineH : 0);
+    // BẮT BUỘC gắn ô thoại theo tọa độ nhân vật `sx` (KHÔNG kẹp vào mép màn hình để tránh ô thoại trượt bỏ rơi NPC!)
+    if (sx + boxW / 2 < -8 || sx - boxW / 2 > this.viewW + 8) {
+      ctx.restore();
+      return;
+    }
+    const cx = sx;
+    const topY = Math.max(60, sy - boxH);
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+    ctx.strokeStyle = '#DDD3C5';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = 'rgba(31, 27, 46, 0.16)';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(cx - boxW / 2, topY, boxW, boxH, 13);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, topY + boxH - 1);
+    ctx.lineTo(cx + 6, topY + boxH - 1);
+    ctx.lineTo(cx, topY + boxH + 7);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    let curY = topY + padY + 13;
+    ctx.fillStyle = ART_INK;
+    ctx.font = zhFont;
+    for (const ln of zhLines) {
+      ctx.fillText(ln, cx, curY);
+      curY += zhLineH;
+    }
+
+    if (pyLines.length > 0) {
+      curY += 1;
+      ctx.fillStyle = '#5D5670';
+      ctx.font = pyFont;
+      for (const ln of pyLines) {
+        ctx.fillText(ln, cx, curY);
+        curY += pyLineH;
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawParticles(ctx: CanvasRenderingContext2D) {
+    for (const p of this.particles) {
+      const a = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(p.x - this.camX, p.y);
+      ctx.fillStyle = p.color;
+      if (p.kind === 'heart') {
+        ctx.font = `${Math.round(p.size * 2.2)}px sans-serif`;
+        ctx.fillText('❤', -p.size, p.size);
+      } else if (p.kind === 'star') {
+        ctx.font = `${Math.round(p.size * 2.2)}px sans-serif`;
+        ctx.fillText('✦', -p.size, p.size);
+      } else if (p.kind === 'leaf') {
+        ctx.rotate(p.life * 6);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.size * 1.6, p.size * 0.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}

@@ -93,7 +93,7 @@ function showToast(defs: AchievementDef[], grouped: boolean, reducedMotion: bool
         ${badge}
         <span class="ach-toast-text">
           <strong>${grouped ? `+${defs.length} thành tựu mới! 🎉` : `Mở khoá thành tựu! ${escapeHtml(first.name)}`}</strong>
-          <span>${grouped ? escapeHtml(defs.map((d) => d.name).join(' · ')) : `+${reward.xp} XP · +${reward.coins} Xu Tre`}</span>
+          <span>${grouped ? escapeHtml(defs.map((d) => d.name).join(' · ')) : `+${reward.xp} XP · +${reward.coins} Xu`}</span>
         </span>
       </button>
       ${grouped ? '' : '<button type="button" class="btn btn-sm btn-review" data-ach-pin>Ghim</button>'}
@@ -130,7 +130,7 @@ function showBanner(def: AchievementDef, reducedMotion: boolean): void {
         ${achievementBadgeHtml(def, { unlocked: true, size: 120 })}
         <div class="ach-banner-name">${escapeHtml(def.name)}</div>
         <div class="ach-banner-cond">${escapeHtml(def.condition)}</div>
-        <div class="ach-banner-reward">+${reward.xp} XP · +${reward.coins} Xu Tre 🎋</div>
+        <div class="ach-banner-reward">+${reward.xp} XP · +${reward.coins} Xu 🎋</div>
         <div class="ach-banner-actions">
           <button type="button" class="btn btn-review" data-ach-pin>Ghim lên hồ sơ</button>
           <button type="button" class="btn btn-soft" data-ach-open>Xem thành tựu</button>

@@ -142,7 +142,7 @@ export async function renderReviewScreen(
                 ? `<div style="margin:8px 0;">${
                     isGuest()
                       ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">${GUEST_ACCUMULATION_HINT}</span>`
-                      : `<span class="chip coin-chip">+${reviewedCount * 5} Xu Tre đã cộng vào ví!</span>`
+                      : `<span class="chip coin-chip">+${reviewedCount * 5} Xu đã cộng vào ví!</span>`
                   }</div>`
                 : ''
             }

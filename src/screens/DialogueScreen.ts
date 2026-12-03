@@ -211,7 +211,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                    ${isGuest()
                      ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
                      : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +20 XP</span>
-                        <span class="chip coin-chip">🎋 +20 Xu Tre</span>`}
+                        <span class="chip coin-chip">🎋 +20 Xu</span>`}
                  </div>
                  <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn tự hoàn thành ${selfCorrectCount} lượt phản hồi. Ở mỗi lượt của Bao, bấm "Thu âm đọc theo" rồi "Nghe lại giọng mình" để tự so với câu mẫu nhé.</p>
                  <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">

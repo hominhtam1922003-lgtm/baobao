@@ -1,12 +1,6 @@
 import confetti from 'canvas-confetti';
 import { renderFocusShell } from '../components/AppShell';
 import { renderBaoSvg } from '../components/BaoMascot';
-import {
-  createBao3DStage,
-  loadSavedChromas,
-  type Bao3DStageHandle,
-} from '../components/Bao3DStage';
-import { probeGlbAsset } from '../services/bao3d/probeGlb';
 import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { showWordPopover, closeWordPopover } from '../components/WordPopover';
@@ -119,8 +113,6 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
   let combo = 0;
   let maxCombo = 0;
   let recordedSummary = false;
-  let celebrationStage3d: Bao3DStageHandle | null = null;
-  let screenDisposed = false;
 
   const setKeyHandler = (fn: ((e: KeyboardEvent) => void) | null) => {
     if (keyHandler) document.removeEventListener('keydown', keyHandler);
@@ -204,8 +196,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
             <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📖 Chủ đề ${lesson.topicId} · Hành trình của Bao</span>
             ${isGuest()
-              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 Đăng nhập để nhận Xu Tre khi học xong bài</span>`
-              : `<span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu Tre</span>`}
+              ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 Đăng nhập để nhận Xu khi học xong bài</span>`
+              : `<span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu</span>`}
           </div>
 
           <div style="display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:16px;">
@@ -553,15 +545,16 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
           <div style="font-weight:800;margin-bottom:10px;">${escapeHtml(pat.slots.promptVi)}</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
-            ${pat.slots.choices
-              .map(
-                (ch, i) => `
+            ${shuffledOrder(pat, pat.slots.choices.length)
+              .map((origI, dispI) => {
+                const ch = pat.slots.choices[origI];
+                return `
               <button type="button" class="btn btn-soft" data-pat-choice="${escapeHtml(ch.hanzi)}" style="flex-direction:column;padding:14px;">
                 <span class="hanzi" style="font-size:24px;">${escapeHtml(ch.hanzi)}</span>
                 <span class="pinyin">${colorizePinyin(ch.pinyin)}</span>
-                ${hideVi ? '' : `<span style="font-size:13px;color:var(--ink-muted);"><span class="kbd-hint">[${i + 1}] </span>${escapeHtml(ch.vi)}</span>`}
-              </button>`
-              )
+                ${hideVi ? '' : `<span style="font-size:13px;color:var(--ink-muted);"><span class="kbd-hint">[${dispI + 1}] </span>${escapeHtml(ch.vi)}</span>`}
+              </button>`;
+              })
               .join('')}
           </div>
         </div>
@@ -595,8 +588,9 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       setKeyHandler((e) => {
         if (patLocked) return;
         const n = Number(e.key);
-        if (n >= 1 && n <= pat.slots.choices.length) {
-          pick(pat.slots.choices[n - 1].hanzi);
+        const order = shuffledOrder(pat, pat.slots.choices.length);
+        if (n >= 1 && n <= order.length) {
+          pick(pat.slots.choices[order[n - 1]].hanzi);
         }
       });
       return;
@@ -697,7 +691,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
       if (ex.kind === 'sentence-tiles') {
         const chosen: string[] = [];
-        const pool = [...(ex.tiles ?? [])];
+        const rawTiles = ex.tiles ?? [];
+        const pool = shuffledOrder(ex, rawTiles.length).map((idx) => rawTiles[idx]);
         const drawTiles = () => {
           shell.body.innerHTML = `
             <div class="clay-card" style="padding:28px;">
@@ -903,7 +898,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                  ⭐ +${totalXp} XP
                </div>
                <div class="chip coin-chip" style="padding:10px 18px;font-size:17px;">
-                 🎋 +${totalCoins} Xu Tre ${comboBonusCoins > 0 ? `(gồm +${comboBonusCoins} thưởng Combo!)` : ''}
+                 🎋 +${totalCoins} Xu ${comboBonusCoins > 0 ? `(gồm +${comboBonusCoins} thưởng Combo!)` : ''}
                </div>`}
           ${maxCombo >= 2 ? `<div class="chip" style="padding:10px 18px;font-size:16px;background:var(--write-soft);border-color:var(--write);">🔥 Kỷ lục Combo ×${maxCombo}</div>` : ''}
         </div>
@@ -925,37 +920,13 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         }
 
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-          <a href="#/shop" class="btn btn-review">🛍️ Dùng Xu Tre sắm đồ cho Bao</a>
+          <a href="#/shop" class="btn btn-review">🛍️ Dùng Xu sắm đồ cho Bao</a>
           <a href="#/dialogue/${escapeHtml(lesson.id)}" class="btn btn-comm">💬 Luyện thêm Hội thoại</a>
           <a href="#/" class="btn btn-soft">Về bản đồ</a>
         </div>
         <div data-coin-balance-after style="margin-top:12px;font-size:13px;font-weight:700;color:var(--ink-muted);"></div>
       </div>
     `;
-
-    // Nâng cấp khu vực ăn mừng cuối bài sang Bao 3D Pop Mart nếu đã có bao-master.glb
-    void probeGlbAsset().then((hasGlb) => {
-      if (!hasGlb || screenDisposed) return;
-      const host = shell.body.querySelector('[data-lesson-bao-celebrate]');
-      if (!host || !host.isConnected) return;
-      celebrationStage3d?.dispose();
-      celebrationStage3d = createBao3DStage({
-        height: 220,
-        wardrobe,
-        mood: 'celebrate',
-        initialPose: 'cheer',
-        chromas: loadSavedChromas(),
-        reducedMotion: settings.reducedMotion,
-        onTap: () => audioService.playSfx('pop'),
-        getCaption: () => ({
-          zh: '太棒了！我完成了一课！',
-          py: 'Tài bàng le! Wǒ wán chéng le yí kè!',
-          vi: `Đã xong bài ${lesson.title}!`,
-        }),
-      });
-      host.innerHTML = '';
-      host.appendChild(celebrationStage3d.element);
-    });
 
     if (!recordedSummary) {
       recordedSummary = true;
@@ -981,8 +952,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         const balEl = shell.body.querySelector('[data-coin-balance-after]');
         if (balEl) {
           balEl.textContent = isGuest()
-            ? 'Bài học đã được ghi nhận hoàn thành — đăng nhập để XP và Xu Tre được cộng vào ví nhé!'
-            : `Ví hiện tại: 🎋 ${getCoins(updated)} Xu Tre`;
+            ? 'Bài học đã được ghi nhận hoàn thành — đăng nhập để XP và Xu được cộng vào ví nhé!'
+            : `Ví hiện tại: 🎋 ${getCoins(updated)} Xu`;
         }
         if (!settings.reducedMotion) {
           confetti({ particleCount: 65, spread: 75, origin: { y: 0.65 } });
@@ -993,9 +964,6 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
   renderStep();
   return () => {
-    screenDisposed = true;
-    celebrationStage3d?.dispose();
-    celebrationStage3d = null;
     setKeyHandler(null);
     closeWordPopover();
     document.querySelector('.feedback-bar')?.remove();

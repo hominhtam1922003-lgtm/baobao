@@ -66,9 +66,13 @@ export interface ProgressRecord {
   id: 'main';
   xp: number;
   coins?: number;
-  /** Ngọc Tre (tiền tệ cao cấp cho đồ Huyền thoại / Study Pass ở giai đoạn thương mại). */
+  /** Tổng Ngọc (Ngọc nạp + Ngọc Khóa) — giữ nguyên key để tương thích ngược dữ liệu cũ. */
   jadeCoins?: number;
-  /** Điểm EXP VIP tích lũy (1.000đ nạp = 1 EXP VIP hoặc quy đổi từ Ngọc Tre). */
+  /** Ngọc nạp (mua bằng tiền thật — mua được mọi món & tính EXP VIP). */
+  jadePaid?: number;
+  /** Ngọc Khóa (ngọc free từ bán cá siêu hiếm, mã quà, Sổ Mùa — chỉ mua món gắn cờ Ngọc Khóa OK). */
+  jadeLocked?: number;
+  /** Điểm EXP VIP tích lũy (1.000đ nạp = 1 EXP VIP hoặc quy đổi từ Ngọc). */
   vipExp?: number;
   /** Các mốc quà lên cấp VIP (1..8) đã nhận. */
   vipClaimedLevels?: number[];
@@ -123,11 +127,11 @@ export interface ProgressRecord {
   speakingBest?: number;
   /** Số lượt nói đạt ≥ 80 điểm. Chưa có nguồn dữ liệu thật → giữ 0. */
   speakingHighCount?: number;
-  /** Tổng Xu Tre đã KIẾM được — gương của totalCoinsEarned (cập nhật cùng lúc). */
+  /** Tổng Xu đã KIẾM được — gương của totalCoinsEarned (cập nhật cùng lúc). */
   xuEarnedTotal?: number;
-  /** Tổng Xu Tre đã TIÊU ở Tiệm (cộng giá món mỗi lần mua thật). */
+  /** Tổng Xu đã TIÊU ở Tiệm (cộng giá món mỗi lần mua thật). */
   xuSpentTotal?: number;
-  /** Số dư Xu Tre cao nhất từng chạm tới (cho thành tựu "Bao két sắt"). */
+  /** Số dư Xu cao nhất từng chạm tới (cho thành tựu "Bao két sắt"). */
   peakCoins?: number;
   /** Số lần quay lại học sau khi nghỉ ≥ 7 ngày. */
   comebackCount?: number;
@@ -149,6 +153,10 @@ export interface ProgressRecord {
   lastEarlySessionDate?: string;
   /** Số bạn bè hiện tại (ProfileScreen ghi nhận mỗi lần nạp danh sách bạn). */
   friendCount?: number;
+  /** Danh sách id các loài cá đã mở khóa trong Sổ Cá Hán Tự (cho 2 huy hiệu sưu tầm 30 Sông / 51 Biển). */
+  fishDexIds?: string[];
+  /** Dữ liệu Nhà Riêng & Nội Thất (10 nhà mới, bố trí lưới phòng, 3 lớp bề mặt, Kho Nội Thất). */
+  housing?: unknown;
   skillXp: {
     giaoTiep: number;
     doc: number;
@@ -232,8 +240,35 @@ export interface BaoBaoDB extends DBSchema {
   };
 }
 
-const DB_NAME = 'baobao-db';
+const DB_NAME = 'yubao-world-v2';
+const LEGACY_DB_NAME = 'baobao-db';
+const LEGACY_CLEAN_FLAG = 'yubao-world-v2-clean';
 const DB_VERSION = 2;
+
+/**
+ * Dọn sạch dữ liệu cục bộ của app Yubao cũ đúng 1 lần khi mở game mới:
+ * - Xoá IndexedDB cũ (`baobao-db`)
+ * - Xoá các khóa localStorage cũ (`baobao-*`)
+ * - Giữ nguyên phiên đăng nhập Firebase Auth và dữ liệu game mới (`yubao-world2d-*`).
+ */
+export function purgeLegacyYubaoLocalData(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (localStorage.getItem(LEGACY_CLEAN_FLAG) === '1') return;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('baobao-')) keysToRemove.push(k);
+    }
+    for (const k of keysToRemove) localStorage.removeItem(k);
+    if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
+      indexedDB.deleteDatabase(LEGACY_DB_NAME);
+    }
+    localStorage.setItem(LEGACY_CLEAN_FLAG, '1');
+  } catch {
+    // Bỏ qua nếu môi trường chặn storage
+  }
+}
 
 let dbPromise: Promise<IDBPDatabase<BaoBaoDB>> | null = null;
 

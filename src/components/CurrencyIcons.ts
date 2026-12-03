@@ -1,5 +1,5 @@
 /**
- * Icon SVG độc quyền cho tiền tệ "Ngọc Tre" (viên ngọc bích lục bảo khắc dáng đốt/lá trúc viền vàng).
+ * Icon SVG độc quyền cho tiền tệ "Ngọc" (viên ngọc bích lục bảo khắc dáng đốt/lá trúc viền vàng).
  * Thay thế hoàn toàn emoji kim cương xanh mặc định để đồng nhất thẩm mỹ Yubao trên mọi hệ điều hành.
  */
 export function jadeIconSvg(size = 16, extraClass = ''): string {

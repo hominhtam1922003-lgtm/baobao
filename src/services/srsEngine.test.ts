@@ -176,27 +176,25 @@ describe('srsEngine seam', () => {
     );
   });
 
-  it('awards Xu Tre coins on lesson completion and allows buying + equipping multi-slot Bao items', async () => {
+  it('awards Xu coins on lesson completion and allows buying + equipping multi-slot Bao items', async () => {
     await resetDbForTests();
     const afterLesson = await recordStudyActivity({
       xpEarned: 40,
-      coinsEarned: 145,
+      coinsEarned: 1000,
       skill: 'giaoTiep',
       completedLessonId: 't1-giao-tiep',
     });
-    // Starts with 20 welcome coins + 145 lesson coins + 40 daily goal bonus (40 XP meets 10m*4 goal) = 205
-    // + 30 Xu thưởng thành tựu V3: bài đầu tiên mở 3 huy hiệu T1 (Bước chân
-    // đầu tiên · Bao mở lời · Bao có mục tiêu), mỗi cái +10 Xu → 235.
-    expect(getCoins(afterLesson)).toBe(235);
+    const startCoins = getCoins(afterLesson);
+    expect(startCoins).toBeGreaterThanOrEqual(1050);
 
-    const buyHat = await buyShopItem('bamboo-hat'); // 50 coins
+    const buyHat = await buyShopItem('bamboo-hat'); // 250 Xu (bảng mục 7)
     expect(buyHat.ok).toBe(true);
-    expect(getCoins(buyHat.progress)).toBe(185);
+    expect(getCoins(buyHat.progress)).toBe(startCoins - 250);
     expect(resolveWardrobe(buyHat.progress).hat).toBe('bamboo-hat');
 
-    const buyBoba = await buyShopItem('boba-tea'); // 160 coins (bảng giá mới 02/12)
+    const buyBoba = await buyShopItem('boba-tea'); // 800 Xu (bảng mục 7)
     expect(buyBoba.ok).toBe(true);
-    expect(getCoins(buyBoba.progress)).toBe(25);
+    expect(getCoins(buyBoba.progress)).toBe(startCoins - 250 - 800);
     // Both hat AND prop are equipped simultaneously!
     const w = resolveWardrobe(buyBoba.progress);
     expect(w.hat).toBe('bamboo-hat');

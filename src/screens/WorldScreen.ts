@@ -1,0 +1,4096 @@
+import confetti from 'canvas-confetti';
+import { closeWordPopover, showWordPopover } from '../components/WordPopover';
+import { buildJourney, completedTopicIds, currentNode, isNodeDone, JOURNEY_LEGS, sceneThumbUrl, sceneUrl } from '../data/journey';
+import { audioService } from '../services/audioPlayer';
+import { loadCurriculum } from '../services/contentLoader';
+import { getJadeBreakdown } from '../services/shopApi';
+import {
+  earnWorldCoins,
+  ensureProgress,
+  ensureSettings,
+  filterQueue,
+  getAllCards,
+  getCoins,
+  getSignedInIdToken,
+  NAME_CHANGE_COST,
+  planNameChange,
+  renameLearner,
+  spendWorldCoins,
+  spendWorldJade,
+} from '../services/srsEngine';
+import { syncHousingLayoutToServer } from '../services/housingApi';
+import { escapeHtml } from '../utils/html';
+import { shuffledOrder } from '../utils/shuffle';
+import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
+import { openCharacterCreatorModal } from '../world2d/characterCreatorModal';
+import { ChatRateLimiter, validateDisplayName, type ChatChannelId } from '../world2d/chatModeration';
+import { openHospitalModal } from '../world2d/hospitalModal';
+import { openFishingZoneView } from '../world2d/fishingZoneView';
+import { openFishShopModal } from '../world2d/fishShopModal';
+import { loadFishingState } from '../world2d/fishingState';
+import type { FishZone } from '../world2d/fishingCatalog';
+import { HouseInteriorView } from '../world2d/houseInteriorView';
+import {
+  openFurnitureShopModal,
+  openMyHomesModal,
+  openRealEstateShopModal,
+  type HousingModalContext,
+} from '../world2d/housingModals';
+import {
+  computeHomeScore,
+  loadHousingState,
+  saveHousingState,
+  type FriendHouseShowcase,
+  type HousingSaveData,
+} from '../world2d/housingState';
+import { HUD_SVG } from '../world2d/hudIcons';
+import {
+  addSnackToBag,
+  BARGAIN_CHALLENGES,
+  getNpcQuestStatus,
+  isLocalFriend,
+  loadDmThread,
+  loadLocalFriends,
+  loadQuestStore,
+  loadSnackBag,
+  NIGHT_MARKET_DEALS,
+  saveQuestStore,
+  sendSafeDm,
+  STREET_FOODS,
+  toggleLocalFriend,
+} from '../world2d/npcQuests';
+import { generatePinyin, resolveDisplayPinyin } from '../world2d/pinyinEngine';
+import { openPoliceStationModal } from '../world2d/policeReportModal';
+import { openAccountAndFriendsModal } from '../world2d/worldSocialModals';
+import {
+  computeScholarRank,
+  hasCompletedCharacterCreation,
+  loadSavedChibiAvatar,
+  presetAvatarForGender,
+  saveChibiAvatar,
+  WORLD_COSMETICS,
+  WORLD_HOUSE_BY_ID,
+  WORLD_HOUSES,
+  WORLD_OUTFIT_SETS,
+  type AvatarGender,
+  type ChibiAvatarConfig,
+  type CosmeticCatalogItem,
+  type FacingDir,
+  type HouseStyleId,
+  type OutfitBundleSet,
+  type WorldEmote,
+} from '../world2d/types';
+import {
+  drawWorldVehicleBack,
+  drawWorldVehicleFront,
+  WORLD_VEHICLE_BY_ID,
+  WORLD_VEHICLES,
+} from '../world2d/vehicles2d';
+import { WorldEngine, type LiveNpc, type NearbyInteractable } from '../world2d/worldEngine';
+import {
+  OUTDOOR_DISTRICTS,
+  type InteriorStation,
+  type SceneId,
+  type StationActionId,
+} from '../world2d/worldMaps';
+
+/**
+ * Câu chat mẫu 100% tiếng Việt (Phần A mục 1 & 4 — bỏ hẳn chữ Hán + pinyin khỏi chat,
+ * dùng cho kênh Gần & Khu để giao tiếp xã hội tự nhiên, an toàn).
+ */
+const SAFE_CHAT_GROUPS: {
+  id: string;
+  label: string;
+  phrases: string[];
+}[] = [
+  {
+    id: 'greet',
+    label: '👋 Chào hỏi',
+    phrases: [
+      'Chào bạn! Rất vui được làm quen!',
+      'Chào cả nhà! Hôm nay đi chơi khu nào thế?',
+      'Tạm biệt nhé! Hẹn gặp lại ngày mai!',
+    ],
+  },
+  {
+    id: 'play',
+    label: '🎣 Rủ chơi & đi xe',
+    phrases: [
+      'Lên xe đi dạo quanh phố cùng mình nào!',
+      'Ai ra Ao Sen Hồ Tây câu cá cùng không?',
+      'Ra trường đua Gara thử tốc độ xe mới đi!',
+    ],
+  },
+  {
+    id: 'study',
+    label: '📚 Học & nhiệm vụ',
+    phrases: [
+      'Cùng vào Học Viện làm bài kiếm Xu nhé!',
+      'Cố lên! Hoàn thành mục tiêu hôm nay thôi!',
+      'Mọi người nhớ điểm danh và làm nhiệm vụ nha!',
+    ],
+  },
+  {
+    id: 'praise',
+    label: '✨ Khen ngợi',
+    phrases: [
+      'Trang phục hôm nay của bạn đẹp quá!',
+      'Pet của bạn dễ thương xỉu luôn!',
+      'Chiếc xe này nhìn ngầu quá trời!',
+    ],
+  },
+];
+
+const CHAT_CHANNEL_TABS: { id: ChatChannelId; label: string; hint: string }[] = [
+  { id: 'near', label: 'Gần', hint: 'Người đứng quanh bạn (~1 màn hình · hiện bóng thoại trên đầu)' },
+  { id: 'zone', label: 'Khu', hint: 'Toàn khu/phố/tòa nhà hiện tại (mặc định)' },
+  { id: 'friends', label: 'Bạn', hint: 'Nhóm bạn bè của mình' },
+  { id: 'global', label: 'Tổng', hint: 'Toàn thành phố · giới hạn 1 tin / 10 giây chống spam' },
+  { id: 'dm', label: 'Riêng 1–1', hint: 'Nhắn riêng chỉ giữa bạn và 1 người bạn đã kết bạn' },
+];
+
+const GLOSSARY: Record<string, { py: string; vi: string }> = {
+  你好: { py: 'nǐ hǎo', vi: 'xin chào' },
+  中文学院: { py: 'Zhōng wén xué yuàn', vi: 'Học viện Tiếng Trung' },
+  珍珠奶茶: { py: 'zhēn zhū nǎi chá', vi: 'trà sữa trân châu' },
+  少糖: { py: 'shǎo táng', vi: 'ít đường' },
+  少冰: { py: 'shǎo bīng', vi: 'ít đá' },
+  汉服: { py: 'hàn fú', vi: 'Hán phục' },
+  唐装: { py: 'táng zhuāng', vi: 'Đường trang' },
+  旗袍: { py: 'qí páo', vi: 'Sườn xám' },
+  购物街: { py: 'gòu wù jiē', vi: 'Phố Mua Sắm' },
+  奖学金: { py: 'jiǎng xué jīn', vi: 'học bổng' },
+  复习: { py: 'fù xí', vi: 'ôn tập' },
+  状元: { py: 'zhuàng yuán', vi: 'Trạng Nguyên' },
+  兜风: { py: 'dōu fēng', vi: 'đi hóng gió, dạo xe' },
+  西湖: { py: 'Xī Hú', vi: 'Tây Hồ (Hàng Châu)' },
+  汉字: { py: 'hàn zì', vi: 'chữ Hán' },
+  竹币: { py: 'zhú bì', vi: 'Xu' },
+  赛道: { py: 'sài dào', vi: 'đường đua' },
+  漂亮: { py: 'piào liang', vi: 'xinh đẹp' },
+  奶茶: { py: 'nǎi chá', vi: 'trà sữa' },
+  衣服: { py: 'yī fu', vi: 'quần áo' },
+  新衣服: { py: 'xīn yī fu', vi: 'quần áo mới' },
+  换: { py: 'huàn', vi: 'đổi, thay' },
+  快递: { py: 'kuài dì', vi: 'chuyển phát nhanh' },
+  火锅: { py: 'huǒ guō', vi: 'lẩu' },
+  糖葫芦: { py: 'táng hú lu', vi: 'kẹo hồ lô' },
+  灯谜: { py: 'dēng mí', vi: 'câu đố đèn lồng' },
+  夜市: { py: 'yè shì', vi: 'chợ đêm' },
+  古筝: { py: 'gǔ zhēng', vi: 'đàn Cổ Tranh' },
+  琵琶: { py: 'pí pa', vi: 'đàn Tỳ Bà' },
+  高铁: { py: 'gāo tiě', vi: 'tàu cao tốc' },
+  印章: { py: 'yìn zhāng', vi: 'con dấu / mộc hộ chiếu' },
+  上课: { py: 'shàng kè', vi: 'lên lớp học' },
+  发型: { py: 'fà xíng', vi: 'kiểu tóc' },
+  宠物: { py: 'chǒng wù', vi: 'thú cưng' },
+  声调: { py: 'shēng diào', vi: 'thanh điệu' },
+};
+
+const ARENA_PAIRS = [
+  { zh: '中文学院', py: 'Zhōng wén xué yuàn', vi: 'Học Viện Tiếng Trung' },
+  { zh: '购物街', py: 'gòu wù jiē', vi: 'Phố Mua Sắm' },
+  { zh: '超级车库', py: 'chāo jí chē kù', vi: 'Showroom Gara Xe' },
+  { zh: '珍珠奶茶', py: 'zhēn zhū nǎi chá', vi: 'Trà sữa trân châu' },
+  { zh: '御剑飞行', py: 'yù jiàn fēi xíng', vi: 'Ngự kiếm phi hành' },
+  { zh: '状元', py: 'zhuàng yuán', vi: 'Trạng Nguyên' },
+];
+
+const DELIVERY_ORDERS: {
+  id: string;
+  itemZh: string;
+  itemPy: string;
+  itemVi: string;
+  targetScene: SceneId;
+  targetNameVi: string;
+  targetZh: string;
+  rewardXu: number;
+}[] = [
+  { id: 'ord-1', itemZh: '珍珠奶茶', itemPy: 'zhēn zhū nǎi chá', itemVi: 'Trà sữa trân châu', targetScene: 'street_school', targetNameVi: 'Khu Học Viện Tiếng Trung', targetZh: '中文学院', rewardXu: 25 },
+  { id: 'ord-2', itemZh: '红灯笼', itemPy: 'hóng dēng long', itemVi: 'Đèn lồng đỏ lễ hội', targetScene: 'street_shopping', targetNameVi: 'Phố Mua Sắm Thời Trang', targetZh: '购物街', rewardXu: 30 },
+  { id: 'ord-3', itemZh: '糖葫芦', itemPy: 'táng hú lu', itemVi: 'Xiên kẹo hồ lô', targetScene: 'street_garage', targetNameVi: 'Khu Gara & Đường Đua', targetZh: '超级车库', rewardXu: 35 },
+  { id: 'ord-4', itemZh: '折扇', itemPy: 'zhé shàn', itemVi: 'Quạt xếp thư pháp', targetScene: 'street_lakeside', targetNameVi: 'Khu Nhà & Hồ Tây Hồ', targetZh: '湖畔公园', rewardXu: 30 },
+];
+
+const PASSPORT_STORAGE_KEY = 'yubao-world2d-passport-v1';
+const OWNED_COSMETICS_KEY = 'yubao-world2d-owned-v1';
+
+function loadOwnedCosmetics(avatar: ChibiAvatarConfig): Set<string> {
+  const base = new Set<string>();
+  for (const item of WORLD_COSMETICS) {
+    if (item.priceXu === 0) base.add(`${item.category}:${item.id}`);
+  }
+  // Luôn sở hữu các món nhân vật đang mặc sẵn
+  const starterKeys: (keyof ChibiAvatarConfig)[] = [
+    'hairStyle',
+    'hairColor',
+    'eyeStyle',
+    'outfit',
+    'shoes',
+    'glasses',
+    'hat',
+    'wing',
+    'aura',
+    'prop',
+    'petSpecies',
+    'petSkin',
+  ];
+  for (const k of starterKeys) {
+    base.add(`${k}:${String(avatar[k])}`);
+  }
+  try {
+    const raw = localStorage.getItem(OWNED_COSMETICS_KEY);
+    if (raw) {
+      for (const key of JSON.parse(raw) as string[]) base.add(key);
+    }
+  } catch {
+    // Bỏ qua
+  }
+  return base;
+}
+
+function saveOwnedCosmetics(owned: Set<string>) {
+  try {
+    localStorage.setItem(OWNED_COSMETICS_KEY, JSON.stringify([...owned]));
+  } catch {
+    // Bỏ qua
+  }
+}
+
+function loadPassportStamps(): Set<string> {
+  try {
+    const raw = localStorage.getItem(PASSPORT_STORAGE_KEY);
+    if (!raw) return new Set();
+    return new Set(JSON.parse(raw) as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+function savePassportStamps(stamps: Set<string>) {
+  try {
+    localStorage.setItem(PASSPORT_STORAGE_KEY, JSON.stringify([...stamps]));
+  } catch {
+    // Bỏ qua
+  }
+}
+
+const WORLD_STYLE_ID = 'yubao-world-2d-fullscreen-styles';
+
+function ensureWorldStyles() {
+  if (document.getElementById(WORLD_STYLE_ID)) return;
+  const style = document.createElement('style');
+  style.id = WORLD_STYLE_ID;
+  style.textContent = `
+    .yw-root {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #1B1828;
+      user-select: none;
+      font-family: var(--font-ui);
+    }
+    .yw-canvas-host {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .yw-canvas-host canvas {
+      position: absolute;
+      inset: 0;
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+    /* Đảm bảo WordPopover luôn nổi TRÊN MỌI modal của World 2D */
+    .word-popover {
+      z-index: 9999 !important;
+    }
+    .yw-hud-top {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 12;
+    }
+    .yw-hud-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+      min-width: 0;
+    }
+    /* === STUDIO 2D GAME HUD (SÁNG SẠCH, FROSTED PORCELAIN, 100% SVG ICON — ZERO EMOJI HỆ THỐNG!) === */
+    .yw-player-card {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 4px 14px 4px 4px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.90);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(58, 40, 50, 0.14);
+      box-shadow: 0 6px 18px rgba(32, 22, 46, 0.14);
+      color: #261B2E;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+    .yw-player-card:hover { transform: translateY(-1px); box-shadow: 0 8px 22px rgba(32, 22, 46, 0.2); }
+    .yw-avatar-ring {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 28%, #FFF8E6 0%, #DFF6EE 100%);
+      border: 2px solid #15B89A;
+      overflow: hidden;
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .yw-avatar-ring canvas { width: 42px; height: 42px; display: block; }
+    .yw-player-meta { display: flex; flex-direction: column; line-height: 1.15; }
+    .yw-player-name { font-size: 13.5px; font-weight: 800; color: #261B2E; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .yw-player-rank { font-size: 11px; font-weight: 800; color: #0F8E77; }
+    .yw-currency-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(58, 40, 50, 0.12);
+      color: #261B2E;
+      font-size: 13px;
+      font-weight: 800;
+      box-shadow: 0 5px 14px rgba(32, 22, 46, 0.12);
+    }
+    .yw-cur-item { display: inline-flex; align-items: center; gap: 5px; }
+    .yw-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.90);
+      backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(58, 40, 50, 0.13);
+      color: #261B2E;
+      font-size: 12.5px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 5px 14px rgba(32, 22, 46, 0.12);
+    }
+    .yw-btn {
+      cursor: pointer;
+      font-family: inherit;
+      text-decoration: none;
+      transition: transform 110ms ease, background 110ms ease, box-shadow 110ms ease;
+    }
+    .yw-btn:hover { transform: translateY(-1px); }
+    .yw-btn:active { transform: scale(0.95); }
+    .yw-btn-primary { background: #EE5270; color: #FFFFFF; border-color: #D43B59; }
+    .yw-btn-mint { background: #15B89A; color: #FFFFFF; border-color: #0E967D; }
+    .yw-btn-gold { background: #FFD046; color: #261B2E; border-color: #E0A810; }
+    /* Nút tròn icon gọn đẹp kiểu Play Together / Animal Crossing */
+    .yw-circle-tool {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font-family: inherit;
+      color: #261B2E;
+      transition: transform 110ms ease;
+    }
+    .yw-circle-tool:hover { transform: translateY(-2px); }
+    .yw-circle-tool:active { transform: scale(0.94); }
+    .yw-circle-ico {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 253, 248, 0.94);
+      border: 1.5px solid rgba(58, 40, 50, 0.14);
+      box-shadow: 0 6px 16px rgba(32, 22, 46, 0.15);
+      color: #261B2E;
+    }
+    .yw-circle-ico.is-coral { background: linear-gradient(180deg, #FF6B88 0%, #E54364 100%); color: #FFFFFF; border-color: #C92E4E; }
+    .yw-circle-ico.is-gold { background: linear-gradient(180deg, #FFE26A 0%, #F5B82E 100%); color: #261B2E; border-color: #D1940C; }
+    .yw-circle-ico.is-mint { background: linear-gradient(180deg, #27D6B6 0%, #12A388 100%); color: #FFFFFF; border-color: #0C826C; }
+    .yw-circle-lbl {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #FFFFFF;
+      text-shadow: 0 1px 4px rgba(24, 16, 36, 0.85), 0 0 2px rgba(24, 16, 36, 0.9);
+      letter-spacing: 0.1px;
+    }
+    .yw-hud-bottom {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+    /* === CẦN GẠT TRÒN CẢM ỨNG 360° (VIRTUAL ANALOG JOYSTICK — PC & MOBILE!) === */
+    .yw-joy-wrap {
+      pointer-events: auto;
+      display: flex;
+      align-items: flex-end;
+    }
+    .yw-joystick-base {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      border-radius: 999px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.20) 0%, rgba(255, 255, 255, 0.34) 100%);
+      backdrop-filter: blur(8px);
+      border: 2px solid rgba(255, 255, 255, 0.62);
+      box-shadow: 0 8px 24px rgba(20, 14, 34, 0.24), inset 0 2px 8px rgba(255, 255, 255, 0.35);
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+    }
+    .yw-joystick-base:active { cursor: grabbing; }
+    .yw-joy-dot {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.68);
+      pointer-events: none;
+    }
+    .yw-joy-dot.n { top: 9px; left: 50%; transform: translateX(-50%); }
+    .yw-joy-dot.s { bottom: 9px; left: 50%; transform: translateX(-50%); }
+    .yw-joy-dot.w { left: 9px; top: 50%; transform: translateY(-50%); }
+    .yw-joy-dot.e { right: 9px; top: 50%; transform: translateY(-50%); }
+    .yw-joystick-knob {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 46px;
+      height: 46px;
+      margin-left: -23px;
+      margin-top: -23px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #F4ECE0 100%);
+      border: 2.5px solid rgba(58, 40, 50, 0.24);
+      box-shadow: 0 6px 14px rgba(20, 14, 34, 0.28);
+      pointer-events: none;
+      transition: transform 70ms ease-out;
+    }
+    .yw-joystick-knob.is-dragging { transition: none; border-color: #15B89A; }
+    .yw-center-controls {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .yw-emote-dock {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(58, 40, 50, 0.14);
+      box-shadow: 0 6px 18px rgba(24, 16, 36, 0.16);
+    }
+    .yw-emote-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      background: transparent;
+      color: #261B2E;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 100ms ease, transform 100ms ease;
+    }
+    .yw-emote-btn:hover { background: rgba(21, 184, 154, 0.14); color: #0E7A64; }
+    .yw-emote-pop {
+      display: none;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.96);
+      border: 1.5px solid rgba(58, 40, 50, 0.14);
+      box-shadow: 0 10px 24px rgba(24, 16, 36, 0.18);
+    }
+    .yw-emote-pop.is-open { display: inline-flex; }
+    .yw-right-actions {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .yw-action-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+    }
+    .yw-pad-circle {
+      position: relative;
+      border-radius: 999px;
+      border: 2.5px solid rgba(255, 255, 255, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: 800;
+      box-shadow: 0 8px 22px rgba(20, 14, 34, 0.26);
+      transition: transform 100ms ease, filter 100ms ease;
+    }
+    .yw-pad-circle:hover { filter: brightness(1.04); transform: translateY(-1px); }
+    .yw-pad-circle:active { transform: scale(0.93); }
+    .yw-pad-jump {
+      width: 56px;
+      height: 56px;
+      background: linear-gradient(180deg, #FFE472 0%, #F5B82E 100%);
+      color: #261B2E;
+      font-size: 10px;
+    }
+    .yw-pad-mount {
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(180deg, #27D6B6 0%, #109E83 100%);
+      color: #FFFFFF;
+      font-size: 10.5px;
+    }
+    .yw-pad-mount.is-mounted {
+      background: linear-gradient(180deg, #FF6B88 0%, #DF3B5B 100%);
+    }
+    .yw-key-tag {
+      position: absolute;
+      top: -9px;
+      right: -4px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: #261B2E;
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 800;
+      border: 1.5px solid #FFFFFF;
+      pointer-events: none;
+    }
+    .yw-interact-cta {
+      display: none;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #FFE472 0%, #F5B82E 100%);
+      color: #261B2E;
+      border: 2px solid #FFFFFF;
+      font-weight: 800;
+      font-size: 13.5px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(24, 16, 36, 0.28);
+      animation: ywBounce 1.1s ease-in-out infinite;
+    }
+    .yw-interact-cta.is-open { display: inline-flex; align-items: center; gap: 6px; }
+    .yw-toast {
+      position: absolute;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(255, 253, 248, 0.96);
+      color: #0E7A64;
+      border: 2px solid #15B89A;
+      font-weight: 800;
+      font-size: 13.5px;
+      box-shadow: 0 10px 26px rgba(15, 10, 28, 0.22);
+      pointer-events: none;
+      animation: ywBounce 0.7s ease;
+    }
+    @keyframes ywBounce {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    .yw-safechat-drawer {
+      position: absolute;
+      bottom: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(560px, calc(100vw - 24px));
+      padding: 12px 14px;
+      border-radius: 20px;
+      background: rgba(255, 251, 243, 0.97);
+      backdrop-filter: blur(10px);
+      border: 2px solid #EAE2D7;
+      box-shadow: 0 18px 40px rgba(24, 18, 42, 0.28);
+      z-index: 25;
+      display: none;
+    }
+    .yw-safechat-drawer.is-open { display: block; }
+    .yw-npc-popup {
+      position: absolute;
+      z-index: 22;
+      width: 288px;
+      padding: 14px;
+      border-radius: 20px;
+      background: rgba(255, 251, 243, 0.98);
+      border: 2px solid #EAE2D7;
+      box-shadow: 0 18px 42px rgba(24, 18, 42, 0.28);
+      color: #1F1B2E;
+    }
+    .yw-word-chip {
+      display: inline-block;
+      padding: 2px 7px;
+      margin: 2px;
+      border-radius: 8px;
+      background: #FFF3B0;
+      border: 1.5px solid #F5B82E;
+      color: #1F1B2E;
+      font-family: var(--font-hanzi);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .yw-word-chip:hover { background: #FFE67D; }
+    .yw-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(20, 15, 34, 0.56);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .yw-modal-card {
+      width: min(740px, 95vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #FFFBF3;
+      border: 2px solid #EAE2D7;
+      border-radius: 24px;
+      padding: 18px 20px;
+      box-shadow: 0 24px 60px rgba(15, 10, 30, 0.38);
+      color: #1F1B2E;
+    }
+    .yw-shop-layout {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    .yw-item-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(122px, 1fr));
+      gap: 8px;
+    }
+    .yw-item-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 8px;
+      border-radius: 14px;
+      border: 2px solid #EAE2D7;
+      background: #FFFFFF;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: center;
+      transition: transform 110ms ease, border-color 110ms ease;
+    }
+    .yw-item-btn:hover { transform: translateY(-2px); border-color: #EE5270; }
+    .yw-item-btn.is-active { background: #E3F8F3; border-color: #15B89A; }
+    .yw-scene-pill {
+      max-width: 230px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .yw-hide-sm { display: inline-flex; }
+    @media (max-width: 860px) {
+      .yw-hide-sm { display: none !important; }
+      .yw-scene-pill { max-width: 155px; }
+      .yw-pill { padding: 5px 9px; font-size: 11.5px; }
+    }
+    @media (max-width: 780px) {
+      .yw-shop-layout { grid-template-columns: 1fr; }
+    }
+  `;
+  document.head.appendChild(style);
+}
+
+function renderClickableHanzi(text: string): string {
+  const keys = Object.keys(GLOSSARY).sort((a, b) => b.length - a.length);
+  let rest = text;
+  const out: string[] = [];
+  while (rest.length > 0) {
+    const m = keys.find((k) => rest.startsWith(k));
+    if (m) {
+      const g = GLOSSARY[m];
+      out.push(
+        `<button type="button" class="yw-word-chip" data-yw-word="${escapeHtml(m)}" data-py="${escapeHtml(g.py)}" data-vi="${escapeHtml(g.vi)}">${escapeHtml(m)}</button>`,
+      );
+      rest = rest.slice(m.length);
+    } else {
+      out.push(`<span>${escapeHtml(rest[0])}</span>`);
+      rest = rest.slice(1);
+    }
+  }
+  return out.join('');
+}
+
+function wireWordChips(container: HTMLElement) {
+  container.querySelectorAll<HTMLElement>('[data-yw-word]').forEach((chip) => {
+    chip.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      showWordPopover({
+        anchorEl: chip,
+        hanzi: chip.dataset.ywWord ?? '',
+        pinyinFallback: chip.dataset.py,
+        meaningFallback: chip.dataset.vi,
+        sourceTag: 'world-2d',
+      });
+    });
+  });
+}
+
+export async function renderWorldScreen(root: HTMLElement): Promise<() => void> {
+  ensureWorldStyles();
+  const [progress, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
+
+  let coins = getCoins(progress);
+  const jadeInit = getJadeBreakdown(progress);
+  let jadePaid = jadeInit.paid;
+  let jadeLocked = jadeInit.locked;
+  let jade = jadeInit.total;
+  const rank = computeScholarRank(progress.completedLessons.length);
+  let learnerName = settings.learnerName?.trim() || 'Bạn mới';
+  let avatar: ChibiAvatarConfig = loadSavedChibiAvatar();
+
+  let activeModalEl: HTMLElement | null = null;
+  let npcPopupEl: HTMLElement | null = null;
+  let safeChatOpen = false;
+  let activeChatChannel: ChatChannelId = 'zone';
+  let activeChatGroup = SAFE_CHAT_GROUPS[0].id;
+  let activeDmFriendId = '';
+  const channelLogs: Record<'near' | 'zone' | 'friends' | 'global', { sender: string; text: string; time: string }[]> = {
+    near: [{ sender: 'Hệ thống', text: 'Kênh Gần: tin nhắn sẽ hiện bong bóng tiếng Việt trên đầu nhân vật.', time: '' }],
+    zone: [{ sender: 'Hệ thống', text: 'Chào mừng bạn tới kênh Khu! Giao tiếp lịch sự, chỉ dùng tiếng Việt.', time: '' }],
+    friends: [{ sender: 'Hệ thống', text: 'Kênh Bạn: trò chuyện cùng nhóm bạn bè đã kết bạn.', time: '' }],
+    global: [{ sender: 'Hệ thống', text: 'Kênh Tổng toàn thành phố (giới hạn 1 tin / 10 giây chống spam).', time: '' }],
+  };
+  let previewRaf: number | null = null;
+  let activeDelivery: (typeof DELIVERY_ORDERS)[number] | null = null;
+  let activeFishingCleanup: (() => void) | null = null;
+  let activeHouseView: HouseInteriorView | null = null;
+  let housingState: HousingSaveData = loadHousingState();
+  if (avatar.houseStyle !== housingState.activeHouseId) {
+    avatar = { ...avatar, houseStyle: housingState.activeHouseId };
+    saveChibiAvatar(avatar);
+  }
+  const passportStamps = loadPassportStamps();
+  const ownedCosmetics = loadOwnedCosmetics(avatar);
+
+  root.innerHTML = `
+    <div class="yw-root">
+      <div class="yw-canvas-host" data-yw-host>
+        <canvas data-yw-canvas></canvas>
+      </div>
+
+      <!-- HUD TRÊN SẠCH ĐẸP CHUẨN GAME STUDIO (100% ICON SVG RIÊNG, ZERO EMOJI HỆ THỐNG!) -->
+      <header class="yw-hud-top">
+        <div class="yw-hud-cluster">
+          <button type="button" class="yw-player-card" data-yw-profile-btn title="Mở Hồ Sơ Nhân Vật, Đổi Nam/Nữ & Kho đồ">
+            <span class="yw-avatar-ring">
+              <canvas data-yw-mini-portrait width="84" height="84"></canvas>
+            </span>
+            <span class="yw-player-meta">
+              <span class="yw-player-name" data-yw-player-name>${escapeHtml(learnerName)}</span>
+              <span class="yw-player-rank">${escapeHtml(rank.titleVi)}</span>
+            </span>
+          </button>
+          <span class="yw-currency-bar yw-hide-sm">
+            <span class="yw-cur-item" title="Xu">${HUD_SVG.coin}<span data-yw-coins-pill>${coins}</span></span>
+            <span style="opacity:.2;">|</span>
+            <span class="yw-cur-item" title="Ngọc nạp (mua được mọi món)">${HUD_SVG.jade}<span data-yw-jade-pill>${jadePaid}</span></span>
+            <span style="opacity:.2;">|</span>
+            <span class="yw-cur-item" title="Ngọc Khóa (ngọc free từ câu cá, mã quà, Sổ Mùa)" style="color:#0D826C;">🔒${HUD_SVG.jade}<span data-yw-jade-locked-pill>${jadeLocked}</span></span>
+          </span>
+          <button type="button" class="yw-circle-tool yw-hide-sm" data-yw-social-quick title="Tài khoản Cloud · Bạn bè · Cài đặt">
+            <span class="yw-circle-ico">${HUD_SVG.cloud}</span>
+          </button>
+        </div>
+
+        <div class="yw-hud-cluster">
+          <div class="yw-pill" style="gap:8px;padding:5px 11px;">
+            <span style="display:inline-flex;align-items:center;gap:5px;">
+              ${HUD_SVG.pin}
+              <span class="yw-scene-pill" data-yw-scene-pill>Quảng Trường Ngọc Bảo</span>
+            </span>
+            <span style="opacity:.2;">|</span>
+            <button type="button" data-yw-clock title="Đổi buổi (Bình minh · Ngày · Hoàng hôn · Đêm)" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;">
+              ${HUD_SVG.sun}<span data-yw-clock-txt>12:00</span>
+            </button>
+            <button type="button" data-yw-weather title="Đổi thời tiết" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;color:inherit;">
+              ${HUD_SVG.weather}
+            </button>
+          </div>
+          <span class="yw-pill yw-hide-sm" data-yw-speed-pill style="display:none;">Đi bộ</span>
+          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 5 Khu Phố">
+            <span class="yw-circle-ico is-gold">${HUD_SVG.map}</span>
+            <span class="yw-circle-lbl">Bản đồ</span>
+          </button>
+          <button type="button" class="yw-circle-tool" data-yw-study-now title="Mở Học Viện 34 Ngày">
+            <span class="yw-circle-ico is-coral">${HUD_SVG.book}</span>
+            <span class="yw-circle-lbl">Học Viện</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- THẺ NHIỆM VỤ SHIPPER ĐANG GIAO HÀNG -->
+      <div data-yw-delivery-bar style="display:none;position:absolute;top:68px;left:14px;z-index:12;align-items:center;gap:8px;padding:7px 12px;border-radius:16px;background:rgba(255,253,248,0.96);border:2px solid #F59414;box-shadow:0 8px 20px rgba(24,18,42,0.16);font-size:12.5px;font-weight:800;color:#1F1B2E;">
+        <span data-yw-delivery-txt></span>
+        <button type="button" class="btn btn-sm btn-read" data-yw-delivery-claim style="display:none;">Giao ngay</button>
+      </div>
+
+      <!-- HỘP CHAT 4 KÊNH (GẦN · KHU · BẠN · TỔNG) + CHAT RIÊNG 1–1 THUẦN TIẾNG VIỆT (PHẦN A MỤC 1, 4, 10) -->
+      <div class="yw-safechat-drawer" data-yw-chat-drawer style="width:min(460px,94vw);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
+          <div style="display:flex;gap:4px;flex-wrap:wrap;" data-yw-channel-tabs>
+            ${CHAT_CHANNEL_TABS.map(
+              (ch) => `<button type="button" class="yw-pill yw-btn ${ch.id === activeChatChannel ? 'yw-btn-primary' : ''}" data-chat-channel="${ch.id}" style="padding:4px 9px;font-size:12px;">${escapeHtml(ch.label)}</button>`,
+            ).join('')}
+          </div>
+          <span style="font-size:10.5px;font-weight:800;color:#0E7A64;">Lọc cứng PII · gạ gẫm</span>
+        </div>
+        <div data-yw-channel-hint style="font-size:11px;color:#6A637B;font-weight:700;margin-bottom:6px;"></div>
+        <div data-yw-dm-picker style="display:none;margin-bottom:6px;"></div>
+        <div data-yw-chat-log style="max-height:132px;overflow-y:auto;background:#FFFDF9;border:1.5px solid #EAE2D7;border-radius:12px;padding:7px 9px;margin-bottom:7px;display:flex;flex-direction:column;gap:4px;font-size:12.5px;"></div>
+        <form data-yw-chat-form style="display:flex;gap:6px;margin-bottom:6px;">
+          <input type="text" data-yw-chat-input maxlength="120" placeholder="Nhắn tiếng Việt (cấm xin SĐT, địa chỉ, Zalo/FB, gạ gẫm)..." style="flex:1;padding:8px 12px;border-radius:12px;border:1.5px solid #EAE2D7;background:#FFFFFF;color:#1F1B2E;font:inherit;font-size:13px;" />
+          <button type="submit" class="btn btn-sm btn-comm">Gửi</button>
+        </form>
+        <div data-yw-chat-warn style="display:none;margin-bottom:7px;padding:6px 10px;border-radius:10px;background:#FDECEF;border:1.5px solid #EE5270;color:#C5314E;font-size:12px;font-weight:800;"></div>
+        <div data-yw-quick-wrap>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:5px;" data-yw-chat-tabs>
+            ${SAFE_CHAT_GROUPS.map(
+              (g) => `<button type="button" class="yw-pill yw-btn ${g.id === activeChatGroup ? 'yw-btn-primary' : ''}" data-chat-grp="${g.id}" style="padding:3px 8px;font-size:11px;">${escapeHtml(g.label)}</button>`,
+            ).join('')}
+          </div>
+          <div data-yw-chat-list style="display:flex;flex-direction:column;gap:5px;"></div>
+        </div>
+      </div>
+
+      <!-- HUD DƯỚI: Cần gạt tròn 360° bên trái · Chat/Biểu cảm giữa · Cụm nút tròn game bên phải -->
+      <div class="yw-hud-bottom">
+        <div class="yw-joy-wrap">
+          <div class="yw-joystick-base" data-yw-joystick aria-label="Cần gạt tròn di chuyển 360 độ">
+            <span class="yw-joy-dot n"></span>
+            <span class="yw-joy-dot s"></span>
+            <span class="yw-joy-dot w"></span>
+            <span class="yw-joy-dot e"></span>
+            <div class="yw-joystick-knob" data-yw-joy-knob></div>
+          </div>
+        </div>
+
+        <div class="yw-center-controls">
+          <button type="button" class="yw-interact-cta" data-yw-interact-btn>${HUD_SVG.door}<span>Vào trong (E)</span></button>
+          <div class="yw-emote-pop" data-yw-emote-pop>
+            <button type="button" class="yw-emote-btn" data-yw-emote="wave">Vẫy tay</button>
+            <button type="button" class="yw-emote-btn" data-yw-emote="dance">Nhảy múa</button>
+            <button type="button" class="yw-emote-btn" data-yw-emote="heart">Thả tim</button>
+            <button type="button" class="yw-emote-btn" data-yw-emote="cheer">Cổ vũ</button>
+          </div>
+          <div class="yw-emote-dock">
+            <button type="button" class="yw-emote-btn" data-yw-chat-toggle>${HUD_SVG.chat}<span>Chat</span></button>
+            <span style="width:1px;height:16px;background:rgba(58,40,50,0.14);"></span>
+            <button type="button" class="yw-emote-btn" data-yw-emote-toggle>${HUD_SVG.smile}<span>Biểu cảm</span></button>
+          </div>
+        </div>
+
+        <div class="yw-right-actions">
+          <span class="yw-pill" data-yw-passenger-pill style="display:none;background:#FDECEF;border-color:#EE5270;color:#C5314E;"></span>
+          <div class="yw-action-row">
+            <button type="button" class="yw-circle-tool" data-yw-garage-quick title="Mở Gara Xe">
+              <span class="yw-circle-ico">${HUD_SVG.garage}</span>
+              <span class="yw-circle-lbl">Gara</span>
+            </button>
+            <button type="button" class="yw-circle-tool" data-yw-wardrobe-quick title="Mở Kho đồ & Nhân vật">
+              <span class="yw-circle-ico">${HUD_SVG.bag}</span>
+              <span class="yw-circle-lbl">Kho đồ</span>
+            </button>
+          </div>
+          <div class="yw-action-row">
+            <button type="button" class="yw-pad-circle yw-pad-jump" data-yw-action-btn title="Nhảy / Kỹ năng xe (Space)">
+              <span class="yw-key-tag">Space</span>
+              ${HUD_SVG.jump}
+              <span data-yw-action-lbl>Nhảy</span>
+            </button>
+            <button type="button" class="yw-pad-circle yw-pad-mount" data-yw-mount-btn title="Lên / Xuống xe (F)">
+              <span class="yw-key-tag">F</span>
+              ${HUD_SVG.wheel}
+              <span data-yw-mount-lbl>Lên xe</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  const hostEl = root.querySelector('[data-yw-host]') as HTMLElement;
+  const canvas = root.querySelector('[data-yw-canvas]') as HTMLCanvasElement;
+  const miniPortraitCanvas = root.querySelector('[data-yw-mini-portrait]') as HTMLCanvasElement | null;
+  const scenePill = root.querySelector('[data-yw-scene-pill]') as HTMLElement;
+  const speedPill = root.querySelector('[data-yw-speed-pill]') as HTMLElement;
+  const passengerPill = root.querySelector('[data-yw-passenger-pill]') as HTMLElement;
+  const mountBtn = root.querySelector('[data-yw-mount-btn]') as HTMLButtonElement;
+  const actionBtn = root.querySelector('[data-yw-action-btn]') as HTMLButtonElement;
+  const interactBtn = root.querySelector('[data-yw-interact-btn]') as HTMLButtonElement;
+  const clockBtn = root.querySelector('[data-yw-clock]') as HTMLButtonElement;
+  const weatherBtn = root.querySelector('[data-yw-weather]') as HTMLButtonElement;
+  const deliveryBar = root.querySelector('[data-yw-delivery-bar]') as HTMLElement;
+  const deliveryTxt = root.querySelector('[data-yw-delivery-txt]') as HTMLElement;
+  const deliveryClaimBtn = root.querySelector('[data-yw-delivery-claim]') as HTMLButtonElement;
+  const chatDrawer = root.querySelector('[data-yw-chat-drawer]') as HTMLElement;
+  const chatList = root.querySelector('[data-yw-chat-list]') as HTMLElement;
+
+  const refreshMiniPortrait = () => {
+    if (!miniPortraitCanvas) return;
+    const pctx = miniPortraitCanvas.getContext('2d');
+    if (!pctx) return;
+    pctx.clearRect(0, 0, miniPortraitCanvas.width, miniPortraitCanvas.height);
+    drawChibiCharacter(pctx, avatar, 42, 114, {
+      dir: 'down',
+      pose: 'walk',
+      walking: false,
+      time: 0.4,
+      scale: 1.38,
+      hideShadow: true,
+      hideProp: true,
+    });
+  };
+  refreshMiniPortrait();
+
+  const GENDER_CHANGE_JADE_COST = 99;
+  const shuffleArr = <T,>(arr: readonly T[]): T[] => {
+    const out = [...arr];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  };
+
+  let jadeBal = jade;
+  const updateCoinsDisplay = (nextCoins: number) => {
+    coins = nextCoins;
+    const coinsPill = root.querySelector('[data-yw-coins-pill]');
+    if (coinsPill) coinsPill.textContent = String(coins);
+  };
+  const updateJadeDisplay = (nextTotal: number, nextPaid?: number, nextLocked?: number) => {
+    if (typeof nextPaid === 'number') jadePaid = nextPaid;
+    if (typeof nextLocked === 'number') jadeLocked = nextLocked;
+    jadeBal = typeof nextPaid === 'number' && typeof nextLocked === 'number' ? nextPaid + nextLocked : nextTotal;
+    const jadePill = root.querySelector('[data-yw-jade-pill]');
+    if (jadePill) jadePill.textContent = String(jadePaid);
+    const lockedPill = root.querySelector('[data-yw-jade-locked-pill]');
+    if (lockedPill) lockedPill.textContent = String(jadeLocked);
+  };
+
+  const showWorldToast = (text: string) => {
+    const t = document.createElement('div');
+    t.className = 'yw-toast';
+    t.textContent = text;
+    root.querySelector('.yw-root')?.appendChild(t);
+    window.setTimeout(() => t.remove(), 2600);
+  };
+
+  const grantWorldCoins = async (amount: number, reason: string) => {
+    if (amount <= 0) return;
+    const updated = await earnWorldCoins(amount);
+    updateCoinsDisplay(getCoins(updated));
+    showWorldToast(`🎋 +${amount} Xu · ${reason}`);
+  };
+
+  const closeNpcPopup = () => {
+    closeWordPopover();
+    if (npcPopupEl) {
+      npcPopupEl.remove();
+      npcPopupEl = null;
+    }
+  };
+
+  const closeModal = () => {
+    closeWordPopover();
+    if (previewRaf !== null) {
+      cancelAnimationFrame(previewRaf);
+      previewRaf = null;
+    }
+    if (activeModalEl) {
+      activeModalEl.remove();
+      activeModalEl = null;
+    }
+  };
+
+  let resetJoyRef: (() => void) | null = null;
+  const openModal = (html: string, wire?: (card: HTMLElement) => void) => {
+    closeModal();
+    closeNpcPopup();
+    safeChatOpen = false;
+    chatDrawer.classList.remove('is-open');
+    engine.clearInputs();
+    resetJoyRef?.();
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'yw-modal-backdrop';
+    backdrop.innerHTML = `<div class="yw-modal-card" role="dialog" aria-modal="true">${html}</div>`;
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    const card = backdrop.querySelector('.yw-modal-card') as HTMLElement;
+    card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+    document.body.appendChild(backdrop);
+    activeModalEl = backdrop;
+    wire?.(card);
+  };
+
+  // ==================== CÁC MODAL CHỨC NĂNG (BẢN ĐỒ · 4 TIỆM · GARA · TRƯỜNG · QUÁN TRÀ SỮA · LÔI ĐÀI) ====================
+
+  const openCityMapModal = () => {
+    const curId = engine.getScene().id;
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;font-size:20px;">🗺️ Bản Đồ Thành Phố Ngọc Bảo (8 Khu Phố)</h3>
+          <div style="font-size:13px;color:var(--ink-muted);">Dịch chuyển nhanh tới 1 trong 8 Khu Phố liên hoàn — hoặc tới <strong>Nhà Ga Liên Thành</strong> chuẩn bị sang Thành Phố mới!</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
+        ${OUTDOOR_DISTRICTS.map(
+          (d) => `
+          <button type="button" class="yw-item-btn ${curId === d.id ? 'is-active' : ''}" data-travel="${d.id}" style="align-items:flex-start;text-align:left;padding:12px 14px;">
+            <div style="font-size:24px;">${d.emoji}</div>
+            <div style="font-weight:800;font-size:14.5px;color:#1F1B2E;">${escapeHtml(d.nameVi)}</div>
+            <div class="hanzi" style="font-size:12px;color:#C5314E;font-weight:700;">${escapeHtml(d.nameZh)}</div>
+            <div style="font-size:12px;color:#6A637B;line-height:1.4;">${escapeHtml(d.desc)}</div>
+          </button>`,
+        ).join('')}
+      </div>
+      <div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed #EAE2D7;">
+        <div style="font-size:13px;font-weight:800;color:#0D9488;margin-bottom:8px;">🏠 Nhà Riêng & Nội Thất (10 Nhà Mới · Tiệm Địa Ốc & Tiệm Nội Thất riêng trên Phố Mua Sắm):</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="btn btn-sm btn-read" data-map-go-realestate>🏠 Tiệm Địa Ốc (10 Nhà mới)</button>
+          <button type="button" class="btn btn-sm btn-vocab" data-map-go-furniture>🛋️ Tiệm Nội Thất (Theo hạ tầng)</button>
+          <button type="button" class="btn btn-sm btn-comm" data-map-open-my-homes>🔑 Nhà Của Tôi & Vào Nhà</button>
+        </div>
+        <div style="font-size:13px;font-weight:800;color:#186E8C;margin-bottom:8px;">🎣 3 Khu Câu Cá Hán Tự Lớn (Đông người câu quanh bờ & trên cầu · Có Tiệm Cá tại chỗ):</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="west_lake">🪷 Ao Sen Hồ Tây (30 loài)</button>
+          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="river">🏞️ Bến Sông Ngọc Bảo (30 loài)</button>
+          <button type="button" class="btn btn-sm btn-comm" data-map-fish-zone="sea">🌊 Vịnh Biển Bắc Minh (51 loài · Cần 4+)</button>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12.5px;color:#6A637B;">💡 Muốn vào thẳng bài học kiếm học bổng Xu ngay:</span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm btn-comm" data-map-open-academy>📚 Mở Học Viện 34 Ngày</button>
+            <button type="button" class="btn btn-sm btn-read" data-map-go-review>🧠 Ôn tập FSRS</button>
+          </div>
+        </div>
+      </div>
+    `,
+      (card) => {
+        card.querySelectorAll<HTMLElement>('[data-travel]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.travel as SceneId;
+            closeModal();
+            engine.travelToScene(target);
+          });
+        });
+        card.querySelector('[data-map-go-realestate]')?.addEventListener('click', () => {
+          closeModal();
+          engine.travelToScene('street_shopping', 3380);
+          openRealEstateShopModal(buildHousingModalContext());
+        });
+        card.querySelector('[data-map-go-furniture]')?.addEventListener('click', () => {
+          closeModal();
+          engine.travelToScene('street_shopping', 3860);
+          openFurnitureShopModal(buildHousingModalContext());
+        });
+        card.querySelector('[data-map-open-my-homes]')?.addEventListener('click', () => {
+          closeModal();
+          openMyHomesModal(buildHousingModalContext());
+        });
+        card.querySelectorAll<HTMLElement>('[data-map-fish-zone]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const z = btn.dataset.mapFishZone as FishZone;
+            closeModal();
+            openFishingZone(z);
+          });
+        });
+        card.querySelector('[data-map-open-academy]')?.addEventListener('click', () => {
+          void openAcademyModal();
+        });
+        card.querySelector('[data-map-go-review]')?.addEventListener('click', () => {
+          launchLearningRoute('#/review');
+        });
+      },
+    );
+  };
+
+  const openBoutiqueModal = (
+    shopKind: 'shop_hair' | 'shop_fashion' | 'shop_wings' | 'shop_pet' | 'all',
+    title: string,
+  ) => {
+    const items: CosmeticCatalogItem[] =
+      shopKind === 'all'
+        ? WORLD_COSMETICS.filter((c) => c.category !== 'gender')
+        : WORLD_COSMETICS.filter((c) => c.shopKind === shopKind);
+    const includeSets = shopKind === 'all' || shopKind === 'shop_fashion';
+    const rawCats = Array.from(new Set(items.map((i) => i.category)));
+    const categories: string[] = includeSets ? ['sets', ...rawCats] : rawCats;
+    let activeCat: string = categories[0];
+    let previewDir: FacingDir = 'down';
+
+    const catLabels: Record<string, string> = {
+      sets: '🌟 Set Đồ (8)',
+      gender: 'Đổi Nam/Nữ (99 Ngọc)',
+      hairStyle: 'Kiểu tóc',
+      hairColor: 'Màu tóc',
+      skinColor: 'Tông da',
+      eyeStyle: 'Kiểu mắt',
+      faceStyle: 'Kiểu mặt',
+      outfit: 'Áo & Váy',
+      bottom: 'Quần & Váy rời',
+      shoes: 'Giày & Chân',
+      hat: 'Mũ & Đầu',
+      glasses: 'Kính & Mặt',
+      wing: 'Phụ kiện lưng',
+      aura: '✨ Hào quang (12)',
+      vehicleTrail: '🌈 Vệt Chạy Xe (10)',
+      prop: 'Tay trái',
+      rightProp: 'Tay phải',
+      twoHandProp: 'Cầm 2 tay',
+      petSpecies: '5 Loài Pet',
+      petSkin: 'Đồ Pet',
+    };
+    let previewAvatar: ChibiAvatarConfig = { ...avatar };
+    let pendingBuy: CosmeticCatalogItem | null = null;
+    let pendingSet: OutfitBundleSet | null = null;
+    let pendingGender: AvatarGender | null = null;
+    let shopNotice = '';
+
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <div>
+          <h3 style="margin:0;font-size:19px;">${escapeHtml(title)}</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Thử miễn phí trên mẫu xoay 3 góc · Ví: <strong data-shop-coins>🎋 ${coins} Xu</strong> · <strong data-shop-jade>💎 ${jadeBal} Ngọc</strong></div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div class="yw-shop-layout">
+        <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF3D6,#E3F8F3);border:1.5px solid #EAE2D7;">
+          <canvas data-preview-canvas width="180" height="200" style="width:180px;height:200px;"></canvas>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="yw-pill yw-btn" data-pdir="down" style="padding:4px 9px;font-size:11.5px;">Trước</button>
+            <button type="button" class="yw-pill yw-btn" data-pdir="right" style="padding:4px 9px;font-size:11.5px;">Ngang</button>
+            <button type="button" class="yw-pill yw-btn" data-pdir="up" style="padding:4px 9px;font-size:11.5px;">Sau</button>
+          </div>
+          <div data-shop-buy-box style="width:100%;"></div>
+        </div>
+        <div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;max-height:92px;overflow-y:auto;" data-cat-tabs></div>
+          <div data-shop-notice style="display:none;margin-bottom:8px;padding:7px 11px;border-radius:10px;background:#FDECEF;border:1.5px solid #EE5270;color:#C5314E;font-size:12px;font-weight:800;"></div>
+          <div class="yw-item-grid" data-cosmetic-grid style="max-height:310px;overflow-y:auto;padding-right:4px;"></div>
+        </div>
+      </div>
+    `,
+      (card) => {
+        const pCanvas = card.querySelector('[data-preview-canvas]') as HTMLCanvasElement;
+        const pCtx = pCanvas.getContext('2d');
+        const catTabs = card.querySelector('[data-cat-tabs]') as HTMLElement;
+        const grid = card.querySelector('[data-cosmetic-grid]') as HTMLElement;
+        const buyBox = card.querySelector('[data-shop-buy-box]') as HTMLElement;
+        const noticeEl = card.querySelector('[data-shop-notice]') as HTMLElement;
+        const shopCoinsEl = card.querySelector('[data-shop-coins]') as HTMLElement;
+        const shopJadeEl = card.querySelector('[data-shop-jade]') as HTMLElement | null;
+
+        const animatePreview = (ts: number) => {
+          if (!activeModalEl) return;
+          if (pCtx) {
+            pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
+            const t = ts / 1000;
+            const charX = previewDir === 'up' ? 104 : previewDir === 'right' ? 102 : 76;
+            const petX = previewDir === 'up' ? 36 : previewDir === 'right' ? 40 : 144;
+            const petDir: FacingDir = previewDir === 'up' ? 'up' : previewDir === 'right' ? 'right' : 'down';
+            drawPetBao(pCtx, petX, 168, {
+              dir: petDir,
+              species: previewAvatar.petSpecies,
+              skin: previewAvatar.petSkin,
+              walking: false,
+              time: t,
+              scale: 1.15,
+            });
+            drawChibiCharacter(pCtx, previewAvatar, charX, 166, {
+              dir: previewDir,
+              pose: 'walk',
+              walking: false,
+              time: t,
+              scale: 1.56,
+            });
+          }
+          previewRaf = requestAnimationFrame(animatePreview);
+        };
+        previewRaf = requestAnimationFrame(animatePreview);
+
+        const syncDirBtns = () => {
+          card.querySelectorAll<HTMLElement>('[data-pdir]').forEach((b) => {
+            b.classList.toggle('yw-btn-primary', b.dataset.pdir === previewDir);
+          });
+        };
+        syncDirBtns();
+        card.querySelectorAll<HTMLElement>('[data-pdir]').forEach((b) => {
+          b.addEventListener('click', () => {
+            previewDir = (b.dataset.pdir as FacingDir) ?? 'down';
+            syncDirBtns();
+          });
+        });
+
+        const applySlotChange = (base: ChibiAvatarConfig, cat: string, val: string): ChibiAvatarConfig => {
+          const next = { ...base, [cat]: val } as ChibiAvatarConfig;
+          // Chọn phụ kiện 1 tay khác 'none' -> tự gỡ đồ 2 tay để hiển thị ngay
+          if ((cat === 'prop' || cat === 'rightProp') && val !== 'none') {
+            next.twoHandProp = 'none';
+          }
+          return next;
+        };
+
+        const renderTabsAndGrid = () => {
+          shopCoinsEl.textContent = `🎋 ${coins} Xu`;
+          if (shopJadeEl) shopJadeEl.textContent = `💎 ${jadePaid} Ngọc · 🔒 ${jadeLocked} Ngọc Khóa`;
+          if (shopNotice) {
+            noticeEl.textContent = shopNotice;
+            noticeEl.style.display = 'block';
+          } else {
+            noticeEl.style.display = 'none';
+          }
+
+          if (pendingGender) {
+            const gLabel = pendingGender === 'male' ? 'Nhân vật Nam' : 'Nhân vật Nữ';
+            buyBox.innerHTML = `
+              <button type="button" class="btn btn-sm btn-comm" data-confirm-gender style="width:100%;justify-content:center;">
+                💎 Đổi sang ${gLabel} (${GENDER_CHANGE_JADE_COST} Ngọc)
+              </button>
+            `;
+            buyBox.querySelector('[data-confirm-gender]')?.addEventListener('click', async () => {
+              if (!pendingGender) return;
+              const res = await spendWorldJade(GENDER_CHANGE_JADE_COST);
+              if (!res.ok) {
+                audioService.playSfx('err');
+                shopNotice = res.error ?? `Cần 💎 ${GENDER_CHANGE_JADE_COST} Ngọc để đổi giới tính tại Salon!`;
+                renderTabsAndGrid();
+                return;
+              }
+              updateJadeDisplay(res.jade, res.jadePaid, res.jadeLocked);
+              const preset = presetAvatarForGender(pendingGender);
+              avatar = {
+                ...avatar,
+                gender: pendingGender,
+                hairStyle: preset.hairStyle,
+              };
+              previewAvatar = { ...avatar };
+              saveChibiAvatar(avatar);
+              engine.setAvatar(avatar);
+              refreshMiniPortrait();
+              audioService.playSfx('ok');
+              confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+              showWorldToast(`💎 Đã đổi sang ${gLabel} thành công (-${GENDER_CHANGE_JADE_COST} Ngọc)!`);
+              pendingGender = null;
+              shopNotice = '';
+              renderTabsAndGrid();
+            });
+          } else if (pendingSet) {
+            buyBox.innerHTML = `
+              <button type="button" class="btn btn-sm btn-comm" data-confirm-buy-set style="width:100%;justify-content:center;">
+                🛒 Mua trọn ${escapeHtml(pendingSet.nameVi)} (${pendingSet.priceXu} Xu)
+              </button>
+            `;
+            buyBox.querySelector('[data-confirm-buy-set]')?.addEventListener('click', async () => {
+              if (!pendingSet) return;
+              const res = await spendWorldCoins(pendingSet.priceXu);
+              if (!res.ok) {
+                audioService.playSfx('err');
+                shopNotice = res.error ?? 'Chưa đủ Xu!';
+                renderTabsAndGrid();
+                return;
+              }
+              updateCoinsDisplay(res.coins);
+              ownedCosmetics.add(`set:${pendingSet.id}`);
+              for (const [k, v] of Object.entries(pendingSet.patch)) {
+                if (typeof v === 'string') ownedCosmetics.add(`${k}:${v}`);
+              }
+              saveOwnedCosmetics(ownedCosmetics);
+              avatar = { ...avatar, ...pendingSet.patch };
+              previewAvatar = { ...avatar };
+              saveChibiAvatar(avatar);
+              engine.setAvatar(avatar);
+              refreshMiniPortrait();
+              audioService.playSfx('ok');
+              confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+              showWorldToast(`🎉 Đã sở hữu & mặc trọn ${pendingSet.nameVi}!`);
+              pendingSet = null;
+              shopNotice = '';
+              renderTabsAndGrid();
+            });
+          } else if (pendingBuy) {
+            buyBox.innerHTML = `
+              <button type="button" class="btn btn-sm btn-comm" data-confirm-buy style="width:100%;justify-content:center;">
+                🛒 Mua ${escapeHtml(pendingBuy.nameVi)} (${pendingBuy.priceXu} Xu)
+              </button>
+            `;
+            buyBox.querySelector('[data-confirm-buy]')?.addEventListener('click', async () => {
+              if (!pendingBuy) return;
+              const res = await spendWorldCoins(pendingBuy.priceXu);
+              if (!res.ok) {
+                audioService.playSfx('err');
+                shopNotice = res.error ?? 'Chưa đủ Xu!';
+                renderTabsAndGrid();
+                return;
+              }
+              updateCoinsDisplay(res.coins);
+              const key = `${pendingBuy.category}:${pendingBuy.id}`;
+              ownedCosmetics.add(key);
+              saveOwnedCosmetics(ownedCosmetics);
+              avatar = applySlotChange(avatar, pendingBuy.category, pendingBuy.id);
+              previewAvatar = { ...avatar };
+              saveChibiAvatar(avatar);
+              engine.setAvatar(avatar);
+              refreshMiniPortrait();
+              audioService.playSfx('ok');
+              confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+              showWorldToast(`🎉 Đã mua & mặc ${pendingBuy.nameVi}!`);
+              pendingBuy = null;
+              shopNotice = '';
+              renderTabsAndGrid();
+            });
+          } else {
+            buyBox.innerHTML = `<div style="font-size:11px;color:#0E7A64;font-weight:800;text-align:center;">✓ Đang hiển thị trang bị hiện tại</div>`;
+          }
+
+          catTabs.innerHTML = categories
+            .map(
+              (c) => `<button type="button" class="yw-pill yw-btn ${c === activeCat ? 'yw-btn-primary' : ''}" data-pick-cat="${c}" style="padding:4px 9px;font-size:11.5px;">${escapeHtml(catLabels[c] ?? c)}</button>`,
+            )
+            .join('');
+          catTabs.querySelectorAll<HTMLElement>('[data-pick-cat]').forEach((b) => {
+            b.addEventListener('click', () => {
+              activeCat = b.dataset.pickCat ?? activeCat;
+              pendingBuy = null;
+              pendingSet = null;
+              pendingGender = null;
+              shopNotice = '';
+              previewAvatar = { ...avatar };
+              renderTabsAndGrid();
+            });
+          });
+
+          if (activeCat === 'sets') {
+            grid.innerHTML = WORLD_OUTFIT_SETS.map((s) => {
+              const isOwned = ownedCosmetics.has(`set:${s.id}`) || s.priceXu === 0;
+              const trying = pendingSet?.id === s.id;
+              return `
+                <button type="button" class="yw-item-btn ${trying ? 'is-active' : ''}" data-equip-set="${escapeHtml(s.id)}" style="text-align:left;align-items:flex-start;">
+                  <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+                    <span style="font-size:24px;">${s.emoji}</span>
+                    <span style="font-size:10px;padding:2px 6px;border-radius:999px;background:#FFF0F4;color:#C5314E;font-weight:800;">${escapeHtml(s.tag)}</span>
+                  </div>
+                  <div style="font-size:12px;font-weight:800;line-height:1.2;color:#1F1B2E;">${escapeHtml(s.nameVi)}</div>
+                  <div style="font-size:10.5px;color:#6A637B;line-height:1.3;">${escapeHtml(s.descVi)}</div>
+                  <div style="font-size:10.5px;font-weight:800;color:${isOwned ? '#0E7A64' : '#C5314E'};">
+                    ${isOwned ? '✓ Đã sở hữu · Mặc trọn bộ' : trying ? `Đang thử · ${s.priceXu} Xu` : `🎋 ${s.priceXu} Xu`}
+                  </div>
+                </button>
+              `;
+            }).join('');
+
+            grid.querySelectorAll<HTMLElement>('[data-equip-set]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const sid = btn.dataset.equipSet ?? '';
+                const setItem = WORLD_OUTFIT_SETS.find((x) => x.id === sid);
+                if (!setItem) return;
+                const isOwned = ownedCosmetics.has(`set:${setItem.id}`) || setItem.priceXu === 0;
+                shopNotice = '';
+                pendingBuy = null;
+                if (isOwned) {
+                  pendingSet = null;
+                  avatar = { ...avatar, ...setItem.patch };
+                  previewAvatar = { ...avatar };
+                  saveChibiAvatar(avatar);
+                  engine.setAvatar(avatar);
+                  refreshMiniPortrait();
+                  audioService.playSfx('ok');
+                  showWorldToast(`✨ Đã mặc trọn ${setItem.nameVi}!`);
+                } else {
+                  pendingSet = setItem;
+                  previewAvatar = { ...avatar, ...setItem.patch };
+                  audioService.playSfx('ok');
+                }
+                renderTabsAndGrid();
+              });
+            });
+            return;
+          }
+
+          const list = items.filter((it) => it.category === activeCat);
+          const currentVal = avatar[activeCat as keyof ChibiAvatarConfig];
+          grid.innerHTML = list
+            .map((it) => {
+              const isGenderSlot = it.category === 'gender';
+              const key = `${it.category}:${it.id}`;
+              const isOwned = !isGenderSlot && (ownedCosmetics.has(key) || it.priceXu === 0);
+              const eq = currentVal === it.id;
+              const trying =
+                (pendingBuy?.id === it.id && pendingBuy?.category === it.category) ||
+                (isGenderSlot && pendingGender === it.id);
+              const statusTxt = isGenderSlot
+                ? eq
+                  ? '✓ Giới tính hiện tại'
+                  : trying
+                    ? `Đang xem · 💎 ${GENDER_CHANGE_JADE_COST} Ngọc`
+                    : `💎 Đổi (${GENDER_CHANGE_JADE_COST} Ngọc)`
+                : eq
+                  ? '✓ Đang mặc'
+                  : isOwned
+                    ? 'Đã sở hữu · Mặc'
+                    : trying
+                      ? `Đang thử · ${it.priceXu} Xu`
+                      : `🎋 ${it.priceXu} Xu`;
+              return `
+                <button type="button" class="yw-item-btn ${eq || trying ? 'is-active' : ''}" data-equip-id="${escapeHtml(it.id)}">
+                  ${
+                    it.swatch
+                      ? `<span style="width:30px;height:30px;border-radius:999px;background:${it.swatch};border:2px solid #3B2A2E;"></span>`
+                      : `<span style="font-size:24px;">${it.emoji}</span>`
+                  }
+                  <div style="font-size:11.5px;font-weight:800;line-height:1.2;color:#1F1B2E;">${escapeHtml(it.nameVi)}</div>
+                  <div class="hanzi" style="font-size:10.5px;color:#6A637B;">${escapeHtml(it.nameZh)}</div>
+                  <div style="font-size:10.5px;font-weight:800;color:${eq ? '#0E7A64' : isOwned ? '#2563EB' : '#C5314E'};">
+                    ${statusTxt}
+                  </div>
+                </button>
+              `;
+            })
+            .join('');
+
+          grid.querySelectorAll<HTMLElement>('[data-equip-id]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const id = btn.dataset.equipId ?? '';
+              const item = list.find((x) => x.id === id);
+              if (!item) return;
+              shopNotice = '';
+              pendingSet = null;
+              if (item.category === 'gender') {
+                pendingBuy = null;
+                if (id === avatar.gender) {
+                  pendingGender = null;
+                  previewAvatar = { ...avatar };
+                } else {
+                  const g = id as AvatarGender;
+                  const preset = presetAvatarForGender(g);
+                  pendingGender = g;
+                  previewAvatar = { ...avatar, gender: g, hairStyle: preset.hairStyle };
+                  audioService.playSfx('ok');
+                }
+                renderTabsAndGrid();
+                return;
+              }
+              pendingGender = null;
+              const key = `${item.category}:${item.id}`;
+              const isOwned = ownedCosmetics.has(key) || item.priceXu === 0;
+              if (isOwned) {
+                pendingBuy = null;
+                avatar = applySlotChange(avatar, activeCat, id);
+                previewAvatar = { ...avatar };
+                saveChibiAvatar(avatar);
+                engine.setAvatar(avatar);
+                refreshMiniPortrait();
+                audioService.playSfx('ok');
+              } else {
+                pendingBuy = item;
+                previewAvatar = applySlotChange(avatar, activeCat, id);
+                audioService.playSfx('ok');
+              }
+              renderTabsAndGrid();
+            });
+          });
+        };
+
+        renderTabsAndGrid();
+      },
+    );
+  };
+
+  const openGarageModal = (focusVehicleId?: string) => {
+    let selectedId = focusVehicleId && WORLD_VEHICLE_BY_ID.has(focusVehicleId)
+      ? focusVehicleId
+      : engine.getActiveVehicle().id;
+
+    const renderBody = (card: HTMLElement) => {
+      if (previewRaf !== null) {
+        cancelAnimationFrame(previewRaf);
+        previewRaf = null;
+      }
+      const veh = WORLD_VEHICLE_BY_ID.get(selectedId) ?? WORLD_VEHICLES[0];
+      const curColor = engine.getVehicleColor(veh.id);
+      const equippedId = engine.getActiveVehicle().id;
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">🏎️ Showroom Gara 12 Phương Tiện 2D (超级车库)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Chọn xe cho phím <strong>F</strong>, đổi màu sơn Chroma xem trực tiếp 2D, hoặc chạy thử ra Đường Đua 3800px!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:12px;align-items:center;padding:12px;border-radius:18px;background:linear-gradient(155deg,#1E263D 0%,#2F3B5C 100%);border:2px solid #3D4E75;color:#FFF;">
+          <canvas data-veh-preview width="210" height="150" style="width:210px;height:150px;"></canvas>
+          <div>
+            <div style="font-weight:800;font-size:17px;">${veh.emoji} ${escapeHtml(veh.nameVi)} <span class="hanzi" style="color:#FFE066;">${escapeHtml(veh.nameZh)}</span></div>
+            <div style="font-size:12.5px;color:#CBD5E8;margin-top:4px;">
+              Tốc độ: <strong>${Math.round(veh.maxSpeed * 0.14)} km/h</strong> · Chỗ ngồi: <strong>${veh.seats} người + Pet</strong> · Kỹ năng: <strong>${escapeHtml(veh.actionLabel)}</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:800;color:#FFE066;">🎨 Sơn Chroma:</span>
+              ${veh.chromaColors
+                .map(
+                  (c) => `<button type="button" data-paint="${c.hex}" title="${escapeHtml(c.name)}" style="width:24px;height:24px;border-radius:999px;background:${c.hex};border:${curColor === c.hex ? '3px solid #FFFFFF' : '1.5px solid #999'};cursor:pointer;"></button>`,
+                )
+                .join('')}
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+              <button type="button" class="btn btn-sm btn-read" data-equip-veh>🔑 Gắn phím F & Lái luôn</button>
+              <button type="button" class="btn btn-sm btn-comm" data-test-drive>🏁 Chạy thử ra Đường Đua!</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:220px;overflow-y:auto;padding-right:4px;">
+          ${WORLD_VEHICLES.map(
+            (v) => `
+            <button type="button" class="yw-item-btn ${v.id === selectedId ? 'is-active' : ''}" data-sel-veh="${v.id}" style="padding:8px;">
+              <span style="font-size:24px;">${v.emoji}</span>
+              <div style="font-size:12px;font-weight:800;color:#1F1B2E;">${escapeHtml(v.nameVi)}</div>
+              <div class="hanzi" style="font-size:10.5px;color:#6A637B;">${escapeHtml(v.nameZh)} · ${v.seats} chỗ</div>
+              <div style="font-size:10px;font-weight:800;color:${v.id === equippedId ? '#0E7A64' : '#6A637B'};">
+                ${v.id === equippedId ? '✓ Đang gắn phím F' : escapeHtml(v.priceLabel)}
+              </div>
+            </button>`,
+          ).join('')}
+        </div>
+      `;
+
+      const vCanvas = card.querySelector('[data-veh-preview]') as HTMLCanvasElement | null;
+      const vCtx = vCanvas?.getContext('2d');
+      const tickVeh = (ts: number) => {
+        if (!activeModalEl || !vCtx || !vCanvas) return;
+        const t = ts / 1000;
+        vCtx.clearRect(0, 0, vCanvas.width, vCanvas.height);
+        const vst = {
+          time: t,
+          wheelAngle: t * 3.2,
+          speedRatio: 0.4,
+          boostTimer: 0.3,
+          paintColor: curColor,
+          night: false,
+        };
+        vCtx.save();
+        const isTall = veh.id === 'khinh-khi-cau';
+        vCtx.translate(105, isTall ? 142 : 122);
+        const sc = isTall ? 0.62 : veh.id === 'xe-keo-co-phong' ? 0.84 : 0.96;
+        vCtx.scale(sc, sc);
+        drawWorldVehicleBack(vCtx, veh.id, vst);
+        drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
+          dir: 'right',
+          pose: veh.riderPose,
+          walking: true,
+          pedalAngle: t * 3.5,
+          time: t,
+          scale: veh.driverSeat.scale,
+          hideShadow: true,
+          hideShoes: veh.hideShoes,
+          hideProp: true,
+        });
+        drawWorldVehicleFront(vCtx, veh.id, vst);
+        vCtx.restore();
+        previewRaf = requestAnimationFrame(tickVeh);
+      };
+      previewRaf = requestAnimationFrame(tickVeh);
+
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-sel-veh]').forEach((b) => {
+        b.addEventListener('click', () => {
+          selectedId = b.dataset.selVeh ?? selectedId;
+          renderBody(card);
+        });
+      });
+      card.querySelectorAll<HTMLElement>('[data-paint]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const hex = b.dataset.paint;
+          if (hex) {
+            engine.setVehicleColor(veh.id, hex);
+            renderBody(card);
+          }
+        });
+      });
+      card.querySelector('[data-equip-veh]')?.addEventListener('click', () => {
+        engine.selectVehicle(veh.id, engine.getScene().allowVehicles);
+        audioService.playSfx('ok');
+        closeModal();
+      });
+      card.querySelector('[data-test-drive]')?.addEventListener('click', () => {
+        closeModal();
+        engine.launchGarageTestDrive(veh.id);
+      });
+    };
+
+    openModal('', renderBody);
+  };
+
+  const openBobaRoleplayModal = () => {
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;">🍵 Hội Thoại Gọi Trà Sữa (奶茶小店)</h3>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="padding:12px 14px;border-radius:14px;background:#FFF2F5;border:1.5px solid #FDECEF;margin-bottom:12px;">
+        <div style="font-size:12px;font-weight:800;color:#C5314E;margin-bottom:4px;">Tiểu Linh hỏi (bấm vào từ màu vàng để tra nghĩa & lưu vào Ôn tập FSRS):</div>
+        <div style="line-height:1.9;">${renderClickableHanzi('你好！要一杯少糖少冰的珍珠奶茶吗？')}</div>
+        <div style="font-size:12.5px;color:#6A637B;margin-top:4px;">Chào bạn! Làm một ly trà sữa trân châu ít đường ít đá nhé?</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button type="button" class="btn btn-soft" data-boba-ans="0" style="text-align:left;justify-content:flex-start;">
+          🍵 <strong>我要一杯珍珠奶茶，少糖少冰！</strong> <span style="font-size:12px;color:#6A637B;">(Cho tớ 1 ly trà sữa trân châu, ít đường ít đá!)</span>
+        </button>
+        <button type="button" class="btn btn-soft" data-boba-ans="1" style="text-align:left;justify-content:flex-start;">
+          🎋 <strong>谢谢！请给我两杯！</strong> <span style="font-size:12px;color:#6A637B;">(Cảm ơn! Cho tớ 2 ly luôn nha!)</span>
+        </button>
+      </div>
+    `,
+      (card) => {
+        wireWordChips(card);
+        card.querySelectorAll<HTMLElement>('[data-boba-ans]').forEach((b) => {
+          b.addEventListener('click', () => {
+            audioService.playSfx('ok');
+            avatar = { ...avatar, prop: 'boba_tea' };
+            saveChibiAvatar(avatar);
+            engine.setAvatar(avatar);
+            refreshMiniPortrait();
+            void grantWorldCoins(15, 'Hội thoại gọi Trà Sữa');
+            engine.sayPlayer(
+              b.dataset.bobaAns === '0'
+                ? { zh: '我要一杯珍珠奶茶，少糖少冰！', py: 'Wǒ yào yì bēi zhēn zhū nǎi chá!', vi: 'Cho tớ 1 ly trà sữa ít đường ít đá!' }
+                : { zh: '谢谢！请给我两杯！', py: 'Xiè xie! Qǐng gěi wǒ liǎng bēi!', vi: 'Cảm ơn! Cho tớ 2 ly nhé!' },
+            );
+            closeModal();
+          });
+        });
+      },
+    );
+  };
+
+  const openArenaModal = () => {
+    const left = [...ARENA_PAIRS].sort(() => Math.random() - 0.5);
+    const right = [...ARENA_PAIRS].sort(() => Math.random() - 0.5);
+    let pickedZh: string | null = null;
+    const done = new Set<string>();
+
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="margin:0;">⚔️ Lôi Đài Hán Tự (汉字擂台)</h3>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:#6A637B;">Ghép nhanh 6 cặp <strong>Hán tự ↔ Nghĩa Việt</strong> trong Thành Phố Ngọc Bảo!</p>
+      <div data-arena-grid style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
+      <div data-arena-msg style="margin-top:12px;text-align:center;font-weight:800;min-height:22px;color:#0E7A64;"></div>
+    `,
+      (card) => {
+        const grid = card.querySelector('[data-arena-grid]') as HTMLElement;
+        const msg = card.querySelector('[data-arena-msg]') as HTMLElement;
+        const redraw = () => {
+          grid.innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${left
+                .map(
+                  (p) => `<button type="button" class="btn btn-sm ${done.has(p.zh) ? 'btn-read' : pickedZh === p.zh ? 'btn-comm' : 'btn-soft'}" data-azh="${p.zh}" ${done.has(p.zh) ? 'disabled' : ''}>
+                    <span class="hanzi" style="font-size:17px;">${escapeHtml(p.zh)}</span>
+                    <span style="font-size:11px;opacity:.75;">${escapeHtml(p.py)}</span>
+                  </button>`,
+                )
+                .join('')}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              ${right
+                .map(
+                  (p) => `<button type="button" class="btn btn-sm ${done.has(p.zh) ? 'btn-read' : 'btn-soft'}" data-avi="${p.zh}" ${done.has(p.zh) ? 'disabled' : ''}>${escapeHtml(p.vi)}</button>`,
+                )
+                .join('')}
+            </div>
+          `;
+          grid.querySelectorAll<HTMLElement>('[data-azh]').forEach((b) => {
+            b.addEventListener('click', () => {
+              pickedZh = b.dataset.azh ?? null;
+              redraw();
+            });
+          });
+          grid.querySelectorAll<HTMLElement>('[data-avi]').forEach((b) => {
+            b.addEventListener('click', () => {
+              if (!pickedZh) {
+                msg.textContent = 'Hãy chọn 1 chữ Hán bên trái trước nhé!';
+                return;
+              }
+              if (b.dataset.avi === pickedZh) {
+                done.add(pickedZh);
+                pickedZh = null;
+                audioService.playSfx('ok');
+                msg.textContent = `Chuẩn xác! (${done.size}/${ARENA_PAIRS.length})`;
+                redraw();
+                if (done.size === ARENA_PAIRS.length) {
+                  confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+                  msg.textContent = '🏆 Chiến thắng Võ Đường Lôi Đài Hán Tự! (+30 Xu)';
+                  void grantWorldCoins(30, 'Thắng Lôi Đài Hán Tự');
+                  engine.sayPlayer({ zh: '我赢啦！太棒了！', py: 'Wǒ yíng la! Tài bàng le!', vi: 'Tớ thắng Lôi Đài rồi!' });
+                }
+              } else {
+                audioService.playSfx('err');
+                msg.textContent = 'Chưa khớp rồi, thử lại nha!';
+                pickedZh = null;
+                redraw();
+              }
+            });
+          });
+        };
+        redraw();
+      },
+    );
+  };
+
+  const persistHousingState = (next: HousingSaveData) => {
+    housingState = next;
+    saveHousingState(housingState);
+    void getSignedInIdToken().then((tok) => {
+      if (tok) void syncHousingLayoutToServer(tok, housingState);
+    });
+  };
+
+  const launchHouseInterior = (visitingFriend: FriendHouseShowcase | null = null) => {
+    if (activeHouseView) {
+      activeHouseView.destroy();
+      activeHouseView = null;
+    }
+    closeModal();
+    activeHouseView = new HouseInteriorView(
+      root,
+      {
+        getAvatar: () => avatar,
+        getHousingState: () => housingState,
+        onSaveHousingState: (st) => persistHousingState(st),
+        getUnlockedFishIds: () => Object.keys(loadFishingState().dex),
+        onRefundXu: (amt, reason) => {
+          void grantWorldCoins(amt, reason);
+        },
+        onOpenWardrobe: () => {
+          openBoutiqueModal('all', '👗 Tủ Đồ Trang Phục & Set Đồ (Mở từ Phòng ngủ)');
+        },
+        onOpenMirror: () => {
+          openBoutiqueModal('shop_hair', '🪞 Gương Soi Đổi Tóc & Gương Mặt');
+        },
+        onOpenStudy: () => {
+          activeHouseView?.destroy();
+          activeHouseView = null;
+          void openAcademyModal();
+        },
+        onOpenFurnitureShop: () => {
+          openFurnitureShopModal(buildHousingModalContext());
+        },
+        onOpenMyHomes: () => {
+          openMyHomesModal(buildHousingModalContext());
+        },
+        onShowToast: (msg) => showWorldToast(msg),
+        onExit: () => {
+          activeHouseView = null;
+          if (engine.getScene().id === 'int_home') {
+            engine.travelToScene('street_lakeside', 780);
+          }
+        },
+      },
+      visitingFriend,
+    );
+  };
+
+  const buildHousingModalContext = (): HousingModalContext => ({
+    openModal,
+    closeModal,
+    getCoins: () => coins,
+    getJadeBreakdown: () => ({ paid: jadePaid, locked: jadeLocked, total: jadePaid + jadeLocked }),
+    getIdToken: () => getSignedInIdToken(),
+    spendXu: async (amount: number) => {
+      const res = await spendWorldCoins(amount);
+      if (res.ok) updateCoinsDisplay(res.coins);
+      return res;
+    },
+    onSyncWalletFromServer: (w) => {
+      const jp = typeof w.jadePaid === 'number' ? w.jadePaid : jadePaid;
+      const jl = typeof w.jadeLocked === 'number' ? w.jadeLocked : jadeLocked;
+      updateJadeDisplay(jp + jl, jp, jl);
+    },
+    getHousingState: () => housingState,
+    onSaveHousingState: (st) => {
+      persistHousingState(st);
+      activeHouseView?.refresh();
+    },
+    onEquipHouse: (houseId: HouseStyleId) => {
+      avatar = { ...avatar, houseStyle: houseId };
+      saveChibiAvatar(avatar);
+      engine.setAvatar(avatar);
+      activeHouseView?.refresh();
+    },
+    onEnterMyHouse: () => launchHouseInterior(null),
+    onVisitFriendHouse: (friend) => launchHouseInterior(friend),
+    onGoToRealEstateStreet: () => {
+      activeHouseView?.destroy();
+      activeHouseView = null;
+      engine.travelToScene('street_shopping', 3380);
+      openRealEstateShopModal(buildHousingModalContext());
+    },
+    onGoToFurnitureStreet: () => {
+      activeHouseView?.destroy();
+      activeHouseView = null;
+      engine.travelToScene('street_shopping', 3860);
+      openFurnitureShopModal(buildHousingModalContext());
+    },
+    onShowToast: (msg) => showWorldToast(msg),
+  });
+
+  const openHomeModal = () => {
+    openMyHomesModal(buildHousingModalContext());
+  };
+
+  const launchLearningRoute = (hash: string) => {
+    try {
+      sessionStorage.setItem('yubao-return-world', '1');
+    } catch {
+      // Bỏ qua
+    }
+    closeModal();
+    window.location.hash = hash;
+  };
+
+  /** Bảng Học Viện Tiếng Trung phong cách Game 2D (KHÔNG đá người chơi về web cũ có sidebar/3D!). */
+  const openAcademyModal = async () => {
+    const [curriculum, cards] = await Promise.all([loadCurriculum(), getAllCards()]);
+    const nodes = buildJourney(curriculum);
+    const completedSet = new Set(progress.completedLessons);
+    const doneTopics = completedTopicIds(curriculum, completedSet);
+    const curNode = currentNode(nodes, completedSet);
+    const dueCount = filterQueue(cards, 'due').length;
+    const doneDays = nodes.filter((n) => isNodeDone(n, completedSet, doneTopics)).length;
+    let activeLegIdx = Math.max(0, Math.min(JOURNEY_LEGS.length - 1, curNode.legIndex));
+
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;">
+        <div>
+          <h3 style="margin:0;font-size:20px;">🏫 Học Viện Tiếng Trung (中文学院)</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Học xong bài kiếm <strong>Xu</strong> mua xe & thời trang — bấm thoát bài sẽ quay thẳng về Thành Phố!</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+
+      <!-- Thẻ Nhân vật Chibi 2D + Bài học tiếp theo (KHÔNG còn Bao 3D!) -->
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border-radius:18px;background:linear-gradient(135deg,#FFF3DC 0%,#FDECEF 52%,#E3F8F3 100%);border:2px solid #EAE2D7;margin-bottom:14px;">
+        <canvas data-academy-avatar width="128" height="110" style="width:128px;height:110px;flex:none;"></canvas>
+        <div style="flex:1;min-width:210px;">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+            <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;background:${rank.bg};color:${rank.color};">${rank.badgeEmoji} ${escapeHtml(rank.titleVi)}</span>
+            <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;">🔥 ${progress.streak} ngày</span>
+            <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;">🗺️ ${doneDays}/34 ngày</span>
+          </div>
+          <div style="font-weight:800;font-size:18px;color:#1F1B2E;">
+            Ngày ${curNode.day}/34 · ${escapeHtml(curNode.place.name)}
+          </div>
+          <div style="font-size:13px;color:#6A637B;margin-bottom:10px;">
+            ${escapeHtml(curNode.topic?.title ?? 'Ôn tập chặng')} · Hoàn thành để nhận học bổng <strong>+Xu 🎋</strong>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-comm" data-ac-go="#/day/${curNode.day}">▶ Học ngay Ngày ${curNode.day}</button>
+            <button type="button" class="btn btn-sm btn-read" data-ac-go="#/review">🧠 Ôn FSRS (${dueCount})</button>
+            <button type="button" class="btn btn-sm btn-vocab" data-ac-arena>⚔️ Lôi Đài Hán Tự</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Kỹ năng luyện nhanh -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
+        <button type="button" class="yw-item-btn" data-ac-go="#/speaking" style="padding:8px;">
+          <span style="font-size:20px;">🗣️</span>
+          <span style="font-size:12px;font-weight:800;">Luyện Nói</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="#/listening/t1-nghe" style="padding:8px;">
+          <span style="font-size:20px;">🎧</span>
+          <span style="font-size:12px;font-weight:800;">Luyện Nghe</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="#/writing/t1-viet" style="padding:8px;">
+          <span style="font-size:20px;">✍️</span>
+          <span style="font-size:12px;font-weight:800;">Viết Chữ Hán</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="#/pass" style="padding:8px;">
+          <span style="font-size:20px;">👑</span>
+          <span style="font-size:12px;font-weight:800;">Sổ Mùa</span>
+        </button>
+      </div>
+
+      <!-- Lộ trình 8 Chặng · 34 Ngày gọn trong cửa sổ Game -->
+      <div style="font-weight:800;font-size:14px;margin-bottom:6px;">📍 Chọn chặng & ngày học (8 chặng · 34 thành phố):</div>
+      <div data-ac-legs style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;"></div>
+      <div data-ac-days style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;"></div>
+    `,
+      (card) => {
+        const avCanvas = card.querySelector('[data-academy-avatar]') as HTMLCanvasElement;
+        const avCtx = avCanvas.getContext('2d');
+        const animateAv = (ts: number) => {
+          if (!activeModalEl) return;
+          if (avCtx) {
+            avCtx.clearRect(0, 0, avCanvas.width, avCanvas.height);
+            drawChibiCharacter(avCtx, avatar, 48, 98, { dir: 'down', pose: 'walk', walking: false, time: ts / 1000, scale: 1.05 });
+            drawPetBao(avCtx, 96, 100, { dir: 'down', species: avatar.petSpecies, skin: avatar.petSkin, walking: false, time: ts / 1000, scale: 0.95 });
+          }
+          previewRaf = requestAnimationFrame(animateAv);
+        };
+        previewRaf = requestAnimationFrame(animateAv);
+
+        card.querySelectorAll<HTMLElement>('[data-ac-go]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const h = b.dataset.acGo;
+            if (h) launchLearningRoute(h);
+          });
+        });
+        card.querySelector('[data-ac-arena]')?.addEventListener('click', openArenaModal);
+
+        const legsEl = card.querySelector('[data-ac-legs]') as HTMLElement;
+        const daysEl = card.querySelector('[data-ac-days]') as HTMLElement;
+
+        const renderLegDays = () => {
+          legsEl.innerHTML = JOURNEY_LEGS.map(
+            (leg, idx) => `<button type="button" class="yw-pill yw-btn ${idx === activeLegIdx ? 'yw-btn-primary' : ''}" data-pick-leg="${idx}" style="padding:4px 10px;font-size:11.5px;">${escapeHtml(leg.title)}</button>`,
+          ).join('');
+          legsEl.querySelectorAll<HTMLElement>('[data-pick-leg]').forEach((b) => {
+            b.addEventListener('click', () => {
+              activeLegIdx = Number(b.dataset.pickLeg ?? 0);
+              renderLegDays();
+            });
+          });
+
+          const legNodes = nodes.filter((n) => n.legIndex === activeLegIdx);
+          daysEl.innerHTML = legNodes
+            .map((n) => {
+              const done = isNodeDone(n, completedSet, doneTopics);
+              const isCur = n.day === curNode.day;
+              const subTitle = n.topic?.title ?? 'Ôn tập tổng hợp chặng';
+              return `
+                <button type="button" class="yw-item-btn ${done || isCur ? 'is-active' : ''}" data-go-day="${n.day}" style="align-items:flex-start;text-align:left;padding:8px;">
+                  <img src="${sceneThumbUrl(n.place)}" alt="${escapeHtml(n.place.name)}" loading="lazy" style="width:100%;height:58px;object-fit:cover;border-radius:10px;margin-bottom:4px;" />
+                  <div style="font-size:11px;font-weight:800;color:${done ? '#0E7A64' : '#C5314E'};">
+                    ${done ? '✅ Đã xong' : isCur ? '⭐ Đang học' : `Ngày ${n.day}`}
+                  </div>
+                  <div style="font-weight:800;font-size:13px;color:#1F1B2E;">${escapeHtml(n.place.name)}</div>
+                  <div style="font-size:11px;color:#6A637B;line-height:1.3;">${escapeHtml(subTitle)}</div>
+                </button>
+              `;
+            })
+            .join('');
+
+          daysEl.querySelectorAll<HTMLElement>('[data-go-day]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const d = b.dataset.goDay;
+              if (d) launchLearningRoute(`#/day/${d}`);
+            });
+          });
+        };
+        renderLegDays();
+      },
+    );
+  };
+
+  // === TRẠNG THÁI KHO VẬT PHẨM & HUẤN LUYỆN PET (LƯU CỤC BỘ BỀN VỮNG) ===
+  interface PetProfile {
+    level: number;
+    exp: number;
+    hunger: number;
+    mood: number;
+    bambooCount: number;
+    fishCount: number;
+    deliveriesDone: number;
+  }
+  const PET_STATE_KEY = 'yubao-world2d-pet-bag-v1';
+  const loadPetState = (): PetProfile => {
+    try {
+      const raw = localStorage.getItem(PET_STATE_KEY);
+      if (raw) return { level: 1, exp: 20, hunger: 80, mood: 85, bambooCount: 3, fishCount: 2, deliveriesDone: 0, ...JSON.parse(raw) };
+    } catch {
+      // Bỏ qua
+    }
+    return { level: 1, exp: 20, hunger: 80, mood: 85, bambooCount: 3, fishCount: 2, deliveriesDone: 0 };
+  };
+  let petState: PetProfile = loadPetState();
+  const savePetState = () => {
+    try {
+      localStorage.setItem(PET_STATE_KEY, JSON.stringify(petState));
+    } catch {
+      // Bỏ qua
+    }
+  };
+
+  const syncDeliveryBar = () => {
+    if (!activeDelivery) {
+      deliveryBar.style.display = 'none';
+      return;
+    }
+    const arrived = engine.getScene().id === activeDelivery.targetScene;
+    deliveryBar.style.display = 'inline-flex';
+    deliveryTxt.innerHTML = arrived
+      ? `✅ Đã tới <strong>${escapeHtml(activeDelivery.targetNameVi)}</strong>! Giao <span class="hanzi">${escapeHtml(activeDelivery.itemZh)}</span>!`
+      : `📦 Giao <span class="hanzi" style="color:#C5314E;">${escapeHtml(activeDelivery.itemZh)}</span> (${escapeHtml(activeDelivery.itemVi)}) → <strong>${escapeHtml(activeDelivery.targetNameVi)}</strong>`;
+    deliveryClaimBtn.style.display = arrived ? 'inline-flex' : 'none';
+  };
+
+  /** 🚌 TÍNH NĂNG MỚI 1: Tour Du Hành 34 Thành Phố & Sổ Hộ Chiếu Con Dấu */
+  const openTourBusModal = () => {
+    const allPlaces = JOURNEY_LEGS.flatMap((leg, legIdx) =>
+      leg.places.map((place, pIdx) => ({ place, legTitle: leg.title, day: legIdx * 5 + pIdx + 1 })),
+    );
+    let selectedSlug = allPlaces[0].place.sceneSlug;
+
+    const drawTour = (card: HTMLElement) => {
+      const cur = allPlaces.find((p) => p.place.sceneSlug === selectedSlug) ?? allPlaces[0];
+      const stamped = passportStamps.has(cur.place.sceneSlug);
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">🚌 Tour Du Hành 34 Thành Phố Trung Hoa (环游巴士)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Lên xe cùng Bác Tài Cáo A Ly ngắm cảnh thật & đóng <strong>Con Dấu Hộ Chiếu (${passportStamps.size}/34)</strong>!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+
+        <div style="position:relative;border-radius:18px;overflow:hidden;border:2px solid #EAE2D7;margin-bottom:12px;background:#1F1B2E;">
+          <img src="${sceneUrl(cur.place)}" alt="${escapeHtml(cur.place.name)}" style="width:100%;height:190px;object-fit:cover;display:block;" />
+          ${
+            stamped
+              ? `<div style="position:absolute;top:12px;right:12px;padding:6px 12px;border-radius:12px;background:rgba(238,82,112,0.92);color:#FFF;font-weight:800;font-size:12px;transform:rotate(6deg);border:2px dashed #FFE066;">✓ ĐÃ ĐÓNG MỘC HỘ CHIẾU</div>`
+              : ''
+          }
+          <div style="padding:12px 14px;background:#FFFBF3;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:800;font-size:17px;">📍 ${escapeHtml(cur.place.name)} <span style="font-size:12px;color:#6A637B;">(${escapeHtml(cur.legTitle)})</span></div>
+                <div style="font-size:12.5px;color:#6A637B;margin-top:3px;line-height:1.45;">${escapeHtml(cur.place.intro)}</div>
+              </div>
+              <button type="button" class="btn btn-sm ${stamped ? 'btn-read' : 'btn-comm'}" data-stamp-city>
+                ${stamped ? '📸 Check-in lại' : '🔖 Đóng mộc Hộ chiếu (+10 EXP Pet)'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div style="font-weight:800;font-size:13px;margin-bottom:6px;">Chọn điểm dừng trên chuyến Tour 34 thành phố:</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px;max-height:190px;overflow-y:auto;">
+          ${allPlaces
+            .map((p) => {
+              const isSt = passportStamps.has(p.place.sceneSlug);
+              return `
+                <button type="button" class="yw-item-btn ${p.place.sceneSlug === selectedSlug ? 'is-active' : ''}" data-tour-slug="${p.place.sceneSlug}" style="padding:6px;">
+                  <img src="${sceneThumbUrl(p.place)}" alt="${escapeHtml(p.place.name)}" loading="lazy" style="width:100%;height:44px;object-fit:cover;border-radius:8px;" />
+                  <div style="font-size:11.5px;font-weight:800;color:#1F1B2E;">${isSt ? '🔖 ' : ''}${escapeHtml(p.place.name)}</div>
+                </button>`;
+            })
+            .join('')}
+        </div>
+      `;
+
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-tour-slug]').forEach((b) => {
+        b.addEventListener('click', () => {
+          selectedSlug = b.dataset.tourSlug ?? selectedSlug;
+          drawTour(card);
+        });
+      });
+      card.querySelector('[data-stamp-city]')?.addEventListener('click', () => {
+        const isFirstStamp = !passportStamps.has(cur.place.sceneSlug);
+        passportStamps.add(cur.place.sceneSlug);
+        savePassportStamps(passportStamps);
+        petState.exp += 10;
+        if (petState.exp >= 100) {
+          petState.level++;
+          petState.exp -= 100;
+        }
+        savePetState();
+        audioService.playSfx('ok');
+        confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+        if (isFirstStamp) {
+          void grantWorldCoins(15, `Check-in ${cur.place.name}`);
+        }
+        engine.sayPlayer({ zh: `我到${cur.place.name}打卡啦！`, py: 'Wǒ lái dǎ kǎ la!', vi: `Vừa check-in ${cur.place.name} trên Xe Tour 34!` });
+        drawTour(card);
+      });
+    };
+
+    openModal('', drawTour);
+  };
+
+  /** 📮 TÍNH NĂNG MỚI 2: Bưu Điện Giao Hàng Shipper (Lý do thực chiến để lái xe nhanh!) */
+  const openDeliveryPostModal = () => {
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;font-size:20px;">📮 Bưu Điện Giao Hàng Corgi (玉宝邮局)</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Đọc đơn hàng bằng chữ Hán → lên xe của bạn chạy sang đúng khu đích giao hàng! (Đã giao: <strong>${petState.deliveriesDone}</strong> đơn)</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;">
+        ${DELIVERY_ORDERS.map(
+          (o) => `
+          <div style="padding:12px;border-radius:16px;background:#FFFFFF;border:2px solid ${activeDelivery?.id === o.id ? '#15B89A' : '#EAE2D7'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="hanzi" style="font-size:20px;font-weight:800;color:#C5314E;">📦 ${escapeHtml(o.itemZh)}</span>
+              <span class="yw-pill" style="padding:2px 8px;font-size:11.5px;background:#FEF7DE;">+${o.rewardXu} Xu</span>
+            </div>
+            <div style="font-size:12px;color:#6A637B;margin:2px 0 6px;">${escapeHtml(o.itemPy)} · ${escapeHtml(o.itemVi)}</div>
+            <div style="font-size:12.5px;font-weight:800;color:#1F1B2E;margin-bottom:8px;">
+              📍 Giao tới: <span class="hanzi">${escapeHtml(o.targetZh)}</span> (${escapeHtml(o.targetNameVi)})
+            </div>
+            <button type="button" class="btn btn-sm ${activeDelivery?.id === o.id ? 'btn-read' : 'btn-comm'}" data-accept-ord="${o.id}" style="width:100%;">
+              ${activeDelivery?.id === o.id ? '✓ Đang giao đơn này' : '🛵 Nhận đơn & Lên xe giao ngay!'}
+            </button>
+          </div>`,
+        ).join('')}
+      </div>
+    `,
+      (card) => {
+        card.querySelectorAll<HTMLElement>('[data-accept-ord]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const ord = DELIVERY_ORDERS.find((x) => x.id === b.dataset.acceptOrd);
+            if (!ord) return;
+            activeDelivery = ord;
+            syncDeliveryBar();
+            audioService.playSfx('ok');
+            closeModal();
+            engine.sayPlayer({
+              zh: `出发去${ord.targetZh}送${ord.itemZh}！`,
+              py: 'Chū fā sòng kuài dì!',
+              vi: `Xuất phát giao ${ord.itemVi} tới ${ord.targetNameVi}!`,
+            });
+          });
+        });
+      },
+    );
+  };
+
+  /** 🎣 KHU CÂU CÁ HÁN TỰ TOP-DOWN RỘNG LỚN (Ao Sen Hồ Tây · Bến Sông · Vịnh Biển Bắc Minh) */
+  const openFishingZone = (initialZone: FishZone = 'west_lake') => {
+    closeModal();
+    closeNpcPopup();
+    if (activeFishingCleanup) activeFishingCleanup();
+    activeFishingCleanup = openFishingZoneView(root, {
+      initialZone,
+      avatar,
+      playerName: learnerName,
+      night: engine.isNightLike(),
+      onExit: (w) => {
+        activeFishingCleanup = null;
+        updateCoinsDisplay(w.coins);
+        updateJadeDisplay(w.jadePaid + w.jadeLocked, w.jadePaid, w.jadeLocked);
+      },
+    });
+  };
+
+  /** 🎓 TÍNH NĂNG MỚI 4: Sân Huấn Luyện Pet (Nuôi cấp Lv.1..20 · Cho ăn Măng/Cá · Dạy kỹ năng!) */
+  const openPetTrainingModal = () => {
+    const trainQuestions = [
+      { zh: '坐下', py: 'zuò xià', vi: 'Ngồi xuống', opts: ['Ngồi xuống', 'Bay lên', 'Đi ngủ'] },
+      { zh: '你好', py: 'nǐ hǎo', vi: 'Xin chào', opts: ['Tạm biệt', 'Xin chào', 'Cảm ơn'] },
+      { zh: '加油', py: 'jiā yóu', vi: 'Cố lên', opts: ['Cố lên', 'Đói bụng', 'Rất nhanh'] },
+    ];
+    let qIdx = 0;
+    let trainMsg = 'Cho Pet ăn Măng/Cá hoặc dạy khẩu lệnh tiếng Trung để tăng EXP lên cấp!';
+
+    const drawTrain = (card: HTMLElement) => {
+      const q = trainQuestions[qIdx % trainQuestions.length];
+      const skillText =
+        petState.level >= 5
+          ? '⭐ Đã thành thạo: Ngồi ngoan · Vẫy tay · Cổ vũ tiếng Trung!'
+          : petState.level >= 3
+            ? '✨ Đã học: Ngồi ngoan · Vẫy tay (Lv.5 mở Cổ vũ)'
+            : '🌱 Đã học: Bám theo & Ngồi trong xe (Lv.3 mở Vẫy tay)';
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">🎓 Sân Huấn Luyện Thú Cưng (宠物训练场)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Chăm sóc & huấn luyện Pet Bao đồng hành lên cấp cao hơn!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div class="yw-shop-layout">
+          <div style="text-align:center;padding:12px;border-radius:18px;background:linear-gradient(160deg,#E3F8F3,#FFF6DB);border:1.5px solid #EAE2D7;">
+            <canvas data-pet-train-cv width="160" height="140" style="width:160px;height:140px;"></canvas>
+            <div style="font-weight:800;font-size:16px;">🐼 Pet Bao · Lv.${petState.level}</div>
+            <div style="font-size:11.5px;color:#0E7A64;font-weight:700;margin-top:2px;">EXP: ${petState.exp}/100 · 🍖 No: ${petState.hunger}% · ❤️ Vui: ${petState.mood}%</div>
+            <div style="height:8px;border-radius:999px;background:#E6DDD0;overflow:hidden;margin:6px 0;">
+              <div style="height:100%;width:${Math.min(100, petState.exp)}%;background:#15B89A;"></div>
+            </div>
+            <div style="font-size:11px;color:#6A637B;">${skillText}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="padding:10px 12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;">
+              <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">🍱 Cho Pet ăn từ Kho đồ:</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-read" data-feed-bamboo ${petState.bambooCount <= 0 ? 'disabled' : ''}>🎋 Măng tre (${petState.bambooCount}) · +25 EXP</button>
+                <button type="button" class="btn btn-sm btn-vocab" data-feed-fish ${petState.fishCount <= 0 ? 'disabled' : ''}>🐟 Cá Tây Hồ (${petState.fishCount}) · +35 EXP</button>
+              </div>
+            </div>
+            <div style="padding:10px 12px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;">
+              <div style="font-weight:800;font-size:13.5px;margin-bottom:4px;">🗣️ Dạy khẩu lệnh tiếng Trung (+30 EXP):</div>
+              <div style="margin-bottom:8px;"><span class="hanzi" style="font-size:24px;font-weight:800;">${escapeHtml(q.zh)}</span> <span style="font-size:13px;color:#6A637B;">(${escapeHtml(q.py)}) nghĩa là gì?</span></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${shuffleArr(q.opts).map((o) => `<button type="button" class="btn btn-sm btn-soft" data-train-ans="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}
+              </div>
+            </div>
+            <div style="font-size:12.5px;font-weight:800;color:#0E7A64;">${escapeHtml(trainMsg)}</div>
+          </div>
+        </div>
+      `;
+
+      const cv = card.querySelector('[data-pet-train-cv]') as HTMLCanvasElement;
+      const c2 = cv.getContext('2d');
+      const anim = (ts: number) => {
+        if (!activeModalEl) return;
+        if (c2) {
+          c2.clearRect(0, 0, cv.width, cv.height);
+          drawPetBao(c2, 80, 122, { dir: 'down', species: avatar.petSpecies, skin: avatar.petSkin, walking: true, time: ts / 1000, scale: 2.0 });
+        }
+        previewRaf = requestAnimationFrame(anim);
+      };
+      if (previewRaf !== null) cancelAnimationFrame(previewRaf);
+      previewRaf = requestAnimationFrame(anim);
+
+      const grantPetExp = (amount: number, msg: string) => {
+        petState.exp += amount;
+        petState.hunger = Math.min(100, petState.hunger + 15);
+        petState.mood = Math.min(100, petState.mood + 10);
+        if (petState.exp >= 100) {
+          petState.level++;
+          petState.exp -= 100;
+          confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
+          trainMsg = `🎉 CHÚC MỪNG! Pet Bao vừa lên Cấp Lv.${petState.level}!`;
+        } else {
+          trainMsg = msg;
+        }
+        savePetState();
+        audioService.playSfx('ok');
+        drawTrain(card);
+      };
+
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelector('[data-feed-bamboo]')?.addEventListener('click', () => {
+        if (petState.bambooCount <= 0) return;
+        petState.bambooCount--;
+        grantPetExp(25, '🎋 Pet Bao ăn măng ngon lành! (+25 EXP)');
+      });
+      card.querySelector('[data-feed-fish]')?.addEventListener('click', () => {
+        if (petState.fishCount <= 0) return;
+        petState.fishCount--;
+        grantPetExp(35, '🐟 Pet Bao thích mê cá Tây Hồ! (+35 EXP)');
+      });
+      card.querySelectorAll<HTMLElement>('[data-train-ans]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (b.dataset.trainAns === q.vi) {
+            qIdx++;
+            grantPetExp(30, `👏 Chuẩn xác! Pet Bao đã hiểu lệnh "${q.zh}" (+30 EXP)!`);
+          } else {
+            audioService.playSfx('err');
+            trainMsg = 'Chưa đúng khẩu lệnh rồi, thử lại nhé!';
+            drawTrain(card);
+          }
+        });
+      });
+    };
+
+    openModal('', drawTrain);
+  };
+
+  /** 👤 TÍNH NĂNG MỚI 5: Hồ Sơ Nhân Vật & Kho Đồ Cá Nhân (4 ngăn: Thời trang · Gara Xe · Thú Cưng · Vật phẩm) */
+  const openCharacterInventoryModal = () => {
+    let invTab: 'fashion' | 'vehicles' | 'houses' | 'pet' | 'bag' = 'fashion';
+    let pDir: FacingDir = 'down';
+
+    const drawInv = (card: HTMLElement) => {
+      const equippedVeh = engine.getActiveVehicle();
+      const curHouseSpec = WORLD_HOUSE_BY_ID.get(avatar.houseStyle) ?? WORLD_HOUSES[0];
+      const tabContent =
+        invTab === 'fashion'
+          ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <div style="font-weight:800;font-size:13.5px;">Đồ đang mặc (14 lớp · Kho Đồ Cá Nhân):</div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-sm btn-comm" data-inv-dress>🛍️ Mở SHOP Mua & Thử Đồ</button>
+                <button type="button" class="btn btn-sm btn-read" data-inv-go-shop>🚶 Tới Phố Mua Sắm</button>
+              </div>
+            </div>
+            <div class="yw-item-grid" style="max-height:290px;overflow-y:auto;">
+              ${(
+                [
+                  ['Kiểu tóc', 'hairStyle', avatar.hairStyle, '✂️'],
+                  ['Kiểu mắt', 'eyeStyle', avatar.eyeStyle, '👀'],
+                  ['Kiểu mặt', 'faceStyle', avatar.faceStyle, '😊'],
+                  ['Áo & Váy', 'outfit', avatar.outfit, '👘'],
+                  ['Quần / Váy', 'bottom', avatar.bottom, '👖'],
+                  ['Giày / Chân', 'shoes', avatar.shoes, '👟'],
+                  ['Đầu / Mũ', 'hat', avatar.hat, '👑'],
+                  ['Kính / Mặt', 'glasses', avatar.glasses, '👓'],
+                  ['Phụ kiện lưng', 'wing', avatar.wing, '🦋'],
+                  ['Hào quang', 'aura', avatar.aura, '✨'],
+                  ['Vệt chạy xe', 'vehicleTrail', avatar.vehicleTrail ?? 'none', '🌈'],
+                  ['Tay trái', 'prop', avatar.prop, '🍵'],
+                  ['Tay phải', 'rightProp', avatar.rightProp, '☂️'],
+                  ['Cầm 2 tay', 'twoHandProp', avatar.twoHandProp, '🎸'],
+                ] as const
+              )
+                .map(([lbl, cat, val, em]) => {
+                  const found = WORLD_COSMETICS.find((c) => c.category === cat && c.id === val);
+                  return `<div class="yw-item-btn is-active" style="cursor:default;padding:7px;"><span style="font-size:20px;">${em}</span><div style="font-size:10.5px;color:#6A637B;">${lbl}</div><div style="font-size:11.5px;font-weight:800;">${escapeHtml(found?.nameVi ?? val)}</div></div>`;
+                })
+                .join('')}
+            </div>`
+          : invTab === 'vehicles'
+            ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+              <div style="font-weight:800;font-size:13px;">Bộ sưu tập ${WORLD_VEHICLES.length} Phương Tiện 2D:</div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="btn btn-sm btn-comm" data-inv-open-garage>🏎️ Showroom Đổi Màu</button>
+                <button type="button" class="btn btn-sm btn-vocab" data-inv-buy-trails>🌈 Mua Vệt Chạy Xe</button>
+              </div>
+            </div>
+            <div class="yw-item-grid" style="max-height:280px;overflow-y:auto;">
+              ${WORLD_VEHICLES.map(
+                (v) => `
+                <button type="button" class="yw-item-btn ${v.id === equippedVeh.id ? 'is-active' : ''}" data-inv-veh="${v.id}">
+                  <span style="font-size:24px;">${v.emoji}</span>
+                  <div style="font-size:11.5px;font-weight:800;">${escapeHtml(v.nameVi)}</div>
+                  <div style="font-size:10px;color:#0E7A64;">${v.id === equippedVeh.id ? '✓ Đang gắn phím F' : 'Bấm để lái'}</div>
+                </button>`,
+              ).join('')}
+            </div>`
+            : invTab === 'houses'
+              ? (() => {
+                  const hs = computeHomeScore(housingState);
+                  return `
+                  <div style="padding:14px;border-radius:16px;background:#FFF7EB;border:1.5px solid #F5C443;">
+                    <div style="font-weight:800;font-size:16px;">${curHouseSpec.emoji} Đang ở: ${escapeHtml(curHouseSpec.nameVi)} (${curHouseSpec.infra.floors} tầng · ${curHouseSpec.rooms.length} phòng)</div>
+                    <div style="font-size:12.5px;color:#574E66;margin:4px 0 6px;">${escapeHtml(curHouseSpec.infra.summaryVi)}</div>
+                    <div style="font-size:12.5px;color:#0E7A64;font-weight:800;margin-bottom:10px;">🏆 Điểm Nhà: ${hs.totalScore.toLocaleString('vi-VN')} (${escapeHtml(hs.rankBadgeVi)}) · Đang sở hữu ${housingState.ownedHouses.length}/10 nhà</div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-sm btn-comm" data-inv-open-home>🔑 Mở Nhà Của Tôi (Quản lý & Thăm bạn)</button>
+                    </div>
+                  </div>`;
+                })()
+              : invTab === 'pet'
+                ? `
+              <div style="padding:14px;border-radius:16px;background:#E3F8F3;border:1.5px solid #15B89A;">
+                <div style="font-weight:800;font-size:16px;">🐼 Pet Gấu Trúc Bao · Lv.${petState.level}</div>
+                <div style="font-size:13px;color:#1F1B2E;margin:4px 0 10px;">EXP: <strong>${petState.exp}/100</strong> · 🍖 Độ no: <strong>${petState.hunger}%</strong> · ❤️ Độ vui: <strong>${petState.mood}%</strong></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-comm" data-inv-train-pet>🎓 Vào Sân Huấn Luyện Pet</button>
+                  <button type="button" class="btn btn-sm btn-read" data-inv-pet-skin>🐾 Đổi 5 Loài Pet & Đồ Pet</button>
+                </div>
+              </div>`
+                : `
+              <div class="yw-item-grid">
+                <div class="yw-item-btn"><span style="font-size:26px;">🎋</span><div style="font-weight:800;font-size:12.5px;">Măng Tre</div><div style="font-size:11.5px;color:#0E7A64;">x${petState.bambooCount} (Cho Pet ăn)</div></div>
+                <div class="yw-item-btn"><span style="font-size:26px;">🐟</span><div style="font-weight:800;font-size:12.5px;">Cá Tây Hồ</div><div style="font-size:11.5px;color:#0E7A64;">x${petState.fishCount} (Cho Pet ăn)</div></div>
+                <div class="yw-item-btn"><span style="font-size:26px;">🔖</span><div style="font-weight:800;font-size:12.5px;">Tem Hộ Chiếu</div><div style="font-size:11.5px;color:#C5314E;">${passportStamps.size}/34 thành phố</div></div>
+                <div class="yw-item-btn"><span style="font-size:26px;">📦</span><div style="font-weight:800;font-size:12.5px;">Đơn Shipper</div><div style="font-size:11.5px;color:#F59414;">${petState.deliveriesDone} đơn đã giao</div></div>
+              </div>`;
+
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">👤 Thông Tin Nhân Vật & Kho Đồ Cá Nhân</h3>
+            <div style="font-size:12.5px;color:#6A637B;">${rank.badgeEmoji} ${escapeHtml(rank.titleVi)} · 🎋 ${coins} Xu · 💎 ${jade} Ngọc · 🔥 Streak ${progress.streak} ngày</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div class="yw-shop-layout">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF3D6,#E3F8F3);border:1.5px solid #EAE2D7;">
+            <canvas data-inv-cv width="180" height="190" style="width:180px;height:190px;"></canvas>
+            <div style="font-weight:800;font-size:15px;">${escapeHtml(learnerName)}</div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="yw-pill yw-btn" data-idir="down" style="padding:3px 8px;font-size:11px;">Trước</button>
+              <button type="button" class="yw-pill yw-btn" data-idir="right" style="padding:3px 8px;font-size:11px;">Ngang</button>
+              <button type="button" class="yw-pill yw-btn" data-idir="up" style="padding:3px 8px;font-size:11px;">Sau</button>
+            </div>
+            <button type="button" class="btn btn-sm btn-vocab" data-inv-salon-gender style="width:100%;text-align:center;">✂️ Đổi Nam/Nữ tại Salon (99 Ngọc)</button>
+            <button type="button" class="btn btn-sm btn-comm" data-inv-rename style="width:100%;text-align:center;">Đổi tên (99 Xu)</button>
+            <button type="button" class="btn btn-sm btn-read" data-inv-social style="width:100%;text-align:center;">Tài khoản · Bạn bè · Cài đặt</button>
+          </div>
+          <div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
+              <button type="button" class="yw-pill yw-btn ${invTab === 'fashion' ? 'yw-btn-primary' : ''}" data-itab="fashion">👘 Thời trang</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">🏎️ ${WORLD_VEHICLES.length} Xe</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">🏠 8 Nhà</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'pet' ? 'yw-btn-primary' : ''}" data-itab="pet">🐾 Pet</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'bag' ? 'yw-btn-primary' : ''}" data-itab="bag">🎒 Túi</button>
+            </div>
+            ${tabContent}
+          </div>
+        </div>
+      `;
+
+      const cv = card.querySelector('[data-inv-cv]') as HTMLCanvasElement;
+      const c2 = cv.getContext('2d');
+      const anim = (ts: number) => {
+        if (!activeModalEl) return;
+        if (c2) {
+          c2.clearRect(0, 0, cv.width, cv.height);
+          const charX = pDir === 'up' ? 106 : pDir === 'right' ? 102 : 74;
+          const petX = pDir === 'up' ? 40 : pDir === 'right' ? 42 : 140;
+          const petDir: FacingDir = pDir === 'up' ? 'up' : pDir === 'right' ? 'right' : 'down';
+          drawPetBao(c2, petX, 162, { dir: petDir, species: avatar.petSpecies, skin: avatar.petSkin, walking: false, time: ts / 1000, scale: 1.1 });
+          drawChibiCharacter(c2, avatar, charX, 158, { dir: pDir, pose: 'walk', walking: false, time: ts / 1000, scale: 1.5 });
+        }
+        previewRaf = requestAnimationFrame(anim);
+      };
+      if (previewRaf !== null) cancelAnimationFrame(previewRaf);
+      previewRaf = requestAnimationFrame(anim);
+
+      const syncInvDirBtns = () => {
+        card.querySelectorAll<HTMLElement>('[data-idir]').forEach((b) => {
+          b.classList.toggle('yw-btn-primary', b.dataset.idir === pDir);
+        });
+      };
+      syncInvDirBtns();
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-idir]').forEach((b) => {
+        b.addEventListener('click', () => {
+          pDir = (b.dataset.idir as FacingDir) ?? 'down';
+          syncInvDirBtns();
+        });
+      });
+      card.querySelectorAll<HTMLElement>('[data-itab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          invTab = (b.dataset.itab as typeof invTab) ?? 'fashion';
+          drawInv(card);
+        });
+      });
+      card.querySelector('[data-inv-dress]')?.addEventListener('click', () =>
+        openBoutiqueModal('all', '🛍️ SHOP Thời Trang & Hiệu Ứng (Mua & Thử Tại Chỗ)'),
+      );
+      card.querySelector('[data-inv-go-shop]')?.addEventListener('click', () => {
+        closeModal();
+        engine.travelToScene('street_shopping', 1360);
+      });
+      card.querySelector('[data-inv-buy-trails]')?.addEventListener('click', () =>
+        openBoutiqueModal('shop_wings', '🌈 SHOP Phụ Kiện Lưng · Hào Quang & Vệt Chạy Xe'),
+      );
+      card.querySelector('[data-inv-open-garage]')?.addEventListener('click', () => openGarageModal());
+      card.querySelector('[data-inv-open-home]')?.addEventListener('click', openHomeModal);
+      card.querySelectorAll<HTMLElement>('[data-inv-veh]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const vid = b.dataset.invVeh;
+          if (vid) {
+            engine.selectVehicle(vid, engine.getScene().allowVehicles);
+            closeModal();
+          }
+        });
+      });
+      card.querySelector('[data-inv-train-pet]')?.addEventListener('click', openPetTrainingModal);
+      card.querySelector('[data-inv-pet-skin]')?.addEventListener('click', () =>
+        openBoutiqueModal('shop_pet', '🐼 Đổi Skin Pet Bao'),
+      );
+      card.querySelector('[data-inv-salon-gender]')?.addEventListener('click', () => {
+        openBoutiqueModal('shop_hair', '✂️ Salon Tóc & Đổi Diện Mạo (美发屋)');
+      });
+      card.querySelector('[data-inv-rename]')?.addEventListener('click', openRenameInWorldModal);
+      card.querySelector('[data-inv-social]')?.addEventListener('click', () =>
+        openAccountAndFriendsModal(openModal, () => {
+          void renderWorldScreen(root);
+        }),
+      );
+    };
+
+    openModal('', drawInv);
+  };
+
+  /** ✏️ Đổi tên nhân vật THẬT ngay trong game (qua planNameChange + renameLearner + kiểm duyệt 3 ngôn ngữ). */
+  const openRenameInWorldModal = () => {
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;font-size:20px;">✏️ Đổi Tên Nhân Vật</h3>
+          <div style="font-size:12.5px;color:#6A637B;">
+            Phí đổi tên: <strong>${NAME_CHANGE_COST} Xu</strong> (Ví hiện có: 🎋 ${coins} Xu)
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="padding:10px 12px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F5C443;font-size:12px;color:#6A5018;margin-bottom:12px;">
+        🛡️ <strong>Quy tắc đặt tên an toàn:</strong> Cấm tuyệt đối từ tục tĩu, link lạ, SĐT, tên chính trị/lãnh tụ, nhân vật bị cấm hoặc giả mạo Admin/Ngân hàng (Việt · Trung · Anh).
+      </div>
+      <form data-rename-form style="display:flex;flex-direction:column;gap:10px;">
+        <input type="text" data-rename-input maxlength="32" value="${escapeHtml(learnerName)}" placeholder="Nhập tên nhân vật mới (2–32 ký tự)..." style="padding:10px 14px;border-radius:14px;border:2px solid #EAE2D7;font:inherit;font-size:15px;font-weight:700;background:#FFFFFF;color:#1F1B2E;" />
+        <div data-rename-err style="display:none;padding:8px 12px;border-radius:12px;background:#FDECEF;border:1.5px solid #EE5270;color:#C5314E;font-size:12.5px;font-weight:800;"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;">
+          <button type="button" class="btn btn-sm btn-soft" data-rename-back>◀ Quay lại Kho đồ</button>
+          <button type="submit" class="btn btn-sm btn-comm">✓ Đổi tên (${NAME_CHANGE_COST} Xu)</button>
+        </div>
+      </form>
+    `,
+      (card) => {
+        const form = card.querySelector('[data-rename-form]') as HTMLFormElement;
+        const input = card.querySelector('[data-rename-input]') as HTMLInputElement;
+        const errEl = card.querySelector('[data-rename-err]') as HTMLElement;
+        input.focus();
+
+        card.querySelector('[data-rename-back]')?.addEventListener('click', openCharacterInventoryModal);
+
+        form.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const candidate = input.value.trim();
+          const check = validateDisplayName(candidate);
+          if (!check.allowed) {
+            audioService.playSfx('err');
+            errEl.textContent = check.messageVi ?? 'Tên không hợp lệ.';
+            errEl.style.display = 'block';
+            return;
+          }
+          const previewPlan = planNameChange(learnerName, check.sanitized, coins);
+          if (!previewPlan.ok) {
+            audioService.playSfx('err');
+            errEl.textContent = previewPlan.error ?? 'Chưa thể đổi tên lúc này.';
+            errEl.style.display = 'block';
+            return;
+          }
+          const res = await renameLearner(check.sanitized);
+          if (!res.ok) {
+            audioService.playSfx('err');
+            errEl.textContent = res.error ?? 'Không thể đổi tên lúc này.';
+            errEl.style.display = 'block';
+            return;
+          }
+          learnerName = res.settings?.learnerName ?? check.sanitized;
+          updateCoinsDisplay(getCoins(res.progress));
+          const nameEl = root.querySelector('[data-yw-player-name]');
+          if (nameEl) nameEl.textContent = learnerName;
+          engine.setPlayerName(learnerName);
+          audioService.playSfx('ok');
+          confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+          engine.sayPlayer({
+            zh: `大家好，我叫${learnerName}！`,
+            py: 'Dà jiā hǎo!',
+            vi: `Xin chào mọi người, tên mới của tớ là ${learnerName}!`,
+          });
+          openCharacterInventoryModal();
+        });
+      },
+    );
+  };
+
+  /** 🥟 TÍNH NĂNG MỚI 6: Quán Bánh Bao & Mì Kéo (Đọc thực đơn chữ Hán -> Nấu món nhận Xu & đồ ăn Pet!) */
+  const openFoodStallModal = () => {
+    const dishes = [
+      { zh: '小笼包', py: 'xiǎo lóng bāo', vi: 'Bánh bao tiểu long hấp', opts: ['Bánh bao tiểu long hấp', 'Mì bò kéo tay', 'Cơm chiên trứng'] },
+      { zh: '牛肉拉面', py: 'niú ròu lā miàn', vi: 'Mì bò kéo tay', opts: ['Há cảo hấp', 'Mì bò kéo tay', 'Trà sữa trân châu'] },
+      { zh: '饺子', py: 'jiǎo zi', vi: 'Sủi cảo / Há cảo', opts: ['Sủi cảo / Há cảo', 'Bánh trung thu', 'Đậu phụ tứ xuyên'] },
+      { zh: '蛋炒饭', py: 'dàn chǎo fàn', vi: 'Cơm chiên trứng', opts: ['Cháo trắng', 'Mì xào tương đen', 'Cơm chiên trứng'] },
+    ];
+    let idx = Math.floor(Math.random() * dishes.length);
+    let msg = 'Khách vừa gọi món bằng tiếng Trung — chọn đúng món để đầu bếp ra lò ngay!';
+
+    const drawFood = (card: HTMLElement) => {
+      const d = dishes[idx % dishes.length];
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">Quán Bánh Bao & Mì Kéo (包子拉面馆)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Phục vụ đúng món chữ Hán để kiếm <strong>+20 Xu</strong> & <strong>+1 Đồ ăn Pet</strong>!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="text-align:center;padding:18px;border-radius:18px;background:linear-gradient(160deg,#FFF3E0,#FFE8D6);border:2px solid #F5B87A;margin-bottom:12px;">
+          <div style="font-size:12.5px;font-weight:800;color:#B84222;">Đơn hàng nóng hổi:</div>
+          <div class="hanzi" style="font-size:40px;font-weight:800;color:#261B2E;margin:4px 0;">${escapeHtml(d.zh)}</div>
+          <div style="font-size:14.5px;font-weight:700;color:#6A637B;">${escapeHtml(d.py)}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+          ${shuffleArr(d.opts).map((o) => `<button type="button" class="btn btn-soft" data-food-opt="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}
+        </div>
+        <div style="text-align:center;font-size:13px;font-weight:800;color:#0E7A64;">${escapeHtml(msg)}</div>
+      `;
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-food-opt]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (b.dataset.foodOpt === d.vi) {
+            petState.bambooCount++;
+            savePetState();
+            audioService.playSfx('ok');
+            confetti({ particleCount: 45, spread: 55, origin: { y: 0.6 } });
+            void grantWorldCoins(20, `Phục vụ ${d.zh}`);
+            msg = `Chuẩn vị! Ra lò ${d.vi} (+20 Xu & +1 phần ăn cho Pet)!`;
+            idx++;
+            drawFood(card);
+          } else {
+            audioService.playSfx('err');
+            msg = 'Nhầm món rồi, đọc kỹ chữ Hán phía trên rồi chọn lại nhé!';
+            drawFood(card);
+          }
+        });
+      });
+    };
+    openModal('', drawFood);
+  };
+
+  /** 🎡 TÍNH NĂNG MỚI 7: Vòng Quay Tiếng Trung May Mắn (Trả lời nhanh 1 từ -> Quay nhận thưởng Xu!) */
+  const openLuckyWheelModal = () => {
+    const quizzes = [
+      { zh: '漂亮', py: 'piào liang', vi: 'Xinh đẹp', opts: ['Xinh đẹp', 'Đắt quá', 'Nhanh lên'] },
+      { zh: '便宜', py: 'pián yi', vi: 'Rẻ', opts: ['Rẻ', 'Mới mẻ', 'Lớn'] },
+      { zh: '礼物', py: 'lǐ wù', vi: 'Quà tặng', opts: ['Quần áo', 'Quà tặng', 'Bưu điện'] },
+      { zh: '开心', py: 'kāi xīn', vi: 'Vui vẻ', opts: ['Buồn ngủ', 'Vui vẻ', 'Mệt mỏi'] },
+    ];
+    let qIdx = Math.floor(Math.random() * quizzes.length);
+    let canSpin = false;
+    let status = 'Trả lời đúng 1 từ vựng mua sắm để mở lượt quay miễn phí!';
+
+    const drawWheel = (card: HTMLElement) => {
+      const q = quizzes[qIdx % quizzes.length];
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">Vòng Quay Tiếng Trung (幸运转盘)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Đoán đúng từ vựng để quay thưởng <strong>+15 đến +50 Xu</strong>!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        ${
+          !canSpin
+            ? `
+          <div style="text-align:center;padding:16px;border-radius:18px;background:#FFF2F6;border:2px solid #F7B4C8;margin-bottom:12px;">
+            <div class="hanzi" style="font-size:40px;font-weight:800;color:#261B2E;">${escapeHtml(q.zh)}</div>
+            <div style="font-size:14px;font-weight:700;color:#6A637B;">${escapeHtml(q.py)}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+            ${shuffleArr(q.opts).map((o) => `<button type="button" class="btn btn-soft" data-lw-ans="${escapeHtml(o)}">${escapeHtml(o)}</button>`).join('')}
+          </div>`
+            : `
+          <div style="text-align:center;padding:20px;border-radius:18px;background:linear-gradient(145deg,#FFF7DE,#E4FAF3);border:2px solid #F5C443;margin-bottom:12px;">
+            <div style="font-size:15px;font-weight:800;color:#0E7A64;margin-bottom:12px;">Đã mở khóa lượt quay thưởng!</div>
+            <button type="button" class="btn btn-comm" data-lw-spin style="padding:12px 28px;font-size:16px;">Quay Vòng Quay Ngay!</button>
+          </div>`
+        }
+        <div style="text-align:center;font-size:13px;font-weight:800;color:#C5314E;">${escapeHtml(status)}</div>
+      `;
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-lw-ans]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (b.dataset.lwAns === q.vi) {
+            canSpin = true;
+            audioService.playSfx('ok');
+            status = 'Chính xác! Bấm nút để quay nhận thưởng!';
+            drawWheel(card);
+          } else {
+            audioService.playSfx('err');
+            status = 'Chưa đúng rồi, thử lại nhé!';
+            drawWheel(card);
+          }
+        });
+      });
+      card.querySelector('[data-lw-spin]')?.addEventListener('click', () => {
+        const rewards = [15, 20, 25, 35, 50];
+        const prize = rewards[Math.floor(Math.random() * rewards.length)];
+        canSpin = false;
+        qIdx++;
+        audioService.playSfx('ok');
+        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+        void grantWorldCoins(prize, 'Trúng thưởng Vòng Quay');
+        status = `Chúc mừng bạn quay trúng +${prize} Xu! Trả lời câu mới để quay tiếp!`;
+        drawWheel(card);
+      });
+    };
+    openModal('', drawWheel);
+  };
+
+  /** 🍵 TÍNH NĂNG MỚI 8: Trà Quán Thành Ngữ Giang Nam (文人茶馆 — Học Thành ngữ 4 chữ kiếm 25 Xu!) */
+  const openIdiomTeaModal = () => {
+    const idioms = [
+      { zh: '一举两得', py: 'yī jǔ liǎng dé', vi: 'Một công đôi việc', opts: ['Một công đôi việc', 'Đi một ngày đàng', 'Nước đến chân mới nhảy'] },
+      { zh: '马马虎虎', py: 'mǎ mǎ hū hū', vi: 'Qua loa, bình thường', opts: ['Rất nhanh nhẹn', 'Qua loa, bình thường', 'Cẩn thận tỉ mỉ'] },
+      { zh: '半途而废', py: 'bàn tú ér fèi', vi: 'Bỏ cuộc giữa chừng', opts: ['Kiên trì tới cùng', 'Học rộng tài cao', 'Bỏ cuộc giữa chừng'] },
+      { zh: '画蛇添足', py: 'huà shé tiān zú', vi: 'Vẽ rắn thêm chân (thừa thãi)', opts: ['Vẽ rắn thêm chân (thừa thãi)', 'Nhanh như cắt', 'Trăm nghe không bằng một thấy'] },
+    ];
+    let iIdx = Math.floor(Math.random() * idioms.length);
+    let msg = 'Thưởng trà cùng văn nhân và giải mã câu thành ngữ 4 chữ (成语)!';
+
+    const drawIdiom = (card: HTMLElement) => {
+      const it = idioms[iIdx % idioms.length];
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">Trà Quán Thành Ngữ (文人茶馆)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Giải đúng mỗi câu Thành ngữ 4 chữ thưởng ngay <strong>+25 Xu</strong>!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="text-align:center;padding:18px;border-radius:18px;background:linear-gradient(160deg,#E6F8F3,#FFF9EC);border:2px solid #8CE0CA;margin-bottom:12px;">
+          <div class="hanzi" style="font-size:38px;font-weight:800;color:#14594B;letter-spacing:4px;">${escapeHtml(it.zh)}</div>
+          <div style="font-size:14px;font-weight:700;color:#6A637B;margin-top:4px;">${escapeHtml(it.py)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+          ${shuffleArr(it.opts).map((o) => `<button type="button" class="btn btn-soft" data-id-opt="${escapeHtml(o)}" style="justify-content:flex-start;text-align:left;">${escapeHtml(o)}</button>`).join('')}
+        </div>
+        <div style="text-align:center;font-size:13px;font-weight:800;color:#0E7A64;">${escapeHtml(msg)}</div>
+      `;
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-id-opt]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (b.dataset.idOpt === it.vi) {
+            audioService.playSfx('ok');
+            confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+            void grantWorldCoins(25, `Giải thành ngữ ${it.zh}`);
+            msg = `Xuất sắc! "${it.zh}" nghĩa là "${it.vi}" (+25 Xu)!`;
+            iIdx++;
+            drawIdiom(card);
+          } else {
+            audioService.playSfx('err');
+            msg = 'Chưa chính xác rồi, nhấp ngụm trà rồi thử lại nhé!';
+            drawIdiom(card);
+          }
+        });
+      });
+    };
+    openModal('', drawIdiom);
+  };
+
+  /** 🍲 + 🏮 + 🎭 + 🖌️ + 🏛️ + 🚄 6 HOẠT ĐỘNG MỚI CHO 3 KHU PHỐ MỚI & CỔNG LIÊN THÀNH! */
+  const openThemedChineseQuiz = (opts: {
+    title: string;
+    subtitle: string;
+    rewardXu: number;
+    givePetFood?: boolean;
+    questions: { zh: string; py: string; answer: string; choices: string[]; hint?: string }[];
+  }) => {
+    let idx = Math.floor(Math.random() * opts.questions.length);
+    let msg = opts.subtitle;
+
+    const drawQuiz = (card: HTMLElement) => {
+      const q = opts.questions[idx % opts.questions.length];
+      const shuffled = shuffleArr(q.choices);
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:20px;">${escapeHtml(opts.title)}</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Trả lời đúng nhận <strong>+${opts.rewardXu} Xu</strong>${opts.givePetFood ? ' & <strong>+1 Đồ ăn Pet</strong>' : ''}!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="text-align:center;padding:18px;border-radius:18px;background:linear-gradient(160deg,#FFF5E6,#FDECEF);border:2px solid #F2C4A8;margin-bottom:12px;">
+          ${q.hint ? `<div style="font-size:12px;font-weight:800;color:#B84222;margin-bottom:4px;">${escapeHtml(q.hint)}</div>` : ''}
+          <div class="hanzi" style="font-size:38px;font-weight:800;color:#261B2E;letter-spacing:2px;">${escapeHtml(q.zh)}</div>
+          <div style="font-size:14.5px;font-weight:700;color:#6A637B;margin-top:4px;">${escapeHtml(q.py)}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px;">
+          ${shuffled.map((c) => `<button type="button" class="btn btn-soft" data-tq-opt="${escapeHtml(c)}" style="justify-content:flex-start;text-align:left;">${escapeHtml(c)}</button>`).join('')}
+        </div>
+        <div style="text-align:center;font-size:13px;font-weight:800;color:#0E7A64;">${escapeHtml(msg)}</div>
+      `;
+      card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelectorAll<HTMLElement>('[data-tq-opt]').forEach((b) => {
+        b.addEventListener('click', () => {
+          if (b.dataset.tqOpt === q.answer) {
+            if (opts.givePetFood) {
+              petState.bambooCount++;
+              savePetState();
+            }
+            audioService.playSfx('ok');
+            confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+            void grantWorldCoins(opts.rewardXu, opts.title);
+            msg = `Chính xác! "${q.zh}" → ${q.answer} (+${opts.rewardXu} Xu)!`;
+            idx++;
+            drawQuiz(card);
+          } else {
+            audioService.playSfx('err');
+            msg = 'Chưa đúng rồi, thử chọn lại đáp án khác nhé!';
+            drawQuiz(card);
+          }
+        });
+      });
+    };
+    openModal('', drawQuiz);
+  };
+
+  const openIntercityHubModal = () => {
+    const cities = [
+      { nameVi: 'Thành Phố Ngọc Bảo', nameZh: '玉宝城', badge: 'Đang ở đây · 8 Khu phố', desc: 'Quảng trường, Học viện, Phố mua sắm, Gara, Chợ đêm, Văn hóa, Nhà ga & Hồ Tây Hồ.', ready: true },
+      { nameVi: 'Thượng Hải Tân Thế Giới', nameZh: '上海外滩', badge: 'Sắp mở · Thành phố 2', desc: 'Bến Thượng Hải, Tháp Minh Châu Phương Đông, Phố Nam Kinh & Cảng Du Thuyền!', ready: false },
+      { nameVi: 'Cổ Đô Trường An', nameZh: '大唐长安', badge: 'Sắp mở · Thành phố 3', desc: 'Đại Đường Bất Dạ Thành, Tháp Đại Nhạn, Đèn Lồng Nghìn Năm & Phố Hán Phục!', ready: false },
+      { nameVi: 'Thành Đô Vương Quốc Gấu Trúc', nameZh: '成都熊猫谷', badge: 'Sắp mở · Thành phố 4', desc: 'Thung lũng Gấu Trúc, Phố Cổ Cẩm Lý, Trà Quán & Lẩu Tứ Xuyên Đại Tiệc!', ready: false },
+    ];
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;font-size:20px;">🚄 Nhà Ga Cao Tốc Liên Thành (玉宝高铁站)</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Cổng kết nối sang các <strong>Thành Phố Mới</strong> — Hộ chiếu của bạn đang có <strong>${passportStamps.size}/34</strong> con dấu!</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:14px;">
+        ${cities
+          .map(
+            (c) => `
+          <div style="padding:12px 14px;border-radius:16px;background:${c.ready ? '#E6FAF4' : '#F8F6F2'};border:2px solid ${c.ready ? '#15B89A' : '#E2DACF'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <strong style="font-size:14.5px;color:#1F1B2E;">${escapeHtml(c.nameVi)}</strong>
+              <span style="font-size:10.5px;padding:2px 7px;border-radius:999px;background:${c.ready ? '#15B89A' : '#FFF0D6'};color:${c.ready ? '#FFF' : '#9E6210'};font-weight:800;">${escapeHtml(c.badge)}</span>
+            </div>
+            <div class="hanzi" style="font-size:13px;color:#C5314E;font-weight:700;margin:2px 0 4px;">${escapeHtml(c.nameZh)}</div>
+            <div style="font-size:12px;color:#574E66;line-height:1.4;">${escapeHtml(c.desc)}</div>
+          </div>`,
+          )
+          .join('')}
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1.5px dashed #E2DACF;">
+        <span style="font-size:12px;color:#574E66;">🎫 Đóng mộc vé tàu sớm tại Nhà Ga để tích lũy Xu chuẩn bị xuất hành!</span>
+        <button type="button" class="btn btn-sm btn-comm" data-station-checkin>🔖 Check-in Ga Cao Tốc (+20 Xu)</button>
+      </div>
+    `,
+      (card) => {
+        card.querySelector('[data-station-checkin]')?.addEventListener('click', () => {
+          audioService.playSfx('ok');
+          confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
+          void grantWorldCoins(20, 'Check-in Nhà Ga Cao Tốc Liên Thành');
+          engine.sayPlayer({ zh: '买好高铁票，准备去下一个城市啦！', py: 'Mǎi hǎo gāo tiě piào, zhǔn bèi qù xià yí gè chéng shì la!', vi: 'Đã check-in vé Tàu Cao Tốc, sẵn sàng sang Thành Phố mới!' });
+          closeModal();
+        });
+      },
+    );
+  };
+
+  const handleStationAction = (action: StationActionId, station?: InteriorStation) => {
+    engine.clearInputs();
+    switch (action) {
+      case 'open_tour_bus':
+        openTourBusModal();
+        break;
+      case 'open_delivery_post':
+        openDeliveryPostModal();
+        break;
+      case 'open_fishing_lake':
+        openFishingZone('west_lake');
+        break;
+      case 'open_fish_shop': {
+        let localFishState = loadFishingState();
+        openFishShopModal(root, 'Tiệm Cá Hồ Tây', {
+          getState: () => localFishState,
+          setState: (next) => {
+            localFishState = next;
+          },
+          onWalletChanged: (c, jp, jl) => {
+            updateCoinsDisplay(c);
+            updateJadeDisplay(jp + jl, jp, jl);
+          },
+          onToast: showWorldToast,
+        });
+        break;
+      }
+      case 'open_food_stall':
+        openFoodStallModal();
+        break;
+      case 'open_lucky_wheel':
+        openLuckyWheelModal();
+        break;
+      case 'open_idiom_tea':
+        openIdiomTeaModal();
+        break;
+      case 'open_hotpot_quiz':
+        openThemedChineseQuiz({
+          title: '🍲 Nhà Hàng Lẩu Tứ Xuyên (四川火锅店)',
+          subtitle: 'Chọn đúng món lẩu khách gọi bằng tiếng Trung để phục vụ!',
+          rewardXu: 25,
+          givePetFood: true,
+          questions: [
+            { zh: '鸳鸯火锅', py: 'yuān yāng huǒ guō', answer: 'Lẩu Uyên Ương 2 ngăn', choices: ['Lẩu Uyên Ương 2 ngăn', 'Mì vịt tiềm', 'Gà nướng mật ong'] },
+            { zh: '微辣', py: 'wēi là', answer: 'Cay nhẹ (ít cay)', choices: ['Siêu cay tê', 'Cay nhẹ (ít cay)', 'Không bỏ hành'] },
+            { zh: '肥牛卷', py: 'féi niú juǎn', answer: 'Ba chỉ bò cuộn nhúng lẩu', choices: ['Tôm viên thả lẩu', 'Nấm kim châm', 'Ba chỉ bò cuộn nhúng lẩu'] },
+            { zh: '金针菇', py: 'jīn zhēn gū', answer: 'Nấm kim châm', choices: ['Rau cải thảo', 'Nấm kim châm', 'Đậu phụ non'] },
+          ],
+        });
+        break;
+      case 'open_lantern_riddle':
+        openThemedChineseQuiz({
+          title: '🏮 Đèn Lồng Đố Chữ Nguyên Tiêu (元宵灯谜)',
+          subtitle: 'Giải câu đố ghép bộ thủ Hán tự treo trên đèn lồng!',
+          rewardXu: 25,
+          questions: [
+            { hint: 'Câu đố: Mặt trời (日) + Mặt trăng (月) ghép thành chữ gì?', zh: '日 + 月 = ?', py: 'míng (sáng rực)', answer: '明 (Minh — Sáng rõ)', choices: ['明 (Minh — Sáng rõ)', '好 (Hảo — Tốt đẹp)', '休 (Hưu — Nghỉ ngơi)'] },
+            { hint: 'Câu đố: Người (亻) tựa gốc cây (木) là chữ gì?', zh: '亻 + 木 = ?', py: 'xiū (nghỉ ngơi)', answer: '休 (Hưu — Nghỉ ngơi)', choices: ['林 (Lâm — Rừng cây)', '休 (Hưu — Nghỉ ngơi)', '体 (Thể — Cơ thể)'] },
+            { hint: 'Câu đố: Phụ nữ (女) bên cạnh con nhỏ (子) là chữ gì?', zh: '女 + 子 = ?', py: 'hǎo (tốt, yêu thương)', answer: '好 (Hảo — Tốt đẹp)', choices: ['安 (An — Bình an)', '家 (Gia — Gia đình)', '好 (Hảo — Tốt đẹp)'] },
+          ],
+        });
+        break;
+      case 'open_theater_quiz':
+        openThemedChineseQuiz({
+          title: '🎭 Rạp Hát & Cổ Nhạc Đường (古风戏院)',
+          subtitle: 'Thử thách nhận diện Nhạc cụ cổ phong & Thanh điệu Pinyin!',
+          rewardXu: 25,
+          questions: [
+            { zh: '古筝', py: 'gǔ zhēng', answer: 'Đàn Tranh Cổ (Cổ Tranh)', choices: ['Đàn Tranh Cổ (Cổ Tranh)', 'Sáo Trúc', 'Trống Lễ Hội'] },
+            { zh: '琵琶', py: 'pí pa', answer: 'Đàn Tỳ Bà', choices: ['Đàn Nhị Hồ', 'Đàn Tỳ Bà', 'Chuông Đồng'] },
+            { hint: 'Thanh điệu: "mā · má · mǎ · mà" — chữ 妈 (mā) thuộc thanh mấy?', zh: '妈 (mā)', py: 'Mẹ', answer: 'Thanh 1 (ngang cao)', choices: ['Thanh 1 (ngang cao)', 'Thanh 2 (đi lên)', 'Thanh 3 (uốn xuống lên)'] },
+            { hint: 'Thanh điệu: chữ 马 (mǎ) nghĩa là Con Ngựa thuộc thanh mấy?', zh: '马 (mǎ)', py: 'Con ngựa', answer: 'Thanh 3 (uốn xuống lên)', choices: ['Thanh 4 (xuống dứt khoát)', 'Thanh 1 (ngang cao)', 'Thanh 3 (uốn xuống lên)'] },
+          ],
+        });
+        break;
+      case 'open_calligraphy_quiz':
+        openThemedChineseQuiz({
+          title: '🖌️ Thư Pháp Đường (书法馆)',
+          subtitle: 'Đọc đúng chữ thư pháp & Văn phòng tứ bảo Trung Hoa!',
+          rewardXu: 25,
+          questions: [
+            { zh: '毛笔', py: 'máo bǐ', answer: 'Bút lông viết thư pháp', choices: ['Giấy tuyên chỉ', 'Bút lông viết thư pháp', 'Nghiên mực đá'] },
+            { zh: '山水画', py: 'shān shuǐ huà', answer: 'Tranh thủy mặc sơn thủy', choices: ['Tranh thủy mặc sơn thủy', 'Chữ khắc ấn triện', 'Đèn lồng giấy'] },
+            { zh: '福', py: 'fú', answer: 'Phúc (May mắn, hạnh phúc)', choices: ['Lộc (Tài lộc)', 'Thọ (Trường thọ)', 'Phúc (May mắn, hạnh phúc)'] },
+          ],
+        });
+        break;
+      case 'open_museum_quiz':
+        openThemedChineseQuiz({
+          title: '🏛️ Bảo Tàng Văn Hóa Ngọc Bảo (文化博物馆)',
+          subtitle: 'Khám phá di sản văn hóa & danh thắng nổi tiếng Trung Hoa!',
+          rewardXu: 25,
+          questions: [
+            { zh: '万里长城', py: 'Wàn lǐ Cháng chéng', answer: 'Vạn Lý Trường Thành', choices: ['Tử Cấm Thành', 'Vạn Lý Trường Thành', 'Tây Hồ Hàng Châu'] },
+            { zh: '青花瓷', py: 'qīng huā cí', answer: 'Gốm sứ Hoa Lam (Thanh Hoa)', choices: ['Lụa tơ tằm Tô Châu', 'Trà Long Tỉnh', 'Gốm sứ Hoa Lam (Thanh Hoa)'] },
+            { zh: '兵马俑', py: 'Bīng mǎ yǒng', answer: 'Đội quân Đất Nung Tây An', choices: ['Đội quân Đất Nung Tây An', 'Chùa Thiếu Lâm', 'Cố Cung Bắc Kinh'] },
+          ],
+        });
+        break;
+      case 'open_intercity_hub':
+        openIntercityHubModal();
+        break;
+      case 'open_study_34':
+        void openAcademyModal();
+        break;
+      case 'open_review_fsrs':
+        launchLearningRoute('#/review');
+        break;
+      case 'open_pass':
+        launchLearningRoute('#/pass');
+        break;
+      case 'open_arena_game':
+        openArenaModal();
+        break;
+      case 'open_shop_hair':
+        openBoutiqueModal('shop_hair', '✂️ Salon Tóc & Biểu Cảm (美发屋)');
+        break;
+      case 'open_shop_fashion':
+        openBoutiqueModal('shop_fashion', '🛍️ SHOP Thời Trang · Thử & Mua Tại Chỗ (汉服时装店)');
+        break;
+      case 'open_shop_wings':
+        openBoutiqueModal('shop_wings', '✨ SHOP Phụ Kiện Lưng · Hào Quang & Vệt Xe (背饰工坊)');
+        break;
+      case 'open_shop_pet':
+        openBoutiqueModal('shop_pet', '🐾 Quầy Mua & Đổi Pet Bao (宠物店)');
+        break;
+      case 'open_shop_realestate':
+        openRealEstateShopModal(buildHousingModalContext());
+        break;
+      case 'open_shop_furniture':
+        openFurnitureShopModal(buildHousingModalContext());
+        break;
+      case 'open_my_homes':
+        openMyHomesModal(buildHousingModalContext());
+        break;
+      case 'open_pet_training':
+        openPetTrainingModal();
+        break;
+      case 'open_garage_showroom':
+        openGarageModal(station?.showcaseVehicleId);
+        break;
+      case 'open_boba_roleplay':
+        openBobaRoleplayModal();
+        break;
+      case 'open_home_wardrobe':
+        openHomeModal();
+        break;
+      case 'open_bamboo_harvest':
+        petState.bambooCount += 2;
+        savePetState();
+        confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
+        audioService.playSfx('ok');
+        void grantWorldCoins(10, 'Thu hoạch Vườn Tre');
+        engine.sayPlayer({
+          zh: '收获嫩竹啦！喂给玉宝吃吧！',
+          py: 'Shōu huò nèn zhú la! Wèi gěi Yù bǎo chī ba!',
+          vi: `Thu hoạch +10 Xu & +2 Măng Tre (Kho có ${petState.bambooCount} 🎋) — mang về cho Pet ăn nha!`,
+        });
+        break;
+      case 'open_police_report':
+        openPoliceStationModal(openModal, {
+          initialTab: 'player_report',
+          sceneName: engine.getScene().nameVi,
+          playerName: learnerName,
+          onFeedback: (msg) => engine.sayPlayer(msg),
+        });
+        break;
+      case 'open_bug_report':
+        openPoliceStationModal(openModal, {
+          initialTab: 'bug_report',
+          sceneName: engine.getScene().nameVi,
+          playerName: learnerName,
+          onFeedback: (msg) => engine.sayPlayer(msg),
+        });
+        break;
+      case 'open_hospital_clinic': {
+        void (async () => {
+          const allCards = await getAllCards();
+          const weak = allCards
+            .slice()
+            .sort((a, b) => (b.card.lapses ?? 0) - (a.card.lapses ?? 0))
+            .slice(0, 6)
+            .map((c) => ({
+              zh: c.hanzi,
+              py: c.pinyin || generatePinyin(c.hanzi),
+              vi: `${c.meaningVi} (quên ${c.card.lapses ?? 0} lần)`,
+            }));
+          openHospitalModal(openModal, {
+            weakWords: weak,
+            petName: 'Pet Bao',
+            petLevel: petState.level,
+            onRewardCoins: (amt, reason) => {
+              audioService.playSfx('ok');
+              void grantWorldCoins(amt, reason);
+            },
+            onHealPet: () => {
+              petState.exp += 30;
+              petState.hunger = 100;
+              petState.mood = 100;
+              if (petState.exp >= 100) {
+                petState.level++;
+                petState.exp -= 100;
+              }
+              savePetState();
+              audioService.playSfx('ok');
+              confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
+            },
+            onSay: (m) => engine.sayPlayer(m),
+          });
+        })();
+        break;
+      }
+      case 'open_city_library':
+        openCityLibraryModal();
+        break;
+      case 'open_city_bank':
+        openCityBankModal();
+        break;
+      case 'open_street_vendor':
+        openStreetVendorModal(station?.vendorKind);
+        break;
+      case 'open_night_fashion_bargain':
+        openNightMarketFashionModal();
+        break;
+    }
+  };
+
+  const openCityLibraryModal = () => {
+    const stories = [
+      {
+        title: 'Buổi sáng ở Thành Phố Ngọc Bảo',
+        zh: '早上好！我和玉宝一起去奶茶小店喝珍珠奶茶，再去中文学院上课。',
+        vi: 'Chào buổi sáng! Tôi cùng Bé Bao đi quán Trà Sữa uống trà sữa trân châu, rồi tới Học Viện học tiếng Trung.',
+      },
+      {
+        title: 'Dạo Phố Chợ Đêm rực rỡ',
+        zh: '夜市的冰糖葫芦又酸又甜，羊肉串非常香！我们还在平价摊买了新衣服。',
+        vi: 'Kẹo hồ lô Chợ Đêm chua chua ngọt ngọt, xiên nướng cừu cực kỳ thơm! Tụi mình còn mua được quần áo mới giá hời ở sạp bình dân.',
+      },
+      {
+        title: 'Chèo thuyền trên Hồ Tây Hồ',
+        zh: '西湖的风景真美呀！微风吹过柳树，我们划龙舟还钓到了汉字锦鲤！',
+        vi: 'Cảnh Hồ Tây Hồ đẹp quá trời! Gió nhẹ thổi qua rặng liễu, tụi mình chèo thuyền rồng còn câu được cá chép Hán Tự!',
+      },
+    ];
+    let idx = 0;
+    const renderLib = () => {
+      const s = stories[idx % stories.length];
+      openModal(
+        `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:19px;">📚 Thư Viện Song Ngữ Ngọc Bảo (玉宝图书馆)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Đọc truyện ngắn song ngữ Hán-Pinyin-Việt & bấm từ vàng để tra nghĩa</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+          ${stories.map((_st, i) => `<button type="button" class="btn btn-sm ${i === idx ? 'btn-comm' : 'btn-soft'}" data-lib-pick="${i}">Truyện ${i + 1}</button>`).join('')}
+        </div>
+        <div style="padding:14px;border-radius:14px;background:#FBF7EE;border:1.5px solid #E6D8C0;margin-bottom:12px;">
+          <div style="font-weight:800;font-size:15px;color:#2D6A62;margin-bottom:8px;">📖 ${escapeHtml(s.title)}</div>
+          <div style="font-size:18px;line-height:1.9;">${renderClickableHanzi(s.zh)}</div>
+          <div style="font-size:13px;font-weight:600;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;margin-top:6px;">${escapeHtml(generatePinyin(s.zh))}</div>
+          <div style="font-size:13px;color:#574E66;margin-top:8px;padding-top:8px;border-top:1px dashed #DFD2BC;">${escapeHtml(s.vi)}</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-comm" data-lib-claim>✨ Đã đọc xong truyện (+20 Xu)</button>
+      `,
+        (card) => {
+          wireWordChips(card);
+          card.querySelectorAll<HTMLElement>('[data-lib-pick]').forEach((b) => {
+            b.addEventListener('click', () => {
+              idx = Number(b.dataset.libPick ?? 0);
+              renderLib();
+            });
+          });
+          card.querySelector('[data-lib-claim]')?.addEventListener('click', () => {
+            audioService.playSfx('ok');
+            confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
+            void grantWorldCoins(20, 'Đọc truyện song ngữ tại Thư Viện');
+            engine.sayPlayer({ zh: '读书真有趣！', py: 'Dú shū zhēn yǒu qù!', vi: 'Đọc truyện song ngữ ở Thư Viện nhận +20 Xu!' });
+            closeModal();
+          });
+        },
+      );
+    };
+    renderLib();
+  };
+
+  const openCityBankModal = () => {
+    const todayKey = `yubao-bank-interest-${new Date().toISOString().slice(0, 10)}`;
+    const claimed = localStorage.getItem(todayKey) === '1';
+    const interest = Math.min(100, 20 + progress.streak * 5);
+    openModal(
+      `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <h3 style="margin:0;font-size:19px;">🏦 Ngân Hàng Ngọc Bảo (玉宝银行)</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Gửi tiết kiệm chuỗi ngày học (Streak) nhận lãi Xu mỗi ngày!</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div style="padding:12px;border-radius:14px;background:#FFFBEB;border:1.5px solid #F5C443;">
+          <div style="font-size:11.5px;color:#92400E;font-weight:700;">Số dư Xu</div>
+          <div style="font-size:22px;font-weight:900;color:#B45309;">🎋 ${coins} Xu</div>
+        </div>
+        <div style="padding:12px;border-radius:14px;background:#EFF6FF;border:1.5px solid #93C5FD;">
+          <div style="font-size:11.5px;color:#1E40AF;font-weight:700;">Ngọc & Streak</div>
+          <div style="font-size:18px;font-weight:900;color:#1D4ED8;">💎 ${jadeBal} · 🔥 ${progress.streak} ngày</div>
+        </div>
+      </div>
+      <div style="padding:12px;border-radius:14px;background:#F7F3EC;border:1.5px solid #E6DDD0;margin-bottom:12px;">
+        <div style="font-weight:800;font-size:14px;">💰 Lãi suất Streak hôm nay: <span style="color:#0E7A64;">+${interest} Xu</span></div>
+        <div style="font-size:12px;color:#6A637B;margin-top:3px;">Công thức: 20 Xu cơ bản + 5 Xu × số ngày Streak liên tiếp (tối đa 100 Xu/ngày).</div>
+      </div>
+      <button type="button" class="btn btn-comm" data-bank-claim ${claimed ? 'disabled' : ''} style="width:100%;justify-content:center;">
+        ${claimed ? '✓ Đã nhận lãi suất hôm nay (quay lại ngày mai nhé!)' : `✨ Nhận ngay +${interest} Xu`}
+      </button>
+    `,
+      (card) => {
+        card.querySelector('[data-bank-claim]')?.addEventListener('click', () => {
+          if (localStorage.getItem(todayKey) === '1') return;
+          localStorage.setItem(todayKey, '1');
+          audioService.playSfx('ok');
+          confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
+          void grantWorldCoins(interest, 'Nhận lãi suất Streak Ngân Hàng Ngọc Bảo');
+          engine.sayPlayer({ zh: '领到竹币利息啦！', py: 'Lǐng dào zhú bì lì xī la!', vi: `Nhận +${interest} Xu lãi suất Streak tại Ngân Hàng!` });
+          closeModal();
+        });
+      },
+    );
+  };
+
+  const openStreetVendorModal = (vendorKind?: string) => {
+    const bag = loadSnackBag();
+    const list = vendorKind && vendorKind !== 'cheap_fashion' ? STREET_FOODS.filter((f) => f.vendorKind === vendorKind) : STREET_FOODS;
+    const shown = list.length > 0 ? list : STREET_FOODS;
+    let msg = '';
+    const renderVendor = () => {
+      const curBag = loadSnackBag();
+      openModal(
+        `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:19px;">🍡 Món Hot Lề Đường & Hàng Rong (街头美食)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>🎋 ${coins} Xu</strong> · Mua ăn ngay hoặc cất túi giao cho nhiệm vụ NPC!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        ${msg ? `<div style="padding:7px 10px;margin-bottom:9px;border-radius:10px;background:#E8FAF4;border:1.5px solid #15B89A;color:#0E7A64;font-size:12px;font-weight:800;">${escapeHtml(msg)}</div>` : ''}
+        <div class="yw-item-grid" style="max-height:330px;overflow-y:auto;">
+          ${shown
+            .map(
+              (f) => `
+            <div class="yw-item-btn" style="align-items:flex-start;text-align:left;padding:10px;cursor:default;">
+              <div style="font-size:24px;">${f.emoji}</div>
+              <div style="font-weight:800;font-size:12.5px;">${escapeHtml(f.nameVi)}</div>
+              <div style="font-size:12px;font-weight:700;color:#C5314E;">${escapeHtml(f.nameZh)} · <span style="font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;color:#5D5670;">${escapeHtml(f.py)}</span></div>
+              <div style="font-size:11px;color:#0E7A64;font-weight:700;margin:2px 0 6px;">Đang có: x${curBag[f.id] ?? 0}</div>
+              <button type="button" class="btn btn-sm btn-comm" data-buy-food="${f.id}" style="width:100%;justify-content:center;">🎋 Mua (${f.priceXu} Xu)</button>
+            </div>`,
+            )
+            .join('')}
+        </div>
+      `,
+        (card) => {
+          card.querySelectorAll<HTMLElement>('[data-buy-food]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const f = STREET_FOODS.find((x) => x.id === b.dataset.buyFood);
+              if (!f) return;
+              const res = await spendWorldCoins(f.priceXu);
+              if (!res.ok) {
+                audioService.playSfx('err');
+                msg = res.error ?? 'Chưa đủ Xu!';
+                renderVendor();
+                return;
+              }
+              updateCoinsDisplay(res.coins);
+              addSnackToBag(f.id, 1);
+              audioService.playSfx('ok');
+              engine.sayPlayer({ zh: f.eatZh, py: generatePinyin(f.eatZh), vi: f.eatVi });
+              msg = `✅ Đã mua 1 ${f.nameVi} (lưu vào túi ăn vặt & có thể giao cho NPC)!`;
+              renderVendor();
+            });
+          });
+        },
+      );
+    };
+    void bag;
+    renderVendor();
+  };
+
+  const openNightMarketFashionModal = () => {
+    let bargained = false;
+    let msg = '';
+    const challenge = BARGAIN_CHALLENGES[Math.floor(Math.random() * BARGAIN_CHALLENGES.length)];
+    const order = shuffledOrder(challenge, challenge.choices.length);
+
+    const renderNm = () => {
+      openModal(
+        `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:19px;">🏮 Sạp Quần Áo Giá Rẻ Chợ Đêm (夜市平价潮衣摊)</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>🎋 ${coins} Xu</strong> · Đồ bình dân 14–45 Xu · Mặc cả bằng tiếng Trung giảm ngay 30%!</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        ${
+          !bargained
+            ? `
+          <div style="padding:10px 12px;margin-bottom:10px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F59414;">
+            <div style="font-weight:800;font-size:13px;color:#B45309;margin-bottom:6px;">💬 Mặc cả tiếng Trung giảm giá 30%: ${escapeHtml(challenge.promptVi)}</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${order
+                .map(
+                  (i) => `<button type="button" class="btn btn-sm btn-soft" data-bargain-ans="${escapeHtml(challenge.choices[i])}">${escapeHtml(challenge.choices[i])} <span style="font-size:11px;color:#6A637B;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;">(${escapeHtml(generatePinyin(challenge.choices[i]))})</span></button>`,
+                )
+                .join('')}
+            </div>
+          </div>`
+            : `<div style="padding:8px 11px;margin-bottom:10px;border-radius:10px;background:#E8FAF4;border:1.5px solid #15B89A;color:#0E7A64;font-size:12.5px;font-weight:800;">🎉 Mặc cả thành công! Toàn bộ sạp Chợ Đêm đã GIẢM GIÁ 30%!</div>`
+        }
+        ${msg ? `<div style="padding:7px 10px;margin-bottom:8px;border-radius:10px;background:#FDECEF;color:#C5314E;font-size:12px;font-weight:800;">${escapeHtml(msg)}</div>` : ''}
+        <div class="yw-item-grid" style="max-height:280px;overflow-y:auto;">
+          ${NIGHT_MARKET_DEALS.map((d) => {
+            const owned = ownedCosmetics.has(d.cosmeticKey);
+            const price = bargained ? d.bargainPriceXu : d.basePriceXu;
+            return `
+              <div class="yw-item-btn ${owned ? 'is-active' : ''}" style="padding:9px;cursor:default;">
+                <span style="font-size:24px;">${d.emoji}</span>
+                <div style="font-weight:800;font-size:12px;">${escapeHtml(d.nameVi)}</div>
+                <div style="font-size:11px;color:#6A637B;">${escapeHtml(d.nameZh)}</div>
+                <button type="button" class="btn btn-sm ${owned ? 'btn-soft' : 'btn-comm'}" data-buy-nm="${d.id}" style="margin-top:6px;width:100%;justify-content:center;">
+                  ${owned ? '✓ Đã sở hữu · Mặc ngay' : `🎋 ${price} Xu${bargained ? ` (Gốc ${d.basePriceXu})` : ''}`}
+                </button>
+              </div>`;
+          }).join('')}
+        </div>
+      `,
+        (card) => {
+          card.querySelectorAll<HTMLElement>('[data-bargain-ans]').forEach((b) => {
+            b.addEventListener('click', () => {
+              if (b.dataset.bargainAns === challenge.correct) {
+                bargained = true;
+                msg = '';
+                audioService.playSfx('ok');
+                confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+                engine.sayPlayer({ zh: challenge.correct, py: generatePinyin(challenge.correct), vi: 'Mặc cả thành công tại Chợ Đêm, giảm giá 30%!' });
+              } else {
+                audioService.playSfx('err');
+                msg = 'Cô chủ sạp cười: "Câu này chưa phải câu mặc cả đâu, chọn lại nhé!"';
+              }
+              renderNm();
+            });
+          });
+          card.querySelectorAll<HTMLElement>('[data-buy-nm]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const deal = NIGHT_MARKET_DEALS.find((x) => x.id === b.dataset.buyNm);
+              if (!deal) return;
+              if (!ownedCosmetics.has(deal.cosmeticKey)) {
+                const price = bargained ? deal.bargainPriceXu : deal.basePriceXu;
+                const res = await spendWorldCoins(price);
+                if (!res.ok) {
+                  audioService.playSfx('err');
+                  msg = res.error ?? 'Chưa đủ Xu!';
+                  renderNm();
+                  return;
+                }
+                updateCoinsDisplay(res.coins);
+                ownedCosmetics.add(deal.cosmeticKey);
+                saveOwnedCosmetics(ownedCosmetics);
+              }
+              avatar = { ...avatar, ...deal.patch };
+              saveChibiAvatar(avatar);
+              engine.setAvatar(avatar);
+              refreshMiniPortrait();
+              audioService.playSfx('ok');
+              msg = `✨ Đã mặc ${deal.nameVi}!`;
+              renderNm();
+            });
+          });
+        },
+      );
+    };
+    renderNm();
+  };
+
+  const openPrivateDmModal = (peerId: string, peerName: string, roleVi: string) => {
+    let errMsg = '';
+    const renderDm = () => {
+      const thread = loadDmThread(peerId);
+      openModal(
+        `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:18px;">💬 Nhắn tin riêng · ${escapeHtml(peerName)}</h3>
+            <div style="font-size:12px;color:#6A637B;">${escapeHtml(roleVi)} · 🛡️ Kiểm duyệt Safe-Chat 4 lớp</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="height:220px;overflow-y:auto;padding:10px;border-radius:14px;background:#F7F3EC;border:1.5px solid #E6DDD0;display:flex;flex-direction:column;gap:8px;margin-bottom:10px;" data-dm-list>
+          ${
+            thread.length === 0
+              ? `<div style="text-align:center;color:#6A637B;font-size:12.5px;margin-top:70px;">Chưa có tin nhắn nào. Gửi lời chào tiếng Trung hoặc tiếng Việt tới ${escapeHtml(peerName)} nhé!</div>`
+              : thread
+                  .map(
+                    (m) => `
+                <div style="align-self:${m.from === 'me' ? 'flex-end' : 'flex-start'};max-width:82%;padding:8px 11px;border-radius:12px;background:${m.from === 'me' ? '#15B89A' : '#FFFFFF'};color:${m.from === 'me' ? '#FFFFFF' : '#2E2438'};border:1px solid ${m.from === 'me' ? '#0E967D' : '#E6DDD0'};font-size:13px;">
+                  <div style="font-weight:700;">${escapeHtml(m.text)}</div>
+                  ${m.py ? `<div style="font-size:11.5px;opacity:0.85;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;">${escapeHtml(m.py)}</div>` : ''}
+                  ${m.vi ? `<div style="font-size:11.5px;opacity:0.8;">${escapeHtml(m.vi)}</div>` : ''}
+                  <div style="font-size:10px;opacity:0.65;margin-top:2px;text-align:right;">${escapeHtml(m.at)}</div>
+                </div>`,
+                  )
+                  .join('')
+          }
+        </div>
+        ${errMsg ? `<div style="padding:6px 10px;margin-bottom:8px;border-radius:9px;background:#FDECEF;color:#C5314E;font-size:12px;font-weight:700;">${escapeHtml(errMsg)}</div>` : ''}
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+          ${['你好！', '一起去夜市玩吗？', '你的汉服真漂亮！'].map((q) => `<button type="button" class="yw-pill yw-btn" data-dm-quick="${q}" style="padding:3px 9px;font-size:11.5px;">${q}</button>`).join('')}
+        </div>
+        <form data-dm-form style="display:flex;gap:8px;">
+          <input name="text" maxlength="120" required placeholder="Nhập tin nhắn riêng (Việt / Trung)..." style="flex:1;padding:8px 11px;border-radius:10px;border:1.5px solid #DDD3C5;font:inherit;" />
+          <button type="submit" class="btn btn-sm btn-comm">Gửi</button>
+        </form>
+      `,
+        (card) => {
+          const listEl = card.querySelector<HTMLElement>('[data-dm-list]');
+          if (listEl) listEl.scrollTop = listEl.scrollHeight;
+          const send = (txt: string) => {
+            const res = sendSafeDm(peerId, peerName, txt);
+            if (!res.ok) {
+              audioService.playSfx('err');
+              errMsg = res.errorVi ?? 'Tin nhắn không hợp lệ!';
+            } else {
+              audioService.playSfx('ok');
+              errMsg = '';
+            }
+            renderDm();
+          };
+          card.querySelectorAll<HTMLElement>('[data-dm-quick]').forEach((b) => {
+            b.addEventListener('click', () => send(b.dataset.dmQuick ?? '你好！'));
+          });
+          card.querySelector<HTMLFormElement>('[data-dm-form]')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget as HTMLFormElement);
+            send(String(fd.get('text') ?? ''));
+          });
+        },
+      );
+    };
+    renderDm();
+  };
+
+  const openNpcQuestModal = (npcId: string, npcName: string) => {
+    const info = getNpcQuestStatus(npcId);
+    if (!info) return;
+    const { quest, status } = info;
+    let feedback = '';
+    const renderQ = () => {
+      const latest = getNpcQuestStatus(npcId);
+      const curSt = latest?.status ?? status;
+      const order = quest.quizChoices ? shuffledOrder(quest, quest.quizChoices.length) : [];
+      openModal(
+        `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div>
+            <h3 style="margin:0;font-size:18px;">📜 Nhiệm vụ · ${escapeHtml(quest.titleVi)}</h3>
+            <div style="font-size:12px;color:#6A637B;">Từ ${escapeHtml(npcName)} · Phần thưởng: <strong style="color:#0E7A64;">+${quest.rewardXu} Xu</strong></div>
+          </div>
+          <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
+        </div>
+        <div style="padding:12px;border-radius:14px;background:#F7F3EC;border:1.5px solid #E6DDD0;margin-bottom:12px;">
+          <div style="font-size:16px;font-weight:800;">${escapeHtml(quest.introZh)}</div>
+          <div style="font-size:12.5px;color:#5D5670;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;margin-top:2px;">${escapeHtml(generatePinyin(quest.introZh))}</div>
+          <div style="font-size:12.5px;color:#574E66;margin-top:5px;">${escapeHtml(quest.introVi)}</div>
+        </div>
+        ${feedback ? `<div style="padding:7px 10px;margin-bottom:10px;border-radius:10px;background:#FFF7EB;border:1.5px solid #F59414;color:#B45309;font-size:12px;font-weight:800;">${escapeHtml(feedback)}</div>` : ''}
+        ${
+          curSt === 'completed'
+            ? `<div style="padding:10px;border-radius:12px;background:#E8FAF4;color:#0E7A64;font-weight:800;text-align:center;">✅ Bạn đã hoàn thành nhiệm vụ này rồi!</div>`
+            : quest.kind === 'quiz_talk' && quest.quizChoices
+              ? `
+            <div style="font-weight:700;font-size:13px;margin-bottom:8px;">${escapeHtml(quest.quizQuestionVi ?? '')}</div>
+            <div style="display:flex;flex-direction:column;gap:7px;">
+              ${order.map((i) => `<button type="button" class="btn btn-soft" data-q-ans="${escapeHtml(quest.quizChoices![i])}" style="justify-content:flex-start;">${escapeHtml(quest.quizChoices![i])}</button>`).join('')}
+            </div>`
+              : curSt === 'ready'
+                ? `<button type="button" class="btn btn-comm" data-q-deliver style="width:100%;justify-content:center;">🎁 Giao đồ & Nhận +${quest.rewardXu} Xu!</button>`
+                : curSt === 'active'
+                  ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn btn-sm btn-comm" data-q-open-food>🍡 Mở Xe Hàng Rong mua món ngay</button>
+                      <span style="font-size:12px;color:#6A637B;align-self:center;">Mua xong quay lại gặp ${escapeHtml(npcName)} nhận thưởng!</span>
+                    </div>`
+                  : `<button type="button" class="btn btn-comm" data-q-accept style="width:100%;justify-content:center;">✨ Nhận Nhiệm Vụ (+${quest.rewardXu} Xu)</button>`
+        }
+      `,
+        (card) => {
+          card.querySelector('[data-q-accept]')?.addEventListener('click', () => {
+            const st = loadQuestStore();
+            if (!st.active.includes(quest.id)) st.active.push(quest.id);
+            saveQuestStore(st);
+            audioService.playSfx('ok');
+            feedback = 'Đã nhận nhiệm vụ! Hãy ghé xe hàng rong mua món ăn và mang lại đây nhé!';
+            renderQ();
+          });
+          card.querySelector('[data-q-open-food]')?.addEventListener('click', () => openStreetVendorModal());
+          card.querySelector('[data-q-deliver]')?.addEventListener('click', () => {
+            if (quest.requireFoodId) addSnackToBag(quest.requireFoodId, -1);
+            const st = loadQuestStore();
+            st.active = st.active.filter((id) => id !== quest.id);
+            if (!st.completed.includes(quest.id)) st.completed.push(quest.id);
+            saveQuestStore(st);
+            audioService.playSfx('ok');
+            confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+            void grantWorldCoins(quest.rewardXu, `Hoàn thành nhiệm vụ: ${quest.titleVi}`);
+            engine.sayPlayer({ zh: quest.doneZh, py: generatePinyin(quest.doneZh), vi: quest.doneVi });
+            closeModal();
+          });
+          card.querySelectorAll<HTMLElement>('[data-q-ans]').forEach((b) => {
+            b.addEventListener('click', () => {
+              if (b.dataset.qAns === quest.quizCorrect) {
+                const st = loadQuestStore();
+                st.active = st.active.filter((id) => id !== quest.id);
+                if (!st.completed.includes(quest.id)) st.completed.push(quest.id);
+                saveQuestStore(st);
+                audioService.playSfx('ok');
+                confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+                void grantWorldCoins(quest.rewardXu, `Hoàn thành nhiệm vụ: ${quest.titleVi}`);
+                engine.sayPlayer({ zh: quest.doneZh, py: generatePinyin(quest.doneZh), vi: quest.doneVi });
+                closeModal();
+              } else {
+                audioService.playSfx('err');
+                feedback = 'Chưa chính xác rồi, thử lại nhé!';
+                renderQ();
+              }
+            });
+          });
+        },
+      );
+    };
+    renderQ();
+  };
+
+  const openNpcMenu = (npc: LiveNpc, sx: number, sy: number) => {
+    closeNpcPopup();
+    const pop = document.createElement('div');
+    pop.className = 'yw-npc-popup';
+    pop.style.maxHeight = 'calc(100vh - 96px)';
+    pop.style.overflowY = 'auto';
+
+    const ph = npc.bubble ?? npc.def.phrases[0] ?? { zh: '你好！', py: 'Nǐ hǎo!', vi: 'Xin chào!' };
+    const canRide = engine.getScene().allowVehicles && !npc.def.isPandaNpc;
+    const questInfo = getNpcQuestStatus(npc.def.id);
+    const friendAdded = isLocalFriend(npc.def.id);
+
+    const npcIcon = npc.def.isPandaNpc
+      ? npc.def.pandaRole === 'driver'
+        ? '🦊'
+        : npc.def.pandaRole === 'postman'
+          ? '🐕'
+          : npc.def.pandaRole === 'fisher'
+            ? '🐱'
+            : npc.def.pandaRole === 'master'
+              ? '🐯'
+              : '🐼'
+      : '🧑';
+
+    pop.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+        <div>
+          <div style="font-weight:800;font-size:15px;">${npcIcon} ${escapeHtml(npc.def.name)} <span style="color:#F59414;font-size:12px;">🔥${npc.def.streak}</span></div>
+          <div style="font-size:11.5px;color:#6A637B;">${escapeHtml(npc.def.roleVi)}</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-x style="padding:2px 8px;">✕</button>
+      </div>
+      <div style="padding:8px 10px;border-radius:12px;background:#F3EFE8;margin-bottom:10px;">
+        <div style="font-size:11px;color:#6A637B;margin-bottom:2px;">Bấm từ màu vàng để tra nghĩa & lưu Ôn tập:</div>
+        <div style="line-height:1.8;">${renderClickableHanzi(ph.zh)}</div>
+        <div style="font-size:12px;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;margin-top:2px;">${escapeHtml(resolveDisplayPinyin(ph.zh, ph.py))}</div>
+        <div style="font-size:11.5px;color:#6A637B;margin-top:3px;">${escapeHtml(ph.vi)}</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+        ${
+          questInfo && questInfo.status !== 'completed'
+            ? `<button type="button" class="btn btn-sm btn-comm" data-npc-quest style="grid-column:1 / -1;justify-content:center;">${questInfo.status === 'ready' ? '🎁 Trả nhiệm vụ (+Xu!)' : questInfo.status === 'active' ? '📜 Xem nhiệm vụ đang làm' : '❗ Nhận nhiệm vụ (+Xu!)'}</button>`
+            : ''
+        }
+        ${canRide ? `<button type="button" class="btn btn-sm btn-read" data-npc-ride>🚗 Mời lên xe</button>` : ''}
+        ${npc.def.actionOnTalk ? `<button type="button" class="btn btn-sm btn-comm" data-npc-act>✨ Tương tác</button>` : ''}
+        <button type="button" class="btn btn-sm ${friendAdded ? 'btn-soft' : 'btn-vocab'}" data-npc-friend>${friendAdded ? '✓ Đã kết bạn' : '➕ Kết bạn'}</button>
+        <button type="button" class="btn btn-sm btn-read" data-npc-dm>💬 Nhắn tin riêng</button>
+        <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>👋 Vẫy tay</button>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-dance>💃 Nhảy cùng</button>
+      </div>
+      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #EAE2D7;display:flex;justify-content:space-between;font-size:11px;color:#6A637B;">
+        <span>🛡️ An toàn Safe-Chat</span>
+        <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;">🚩 Báo cáo (Đồn CS)</button>
+      </div>
+    `;
+
+    wireWordChips(pop);
+    pop.querySelector('[data-npc-x]')?.addEventListener('click', closeNpcPopup);
+    pop.querySelector('[data-npc-quest]')?.addEventListener('click', () => {
+      closeNpcPopup();
+      openNpcQuestModal(npc.def.id, npc.def.name);
+    });
+    pop.querySelector('[data-npc-friend]')?.addEventListener('click', () => {
+      const added = toggleLocalFriend({ id: npc.def.id, name: npc.def.name, roleVi: npc.def.roleVi });
+      audioService.playSfx('ok');
+      showWorldToast(added ? `🤝 Đã kết bạn với ${npc.def.name}!` : `Đã hủy kết bạn với ${npc.def.name}.`);
+      openNpcMenu(npc, sx, sy);
+    });
+    pop.querySelector('[data-npc-dm]')?.addEventListener('click', () => {
+      closeNpcPopup();
+      openPrivateDmModal(npc.def.id, npc.def.name, npc.def.roleVi);
+    });
+    pop.querySelector('[data-npc-ride]')?.addEventListener('click', () => {
+      engine.inviteNpcToCar(npc.def.id);
+      closeNpcPopup();
+    });
+    pop.querySelector('[data-npc-act]')?.addEventListener('click', () => {
+      const act = npc.def.actionOnTalk;
+      closeNpcPopup();
+      if (act) handleStationAction(act);
+    });
+    pop.querySelector('[data-npc-wave]')?.addEventListener('click', () => {
+      engine.reactNpc(npc.def.id, 'wave');
+      closeNpcPopup();
+    });
+    pop.querySelector('[data-npc-dance]')?.addEventListener('click', () => {
+      engine.reactNpc(npc.def.id, 'dance');
+      closeNpcPopup();
+    });
+    pop.querySelector('[data-npc-report]')?.addEventListener('click', () => {
+      closeNpcPopup();
+      openPoliceStationModal(openModal, {
+        initialTab: 'player_report',
+        prefillTarget: npc.def.name,
+        sceneName: engine.getScene().nameVi,
+        playerName: learnerName,
+        onFeedback: (msg) => engine.sayPlayer(msg),
+      });
+    });
+
+    hostEl.appendChild(pop);
+    // Đo chiều cao & rộng thực tế sau khi render để KHÔNG BAO GIỜ bị cắt mép dưới/trên/trái/phải!
+    const popW = pop.offsetWidth || 292;
+    const popH = pop.offsetHeight || 320;
+    const left = Math.max(12, Math.min(hostEl.clientWidth - popW - 12, sx - popW / 2));
+    const top = Math.max(64, Math.min(hostEl.clientHeight - popH - 16, sy - popH * 0.45));
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+    npcPopupEl = pop;
+  };
+
+  // ==================== KHỞI CHẠY WORLD ENGINE ====================
+
+  const engine = new WorldEngine(canvas, {
+    playerName: learnerName,
+    rankTitle: `${rank.badgeEmoji} ${rank.titleVi}`,
+    avatar,
+    initialScene: 'street_plaza',
+    initialVehicleId: 'xe-hoi',
+    callbacks: {
+      onSceneChange: (scene) => {
+        closeNpcPopup();
+        const shortName = scene.nameVi.replace(/^Nội thất · /, '');
+        scenePill.textContent = shortName;
+        scenePill.title = `${scene.nameVi} (${scene.nameZh})`;
+        syncDeliveryBar();
+        if (scene.id === 'int_home') {
+          launchHouseInterior(null);
+        }
+      },
+      onNearbyChange: (near: NearbyInteractable | null) => {
+        if (near) {
+          const cleanLbl = near.label.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/gu, '').trim();
+          interactBtn.innerHTML = `${HUD_SVG.door}<span>${escapeHtml(cleanLbl || near.label)} (E)</span>`;
+          interactBtn.classList.add('is-open');
+        } else {
+          interactBtn.classList.remove('is-open');
+        }
+      },
+      onStationTrigger: handleStationAction,
+      onNpcClick: openNpcMenu,
+      onHudUpdate: (st) => {
+        const veh = WORLD_VEHICLE_BY_ID.get(st.vehicleId) ?? WORLD_VEHICLES[0];
+        const clockTxt = clockBtn.querySelector('[data-yw-clock-txt]');
+        if (clockTxt) clockTxt.textContent = st.clockLabel;
+        const mountLbl = mountBtn.querySelector('[data-yw-mount-lbl]');
+        const actionLbl = actionBtn.querySelector('[data-yw-action-lbl]');
+
+        if (!st.allowVehicles) {
+          mountBtn.style.opacity = '0.55';
+          mountBtn.classList.remove('is-mounted');
+          if (mountLbl) mountLbl.textContent = 'Trong nhà';
+          if (actionLbl) actionLbl.textContent = 'Nhảy';
+          speedPill.textContent = 'Trong nhà';
+        } else if (st.mounted) {
+          mountBtn.style.opacity = '1';
+          mountBtn.classList.add('is-mounted');
+          if (mountLbl) mountLbl.textContent = 'Xuống xe';
+          if (actionLbl) actionLbl.textContent = veh.controller === 'fly' ? 'Bay cao' : 'Tăng tốc';
+          speedPill.textContent =
+            veh.controller === 'fly'
+              ? `Bay · ${st.speedKmh} km/h · ${st.altitudeM}m`
+              : `${st.speedKmh} km/h`;
+        } else {
+          mountBtn.style.opacity = '1';
+          mountBtn.classList.remove('is-mounted');
+          if (mountLbl) mountLbl.textContent = 'Lên xe';
+          if (actionLbl) actionLbl.textContent = 'Nhảy';
+          speedPill.textContent = `${st.speedKmh} km/h`;
+        }
+
+        if (st.passengerName) {
+          passengerPill.style.display = 'inline-flex';
+          passengerPill.textContent = `Đang chở: ${st.passengerName}`;
+        } else {
+          passengerPill.style.display = 'none';
+        }
+      },
+    },
+  });
+
+  // ==================== GẮN SỰ KIỆN HUD (LUÔN .blur() ĐỂ KHÔNG TRÙNG PHÍM SPACE/F) ====================
+
+  const blurClick = (el: HTMLElement | null, fn: () => void) => {
+    el?.addEventListener('click', (e) => {
+      (e.currentTarget as HTMLElement).blur();
+      fn();
+    });
+  };
+
+  blurClick(mountBtn, () => {
+    closeNpcPopup();
+    engine.toggleMount();
+  });
+  blurClick(actionBtn, () => engine.triggerPrimaryAction());
+  blurClick(interactBtn, () => engine.triggerNearbyInteract());
+  blurClick(clockBtn, () => engine.cycleDayPeriod());
+  blurClick(weatherBtn, () => engine.cycleWeather());
+  blurClick(root.querySelector('[data-yw-profile-btn]'), openCharacterInventoryModal);
+  blurClick(root.querySelector('[data-yw-social-quick]'), () =>
+    openAccountAndFriendsModal(openModal, () => {
+      void renderWorldScreen(root);
+    }),
+  );
+  blurClick(root.querySelector('[data-yw-map-btn]'), openCityMapModal);
+  blurClick(root.querySelector('[data-yw-study-now]'), () => void openAcademyModal());
+  blurClick(root.querySelector('[data-yw-garage-quick]'), () => openGarageModal());
+  blurClick(root.querySelector('[data-yw-wardrobe-quick]'), openCharacterInventoryModal);
+
+  blurClick(deliveryClaimBtn, () => {
+    if (!activeDelivery || engine.getScene().id !== activeDelivery.targetScene) return;
+    petState.deliveriesDone++;
+    petState.exp += 20;
+    if (petState.exp >= 100) {
+      petState.level++;
+      petState.exp -= 100;
+    }
+    savePetState();
+    const doneOrd = activeDelivery;
+    activeDelivery = null;
+    syncDeliveryBar();
+    audioService.playSfx('ok');
+    confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
+    void grantWorldCoins(doneOrd.rewardXu, `Giao xong ${doneOrd.itemVi}`);
+    engine.sayPlayer({
+      zh: `快递送到啦！谢谢！`,
+      py: 'Kuài dì sòng dào la! Xiè xie!',
+      vi: `🎉 Giao xong ${doneOrd.itemVi} (+${doneOrd.rewardXu} Xu thưởng & +20 EXP Pet)!`,
+    });
+  });
+
+  // Chat 4 kênh (Gần · Khu · Bạn · Tổng) + Chat riêng 1–1 thuần tiếng Việt & bộ lọc cứng PII/gạ gẫm
+  const chatLimiter = new ChatRateLimiter();
+  const chatForm = root.querySelector('[data-yw-chat-form]') as HTMLFormElement;
+  const chatInput = root.querySelector('[data-yw-chat-input]') as HTMLInputElement;
+  const chatWarn = root.querySelector('[data-yw-chat-warn]') as HTMLElement;
+  const chatLogEl = root.querySelector('[data-yw-chat-log]') as HTMLElement;
+  const channelHintEl = root.querySelector('[data-yw-channel-hint]') as HTMLElement;
+  const dmPickerEl = root.querySelector('[data-yw-dm-picker]') as HTMLElement;
+  const quickWrapEl = root.querySelector('[data-yw-quick-wrap]') as HTMLElement;
+
+  const formatHm = () => {
+    const d = new Date();
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+
+  const renderChatChannelView = () => {
+    const meta = CHAT_CHANNEL_TABS.find((t) => t.id === activeChatChannel) ?? CHAT_CHANNEL_TABS[1];
+    channelHintEl.textContent = meta.hint;
+    // Câu mẫu chỉ hiện ở kênh Gần + Khu (Phần A mục 4)
+    quickWrapEl.style.display = activeChatChannel === 'near' || activeChatChannel === 'zone' ? 'block' : 'none';
+
+    if (activeChatChannel === 'dm') {
+      const friends = loadLocalFriends();
+      dmPickerEl.style.display = 'block';
+      if (friends.length === 0) {
+        dmPickerEl.innerHTML = `<div style="font-size:11.5px;color:#9A3412;background:#FEF3C7;padding:6px 9px;border-radius:10px;font-weight:700;">Chưa có bạn bè nào — hãy chạm vào người chơi ngoài phố bấm "Kết bạn" để mở Chat riêng 1–1!</div>`;
+        chatLogEl.innerHTML = `<div style="color:#6A637B;font-size:12px;">Chat riêng chỉ mở giữa bạn bè đã kết bạn (bảo vệ an toàn).</div>`;
+        return;
+      }
+      if (!friends.some((f) => f.id === activeDmFriendId)) {
+        activeDmFriendId = friends[0].id;
+      }
+      dmPickerEl.innerHTML = `<div style="display:flex;gap:5px;flex-wrap:wrap;">${friends
+        .map(
+          (f) =>
+            `<button type="button" data-dm-friend="${escapeHtml(f.id)}" class="yw-pill yw-btn ${f.id === activeDmFriendId ? 'yw-btn-primary' : ''}" style="padding:3px 9px;font-size:11.5px;">💬 ${escapeHtml(f.name)}</button>`,
+        )
+        .join('')}</div>`;
+      dmPickerEl.querySelectorAll<HTMLElement>('[data-dm-friend]').forEach((b) => {
+        b.addEventListener('click', () => {
+          activeDmFriendId = b.dataset.dmFriend ?? '';
+          renderChatChannelView();
+        });
+      });
+      const curFriend = friends.find((f) => f.id === activeDmFriendId);
+      const msgs = loadDmThread(activeDmFriendId);
+      chatLogEl.innerHTML =
+        msgs.length === 0
+          ? `<div style="color:#6A637B;font-size:12px;">Bắt đầu trò chuyện riêng cùng bạn bè (mọi tin nhắn đều qua bộ lọc an toàn).</div>`
+          : msgs
+              .slice(-20)
+              .map(
+                (m) =>
+                  `<div><strong style="color:${m.from === 'me' ? '#EE5270' : '#0E7A64'};">${escapeHtml(m.from === 'me' ? learnerName : (curFriend?.name ?? 'Bạn'))}:</strong> <span>${escapeHtml(m.vi || m.text)}</span></div>`,
+              )
+              .join('');
+      chatLogEl.scrollTop = chatLogEl.scrollHeight;
+      return;
+    }
+
+    dmPickerEl.style.display = 'none';
+    const list = channelLogs[activeChatChannel];
+    chatLogEl.innerHTML = list
+      .slice(-20)
+      .map(
+        (m) =>
+          `<div>${m.time ? `<span style="color:#9CA3AF;font-size:10.5px;">[${m.time}] </span>` : ''}<strong style="color:${m.sender === learnerName ? '#EE5270' : '#0E7A64'};">${escapeHtml(m.sender)}:</strong> <span>${escapeHtml(m.text)}</span></div>`,
+      )
+      .join('');
+    chatLogEl.scrollTop = chatLogEl.scrollHeight;
+  };
+
+  const dispatchChatMessage = (rawText: string, closeAfterNear = false) => {
+    const res = chatLimiter.checkAndRecord(rawText, Date.now(), activeChatChannel);
+    if (!res.allowed) {
+      audioService.playSfx('err');
+      chatWarn.textContent = res.messageVi ?? 'Tin nhắn không hợp lệ.';
+      chatWarn.style.display = 'block';
+      return false;
+    }
+    chatWarn.style.display = 'none';
+    const clean = res.sanitized;
+
+    if (activeChatChannel === 'dm') {
+      const friend = loadLocalFriends().find((f) => f.id === activeDmFriendId);
+      if (!friend) {
+        chatWarn.textContent = 'Hãy kết bạn trước khi nhắn tin riêng 1–1 nhé!';
+        chatWarn.style.display = 'block';
+        return false;
+      }
+      const dmRes = sendSafeDm(friend.id, friend.name, clean);
+      if (!dmRes.ok) {
+        chatWarn.textContent = dmRes.errorVi ?? 'Tin nhắn bị chặn bởi bộ lọc an toàn.';
+        chatWarn.style.display = 'block';
+        return false;
+      }
+      renderChatChannelView();
+      return true;
+    }
+
+    channelLogs[activeChatChannel].push({ sender: learnerName, text: clean, time: formatHm() });
+    if (channelLogs[activeChatChannel].length > 40) channelLogs[activeChatChannel].shift();
+
+    // Kênh Gần: hiện bong bóng thoại thuần tiếng Việt trên đầu nhân vật (Phần A mục 4)
+    if (activeChatChannel === 'near') {
+      engine.sayPlayer({ zh: clean, py: '', vi: clean });
+      if (closeAfterNear) {
+        safeChatOpen = false;
+        chatDrawer.classList.remove('is-open');
+      }
+    }
+    renderChatChannelView();
+    return true;
+  };
+
+  chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (dispatchChatMessage(chatInput.value, activeChatChannel === 'near')) {
+      chatInput.value = '';
+      chatInput.blur();
+    }
+  });
+
+  const renderSafeChatList = () => {
+    const grp = SAFE_CHAT_GROUPS.find((g) => g.id === activeChatGroup) ?? SAFE_CHAT_GROUPS[0];
+    chatList.innerHTML = grp.phrases
+      .map(
+        (text, idx) => `
+        <button type="button" class="btn btn-sm btn-soft" data-send-safe="${idx}" style="justify-content:flex-start;text-align:left;width:100%;font-size:12.5px;">
+          💬 ${escapeHtml(text)}
+        </button>`,
+      )
+      .join('');
+    chatList.querySelectorAll<HTMLElement>('[data-send-safe]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const text = grp.phrases[Number(b.dataset.sendSafe)];
+        if (text) dispatchChatMessage(text, activeChatChannel === 'near');
+      });
+    });
+  };
+  renderSafeChatList();
+  renderChatChannelView();
+
+  root.querySelectorAll<HTMLElement>('[data-chat-channel]').forEach((b) => {
+    b.addEventListener('click', () => {
+      b.blur();
+      activeChatChannel = (b.dataset.chatChannel as ChatChannelId) ?? 'zone';
+      chatWarn.style.display = 'none';
+      root.querySelectorAll<HTMLElement>('[data-chat-channel]').forEach((x) => {
+        x.classList.toggle('yw-btn-primary', x.dataset.chatChannel === activeChatChannel);
+      });
+      renderChatChannelView();
+    });
+  });
+
+  root.querySelectorAll<HTMLElement>('[data-chat-grp]').forEach((b) => {
+    b.addEventListener('click', () => {
+      b.blur();
+      activeChatGroup = b.dataset.chatGrp ?? activeChatGroup;
+      root.querySelectorAll<HTMLElement>('[data-chat-grp]').forEach((x) => {
+        x.classList.toggle('yw-btn-primary', x.dataset.chatGrp === activeChatGroup);
+      });
+      renderSafeChatList();
+    });
+  });
+
+  blurClick(root.querySelector('[data-yw-chat-toggle]'), () => {
+    closeNpcPopup();
+    safeChatOpen = !safeChatOpen;
+    chatDrawer.classList.toggle('is-open', safeChatOpen);
+    if (safeChatOpen) renderChatChannelView();
+  });
+
+  const emotePop = root.querySelector('[data-yw-emote-pop]') as HTMLElement | null;
+  blurClick(root.querySelector('[data-yw-emote-toggle]'), () => {
+    closeNpcPopup();
+    safeChatOpen = false;
+    chatDrawer.classList.remove('is-open');
+    emotePop?.classList.toggle('is-open');
+  });
+
+  root.querySelectorAll<HTMLElement>('[data-yw-emote]').forEach((b) => {
+    blurClick(b, () => {
+      engine.triggerEmote((b.dataset.ywEmote as WorldEmote) ?? 'wave');
+      emotePop?.classList.remove('is-open');
+    });
+  });
+
+  // Đóng popup chat/emote nếu click ra nền canvas trống
+  canvas.addEventListener('pointerdown', () => {
+    if (safeChatOpen) {
+      safeChatOpen = false;
+      chatDrawer.classList.remove('is-open');
+    }
+    emotePop?.classList.remove('is-open');
+  });
+
+  // === CẦN GẠT TRÒN CẢM ỨNG 360° (VIRTUAL ANALOG JOYSTICK — PC & MOBILE!) ===
+  const joyBase = root.querySelector('[data-yw-joystick]') as HTMLElement | null;
+  const joyKnob = root.querySelector('[data-yw-joy-knob]') as HTMLElement | null;
+  let activeJoyPointerId: number | null = null;
+  const maxJoyRadius = 34;
+
+  const updateJoystickFromEvent = (clientX: number, clientY: number) => {
+    if (!joyBase || !joyKnob) return;
+    const rect = joyBase.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxJoyRadius) {
+      dx = (dx / dist) * maxJoyRadius;
+      dy = (dy / dist) * maxJoyRadius;
+    }
+    joyKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+    const nx = Math.abs(dx) < 5 ? 0 : dx / maxJoyRadius;
+    const ny = Math.abs(dy) < 5 ? 0 : dy / maxJoyRadius;
+    engine.setJoystick(nx, ny);
+  };
+
+  const resetJoystick = () => {
+    activeJoyPointerId = null;
+    if (joyKnob) {
+      joyKnob.classList.remove('is-dragging');
+      joyKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    }
+    engine.setJoystick(0, 0);
+  };
+  resetJoyRef = resetJoystick;
+
+  const onWindowPointerEnd = (e: PointerEvent) => {
+    if (activeJoyPointerId !== null && e.pointerId === activeJoyPointerId) {
+      resetJoystick();
+    }
+  };
+  window.addEventListener('pointerup', onWindowPointerEnd);
+  window.addEventListener('pointercancel', resetJoystick);
+  window.addEventListener('blur', resetJoystick);
+
+  if (joyBase && joyKnob) {
+    joyBase.addEventListener('pointerdown', (e: PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      activeJoyPointerId = e.pointerId;
+      joyKnob.classList.add('is-dragging');
+      try {
+        joyBase.setPointerCapture(e.pointerId);
+      } catch {
+        // Bỏ qua nếu môi trường test không hỗ trợ pointer capture
+      }
+      updateJoystickFromEvent(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointermove', (e: PointerEvent) => {
+      if (activeJoyPointerId !== e.pointerId) return;
+      e.preventDefault();
+      updateJoystickFromEvent(e.clientX, e.clientY);
+    });
+    joyBase.addEventListener('pointerup', (e: PointerEvent) => {
+      if (activeJoyPointerId !== e.pointerId) return;
+      resetJoystick();
+    });
+    joyBase.addEventListener('pointercancel', resetJoystick);
+    joyBase.addEventListener('lostpointercapture', resetJoystick);
+  }
+
+  // Mở màn Chọn Nhân Vật Nam / Nữ tự động nếu người chơi mới vào lần đầu!
+  let closeCreatorFn: (() => void) | null = null;
+  if (!hasCompletedCharacterCreation()) {
+    closeCreatorFn = openCharacterCreatorModal(avatar, {
+      allowClose: true,
+      onComplete: (nextAvatar) => {
+        avatar = nextAvatar;
+        engine.setAvatar(avatar);
+        refreshMiniPortrait();
+        audioService.playSfx('ok');
+        showWorldToast(`Chào mừng ${learnerName} gia nhập Thành Phố Ngọc Bảo!`);
+      },
+    });
+  }
+
+  return () => {
+    window.removeEventListener('pointerup', onWindowPointerEnd);
+    window.removeEventListener('pointercancel', resetJoystick);
+    window.removeEventListener('blur', resetJoystick);
+    closeCreatorFn?.();
+    activeFishingCleanup?.();
+    activeHouseView?.destroy();
+    closeModal();
+    closeNpcPopup();
+    engine.dispose();
+  };
+}

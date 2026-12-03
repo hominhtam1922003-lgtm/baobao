@@ -46,7 +46,7 @@ export const ACHIEVEMENT_GROUPS: AchievementGroup[] = [
   { id: 'hanh-trinh', label: 'Hành trình 34 ngày', icon: 'map' },
   { id: 'ky-nang', label: 'Kỹ năng', icon: 'target' },
   { id: 'suu-tam', label: 'Sưu tầm & Sở hữu', icon: 'shop' },
-  { id: 'kinh-te', label: 'Kinh tế Xu Tre', icon: 'coin' },
+  { id: 'kinh-te', label: 'Kinh tế Xu', icon: 'coin' },
   { id: 'ban-be', label: 'Bạn bè', icon: 'heart' },
   { id: 'dac-biet', label: 'Đặc biệt & Meta', icon: 'crown' },
 ];
@@ -225,19 +225,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   def('shop-wearable-51', 'suu-tam', 4, 'Bao trọn tủ', 'Sở hữu cả 51 món mặc được', 'shop', C.shop, 'ownedWearable', 51, 'món'),
   def('shop-cars-6', 'suu-tam', 4, 'Bao đội xe', 'Sở hữu cả 6 phương tiện', 'shop', C.shop, 'ownedCars', 6, 'xe'),
   def('shop-houses-6', 'suu-tam', 4, 'Bao địa ốc', 'Sở hữu cả 6 ngôi nhà', 'shop', C.shop, 'ownedHouses', 6, 'nhà'),
+  def('fish-river-30', 'suu-tam', 3, 'Ngư Vương Sông Hồ', 'Sưu tầm đủ 30 loài Cá Sông trong Sổ Cá', 'star', C.journey, 'fishRiverUnlocked', 30, 'loài'),
+  def('fish-sea-51', 'suu-tam', 4, 'Bá Chủ Bắc Minh', 'Sưu tầm đủ 51 loài Cá Biển (gồm 鲲) trong Sổ Cá', 'crown', C.xp, 'fishSeaUnlocked', 51, 'loài'),
 
-  // ── Nhóm 9 · Kinh tế Xu Tre (11) ───────────────────────────────────────
-  def('xu-earned-500', 'kinh-te', 1, 'Bao biết kiếm', 'Kiếm tổng cộng 500 Xu Tre', 'coin', C.xu, 'xuEarned', 500, 'Xu'),
-  def('xu-earned-2000', 'kinh-te', 2, 'Bao khéo kiếm', 'Kiếm tổng cộng 2.000 Xu Tre', 'coin', C.xu, 'xuEarned', 2000, 'Xu'),
-  def('xu-earned-5000', 'kinh-te', 3, 'Bao giàu dần', 'Kiếm tổng cộng 5.000 Xu Tre', 'coin', C.xu, 'xuEarned', 5000, 'Xu'),
-  def('xu-earned-10000', 'kinh-te', 4, 'Bao phú hộ', 'Kiếm tổng cộng 10.000 Xu Tre', 'coin', C.xu, 'xuEarned', 10000, 'Xu'),
-  def('xu-earned-25000', 'kinh-te', 5, 'Bao đại phú', 'Kiếm tổng cộng 25.000 Xu Tre', 'coin', C.xu, 'xuEarned', 25000, 'Xu'),
-  def('xu-spent-500', 'kinh-te', 1, 'Bao biết tiêu', 'Tiêu tổng cộng 500 Xu Tre', 'coin', C.xu, 'xuSpent', 500, 'Xu'),
-  def('xu-spent-2000', 'kinh-te', 2, 'Bao chịu chi', 'Tiêu tổng cộng 2.000 Xu Tre', 'coin', C.xu, 'xuSpent', 2000, 'Xu'),
-  def('xu-spent-5000', 'kinh-te', 3, 'Bao mạnh tay', 'Tiêu tổng cộng 5.000 Xu Tre', 'coin', C.xu, 'xuSpent', 5000, 'Xu'),
-  def('xu-spent-15000', 'kinh-te', 4, 'Bao vung tay', 'Tiêu tổng cộng 15.000 Xu Tre', 'coin', C.xu, 'xuSpent', 15000, 'Xu'),
+  // ── Nhóm 9 · Kinh tế Xu (11) ───────────────────────────────────────
+  def('xu-earned-500', 'kinh-te', 1, 'Bao biết kiếm', 'Kiếm tổng cộng 500 Xu', 'coin', C.xu, 'xuEarned', 500, 'Xu'),
+  def('xu-earned-2000', 'kinh-te', 2, 'Bao khéo kiếm', 'Kiếm tổng cộng 2.000 Xu', 'coin', C.xu, 'xuEarned', 2000, 'Xu'),
+  def('xu-earned-5000', 'kinh-te', 3, 'Bao giàu dần', 'Kiếm tổng cộng 5.000 Xu', 'coin', C.xu, 'xuEarned', 5000, 'Xu'),
+  def('xu-earned-10000', 'kinh-te', 4, 'Bao phú hộ', 'Kiếm tổng cộng 10.000 Xu', 'coin', C.xu, 'xuEarned', 10000, 'Xu'),
+  def('xu-earned-25000', 'kinh-te', 5, 'Bao đại phú', 'Kiếm tổng cộng 25.000 Xu', 'coin', C.xu, 'xuEarned', 25000, 'Xu'),
+  def('xu-spent-500', 'kinh-te', 1, 'Bao biết tiêu', 'Tiêu tổng cộng 500 Xu', 'coin', C.xu, 'xuSpent', 500, 'Xu'),
+  def('xu-spent-2000', 'kinh-te', 2, 'Bao chịu chi', 'Tiêu tổng cộng 2.000 Xu', 'coin', C.xu, 'xuSpent', 2000, 'Xu'),
+  def('xu-spent-5000', 'kinh-te', 3, 'Bao mạnh tay', 'Tiêu tổng cộng 5.000 Xu', 'coin', C.xu, 'xuSpent', 5000, 'Xu'),
+  def('xu-spent-15000', 'kinh-te', 4, 'Bao vung tay', 'Tiêu tổng cộng 15.000 Xu', 'coin', C.xu, 'xuSpent', 15000, 'Xu'),
   def('gift-first', 'kinh-te', 1, 'Bao có lộc', 'Dùng mã quà lần đầu', 'sparkle', C.xu, 'giftCount', 1, 'mã'),
-  def('xu-peak-5000', 'kinh-te', 3, 'Bao két sắt', 'Số dư đạt 5.000 Xu Tre', 'lock', C.xu, 'peakCoins', 5000, 'Xu'),
+  def('xu-peak-5000', 'kinh-te', 3, 'Bao két sắt', 'Số dư đạt 5.000 Xu', 'lock', C.xu, 'peakCoins', 5000, 'Xu'),
 
   // ── Nhóm 10 · Bạn bè (4) ───────────────────────────────────────────────
   def('friends-1', 'ban-be', 1, 'Bao kết bạn', 'Có người bạn đầu tiên', 'heart', C.friends, 'friendCount', 1, 'bạn'),
@@ -489,6 +491,9 @@ export function buildAchievementStats(
   stats.setKungfu = owned.has('kungfu-set') && owned.has('kungfu-cloth-shoes') ? 1 : 0;
   stats.setHanfu = owned.has('hanfu-set') && owned.has('jade-hairpin') ? 1 : 0;
   stats.hasHouseAndCar = houses >= 1 && cars >= 1 ? 1 : 0;
+  const fishDex = new Set(progress.fishDexIds ?? []);
+  stats.fishRiverUnlocked = Array.from(fishDex).filter((id) => id.startsWith('rv_')).length;
+  stats.fishSeaUnlocked = Array.from(fishDex).filter((id) => id.startsWith('se_')).length;
 
   return stats;
 }

@@ -73,7 +73,7 @@ export async function renderAchievementsScreen(root: HTMLElement): Promise<() =>
           isUnlocked
             ? `<div class="ach-detail-state is-open">✓ ĐÃ MỞ KHOÁ</div>
                <p class="ach-detail-cond">${escapeHtml(def.condition)}</p>
-               <div class="ach-detail-reward">Đã nhận: +${reward.xp} XP · +${reward.coins} Xu Tre 🎋</div>`
+               <div class="ach-detail-reward">Đã nhận: +${reward.xp} XP · +${reward.coins} Xu 🎋</div>`
             : `<div class="ach-detail-state is-locked">${view.state === 'in-progress' ? 'ĐANG DỞ' : 'CHƯA MỞ'}</div>
                <p class="ach-detail-cond">${escapeHtml(def.condition)}</p>
                ${
@@ -82,7 +82,7 @@ export async function renderAchievementsScreen(root: HTMLElement): Promise<() =>
                       <div class="ach-detail-progress">${formatCount(view.current)}/${formatCount(def.threshold)}${def.unit ? ` ${escapeHtml(def.unit)}` : ''}</div>`
                    : ''
                }
-               <div class="ach-detail-reward is-locked-reward">+${reward.xp} XP · +${reward.coins} Xu Tre — nhận khi mở khoá</div>`
+               <div class="ach-detail-reward is-locked-reward">+${reward.xp} XP · +${reward.coins} Xu — nhận khi mở khoá</div>`
         }
         <div class="ach-detail-actions">
           ${
@@ -183,7 +183,7 @@ export async function renderAchievementsScreen(root: HTMLElement): Promise<() =>
           <div class="ach-summary-main">
             <div class="ach-summary-count">🏆 ${unlocked.size}<span>/${total} huy hiệu</span></div>
             <div class="progress-track ach-summary-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
-            <div class="ach-summary-sub">Đã nhận từ thành tựu: +${formatCount(rewards.xp)} XP · +${formatCount(rewards.coins)} Xu Tre 🎋</div>
+            <div class="ach-summary-sub">Đã nhận từ thành tựu: +${formatCount(rewards.xp)} XP · +${formatCount(rewards.coins)} Xu 🎋</div>
             ${isGuest() ? '<div class="ach-summary-sub">🔐 Đăng nhập để mở khoá và nhận thưởng thành tựu nhé!</div>' : ''}
           </div>
         </header>

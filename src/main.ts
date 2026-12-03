@@ -10,12 +10,14 @@ import '@fontsource/noto-sans-sc/chinese-simplified-700.css';
 import './styles/tokens.css';
 import './styles/base.css';
 import { registerPwa } from './services/pwa';
+import { purgeLegacyYubaoLocalData } from './services/db';
 import { startRouter } from './router';
 import { initCloud } from './services/cloudSync';
 import { initLoginGate } from './components/LoginGate';
 import { initOnboardingGate } from './components/OnboardingGate';
 import { initAchievementToasts } from './components/AchievementToasts';
 
+purgeLegacyYubaoLocalData();
 registerPwa();
 initAchievementToasts();
 

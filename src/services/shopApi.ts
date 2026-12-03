@@ -30,7 +30,27 @@ export function isStudyPassActive(progress: ProgressRecord, nowMs = Date.now()):
 }
 
 export function getJadeCoins(progress: ProgressRecord): number {
+  if (typeof progress.jadePaid === 'number' || typeof progress.jadeLocked === 'number') {
+    const paid = Math.max(0, Math.floor(progress.jadePaid ?? 0));
+    const locked = Math.max(0, Math.floor(progress.jadeLocked ?? 0));
+    return paid + locked;
+  }
   return Math.max(0, Math.floor(progress.jadeCoins ?? 0));
+}
+
+/** Tách số dư Ngọc nạp và Ngọc Khóa (mục 7 — hiển thị 2 số dư riêng 玉 + 🔒玉). */
+export function getJadeBreakdown(progress: ProgressRecord): {
+  paid: number;
+  locked: number;
+  total: number;
+} {
+  if (typeof progress.jadePaid === 'number' || typeof progress.jadeLocked === 'number') {
+    const paid = Math.max(0, Math.floor(progress.jadePaid ?? 0));
+    const locked = Math.max(0, Math.floor(progress.jadeLocked ?? 0));
+    return { paid, locked, total: paid + locked };
+  }
+  const total = Math.max(0, Math.floor(progress.jadeCoins ?? 0));
+  return { paid: total, locked: 0, total };
 }
 
 async function fetchWorkerWithTimeout(

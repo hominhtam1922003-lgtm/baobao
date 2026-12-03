@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 /**
  * Cổng chặn đường đổi tên MIỄN PHÍ (v62):
  * trong toàn bộ src/, chỉ ĐÚNG 2 nơi được ghi learnerName qua saveSettings —
- *   1. services/srsEngine.ts → renameLearner(), nơi DUY NHẤT trừ 99 Xu Tre
+ *   1. services/srsEngine.ts → renameLearner(), nơi DUY NHẤT trừ 99 Xu
  *      (bắt buộc qua planNameChange trước khi ghi).
  *   2. components/OnboardingGate.ts → popup chào sau đăng nhập, đặt tên
  *      lần đầu MIỄN PHÍ theo thiết kế.
@@ -48,10 +48,9 @@ describe('khoá đường đổi tên miễn phí — chỉ qua planNameChange h
     expect(writeIdx).toBeGreaterThan(planIdx);
   });
 
-  it('Hồ sơ chính: không còn ô nhập tên lưu thẳng, chỉ còn nút mở Cài đặt đổi tên', () => {
-    const src = readFileSync(join(SRC_ROOT, 'screens/ProfileScreen.ts'), 'utf8');
-    expect(src).not.toContain('data-learner-name');
-    expect(src).toContain('data-open-rename');
+  it('Hồ sơ trong Yubao World 2D: không ghi trực tiếp learnerName, chỉ đi qua planNameChange/renameLearner', () => {
+    const src = readFileSync(join(SRC_ROOT, 'screens/WorldScreen.ts'), 'utf8');
+    expect(src).toContain('data-inv-rename');
     expect(src).toContain('planNameChange');
     expect(NAME_WRITE.test(src)).toBe(false);
   });

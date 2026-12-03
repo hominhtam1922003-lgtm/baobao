@@ -179,7 +179,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
             ${isGuest()
               ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
               : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
-                 <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>`}
+                 <span class="chip coin-chip">🎋 +${coinReward} Xu</span>`}
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);">Đã thêm ${chars.length} mặt thẻ viết vào Ôn tập.</p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">

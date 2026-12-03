@@ -482,9 +482,24 @@ export async function handleVerifyTurnstile(request, env, fetchImpl = fetch) {
 /**
  * Bảng giá gốc phía server đồng bộ 100% đủ 70/70 món với `src/services/shopCatalog.ts`
  * (không bao giờ tin giá client gửi lên).
- * currency: 'xu' (Xu Tre học miễn phí) hoặc 'ngoc' (Ngọc Tre / Study Pass).
+ * currency: 'xu' (Xu học miễn phí) hoặc 'ngoc' (Ngọc / Study Pass).
  */
-export const SHOP_ITEM_CATALOG = Object.freeze({
+/**
+ * Hệ số nâng giá Xu mục 7 (SPEC-CAU-CA-YUBAO.md):
+ * <200 → ×5 · 200–1.000 → ×4 · 1.001–5.000 → ×3 · >5.000 → ×2,5 (làm tròn lên).
+ * Riêng 2 ví dụ in đậm trong spec: xe-dap 1.500 → 6.000 · nha-tre 2.500 → 10.000.
+ */
+export function scaleShopXuPrice(oldPrice, itemId) {
+  if (!Number.isFinite(oldPrice) || oldPrice <= 0) return 0;
+  if (itemId === 'xe-dap') return 6000;
+  if (itemId === 'nha-tre') return 10000;
+  if (oldPrice < 200) return Math.ceil(oldPrice * 5);
+  if (oldPrice <= 1000) return Math.ceil(oldPrice * 4);
+  if (oldPrice <= 5000) return Math.ceil(oldPrice * 3);
+  return Math.ceil(oldPrice * 2.5);
+}
+
+const RAW_SHOP_ITEM_CATALOG = {
   'bamboo-hat': { price: 50, currency: 'xu' },
   'sakura-bow': { price: 100, currency: 'xu' },
   'tea-beret': { price: 220, currency: 'xu' },
@@ -558,13 +573,13 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'west-lake-bg': { price: 480, currency: 'xu' },
   'great-wall-bg': { price: 750, currency: 'xu', jadePrice: 50 },
   'forbidden-city-bg': { price: 900, currency: 'xu', jadePrice: 60 },
-  // Set Nguyệt Thần — 5 món 3D độc quyền Sổ Mùa / Pass Tháng (không bán lẻ bằng Xu Tre)
+  // Set Nguyệt Thần — 5 món 3D độc quyền Sổ Mùa / Pass Tháng (không bán lẻ bằng Xu)
   'moon-boots': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-glasses': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-staff': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-robe': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
   'moon-crown': { price: 0, currency: 'pass', exclusive: 'monthly-pass' },
-  // 7 tư thế tương tác 3D bán bằng Xu Tre (đồng bộ 82/82 món với shopCatalog.ts)
+  // 7 tư thế tương tác 3D bán bằng Xu
   'pose-walk': { price: 120, currency: 'xu' },
   'pose-sit': { price: 160, currency: 'xu' },
   'pose-use-prop': { price: 190, currency: 'xu' },
@@ -576,7 +591,7 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'nha-may': { price: 780, currency: 'jade' },
   'nha-bang': { price: 240, currency: 'jade' },
   'xe-buyt': { price: 340, currency: 'jade' },
-  // Đợt Tết 02/12 — 8 món mới của Hades (đồng bộ 94/94 món với shopCatalog.ts)
+  // Đợt Tết 02/12 — 8 món mới
   'lion-dance-hat': { price: 560, currency: 'xu' },
   'tangerine-hat': { price: 260, currency: 'xu' },
   'peach-blossom-crown': { price: 420, currency: 'xu' },
@@ -585,9 +600,20 @@ export const SHOP_ITEM_CATALOG = Object.freeze({
   'peach-branch': { price: 340, currency: 'xu' },
   'mini-lantern': { price: 280, currency: 'xu' },
   'red-embroidered-shoes': { price: 270, currency: 'xu' },
-});
+};
 
-/** Gói nạp Ngọc Tre & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */
+export const SHOP_ITEM_CATALOG = Object.freeze(
+  Object.fromEntries(
+    Object.entries(RAW_SHOP_ITEM_CATALOG).map(([id, item]) => [
+      id,
+      item.currency === 'xu' && item.price > 0
+        ? Object.freeze({ ...item, price: scaleShopXuPrice(item.price, id) })
+        : Object.freeze({ ...item }),
+    ]),
+  ),
+);
+
+/** Gói nạp Ngọc & Sổ Mùa (Pass Tháng) — bảng giá gốc phía server cho PayOS/VietQR. */
 export const BILLING_PRODUCTS = Object.freeze({
   'pass-monthly': {
     id: 'pass-monthly',
@@ -612,32 +638,32 @@ export const BILLING_PRODUCTS = Object.freeze({
   'jade-60': {
     id: 'jade-60',
     kind: 'jade',
-    name: 'Yubao 60 Ngoc Tre',
-    labelVi: 'Túi 60 Ngọc Tre',
+    name: 'Yubao 60 Ngoc',
+    labelVi: 'Túi 60 Ngọc',
     amountVnd: 29000,
     jadeAmount: 60,
   },
   'jade-150': {
     id: 'jade-150',
     kind: 'jade',
-    name: 'Yubao 150 Ngoc Tre',
-    labelVi: 'Rương 150 Ngọc Tre',
+    name: 'Yubao 150 Ngoc',
+    labelVi: 'Rương 150 Ngọc',
     amountVnd: 59000,
     jadeAmount: 150,
   },
   'jade-360': {
     id: 'jade-360',
     kind: 'jade',
-    name: 'Yubao 360 Ngoc Tre',
-    labelVi: 'Kho Báu 360 Ngọc Tre',
+    name: 'Yubao 360 Ngoc',
+    labelVi: 'Kho Báu 360 Ngọc',
     amountVnd: 129000,
     jadeAmount: 360,
   },
   'jade-800': {
     id: 'jade-800',
     kind: 'jade',
-    name: 'Yubao 800 Ngoc Tre',
-    labelVi: 'Đại Tiệc 800 Ngọc Tre',
+    name: 'Yubao 800 Ngoc',
+    labelVi: 'Đại Tiệc 800 Ngọc',
     amountVnd: 249000,
     jadeAmount: 800,
   },
@@ -689,7 +715,7 @@ export const SEASON_PASS_TIERS = Object.freeze([
   { level: 40, free: { xu: 150, jade: 20 }, paid: { xu: 300, jade: 40, itemId: 'moon-crown' } },
 ]);
 
-/** 15 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc Tre, Pass Tháng & Sổ VVIP — hoặc đủ số Ngọc Tre tương ứng). */
+/** 15 mốc VIP (tích từ nạp tiền 1.000đ = 1 EXP VIP — áp dụng cho cả mua Ngọc, Pass Tháng & Sổ VVIP — hoặc đủ số Ngọc tương ứng). */
 export const VIP_TIERS = Object.freeze([
   { level: 1, minExp: 29, xuBonusPct: 5, reward: { xu: 120, jade: 10, freezes: 0 } },
   { level: 2, minExp: 59, xuBonusPct: 10, reward: { xu: 200, jade: 20, freezes: 1 } },
@@ -711,11 +737,13 @@ export const VIP_TIERS = Object.freeze([
 export function computeEffectiveVipExp(wallet) {
   if (!wallet || typeof wallet !== 'object') return 0;
   const storedExp = Math.max(0, Math.floor(Number(wallet.vipExp) || 0));
-  const jade = Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0));
-  const freeJade = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0));
-  // Chỉ Ngọc nạp/mua thật mới tính EXP VIP; Ngọc thưởng miễn phí (hàng Free Sổ Mùa,
-  // quà lên cấp VIP, mã quà tặng) không tự kích hoạt chuỗi leo VIP miễn phí.
-  const vipEligibleJade = Math.max(0, jade - freeJade);
+  const hasSplit = wallet.jadePaid !== undefined || wallet.jadeLocked !== undefined;
+  const vipEligibleJade = hasSplit
+    ? Math.max(0, Math.floor(Number(wallet.jadePaid) || 0))
+    : Math.max(
+        0,
+        Math.floor(Number(wallet.jadeCoins) || 0) - Math.floor(Number(wallet.freeJadeCoins) || 0),
+      );
   const paidOrdersExp = Array.isArray(wallet.orders)
     ? wallet.orders.reduce((sum, o) => {
         if (o && o.status === 'paid') {
@@ -737,7 +765,7 @@ export function computeVipLevelFromExp(effectiveExp) {
 }
 
 /**
- * Bảng giá Ngọc Tre (trừ trực tiếp từ sổ cái KV trên server).
+ * Bảng giá Ngọc (trừ trực tiếp từ sổ cái KV trên server).
  * 14 món xe/nhà: giá Ngọc CHÍNH THỨC theo bảng giá 02/12/2026 (khớp 19/19 mục với shopCatalog.ts).
  * 5 món Xu cuối bảng: giá MỞ NHANH bằng Ngọc (mục 3 của bảng giá).
  * Phải khớp 100% với catalog phía app — lệch một số là mua lỗi.
@@ -799,6 +827,22 @@ export function limitedOpenMap(env) {
 export function isLimitedClosed(env, itemId) {
   if (!LIMITED_ITEMS.includes(itemId)) return false;
   return limitedOpenMap(env)[itemId] !== true;
+}
+
+/**
+ * Quy tắc Ngọc Khóa OK (SPEC-CAU-CA-YUBAO.md mục 7):
+ * - Được dùng Ngọc Khóa: vật phẩm tiêu hao câu cá (Mồi Vàng), Cần Titan (45 Ngọc),
+ *   sửa cần Ngọc (40% giá), và các món Ngọc KHÔNG LIMITED có giá ≤ 150 Ngọc.
+ * - KHÔNG được dùng Ngọc Khóa: món LIMITED, món Ngọc > 150, Cần Vân Rồng (120),
+ *   Cần Kỳ Lân (300), xe/nhà Ngọc cao cấp > 150.
+ */
+export function isLockedJadeAllowed(itemId) {
+  if (itemId === 'fishing-bait-gold' || itemId === 'fishing-rod-6') return true;
+  if (itemId === 'fishing-rod-7' || itemId === 'fishing-rod-8') return false;
+  if (typeof itemId === 'string' && itemId.startsWith('fishing-repair-')) return true;
+  if (LIMITED_ITEMS.includes(itemId)) return false;
+  const cost = hasOwn(JADE_SHOP_PRICES, itemId) ? JADE_SHOP_PRICES[itemId] : undefined;
+  return typeof cost === 'number' && cost > 0 && cost <= 150;
 }
 
 const DEFAULT_GIFT_CODES = Object.freeze({
@@ -962,11 +1006,11 @@ async function appendShopReceiptKv(kv, uid, entry) {
 }
 
 /**
- * Xác thực giao dịch mua vật phẩm bằng Xu Tre:
+ * Xác thực giao dịch mua vật phẩm bằng Xu:
  * - Bắt buộc Firebase ID Token (RS256) qua `Authorization: Bearer <token>`; uid lấy từ `payload.sub`.
  * - Chặn giả danh uid, đối chiếu đủ 70/70 giá gốc, khóa chống mua lặp và lưu biên lai HMAC trong `OTP_KV`.
- * - Lưu ý kiến trúc: Xu Tre học miễn phí vẫn tính offline-first tại trình duyệt; với tiền nạp thật
- *   (Ngọc Tre / Study Pass) về sau, số dư sẽ chỉ cộng từ webhook thanh toán trên server chứ không nhận từ client.
+ * - Lưu ý kiến trúc: Xu học miễn phí vẫn tính offline-first tại trình duyệt; với tiền nạp thật
+ *   (Ngọc / Study Pass) về sau, số dư sẽ chỉ cộng từ webhook thanh toán trên server chứ không nhận từ client.
  */
 export async function handleShopValidatePurchase(
   request,
@@ -1055,7 +1099,7 @@ export async function handleShopValidatePurchase(
 
 /**
  * Đổi mã quà tặng chính chủ: bắt buộc Firebase ID Token (RS256), giới hạn tốc độ chống dò mã,
- * khóa chống nhập trùng theo uid thật trên `OTP_KV`, cộng Ngọc Tre thật vào ví KV (nếu có)
+ * khóa chống nhập trùng theo uid thật trên `OTP_KV`, cộng Ngọc thật vào ví KV (nếu có)
  * và lưu biên lai HMAC trực tiếp trong `OTP_KV`.
  */
 export async function handleShopRedeemGift(
@@ -1105,7 +1149,7 @@ export async function handleShopRedeemGift(
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-code' });
   }
 
-  const redeemKey = `shop:gift:${uid}:${code}`;
+  const redeemKey = `w2:shop:gift:${uid}:${code}`;
   const lockScope = gift.once === true ? `gift-once:${code}` : `wallet:${uid}`;
 
   return withKeyLock(lockScope, async () => {
@@ -1143,14 +1187,15 @@ export async function handleShopRedeemGift(
 
     await env.OTP_KV.put(redeemKey, JSON.stringify({ code, rewardXu, rewardJade, iat: issuedAt, receipt }));
 
-    // Nếu mã có Ngọc Tre -> cộng thẳng vào ví server trên KV (đánh dấu là Ngọc tặng miễn phí
-    // để không tự kích hoạt leo VIP không nạp tiền).
+    // Nếu mã có Ngọc -> cộng thẳng vào phần Ngọc Khóa (`jadeLocked`) trên ví KV
+    // để không tự kích hoạt leo VIP không nạp tiền.
     let wallet = undefined;
     if (rewardJade > 0) {
       const creditWallet = async () => {
         const w = await loadBillingWallet(env.OTP_KV, uid, nowMs);
-        w.jadeCoins += rewardJade;
-        w.freeJadeCoins = Math.max(0, Math.floor(Number(w.freeJadeCoins) || 0)) + rewardJade;
+        w.jadeLocked += rewardJade;
+        w.jadeCoins = w.jadePaid + w.jadeLocked;
+        w.freeJadeCoins = w.jadeLocked;
         return saveBillingWallet(env.OTP_KV, uid, w, nowMs);
       };
       wallet = lockScope === `wallet:${uid}` ? await creditWallet() : await withKeyLock(`wallet:${uid}`, creditWallet);
@@ -1218,7 +1263,7 @@ export async function handleShopGetReceipts(
   });
 }
 
-// ---------- Billing, Ngọc Tre, Sổ Mùa (Pass Tháng) & PayOS/VietQR ----------
+// ---------- Billing, Ngọc, Sổ Mùa (Pass Tháng) & PayOS/VietQR ----------
 
 const VN_OFFSET_MS = 7 * 3600 * 1000;
 
@@ -1239,6 +1284,8 @@ export function getYmdVn(nowMs = Date.now()) {
 
 function defaultWallet(nowMs = Date.now()) {
   return {
+    jadePaid: 0,
+    jadeLocked: 0,
     jadeCoins: 0,
     freeJadeCoins: 0,
     vipExp: 0,
@@ -1254,17 +1301,38 @@ function defaultWallet(nowMs = Date.now()) {
   };
 }
 
+function normalizeWalletJadeFields(parsed) {
+  const hasSplit = parsed.jadePaid !== undefined || parsed.jadeLocked !== undefined;
+  let jadePaid = 0;
+  let jadeLocked = 0;
+  if (hasSplit) {
+    jadePaid = Math.max(0, Math.floor(Number(parsed.jadePaid) || 0));
+    jadeLocked = Math.max(0, Math.floor(Number(parsed.jadeLocked) || 0));
+  } else {
+    const legacyTotal = Math.max(0, Math.floor(Number(parsed.jadeCoins) || 0));
+    const legacyFree = Math.min(legacyTotal, Math.max(0, Math.floor(Number(parsed.freeJadeCoins) || 0)));
+    jadeLocked = legacyFree;
+    jadePaid = Math.max(0, legacyTotal - legacyFree);
+  }
+  return {
+    jadePaid,
+    jadeLocked,
+    jadeCoins: jadePaid + jadeLocked,
+    freeJadeCoins: jadeLocked,
+  };
+}
+
 async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
   try {
-    const raw = await kv.get(`billing:wallet:${uid}`);
+    const raw = await kv.get(`w2:billing:wallet:${uid}`);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
+        const jadeFields = normalizeWalletJadeFields(parsed);
         return {
           ...defaultWallet(nowMs),
           ...parsed,
-          jadeCoins: Math.max(0, Math.floor(Number(parsed.jadeCoins) || 0)),
-          freeJadeCoins: Math.max(0, Math.floor(Number(parsed.freeJadeCoins) || 0)),
+          ...jadeFields,
           vipExp: Math.max(0, Math.floor(Number(parsed.vipExp) || 0)),
           claimedVipLevels: Array.isArray(parsed.claimedVipLevels)
             ? parsed.claimedVipLevels.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
@@ -1293,12 +1361,10 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
   const keptOrders = [...paidOrders, ...otherOrders].sort(
     (a, b) => Number(a.createdAt || 0) - Number(b.createdAt || 0),
   );
-  const jadeCoins = Math.max(0, Math.floor(Number(wallet.jadeCoins) || 0));
-  const freeJadeCoins = Math.min(jadeCoins, Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)));
+  const jadeFields = normalizeWalletJadeFields(wallet);
   const next = {
     ...wallet,
-    jadeCoins,
-    freeJadeCoins,
+    ...jadeFields,
     vipExp: Math.max(0, Math.floor(Number(wallet.vipExp) || 0)),
     claimedVipLevels: Array.from(new Set((wallet.claimedVipLevels || []).map((n) => Number(n))))
       .filter((n) => Number.isInteger(n) && n >= 1)
@@ -1307,7 +1373,7 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
     orders: keptOrders,
     updatedAt: Math.floor(nowMs / 1000),
   };
-  await kv.put(`billing:wallet:${uid}`, JSON.stringify(next));
+  await kv.put(`w2:billing:wallet:${uid}`, JSON.stringify(next));
   return next;
 }
 
@@ -1395,7 +1461,7 @@ function extractAuthTokenFromHeaders(request, headerNames) {
 
 /**
  * Chốt đơn thanh toán hợp lệ trên sổ cái `OTP_KV` (dùng chung cho PayOS, SePay & Admin confirm).
- * Đảm bảo khóa chống cộng trùng (`billing:paid:<orderCode>`), cộng Ngọc Tre / bật Sổ Mùa và ký biên lai HMAC.
+ * Đảm bảo khóa chống cộng trùng (`billing:paid:<orderCode>`), cộng Ngọc / bật Sổ Mùa và ký biên lai HMAC.
  */
 async function fulfillBillingOrder({
   env,
@@ -1461,10 +1527,12 @@ async function fulfillBillingOrder({
 
       if (product.kind === 'jade') {
         jadeAdded = product.jadeAmount;
-        wallet.jadeCoins += jadeAdded;
+        wallet.jadePaid += jadeAdded;
+        wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
       } else if (product.kind === 'pass') {
         jadeAdded = product.bonusJade || 0;
-        wallet.jadeCoins += jadeAdded;
+        wallet.jadePaid += jadeAdded;
+        wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
         const baseExp = wallet.studyPassUntil ? Math.max(nowMs, Date.parse(wallet.studyPassUntil) || nowMs) : nowMs;
         wallet.studyPassUntil = new Date(baseExp + product.durationDays * 86400 * 1000).toISOString();
         const targetSeason = order.seasonId || getSeasonIdVn(nowMs);
@@ -1552,7 +1620,7 @@ async function fulfillBillingOrder({
   );
 }
 
-/** Trả sổ cái Ngọc Tre, trạng thái Pass Tháng, cấp VIP và lịch sử đơn hàng chính chủ từ KV. */
+/** Trả sổ cái Ngọc, trạng thái Pass Tháng, cấp VIP và lịch sử đơn hàng chính chủ từ KV. */
 export async function handleBillingGetWallet(
   request,
   env,
@@ -1888,7 +1956,7 @@ export async function handleBillingCancelOrder(
 
 /**
  * Webhook chính thức từ PayOS: kiểm tra chữ ký HMAC-SHA256, chống xử lý trùng (`billing:paid:<orderCode>`),
- * cộng Ngọc Tre hoặc kích hoạt Sổ Mùa 30 ngày trực tiếp vào sổ cái KV.
+ * cộng Ngọc hoặc kích hoạt Sổ Mùa 30 ngày trực tiếp vào sổ cái KV.
  */
 export async function handlePayOsWebhook(request, env, nowMs = Date.now()) {
   if (!env || !env.OTP_KV || !env.PAYOS_CHECKSUM_KEY || !env.HMAC_SECRET) {
@@ -2030,7 +2098,7 @@ export async function handleAdminConfirmOrder(request, env, nowMs = Date.now()) 
 }
 
 /**
- * Chi tiêu Ngọc Tre trực tiếp trên sổ cái server (chống gian lận 100% — KHÔNG nhận số dư từ client).
+ * Chi tiêu Ngọc trực tiếp trên sổ cái server (chống gian lận 100% — KHÔNG nhận số dư từ client).
  */
 export async function handleBillingSpendJade(
   request,
@@ -2063,35 +2131,59 @@ export async function handleBillingSpendJade(
     }
 
     const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
-    if (wallet.jadeCoins < jadeCost) {
+    const allowLocked = isLockedJadeAllowed(itemId);
+    const totalAvailable = wallet.jadePaid + wallet.jadeLocked;
+    if (totalAvailable < jadeCost) {
       return jsonResponse(request, env, 400, {
         ok: false,
         error: 'insufficient-jade',
         required: jadeCost,
-        jadeCoins: wallet.jadeCoins,
+        jadeCoins: totalAvailable,
+        jadePaid: wallet.jadePaid,
+        jadeLocked: wallet.jadeLocked,
+      });
+    }
+    if (!allowLocked && wallet.jadePaid < jadeCost) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'paid-jade-required',
+        required: jadeCost,
+        jadeCoins: totalAvailable,
+        jadePaid: wallet.jadePaid,
+        jadeLocked: wallet.jadeLocked,
       });
     }
 
-    // Ưu tiên trừ vào phần Ngọc miễn phí trước để không làm lệch phần Ngọc nạp tính VIP.
-    const freeUsed = Math.min(Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)), jadeCost);
-    wallet.jadeCoins -= jadeCost;
-    wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0) - freeUsed);
+    // Món Ngọc Khóa OK: trừ Ngọc Khóa (jadeLocked) trước, thiếu mới trừ Ngọc nạp (jadePaid).
+    // Món chỉ Ngọc nạp: chỉ trừ jadePaid.
+    const lockedUsed = allowLocked ? Math.min(wallet.jadeLocked, jadeCost) : 0;
+    const paidUsed = jadeCost - lockedUsed;
+    wallet.jadeLocked -= lockedUsed;
+    wallet.jadePaid -= paidUsed;
+    wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+    wallet.freeJadeCoins = wallet.jadeLocked;
     const issuedAt = Math.floor(nowMs / 1000);
     const receipt = await signShopReceipt(env.HMAC_SECRET, {
       kind: 'jade-purchase',
       uid: caller.uid,
       itemId,
       costJade: jadeCost,
+      lockedUsed,
+      paidUsed,
       remainingJade: wallet.jadeCoins,
+      remainingJadePaid: wallet.jadePaid,
+      remainingJadeLocked: wallet.jadeLocked,
       iat: issuedAt,
     });
 
     await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
-    await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, costJade: jadeCost, iat: issuedAt, receipt }));
+    await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, costJade: jadeCost, lockedUsed, paidUsed, iat: issuedAt, receipt }));
     await appendShopReceiptKv(env.OTP_KV, caller.uid, {
       kind: 'jade-purchase',
       itemId,
       costJade: jadeCost,
+      lockedUsed,
+      paidUsed,
       iat: issuedAt,
       receipt,
     });
@@ -2100,7 +2192,11 @@ export async function handleBillingSpendJade(
       ok: true,
       itemId,
       costJade: jadeCost,
+      lockedUsed,
+      paidUsed,
       jadeCoins: wallet.jadeCoins,
+      jadePaid: wallet.jadePaid,
+      jadeLocked: wallet.jadeLocked,
       receipt,
     });
   });
@@ -2287,11 +2383,14 @@ export async function handlePassClaim(
     const rewardItemId = reward.itemId || null;
 
     if (rewardJade > 0) {
-      wallet.jadeCoins += rewardJade;
-      // Ngọc thưởng từ hàng Miễn phí không tính EXP VIP (chống cày/giả XP để tự mở VIP miễn phí).
+      // Hàng Free Sổ Mùa cộng Ngọc Khóa (không tính VIP); hàng Pass Tháng cộng Ngọc nạp.
       if (track === 'free') {
-        wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+        wallet.jadeLocked += rewardJade;
+      } else {
+        wallet.jadePaid += rewardJade;
       }
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
     }
     const bucket = track === 'paid' ? wallet.claimedPaid : wallet.claimedFree;
     const list = Array.isArray(bucket[seasonId]) ? bucket[seasonId].slice() : [];
@@ -2340,7 +2439,7 @@ export async function handlePassClaim(
   });
 }
 
-/** Điểm danh Sổ Mùa hàng ngày (1 lần/ngày theo giờ VN): tặng Xu Tre + 30 XP Mùa (+ bonus Ngọc Tre cho chủ Pass). */
+/** Điểm danh Sổ Mùa hàng ngày (1 lần/ngày theo giờ VN): tặng Xu + 30 XP Mùa (+ bonus Ngọc cho chủ Pass). */
 export async function handlePassCheckin(
   request,
   env,
@@ -2368,9 +2467,10 @@ export async function handlePassCheckin(
     const rewardJade = passActive ? 5 : 0;
     const rewardPassXp = 30;
 
-    wallet.jadeCoins += rewardJade;
     if (rewardJade > 0) {
-      wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+      wallet.jadeLocked += rewardJade;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
     }
     if (!wallet.checkinDates.includes(ymd)) wallet.checkinDates.push(ymd);
     wallet.passBonusXp[seasonId] = Number(wallet.passBonusXp[seasonId] || 0) + rewardPassXp;
@@ -2452,9 +2552,10 @@ export async function handleVipClaim(
 
     wallet.vipExp = Math.max(wallet.vipExp, effectiveExp);
     if (rewardJade > 0) {
-      wallet.jadeCoins += rewardJade;
-      // Ngọc thưởng lên cấp VIP không tự cộng dồn vào EXP VIP để leo cấp kế tiếp.
-      wallet.freeJadeCoins = Math.max(0, Math.floor(Number(wallet.freeJadeCoins) || 0)) + rewardJade;
+      // Ngọc thưởng lên cấp VIP cộng Ngọc Khóa (không tự cộng dồn vào EXP VIP).
+      wallet.jadeLocked += rewardJade;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
     }
     const claimed = Array.isArray(wallet.claimedVipLevels) ? wallet.claimedVipLevels.slice() : [];
     if (!claimed.includes(level)) claimed.push(level);
@@ -2495,6 +2596,1241 @@ export async function handleVipClaim(
       wallet,
       receipt,
     });
+  });
+}
+
+// ---------- Câu Cá Hán Tự — Server Authority (SPEC-CAU-CA-YUBAO.md mục 1–7) ----------
+
+const FISHING_MIN_CASTS_SUPER_RARE = 200;
+const FISHING_ACCOUNT_SUPER_RARE_CAP = 3;
+const FISHING_SERVER_SUPER_RARE_CAP = 100;
+const FISHING_SERVER_MYTHIC_CAP = 3;
+const FISHING_MYTHIC_ROLL_PROB = 0.00002; // 0,002%
+
+const FISHING_RARITY_TABLE = Object.freeze({
+  common: { tier: 1, rate: 64, power: 1, greenPct: 30, steps: 1 },
+  uncommon: { tier: 2, rate: 25, power: 2, greenPct: 24, steps: 2 },
+  rare: { tier: 3, rate: 8, power: 3, greenPct: 18, steps: 3 },
+  epic: { tier: 4, rate: 2.7, power: 4, greenPct: 12, steps: 4 },
+  super_rare: { tier: 5, rate: 0.05, power: 5, greenPct: 7, steps: 5 },
+  mythic: { tier: 6, rate: 0.002, power: 6, greenPct: 4, steps: 6 },
+});
+
+const FISHING_SIZES = Object.freeze([
+  { id: 'small', priceMult: 0.7, powerBonus: 0, weight: 26 },
+  { id: 'medium', priceMult: 1.0, powerBonus: 0, weight: 48 },
+  { id: 'large', priceMult: 1.6, powerBonus: 1, weight: 20 },
+  { id: 'giant', priceMult: 2.5, powerBonus: 2, weight: 6 },
+]);
+
+const FISHING_BAIT_SPEC = Object.freeze({
+  bait_common: { waitMult: 1.0, rareMult: 1.0, epicMult: 1.0, superRareMult: 1.0 },
+  bait_aroma: { waitMult: 0.8, rareMult: 1.5, epicMult: 1.0, superRareMult: 1.0 },
+  bait_gold: { waitMult: 0.65, rareMult: 2.0, epicMult: 2.0, superRareMult: 1.5 },
+});
+
+export const FISHING_JADE_GEAR = Object.freeze({
+  rod_6: { id: 'rod_6', kind: 'rod', price: 45, repairLockedJade: 18, lockedJadeAllowed: true },
+  rod_7: { id: 'rod_7', kind: 'rod', price: 120, repairLockedJade: 48, lockedJadeAllowed: false },
+  rod_8: { id: 'rod_8', kind: 'rod', price: 300, repairLockedJade: 120, lockedJadeAllowed: false },
+  bait_gold: { id: 'bait_gold', kind: 'consumable', price: 1, repairLockedJade: 0, lockedJadeAllowed: true },
+});
+
+// Bể 81 loài cá phía server (khớp 100% fishingCatalog.ts & SPEC mục 4–5): [id, baseXu, lockedJade, hanzi, nameVi, fixedPrice?]
+const SERVER_FISH_POOLS = Object.freeze({
+  river: Object.freeze({
+    common: [
+      ['rv_01', 4, 0, '麦穗鱼', 'Cá mại'],
+      ['rv_02', 5, 0, '白条鱼', 'Cá mồi trắng'],
+      ['rv_03', 6, 0, '泥鳅', 'Cá chạch bùn'],
+      ['rv_04', 7, 0, '鲫鱼', 'Cá diếc'],
+      ['rv_05', 7, 0, '银鱼', 'Cá ngân'],
+      ['rv_06', 8, 0, '鲮鱼', 'Cá linh'],
+      ['rv_07', 8, 0, '鲢鱼', 'Cá mè trắng'],
+      ['rv_08', 9, 0, '罗非鱼', 'Cá rô phi'],
+      ['rv_09', 9, 0, '鲤鱼', 'Cá chép'],
+      ['rv_10', 10, 0, '鳊鱼', 'Cá biền'],
+      ['rv_11', 11, 0, '草鱼', 'Cá trắm cỏ'],
+      ['rv_12', 12, 0, '黄鳝', 'Lươn đồng'],
+    ],
+    uncommon: [
+      ['rv_13', 18, 0, '黄颡鱼', 'Cá ngạnh vàng'],
+      ['rv_14', 20, 0, '鳙鱼', 'Cá mè hoa'],
+      ['rv_15', 22, 0, '团头鲂', 'Cá vũ xương'],
+      ['rv_16', 24, 0, '鲶鱼', 'Cá trê'],
+      ['rv_17', 26, 0, '翘嘴鲌', 'Cá mương'],
+      ['rv_18', 28, 0, '乌鳢', 'Cá lóc'],
+      ['rv_19', 30, 0, '青鱼', 'Cá trắm đen'],
+      ['rv_20', 38, 0, '鲈鱼', 'Cá vược'],
+      ['rv_21', 45, 0, '鳡鱼', 'Cá măng sông'],
+    ],
+    rare: [
+      ['rv_22', 90, 0, '鳜鱼', 'Cá quế'],
+      ['rv_23', 110, 0, '胭脂鱼', 'Cá hỏa quân'],
+      ['rv_24', 130, 0, '哲罗鲑', 'Cá hồi taimen'],
+      ['rv_25', 145, 0, '达氏鲟', 'Cá tầm Kaluga'],
+      ['rv_26', 160, 0, '刀鱼', 'Cá đao Trường Giang'],
+    ],
+    epic: [
+      ['rv_27', 280, 0, '大鲵', 'Kỳ giông khổng lồ'],
+      ['rv_28', 400, 0, '中华鲟', 'Cá tầm Trung Hoa'],
+      ['rv_29', 550, 0, '长江白鲟', 'Cá kiếm trắng Dương Tử'],
+    ],
+    super_rare: [
+      ['rv_30', 1500, 3, '黄金锦鲤', 'Cá koi vàng hoàng kim'],
+    ],
+    mythic: [],
+  }),
+  sea: Object.freeze({
+    common: [
+      ['se_01', 5, 0, '鳀鱼', 'Cá cơm'],
+      ['se_02', 5, 0, '玉筋鱼', 'Cá sụn cát'],
+      ['se_03', 6, 0, '沙丁鱼', 'Cá mòi'],
+      ['se_04', 7, 0, '竹荚鱼', 'Cá nục'],
+      ['se_05', 7, 0, '龙头鱼', 'Cá khoai'],
+      ['se_06', 8, 0, '鲐鱼', 'Cá thu Nhật'],
+      ['se_07', 8, 0, '狗母鱼', 'Cá mối'],
+      ['se_08', 9, 0, '红娘鱼', 'Cá chào mào biển'],
+      ['se_09', 9, 0, '黄鲫', 'Cá đù râu'],
+      ['se_10', 9, 0, '针鱼', 'Cá lìm kìm'],
+      ['se_11', 10, 0, '剥皮鱼', 'Cá bò da'],
+      ['se_12', 10, 0, '小黄鱼', 'Cá đù vàng nhỏ'],
+      ['se_13', 10, 0, '鲻鱼', 'Cá đối'],
+      ['se_14', 11, 0, '梭鱼', 'Cá nhọn'],
+      ['se_15', 11, 0, '秋刀鱼', 'Cá thu đao'],
+      ['se_16', 12, 0, '飞鱼', 'Cá chuồn'],
+      ['se_17', 13, 0, '带鱼', 'Cá hố'],
+      ['se_18', 14, 0, '海鳗', 'Cá lịch biển'],
+      ['se_19', 15, 0, '鲅鱼', 'Cá thu ngàng'],
+      ['se_20', 16, 0, '银鲳', 'Cá chim trắng'],
+    ],
+    uncommon: [
+      ['se_21', 24, 0, '鲳鱼', 'Cá chim'],
+      ['se_22', 26, 0, '鱿鱼', 'Mực ống'],
+      ['se_23', 28, 0, '马头鱼', 'Cá đầu ngựa'],
+      ['se_24', 30, 0, '比目鱼', 'Cá bơn'],
+      ['se_25', 32, 0, '章鱼', 'Bạch tuộc'],
+      ['se_26', 34, 0, '金鲳鱼', 'Cá chim vàng'],
+      ['se_27', 36, 0, '刺鲀', 'Cá nóc nhím'],
+      ['se_28', 38, 0, '黑鲷', 'Cá tráp đen'],
+      ['se_29', 40, 0, '海鲈鱼', 'Cá vược biển'],
+      ['se_30', 44, 0, '真鲷', 'Cá tráp đỏ'],
+      ['se_31', 48, 0, '多宝鱼', 'Cá bơn vây ngọc'],
+      ['se_32', 52, 0, '河豚', 'Cá nóc'],
+      ['se_33', 58, 0, '石斑鱼', 'Cá mú'],
+      ['se_34', 60, 0, '大黄鱼', 'Cá đù vàng lớn'],
+      ['se_35', 60, 0, '海马', 'Cá ngựa'],
+    ],
+    rare: [
+      ['se_36', 80, 0, '蝴蝶鱼', 'Cá bướm'],
+      ['se_37', 90, 0, '小丑鱼', 'Cá hề'],
+      ['se_38', 110, 0, '鹦鹉鱼', 'Cá vẹt'],
+      ['se_39', 120, 0, '鳕鱼', 'Cá tuyết'],
+      ['se_40', 140, 0, '狮子鱼', 'Cá sư tử'],
+      ['se_41', 160, 0, '三文鱼', 'Cá hồi'],
+      ['se_42', 180, 0, '电鳐', 'Cá đuối điện'],
+      ['se_43', 210, 0, '金枪鱼', 'Cá ngừ'],
+      ['se_44', 240, 0, '苏眉鱼', 'Cá mó đầu gù'],
+    ],
+    epic: [
+      ['se_45', 380, 0, '翻车鱼', 'Cá mặt trăng'],
+      ['se_46', 550, 0, '鲨鱼', 'Cá mập'],
+      ['se_47', 650, 0, '剑鱼', 'Cá kiếm'],
+      ['se_48', 750, 0, '旗鱼', 'Cá cờ'],
+    ],
+    super_rare: [
+      ['se_49', 1800, 4, '皇带鱼', 'Cá đai vua'],
+      ['se_50', 2200, 5, '蓝鳍金枪鱼', 'Cá ngừ vây xanh'],
+    ],
+    mythic: [
+      ['se_51', 3456, 50, '鲲', 'Cá Côn (thần thoại Bắc Minh)', true],
+    ],
+  }),
+});
+
+export function getIsoWeekVn(nowMs = Date.now()) {
+  const d = new Date(nowMs + VN_OFFSET_MS);
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((utc - yearStart) / 86400000 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+function defaultFishingUserState(nowMs = Date.now()) {
+  return {
+    castsSinceLastSuperRare: 0,
+    totalCasts: 0,
+    weeklySuperRare: {},
+    updatedAt: Math.floor(nowMs / 1000),
+  };
+}
+
+async function loadFishingUserState(kv, uid, nowMs = Date.now()) {
+  const parsed = safeJsonParse(await kv.get(`fishing:user:${uid}`));
+  if (parsed && typeof parsed === 'object') {
+    return {
+      castsSinceLastSuperRare: Math.max(0, Math.floor(Number(parsed.castsSinceLastSuperRare) || 0)),
+      totalCasts: Math.max(0, Math.floor(Number(parsed.totalCasts) || 0)),
+      weeklySuperRare:
+        parsed.weeklySuperRare && typeof parsed.weeklySuperRare === 'object' ? parsed.weeklySuperRare : {},
+      updatedAt: Math.floor(Number(parsed.updatedAt) || Math.floor(nowMs / 1000)),
+    };
+  }
+  return defaultFishingUserState(nowMs);
+}
+
+async function saveFishingUserState(kv, uid, state, nowMs = Date.now()) {
+  // Chỉ giữ 8 tuần gần nhất trong weeklySuperRare để KV luôn gọn
+  const weeks = Object.keys(state.weeklySuperRare || {}).sort().slice(-8);
+  const trimmedWeekly = {};
+  for (const w of weeks) trimmedWeekly[w] = Math.max(0, Math.floor(Number(state.weeklySuperRare[w]) || 0));
+  const next = {
+    castsSinceLastSuperRare: Math.max(0, Math.floor(Number(state.castsSinceLastSuperRare) || 0)),
+    totalCasts: Math.max(0, Math.floor(Number(state.totalCasts) || 0)),
+    weeklySuperRare: trimmedWeekly,
+    updatedAt: Math.floor(nowMs / 1000),
+  };
+  await kv.put(`fishing:user:${uid}`, JSON.stringify(next));
+  return next;
+}
+
+async function loadFishingWeekState(kv, weekKey, nowMs = Date.now()) {
+  const parsed = safeJsonParse(await kv.get(`fishing:week:${weekKey}`));
+  if (parsed && typeof parsed === 'object') {
+    return {
+      superRareCount: Math.max(0, Math.floor(Number(parsed.superRareCount) || 0)),
+      mythicCount: Math.max(0, Math.floor(Number(parsed.mythicCount) || 0)),
+      updatedAt: Math.floor(Number(parsed.updatedAt) || Math.floor(nowMs / 1000)),
+    };
+  }
+  return { superRareCount: 0, mythicCount: 0, updatedAt: Math.floor(nowMs / 1000) };
+}
+
+async function saveFishingWeekState(kv, weekKey, state, nowMs = Date.now()) {
+  const next = {
+    superRareCount: Math.max(0, Math.floor(Number(state.superRareCount) || 0)),
+    mythicCount: Math.max(0, Math.floor(Number(state.mythicCount) || 0)),
+    updatedAt: Math.floor(nowMs / 1000),
+  };
+  await kv.put(`fishing:week:${weekKey}`, JSON.stringify(next), { expirationTtl: 86400 * 30 });
+  return next;
+}
+
+async function appendFishingAnnouncement(kv, entry) {
+  const cur = safeJsonParse(await kv.get('fishing:announcements'));
+  const list = Array.isArray(cur) ? cur.slice(-19) : [];
+  list.push(entry);
+  await kv.put('fishing:announcements', JSON.stringify(list), { expirationTtl: 86400 * 14 });
+  return list;
+}
+
+function cryptoUnitRandom() {
+  const buf = new Uint32Array(1);
+  crypto.getRandomValues(buf);
+  return buf[0] / 4294967296;
+}
+
+function pickWeightedIndex(weights, unitRand) {
+  const total = weights.reduce((s, w) => s + Math.max(0, w), 0);
+  if (total <= 0) return 0;
+  let r = Math.min(0.999999999, Math.max(0, unitRand)) * total;
+  for (let i = 0; i < weights.length; i++) {
+    r -= Math.max(0, weights[i]);
+    if (r <= 0) return i;
+  }
+  return weights.length - 1;
+}
+
+function generateFishingCastId() {
+  const buf = new Uint8Array(12);
+  crypto.getRandomValues(buf);
+  return `fc_${toHex(buf)}`;
+}
+
+export async function handleFishingState(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const weekKey = getIsoWeekVn(nowMs);
+  const [userState, weekState, rawAnn, wallet] = await Promise.all([
+    loadFishingUserState(env.OTP_KV, caller.uid, nowMs),
+    loadFishingWeekState(env.OTP_KV, weekKey, nowMs),
+    env.OTP_KV.get('fishing:announcements'),
+    loadBillingWallet(env.OTP_KV, caller.uid, nowMs),
+  ]);
+  const announcements = Array.isArray(safeJsonParse(rawAnn)) ? safeJsonParse(rawAnn) : [];
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    weekKey,
+    castsSinceLastSuperRare: userState.castsSinceLastSuperRare,
+    totalCasts: userState.totalCasts,
+    minCastsForSuperRare: FISHING_MIN_CASTS_SUPER_RARE,
+    accountSuperRareWeekCount: Math.max(0, Number(userState.weeklySuperRare?.[weekKey]) || 0),
+    accountSuperRareCap: FISHING_ACCOUNT_SUPER_RARE_CAP,
+    serverSuperRareWeekCount: weekState.superRareCount,
+    serverSuperRareCap: FISHING_SERVER_SUPER_RARE_CAP,
+    serverMythicWeekCount: weekState.mythicCount,
+    serverMythicCap: FISHING_SERVER_MYTHIC_CAP,
+    announcements,
+    wallet,
+  });
+}
+
+export async function handleFishingCast(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+  rngFn = cryptoUnitRandom,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const zone = String(body?.zone ?? '').trim();
+  if (!['river', 'west_lake', 'sea'].includes(zone)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-zone' });
+  }
+  const rodTier = Math.max(1, Math.min(8, Math.floor(Number(body?.rodTier) || 1)));
+  const lineTier = Math.max(1, Math.min(8, Math.floor(Number(body?.lineTier) || 1)));
+  const baitId = hasOwn(FISHING_BAIT_SPEC, String(body?.baitId ?? ''))
+    ? String(body.baitId)
+    : 'bait_common';
+
+  if (zone === 'sea' && rodTier < 4) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'sea-rod-required' });
+  }
+
+  const weekKey = getIsoWeekVn(nowMs);
+  const poolKey = zone === 'sea' ? 'sea' : 'river';
+  const bait = FISHING_BAIT_SPEC[baitId];
+
+  return withKeyLock(`fishing:user:${caller.uid}`, async () => {
+    const [userState, weekState] = await Promise.all([
+      loadFishingUserState(env.OTP_KV, caller.uid, nowMs),
+      loadFishingWeekState(env.OTP_KV, weekKey, nowMs),
+    ]);
+
+    userState.castsSinceLastSuperRare += 1;
+    userState.totalCasts += 1;
+    await saveFishingUserState(env.OTP_KV, caller.uid, userState, nowMs);
+
+    const accountWeekSuperRare = Math.max(0, Number(userState.weeklySuperRare?.[weekKey]) || 0);
+    const superRareEligible =
+      userState.castsSinceLastSuperRare >= FISHING_MIN_CASTS_SUPER_RARE &&
+      accountWeekSuperRare < FISHING_ACCOUNT_SUPER_RARE_CAP &&
+      weekState.superRareCount < FISHING_SERVER_SUPER_RARE_CAP;
+
+    // 1. Roll riêng Thần Thoại 鲲 0,002% ở khu Biển khi còn trữ lượng tuần (< 3 con/tuần toàn server)
+    let rarity = 'common';
+    if (zone === 'sea' && weekState.mythicCount < FISHING_SERVER_MYTHIC_CAP) {
+      if (rngFn() < FISHING_MYTHIC_ROLL_PROB) {
+        rarity = 'mythic';
+      }
+    }
+
+    // 2. Nếu không trúng Thần Thoại → roll bảng 5 cấp theo SPEC mục 1, 3, 6
+    if (rarity !== 'mythic') {
+      const rarities = ['common', 'uncommon', 'rare', 'epic', 'super_rare'];
+      const epicBase = superRareEligible ? 2.7 : 2.7 + 0.05; // dồn 0,05% sang Cực hiếm khi bị khóa cổng/trần
+      const superRareBase = superRareEligible ? 0.05 : 0;
+      const weights = [
+        64,
+        25,
+        8 * bait.rareMult,
+        epicBase * bait.epicMult,
+        superRareBase * bait.superRareMult,
+      ];
+      rarity = rarities[pickWeightedIndex(weights, rngFn())];
+    }
+
+    const poolList = SERVER_FISH_POOLS[poolKey][rarity];
+    const picked = poolList[Math.min(poolList.length - 1, Math.floor(rngFn() * poolList.length))];
+    const sizeObj = FISHING_SIZES[pickWeightedIndex(FISHING_SIZES.map((s) => s.weight), rngFn())];
+
+    const rarityMeta = FISHING_RARITY_TABLE[rarity];
+    const fishPower = Math.min(7, rarityMeta.power + sizeObj.powerBonus);
+    const greenZonePct = Math.max(3, Math.min(60, rarityMeta.greenPct + (rodTier - fishPower) * 3));
+    const stepsRequired = rarityMeta.steps + (sizeObj.id === 'giant' ? 1 : 0);
+    const canBreakLine = lineTier < fishPower - 1;
+    const minWait = Math.round(3000 * bait.waitMult);
+    const maxWait = Math.round(12000 * bait.waitMult);
+    const waitMs = Math.round(minWait + rngFn() * (maxWait - minWait));
+
+    const castId = generateFishingCastId();
+    const session = {
+      castId,
+      uid: caller.uid,
+      weekKey,
+      zone,
+      poolKey,
+      rodTier,
+      lineTier,
+      baitId,
+      fishId: picked[0],
+      baseXu: picked[1],
+      lockedJade: picked[2],
+      hanzi: picked[3],
+      nameVi: picked[4],
+      fixedPrice: Boolean(picked[5]),
+      rarity,
+      size: sizeObj.id,
+      priceMult: sizeObj.priceMult,
+      fishPower,
+      greenZonePct,
+      stepsRequired,
+      canBreakLine,
+      createdAt: Math.floor(nowMs / 1000),
+    };
+    await env.OTP_KV.put(`fishing:cast:${caller.uid}:${castId}`, JSON.stringify(session), {
+      expirationTtl: 300,
+    });
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      castId,
+      waitMs,
+      shadowTier: rarityMeta.tier,
+      isGiant: sizeObj.id === 'giant',
+      fishPower,
+      greenZonePct,
+      stepsRequired,
+      canBreakLine,
+      castsSinceLastSuperRare: userState.castsSinceLastSuperRare,
+    });
+  });
+}
+
+export async function handleFishingResolve(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const castId = String(body?.castId ?? '').trim();
+  const outcome = String(body?.outcome ?? '').trim();
+  const playerName = String(body?.playerName ?? 'Ngư dân Yubao').trim().slice(0, 32) || 'Ngư dân Yubao';
+  if (!castId || !['caught', 'escaped', 'line_broke', 'late_hook'].includes(outcome)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-input' });
+  }
+
+  const castKey = `fishing:cast:${caller.uid}:${castId}`;
+  return withKeyLock(`fishing:cast:${castId}`, async () => {
+    const session = safeJsonParse(await env.OTP_KV.get(castKey));
+    if (!session || session.uid !== caller.uid) {
+      return jsonResponse(request, env, 404, { ok: false, error: 'cast-not-found' });
+    }
+    // Xóa ngay session sau khi đối soát (dùng 1 lần — chống replay)
+    await env.OTP_KV.delete(castKey);
+
+    if (outcome !== 'caught') {
+      // Cá tuột / đứt dây / giật trễ: KHÔNG tính trần tuần, KHÔNG reset bộ đếm 200 lần thả!
+      return jsonResponse(request, env, 200, {
+        ok: true,
+        outcome,
+        escaped: true,
+      });
+    }
+
+    const weekKey = session.weekKey || getIsoWeekVn(nowMs);
+    let finalFishId = session.fishId;
+    let finalBaseXu = session.baseXu;
+    let finalLockedJade = session.lockedJade;
+    let finalHanzi = session.hanzi;
+    let finalNameVi = session.nameVi;
+    let finalFixed = session.fixedPrice;
+    let finalRarity = session.rarity;
+    let announcement = null;
+    let specialEffect = null;
+
+    if (finalRarity === 'super_rare' || finalRarity === 'mythic') {
+      await withKeyLock(`fishing:week:${weekKey}`, async () => {
+        const [userState, weekState] = await Promise.all([
+          loadFishingUserState(env.OTP_KV, caller.uid, nowMs),
+          loadFishingWeekState(env.OTP_KV, weekKey, nowMs),
+        ]);
+        const accWeek = Math.max(0, Number(userState.weeklySuperRare?.[weekKey]) || 0);
+
+        if (finalRarity === 'super_rare') {
+          if (accWeek < FISHING_ACCOUNT_SUPER_RARE_CAP && weekState.superRareCount < FISHING_SERVER_SUPER_RARE_CAP) {
+            userState.weeklySuperRare[weekKey] = accWeek + 1;
+            userState.castsSinceLastSuperRare = 0;
+            weekState.superRareCount += 1;
+            await Promise.all([
+              saveFishingUserState(env.OTP_KV, caller.uid, userState, nowMs),
+              saveFishingWeekState(env.OTP_KV, weekKey, weekState, nowMs),
+            ]);
+            announcement = {
+              id: castId,
+              playerName,
+              fishId: finalFishId,
+              hanzi: finalHanzi,
+              nameVi: finalNameVi,
+              rarity: 'super_rare',
+              size: session.size,
+              iat: Math.floor(nowMs / 1000),
+            };
+            await appendFishingAnnouncement(env.OTP_KV, announcement);
+          } else {
+            // Chạm trần đúng lúc đồng thời → hạ cấp sang loài Cực hiếm của khu để không vượt trần cứng
+            const fallbackList = SERVER_FISH_POOLS[session.poolKey].epic;
+            const fb = fallbackList[fallbackList.length - 1];
+            finalFishId = fb[0];
+            finalBaseXu = fb[1];
+            finalLockedJade = 0;
+            finalHanzi = fb[3];
+            finalNameVi = fb[4];
+            finalFixed = false;
+            finalRarity = 'epic';
+          }
+        } else if (finalRarity === 'mythic') {
+          if (weekState.mythicCount < FISHING_SERVER_MYTHIC_CAP) {
+            // Cá Thần Thoại 鲲: trừ trữ lượng 3/tuần toàn server, KHÔNG ăn vào trần siêu hiếm tài khoản
+            weekState.mythicCount += 1;
+            await saveFishingWeekState(env.OTP_KV, weekKey, weekState, nowMs);
+            specialEffect = 'mythic_kun';
+            announcement = {
+              id: castId,
+              playerName,
+              fishId: finalFishId,
+              hanzi: finalHanzi,
+              nameVi: finalNameVi,
+              rarity: 'mythic',
+              size: session.size,
+              iat: Math.floor(nowMs / 1000),
+            };
+            await appendFishingAnnouncement(env.OTP_KV, announcement);
+          } else {
+            const fallbackList = SERVER_FISH_POOLS.sea.epic;
+            const fb = fallbackList[fallbackList.length - 1];
+            finalFishId = fb[0];
+            finalBaseXu = fb[1];
+            finalLockedJade = 0;
+            finalHanzi = fb[3];
+            finalNameVi = fb[4];
+            finalFixed = false;
+            finalRarity = 'epic';
+          }
+        }
+      });
+    }
+
+    const xuPrice = finalFixed ? finalBaseXu : Math.round(finalBaseXu * session.priceMult);
+    let catchToken = null;
+    if (finalLockedJade > 0) {
+      catchToken = await signShopReceipt(env.HMAC_SECRET, {
+        kind: 'fish-catch',
+        uid: caller.uid,
+        castId,
+        fishId: finalFishId,
+        rarity: finalRarity,
+        size: session.size,
+        lockedJade: finalLockedJade,
+        iat: Math.floor(nowMs / 1000),
+      });
+    }
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      outcome: 'caught',
+      fishId: finalFishId,
+      rarity: finalRarity,
+      size: session.size,
+      xuPrice,
+      lockedJade: finalLockedJade,
+      catchToken,
+      announcement,
+      specialEffect,
+    });
+  });
+}
+
+/** Bán cá siêu hiếm / Thần Thoại đã có biên lai `catchToken` để server cộng `jadeLocked` an toàn, chống bán trùng. */
+export async function handleFishingSell(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const catches = Array.isArray(body?.catches) ? body.catches.slice(0, 80) : [];
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    let addedLockedJade = 0;
+    const settledCastIds = [];
+
+    for (const entry of catches) {
+      const token = String(entry?.catchToken ?? '').trim();
+      if (!token) continue;
+      const verified = await verifyShopReceipt(env.HMAC_SECRET, token);
+      if (!verified || verified.kind !== 'fish-catch' || verified.uid !== caller.uid || !verified.castId) {
+        continue;
+      }
+      const soldKey = `fishing:sold:${verified.castId}`;
+      if (await env.OTP_KV.get(soldKey)) {
+        continue; // đã bán trước đó → bỏ qua chống cộng trùng
+      }
+      const add = Math.max(0, Math.floor(Number(verified.lockedJade) || 0));
+      if (add <= 0) continue;
+      await env.OTP_KV.put(
+        soldKey,
+        JSON.stringify({ uid: caller.uid, fishId: verified.fishId, lockedJade: add, iat: Math.floor(nowMs / 1000) }),
+        { expirationTtl: 86400 * 90 },
+      );
+      addedLockedJade += add;
+      settledCastIds.push(verified.castId);
+    }
+
+    if (addedLockedJade > 0) {
+      wallet.jadeLocked += addedLockedJade;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    }
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      addedLockedJade,
+      settledCastIds,
+      wallet,
+    });
+  });
+}
+
+/** Mua đồ câu bằng Ngọc trên sổ cái server (Cần Titan 45 Ngọc Khóa OK · Vân Rồng 120 / Kỳ Lân 300 chỉ Ngọc nạp · Mồi Vàng 1 Ngọc Khóa). */
+export async function handleFishingBuyGear(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const gearId = String(body?.gearId ?? '').trim();
+  const gear = hasOwn(FISHING_JADE_GEAR, gearId) ? FISHING_JADE_GEAR[gearId] : null;
+  if (!gear) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-gear' });
+  }
+  const qty = gear.kind === 'consumable' ? Math.max(1, Math.min(100, Math.floor(Number(body?.quantity) || 1))) : 1;
+  const totalCost = gear.price * qty;
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    const totalAvail = wallet.jadePaid + wallet.jadeLocked;
+    if (totalAvail < totalCost) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-jade', required: totalCost, wallet });
+    }
+    if (!gear.lockedJadeAllowed && wallet.jadePaid < totalCost) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'paid-jade-required', required: totalCost, wallet });
+    }
+    const lockedUsed = gear.lockedJadeAllowed ? Math.min(wallet.jadeLocked, totalCost) : 0;
+    const paidUsed = totalCost - lockedUsed;
+    wallet.jadeLocked -= lockedUsed;
+    wallet.jadePaid -= paidUsed;
+    wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+    wallet.freeJadeCoins = wallet.jadeLocked;
+
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'fishing-gear',
+      uid: caller.uid,
+      gearId,
+      qty,
+      costJade: totalCost,
+      lockedUsed,
+      paidUsed,
+      iat: Math.floor(nowMs / 1000),
+    });
+    const saved = await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      gearId,
+      quantity: qty,
+      costJade: totalCost,
+      lockedUsed,
+      paidUsed,
+      wallet: saved,
+      receipt,
+    });
+  });
+}
+
+/** Sửa cần Ngọc (phí = 40% giá mua, trả bằng Ngọc Khóa — SPEC mục 3: Titan 18 · Vân Rồng 48 · Kỳ Lân 120). */
+export async function handleFishingRepairRod(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const rodId = String(body?.rodId ?? '').trim();
+  const gear = hasOwn(FISHING_JADE_GEAR, rodId) && FISHING_JADE_GEAR[rodId].kind === 'rod'
+    ? FISHING_JADE_GEAR[rodId]
+    : null;
+  if (!gear) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-rod' });
+  }
+  const cost = gear.repairLockedJade;
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    if (wallet.jadeLocked < cost) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'insufficient-locked-jade',
+        required: cost,
+        jadeLocked: wallet.jadeLocked,
+        wallet,
+      });
+    }
+    wallet.jadeLocked -= cost;
+    wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+    wallet.freeJadeCoins = wallet.jadeLocked;
+    const saved = await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      rodId,
+      costLockedJade: cost,
+      wallet: saved,
+    });
+  });
+}
+
+// ---------- Housing & Furniture (Phần C — 10 Nhà Mới & Nội Thất theo Hạ Tầng) ----------
+
+export const HOUSING_HOUSES = Object.freeze({
+  leu_tranh_nho: Object.freeze({
+    id: 'leu_tranh_nho', currency: 'xu', price: 6000, limited: false,
+    infra: { maxAc: 0, hasWaterHookup: false, hasBathroom: false, hasSeparateKitchen: false, hasLargeLiving: false, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  nha_go_ven_ho: Object.freeze({
+    id: 'nha_go_ven_ho', currency: 'xu', price: 18000, limited: false,
+    infra: { maxAc: 1, hasWaterHookup: false, hasBathroom: false, hasSeparateKitchen: false, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  nha_pho_2_tang: Object.freeze({
+    id: 'nha_pho_2_tang', currency: 'xu', price: 45000, limited: false,
+    infra: { maxAc: 2, hasWaterHookup: true, hasBathroom: true, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  biet_thu_vuon: Object.freeze({
+    id: 'biet_thu_vuon', currency: 'xu', price: 90000, limited: false,
+    infra: { maxAc: 3, hasWaterHookup: true, hasBathroom: true, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: true },
+  }),
+  can_ho_cao_cap: Object.freeze({
+    id: 'can_ho_cao_cap', currency: 'jade', price: 240, limited: false,
+    infra: { maxAc: 2, hasWaterHookup: true, hasBathroom: false, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  penthouse_ho_tay: Object.freeze({
+    id: 'penthouse_ho_tay', currency: 'jade', price: 450, limited: false,
+    infra: { maxAc: 3, hasWaterHookup: true, hasBathroom: true, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  biet_thu_bien: Object.freeze({
+    id: 'biet_thu_bien', currency: 'jade', price: 650, limited: false,
+    infra: { maxAc: 4, hasWaterHookup: true, hasBathroom: true, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: true, hasAquariumSpace: true },
+  }),
+  lau_dai_ngoc: Object.freeze({
+    id: 'lau_dai_ngoc', currency: 'jade', price: 900, limited: false,
+    infra: { maxAc: 4, hasWaterHookup: true, hasBathroom: true, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: true, hasAquariumSpace: true },
+  }),
+  nha_banh_gung: Object.freeze({
+    id: 'nha_banh_gung', currency: 'jade', price: 380, limited: true,
+    infra: { maxAc: 1, hasWaterHookup: false, hasBathroom: false, hasSeparateKitchen: false, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+  lau_den_long: Object.freeze({
+    id: 'lau_den_long', currency: 'jade', price: 380, limited: true,
+    infra: { maxAc: 2, hasWaterHookup: true, hasBathroom: false, hasSeparateKitchen: true, hasLargeLiving: true, hasPianoSpace: false, hasAquariumSpace: false },
+  }),
+});
+
+export const HOUSING_LIMITED_IDS = Object.freeze(['nha_banh_gung', 'lau_den_long']);
+
+export const HOUSING_SURFACES = Object.freeze({
+  surf_go_am: Object.freeze({ priceXu: 500, limited: false }),
+  surf_hoc_duong: Object.freeze({ priceXu: 1200, limited: false }),
+  surf_hien_dai_trang: Object.freeze({ priceXu: 2000, limited: false }),
+  surf_keo_ngot: Object.freeze({ priceXu: 2800, limited: false }),
+  surf_bien_xanh: Object.freeze({ priceXu: 4200, limited: false }),
+  surf_co_dien_trung_hoa: Object.freeze({ priceXu: 6000, limited: false }),
+  surf_tet_do_vang: Object.freeze({ priceXu: 8000, limited: true }),
+});
+
+export const HOUSING_FURNITURE = Object.freeze({
+  bed_single_wood: Object.freeze({ currency: 'xu', price: 800 }),
+  bed_double_cozy: Object.freeze({ currency: 'xu', price: 2200 }),
+  bed_princess_cloud: Object.freeze({ currency: 'xu', price: 4200 }),
+  bed_bunk_kids: Object.freeze({ currency: 'xu', price: 2600 }),
+  wardrobe_small_wood: Object.freeze({ currency: 'xu', price: 1200 }),
+  wardrobe_classic: Object.freeze({ currency: 'xu', price: 3200 }),
+  mirror_vanity: Object.freeze({ currency: 'xu', price: 1500 }),
+  desk_study_oak: Object.freeze({ currency: 'xu', price: 1600 }),
+  lamp_night_moon: Object.freeze({ currency: 'xu', price: 750 }),
+  lamp_oil_warm: Object.freeze({ currency: 'xu', price: 450 }),
+  table_wood_basic: Object.freeze({ currency: 'xu', price: 700 }),
+  sofa_warm_fabric: Object.freeze({ currency: 'xu', price: 2400 }),
+  sofa_modern_white: Object.freeze({ currency: 'xu', price: 3800 }),
+  sofa_royal_jade: Object.freeze({ currency: 'xu', price: 5500 }),
+  coffee_table_glass: Object.freeze({ currency: 'xu', price: 1400 }),
+  tv_small_desk: Object.freeze({ currency: 'xu', price: 1800 }),
+  tv_wall_65: Object.freeze({ currency: 'xu', price: 6800, requirement: 'large_living' }),
+  bookshelf_scholar: Object.freeze({ currency: 'xu', price: 2100 }),
+  ac_bedroom_mint: Object.freeze({ currency: 'xu', price: 3600, requirement: 'ac_slot' }),
+  ac_living_pro: Object.freeze({ currency: 'xu', price: 5200, requirement: 'ac_slot' }),
+  washer_front_load: Object.freeze({ currency: 'xu', price: 4800, requirement: 'water_hookup' }),
+  dryer_smart: Object.freeze({ currency: 'xu', price: 4500, requirement: 'water_hookup' }),
+  bathtub_ceramic: Object.freeze({ currency: 'xu', price: 5400, requirement: 'bathroom' }),
+  bathtub_wood_spa: Object.freeze({ currency: 'xu', price: 7200, requirement: 'bathroom' }),
+  stove_wood_cozy: Object.freeze({ currency: 'xu', price: 1100 }),
+  stove_double_induct: Object.freeze({ currency: 'xu', price: 4600, requirement: 'separate_kitchen' }),
+  range_hood_pro: Object.freeze({ currency: 'xu', price: 3900, requirement: 'separate_kitchen' }),
+  fridge_silver: Object.freeze({ currency: 'xu', price: 3400 }),
+  dining_set_wood: Object.freeze({ currency: 'xu', price: 2900 }),
+  piano_grand_concert: Object.freeze({ currency: 'jade', price: 85, requirement: 'piano_space' }),
+  piano_electric_sea: Object.freeze({ currency: 'xu', price: 12000, requirement: 'piano_space' }),
+  aquarium_large_2m: Object.freeze({ currency: 'xu', price: 15000, requirement: 'aquarium_space' }),
+  rug_cloud_pastel: Object.freeze({ currency: 'xu', price: 1100 }),
+  plant_jade_pot: Object.freeze({ currency: 'xu', price: 650 }),
+  pet_bed_bao: Object.freeze({ currency: 'xu', price: 950 }),
+  lantern_stand_tet: Object.freeze({ currency: 'xu', price: 2500, limited: true }),
+  xmas_tree_glow: Object.freeze({ currency: 'xu', price: 3000, limited: true }),
+});
+
+function housingLimitedOpenMap(env) {
+  const open = {};
+  for (const id of HOUSING_LIMITED_IDS) open[id] = false;
+  if (env && env.LIMITED_OPEN_JSON) {
+    try {
+      const parsed = JSON.parse(env.LIMITED_OPEN_JSON);
+      if (parsed && typeof parsed === 'object') {
+        for (const id of HOUSING_LIMITED_IDS) {
+          if (parsed[id] === true) open[id] = true;
+        }
+      }
+    } catch {
+      // fail-closed
+    }
+  }
+  return open;
+}
+
+function isHousingLimitedClosed(env, id) {
+  if (!HOUSING_LIMITED_IDS.includes(id)) return false;
+  return housingLimitedOpenMap(env)[id] !== true;
+}
+
+function defaultServerHousingState() {
+  return {
+    activeHouseId: 'leu_tranh_nho',
+    ownedHouses: ['leu_tranh_nho'],
+    inventory: [],
+    ownedSurfacePacks: { surf_go_am: 1 },
+    layouts: {},
+    heartsReceived: 0,
+    updatedAt: null,
+  };
+}
+
+async function loadHousingRecord(kv, uid) {
+  const raw = await kv.get(`housing:user:${uid}`);
+  if (!raw) return defaultServerHousingState();
+  try {
+    const parsed = JSON.parse(raw);
+    const owned = Array.isArray(parsed.ownedHouses)
+      ? parsed.ownedHouses.filter((h) => hasOwn(HOUSING_HOUSES, h))
+      : ['leu_tranh_nho'];
+    if (!owned.includes('leu_tranh_nho')) owned.unshift('leu_tranh_nho');
+    const active = hasOwn(HOUSING_HOUSES, parsed.activeHouseId) && owned.includes(parsed.activeHouseId)
+      ? parsed.activeHouseId
+      : owned[0];
+    return {
+      activeHouseId: active,
+      ownedHouses: owned,
+      inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
+      ownedSurfacePacks:
+        parsed.ownedSurfacePacks && typeof parsed.ownedSurfacePacks === 'object'
+          ? { surf_go_am: 1, ...parsed.ownedSurfacePacks }
+          : { surf_go_am: 1 },
+      layouts: parsed.layouts && typeof parsed.layouts === 'object' ? parsed.layouts : {},
+      heartsReceived: Math.max(0, Math.floor(Number(parsed.heartsReceived) || 0)),
+      updatedAt: parsed.updatedAt ?? null,
+    };
+  } catch {
+    return defaultServerHousingState();
+  }
+}
+
+async function saveHousingRecord(kv, uid, rec, nowMs) {
+  const next = { ...rec, updatedAt: new Date(nowMs).toISOString() };
+  await kv.put(`housing:user:${uid}`, JSON.stringify(next));
+  return next;
+}
+
+function checkServerHouseInfra(house, requirement, currentAcCount = 0) {
+  if (!requirement) return { ok: true };
+  const inf = house.infra;
+  if (requirement === 'water_hookup' && !inf.hasWaterHookup) {
+    return { ok: false, error: 'house-missing-water-hookup' };
+  }
+  if (requirement === 'ac_slot') {
+    if (inf.maxAc <= 0) return { ok: false, error: 'house-no-ac-support' };
+    if (currentAcCount >= inf.maxAc) return { ok: false, error: 'house-ac-limit-reached' };
+  }
+  if (requirement === 'bathroom' && !inf.hasBathroom) {
+    return { ok: false, error: 'house-missing-bathroom' };
+  }
+  if (requirement === 'separate_kitchen' && !inf.hasSeparateKitchen) {
+    return { ok: false, error: 'house-missing-kitchen' };
+  }
+  if (requirement === 'large_living' && !inf.hasLargeLiving) {
+    return { ok: false, error: 'house-missing-large-living' };
+  }
+  if (requirement === 'piano_space' && !inf.hasPianoSpace) {
+    return { ok: false, error: 'house-missing-piano-space' };
+  }
+  if (requirement === 'aquarium_space' && !inf.hasAquariumSpace) {
+    return { ok: false, error: 'house-missing-aquarium-space' };
+  }
+  return { ok: true };
+}
+
+export async function handleHousingState(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const [housing, wallet] = await Promise.all([
+    loadHousingRecord(env.OTP_KV, caller.uid),
+    loadBillingWallet(env.OTP_KV, caller.uid, nowMs),
+  ]);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    housing,
+    limitedOpen: housingLimitedOpenMap(env),
+    wallet,
+  });
+}
+
+export async function handleHousingBuyHouse(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const houseId = String(body?.houseId ?? '').trim();
+  const house = hasOwn(HOUSING_HOUSES, houseId) ? HOUSING_HOUSES[houseId] : null;
+  if (!house) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-house' });
+  }
+  if (house.limited && isHousingLimitedClosed(env, houseId)) {
+    return jsonResponse(request, env, 403, { ok: false, error: 'limited-closed' });
+  }
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
+    if (housing.ownedHouses.includes(houseId)) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'already-owned', housing });
+    }
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    let paidUsed = 0;
+    let nextXuBalance;
+
+    if (house.currency === 'jade') {
+      // Mọi nhà Ngọc/LIMITED đều ≥ 240 Ngọc hoặc LIMITED → CHỈ dùng Ngọc nạp (jadePaid)
+      if (wallet.jadePaid < house.price) {
+        return jsonResponse(request, env, 400, {
+          ok: false,
+          error: 'paid-jade-required',
+          required: house.price,
+          jadePaid: wallet.jadePaid,
+          wallet,
+        });
+      }
+      paidUsed = house.price;
+      wallet.jadePaid -= paidUsed;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    } else {
+      const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
+      if (!Number.isFinite(clientXu) || clientXu < house.price) {
+        return jsonResponse(request, env, 400, {
+          ok: false,
+          error: 'insufficient-xu',
+          required: house.price,
+        });
+      }
+      nextXuBalance = clientXu - house.price;
+    }
+
+    housing.ownedHouses.push(houseId);
+    housing.activeHouseId = houseId;
+    const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'housing-house',
+      uid: caller.uid,
+      houseId,
+      currency: house.currency,
+      price: house.price,
+      paidUsed,
+      iat: Math.floor(nowMs / 1000),
+    });
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      houseId,
+      currency: house.currency,
+      price: house.price,
+      paidUsed,
+      nextXuBalance,
+      housing: savedHousing,
+      wallet,
+      receipt,
+    });
+  });
+}
+
+export async function handleHousingBuyFurniture(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const itemId = String(body?.itemId ?? '').trim();
+  const item = hasOwn(HOUSING_FURNITURE, itemId) ? HOUSING_FURNITURE[itemId] : null;
+  if (!item) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-furniture' });
+  }
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
+    const house = HOUSING_HOUSES[housing.activeHouseId] ?? HOUSING_HOUSES.leu_tranh_nho;
+    const currentAc = Math.max(0, Math.floor(Number(body?.currentAcCount ?? 0)));
+    const infraCheck = checkServerHouseInfra(house, item.requirement, currentAc);
+    if (!infraCheck.ok) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: infraCheck.error,
+        activeHouseId: house.id,
+      });
+    }
+
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    let lockedUsed = 0;
+    let paidUsed = 0;
+    let nextXuBalance;
+
+    if (item.currency === 'jade') {
+      const allowLocked = !item.limited && item.price <= 150;
+      if (allowLocked) {
+        if (wallet.jadeLocked + wallet.jadePaid < item.price) {
+          return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-jade', required: item.price, wallet });
+        }
+        lockedUsed = Math.min(wallet.jadeLocked, item.price);
+        paidUsed = item.price - lockedUsed;
+      } else {
+        if (wallet.jadePaid < item.price) {
+          return jsonResponse(request, env, 400, { ok: false, error: 'paid-jade-required', required: item.price, wallet });
+        }
+        paidUsed = item.price;
+      }
+      wallet.jadeLocked -= lockedUsed;
+      wallet.jadePaid -= paidUsed;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    } else {
+      const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
+      if (!Number.isFinite(clientXu) || clientXu < item.price) {
+        return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-xu', required: item.price });
+      }
+      nextXuBalance = clientXu - item.price;
+    }
+
+    const entryUid = `srv_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    housing.inventory.push({ uid: entryUid, itemId, isDefault: false });
+    const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'housing-furniture',
+      uid: caller.uid,
+      itemId,
+      entryUid,
+      currency: item.currency,
+      price: item.price,
+      lockedUsed,
+      paidUsed,
+      iat: Math.floor(nowMs / 1000),
+    });
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      entryUid,
+      itemId,
+      currency: item.currency,
+      price: item.price,
+      lockedUsed,
+      paidUsed,
+      nextXuBalance,
+      housing: savedHousing,
+      wallet,
+      receipt,
+    });
+  });
+}
+
+export async function handleHousingBuySurface(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const packId = String(body?.packId ?? '').trim();
+  const pack = hasOwn(HOUSING_SURFACES, packId) ? HOUSING_SURFACES[packId] : null;
+  if (!pack) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-surface-pack' });
+  }
+  const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
+  if (!Number.isFinite(clientXu) || clientXu < pack.priceXu) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-xu', required: pack.priceXu });
+  }
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
+    housing.ownedSurfacePacks[packId] = (housing.ownedSurfacePacks[packId] || 0) + 1;
+    const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'housing-surface',
+      uid: caller.uid,
+      packId,
+      priceXu: pack.priceXu,
+      iat: Math.floor(nowMs / 1000),
+    });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      packId,
+      priceXu: pack.priceXu,
+      nextXuBalance: clientXu - pack.priceXu,
+      housing: savedHousing,
+      receipt,
+    });
+  });
+}
+
+export async function handleHousingSellFurniture(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const entryUid = String(body?.entryUid ?? '').trim();
+  if (!entryUid) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'missing-entry-uid' });
+  }
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
+    const idx = housing.inventory.findIndex((e) => e && e.uid === entryUid);
+    if (idx < 0) {
+      return jsonResponse(request, env, 404, { ok: false, error: 'item-not-in-inventory' });
+    }
+    const entry = housing.inventory[idx];
+    if (entry.isDefault) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'default-item-unsellable' });
+    }
+    const item = hasOwn(HOUSING_FURNITURE, entry.itemId) ? HOUSING_FURNITURE[entry.itemId] : null;
+    if (!item) {
+      return jsonResponse(request, env, 404, { ok: false, error: 'unknown-furniture' });
+    }
+    if (item.currency === 'jade') {
+      return jsonResponse(request, env, 400, { ok: false, error: 'jade-item-unsellable' });
+    }
+    const refundXu = Math.floor(item.price * 0.5);
+    housing.inventory.splice(idx, 1);
+    const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      entryUid,
+      itemId: entry.itemId,
+      refundXu,
+      housing: savedHousing,
+    });
+  });
+}
+
+export async function handleHousingSaveLayout(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
+    if (typeof body?.activeHouseId === 'string') {
+      if (!housing.ownedHouses.includes(body.activeHouseId)) {
+        return jsonResponse(request, env, 403, { ok: false, error: 'house-not-owned' });
+      }
+      housing.activeHouseId = body.activeHouseId;
+    }
+    if (body?.layouts && typeof body.layouts === 'object') {
+      housing.layouts = body.layouts;
+    }
+    if (Array.isArray(body?.inventory)) {
+      housing.inventory = body.inventory.slice(0, 500);
+    }
+    const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
+    return jsonResponse(request, env, 200, { ok: true, housing: savedHousing });
   });
 }
 
@@ -2562,6 +3898,42 @@ export default {
     }
     if (url.pathname === '/billing/vip/claim' && request.method === 'POST') {
       return handleVipClaim(request, env);
+    }
+    if (url.pathname === '/fishing/state' && request.method === 'GET') {
+      return handleFishingState(request, env);
+    }
+    if (url.pathname === '/fishing/cast' && request.method === 'POST') {
+      return handleFishingCast(request, env);
+    }
+    if (url.pathname === '/fishing/resolve' && request.method === 'POST') {
+      return handleFishingResolve(request, env);
+    }
+    if (url.pathname === '/fishing/sell' && request.method === 'POST') {
+      return handleFishingSell(request, env);
+    }
+    if (url.pathname === '/fishing/buy-gear' && request.method === 'POST') {
+      return handleFishingBuyGear(request, env);
+    }
+    if (url.pathname === '/fishing/repair-rod' && request.method === 'POST') {
+      return handleFishingRepairRod(request, env);
+    }
+    if (url.pathname === '/housing/state' && request.method === 'GET') {
+      return handleHousingState(request, env);
+    }
+    if (url.pathname === '/housing/buy-house' && request.method === 'POST') {
+      return handleHousingBuyHouse(request, env);
+    }
+    if (url.pathname === '/housing/buy-furniture' && request.method === 'POST') {
+      return handleHousingBuyFurniture(request, env);
+    }
+    if (url.pathname === '/housing/buy-surface' && request.method === 'POST') {
+      return handleHousingBuySurface(request, env);
+    }
+    if (url.pathname === '/housing/sell-furniture' && request.method === 'POST') {
+      return handleHousingSellFurniture(request, env);
+    }
+    if (url.pathname === '/housing/save-layout' && request.method === 'POST') {
+      return handleHousingSaveLayout(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

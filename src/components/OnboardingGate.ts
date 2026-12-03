@@ -18,6 +18,15 @@ import {
 } from '../services/onboarding';
 import { ensureSettings, saveSettings } from '../services/srsEngine';
 import { escapeHtml } from '../utils/html';
+import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
+import {
+  loadSavedChibiAvatar,
+  markCharacterCreated,
+  presetAvatarForGender,
+  saveChibiAvatar,
+  type AvatarGender,
+  type ChibiAvatarConfig,
+} from '../world2d/types';
 
 /**
  * Popup GIỚI THIỆU BẢN THÂN sau khi đăng nhập (user chốt 01/12/2026):
@@ -69,17 +78,25 @@ function openOnboarding(opts: {
       : '');
   let level: LearnerLevel = 'chua-biet';
   let goal: LearnerGoal = 'giao-tiep';
+  let avatarDraft: ChibiAvatarConfig = loadSavedChibiAvatar();
+  let previewRaf: number | null = null;
 
   const backdrop = document.createElement('div');
   backdrop.className = 'modal-backdrop';
   backdrop.style.zIndex = '70';
   backdrop.style.height = '100dvh';
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Giới thiệu bản thân" style="width:min(440px, calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:92dvh;overflow-y:auto;">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Giới thiệu bản thân" style="width:min(460px, calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:92dvh;overflow-y:auto;">
       <div style="text-align:center;">
-        <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 8px;" />
-        <h2 style="margin:0 0 6px;">Chào mừng bạn đến với Yubao! 🐼</h2>
-        <p style="margin:0 0 16px;font-size:14px;color:var(--ink-muted);">Cho Bao biết một chút về bạn nhé — Bao sẽ chọn đúng giáo trình hợp với trình độ và mục tiêu của bạn.</p>
+        <canvas data-ob-avatar width="160" height="126" style="width:160px;height:126px;display:block;margin:0 auto 6px;"></canvas>
+        <h2 style="margin:0 0 4px;">Chào mừng đến với Yubao World!</h2>
+        <p style="margin:0 0 12px;font-size:13.5px;color:var(--ink-muted);">Chọn nhân vật <strong>Nam</strong> hoặc <strong>Nữ</strong>, đặt tên và chọn lộ trình học tiếng Trung của bạn.</p>
+      </div>
+
+      <div style="font-size:14px;font-weight:800;margin-bottom:6px;">Chọn nhân vật của bạn</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;" role="group" aria-label="Chọn nhân vật Nam hoặc Nữ">
+        <button type="button" class="btn btn-soft" data-ob-gender="male" aria-pressed="false" style="justify-content:center;">Nhân vật Nam</button>
+        <button type="button" class="btn btn-soft" data-ob-gender="female" aria-pressed="false" style="justify-content:center;">Nhân vật Nữ</button>
       </div>
 
       <label for="ob-name" style="display:block;font-size:14px;font-weight:800;margin-bottom:6px;">Tên của bạn</label>
@@ -118,6 +135,20 @@ function openOnboarding(opts: {
   document.body.appendChild(backdrop);
   obEl = backdrop;
 
+  const obCanvas = backdrop.querySelector('[data-ob-avatar]') as HTMLCanvasElement | null;
+  const obCtx = obCanvas?.getContext('2d') ?? null;
+  const animateObAvatar = (ts: number) => {
+    if (!backdrop.isConnected) return;
+    if (obCtx && obCanvas) {
+      obCtx.clearRect(0, 0, obCanvas.width, obCanvas.height);
+      const t = ts / 1000;
+      drawChibiCharacter(obCtx, avatarDraft, 66, 114, { dir: 'down', pose: 'walk', walking: false, time: t, scale: 1.15 });
+      drawPetBao(obCtx, 118, 116, { dir: 'down', species: avatarDraft.petSpecies, skin: avatarDraft.petSkin, walking: false, time: t, scale: 0.95 });
+    }
+    previewRaf = requestAnimationFrame(animateObAvatar);
+  };
+  previewRaf = requestAnimationFrame(animateObAvatar);
+
   const hint = backdrop.querySelector('[data-ob-track-hint]') as HTMLElement | null;
   const paintSelection = () => {
     // Nút đang chọn có nền vàng (btn-review): dòng gợi ý phải dùng
@@ -129,6 +160,9 @@ function openOnboarding(opts: {
       const hintEl = b.querySelector('[data-ob-hint]') as HTMLElement | null;
       if (hintEl) hintEl.style.color = on ? 'var(--ink)' : 'var(--ink-muted)';
     };
+    backdrop.querySelectorAll<HTMLElement>('[data-ob-gender]').forEach((b) => {
+      paintBtn(b, b.dataset.obGender === avatarDraft.gender);
+    });
     backdrop.querySelectorAll<HTMLElement>('[data-ob-level]').forEach((b) => {
       paintBtn(b, b.dataset.obLevel === level);
     });
@@ -139,6 +173,13 @@ function openOnboarding(opts: {
       hint.textContent = `📚 Giáo trình dành cho bạn: ${TRACK_LABELS[deriveTrack(level, goal)]}`;
     }
   };
+  backdrop.querySelectorAll<HTMLElement>('[data-ob-gender]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const g = (b.dataset.obGender as AvatarGender) ?? 'female';
+      avatarDraft = presetAvatarForGender(g);
+      paintSelection();
+    });
+  });
   backdrop.querySelectorAll<HTMLElement>('[data-ob-level]').forEach((b) => {
     b.addEventListener('click', () => {
       level = b.dataset.obLevel as LearnerLevel;
@@ -160,6 +201,8 @@ function openOnboarding(opts: {
     const track = deriveTrack(level, goal);
     if (startBtn) startBtn.disabled = true;
     try {
+      saveChibiAvatar(avatarDraft);
+      markCharacterCreated();
       await saveSettings({
         learnerName: name,
         track,
@@ -171,6 +214,7 @@ function openOnboarding(opts: {
           doneAt: new Date().toISOString(),
         },
       });
+      if (previewRaf !== null) cancelAnimationFrame(previewRaf);
       // Tên mới lên hồ sơ công khai Bạn bè (no-op nếu chưa đăng nhập).
       void refreshMyPublicProfile().catch(() => {});
       // Báo các màn đang mở nạp lại dữ liệu (tên + tầng giáo trình).

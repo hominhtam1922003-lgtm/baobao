@@ -8,6 +8,7 @@ import {
   type RecordLogItem,
 } from 'ts-fsrs';
 import type { CardFacet, ExampleSentence, ReviewRating } from '../types/curriculum';
+import { validateDisplayName } from '../world2d/chatModeration';
 import {
   getDb,
   type BaoAccessory,
@@ -311,7 +312,7 @@ export function createDefaultSettings(now = new Date()): SettingsRecord {
 }
 
 /**
- * Kế hoạch trừ Xu Tre khỏi ví — hàm thuần dùng CHUNG cho mọi đường
+ * Kế hoạch trừ Xu khỏi ví — hàm thuần dùng CHUNG cho mọi đường
  * tiêu Xu (Tiệm mua đồ, đổi tên…): đủ tiền mới trừ, số dư sau trừ
  * tính sẵn để caller ghi thẳng vào progress.
  */
@@ -323,7 +324,7 @@ export function planCoinSpend(
   return { ok: true, balanceAfter: balance - amount };
 }
 
-/** Phí đổi tên trong Cài đặt (Xu Tre). */
+/** Phí đổi tên trong Cài đặt (Xu). */
 export const NAME_CHANGE_COST = 99;
 
 export interface NameChangePlan {
@@ -348,6 +349,15 @@ export function planNameChange(
   if (!newName) {
     return { ok: false, charge: false, balanceAfter: balance, error: 'Hãy nhập tên mới nhé.' };
   }
+  const nameCheck = validateDisplayName(newName);
+  if (!nameCheck.allowed) {
+    return {
+      ok: false,
+      charge: false,
+      balanceAfter: balance,
+      error: nameCheck.messageVi ?? 'Tên nhân vật không hợp lệ.',
+    };
+  }
   if (newName === currentName.trim()) {
     return {
       ok: false,
@@ -362,14 +372,14 @@ export function planNameChange(
       ok: false,
       charge: false,
       balanceAfter: balance,
-      error: `Chưa đủ Xu Tre (cần ${cost}, bạn đang có ${balance}). Học thêm để kiếm Xu nhé!`,
+      error: `Chưa đủ Xu (cần ${cost}, bạn đang có ${balance}). Học thêm để kiếm Xu nhé!`,
     };
   }
   return { ok: true, charge: true, balanceAfter: spend.balanceAfter };
 }
 
 /**
- * Đổi tên người học — tốn NAME_CHANGE_COST Xu Tre, trừ qua đúng cơ
+ * Đổi tên người học — tốn NAME_CHANGE_COST Xu, trừ qua đúng cơ
  * chế ví mà Tiệm đang dùng (planCoinSpend + ghi progress). Chỉ trừ
  * đúng 1 lần khi đổi thật; mọi trường hợp từ chối đều giữ nguyên ví
  * và tên. Tên mới lưu qua saveSettings như cơ chế tên hiện có.
@@ -599,7 +609,7 @@ export async function equipAccessory(acc: ProgressRecord['equippedAccessory']): 
 
 /**
  * PASS ngày hành trình: đánh dấu một loạt bài học là đã hoàn thành mà
- * KHÔNG cộng XP/Xu Tre — dùng để khôi phục tiến độ khi bản cập nhật app
+ * KHÔNG cộng XP/Xu — dùng để khôi phục tiến độ khi bản cập nhật app
  * làm người học mất dấu những ngày đã học. Vẫn đi qua recordStudyActivity
  * (điểm ghi nhận trung tâm) với mức thưởng 0 để streak, huy hiệu và
  * lessonProgress nhất quán như khi học thật.
@@ -614,7 +624,7 @@ export async function passLessons(lessonIds: string[]): Promise<ProgressRecord> 
   return progress;
 }
 
-async function getSignedInIdToken(): Promise<string | null> {
+export async function getSignedInIdToken(): Promise<string | null> {
   try {
     if (typeof cloudSync.getFirebaseIdToken !== 'function') return null;
     return await cloudSync.getFirebaseIdToken();
@@ -672,7 +682,7 @@ export async function buyShopItem(
     return { ok: true, progress: updated };
   }
 
-  // Món Ngọc Tre (xe/nhà): rẽ sang đường trừ Ngọc trên sổ cái server —
+  // Món Ngọc (xe/nhà): rẽ sang đường trừ Ngọc trên sổ cái server —
   // tuyệt đối không trừ Xu thay thế, cũng không gọi validate-purchase
   // cho món Ngọc (Worker trả 'not-xu-purchasable').
   if (item.currency === 'jade') {
@@ -689,7 +699,7 @@ export async function buyShopItem(
   if (!spend.ok) {
     return {
       ok: false,
-      error: `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`,
+      error: `Cần thêm ${item.price - balance} Xu nữa nhé! Học thêm 1 bài là đủ ngay!`,
       progress: cur,
     };
   }
@@ -705,7 +715,7 @@ export async function buyShopItem(
           serverRes.error === 'limited-closed'
             ? LIMITED_CLOSED_MESSAGE
             : serverRes.error === 'insufficient-funds'
-              ? `Cần thêm ${item.price - balance} Xu Tre nữa nhé! Học thêm 1 bài là đủ ngay!`
+              ? `Cần thêm ${item.price - balance} Xu nữa nhé! Học thêm 1 bài là đủ ngay!`
               : serverRes.error === 'unauthorized'
                 ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
                 : 'Giao dịch chưa được máy chủ xác thực. Vui lòng thử lại nhé!';
@@ -743,10 +753,10 @@ export async function redeemGiftCode(
 ): Promise<{ ok: boolean; error?: string; amount?: number; jadeAmount?: number; progress: ProgressRecord }> {
   const db = await getDb();
   const cur = await ensureProgress();
-  // Khách không nhận Xu Tre từ mã quà. Kiểm tra TRƯỚC khi đối chiếu mã
+  // Khách không nhận Xu từ mã quà. Kiểm tra TRƯỚC khi đối chiếu mã
   // để mã không bị "đốt" oan — đăng nhập xong dùng lại mã vẫn được.
   if (isGuest()) {
-    return { ok: false, error: 'Đăng nhập để nhận Xu Tre từ mã quà nhé!', progress: cur };
+    return { ok: false, error: 'Đăng nhập để nhận Xu từ mã quà nhé!', progress: cur };
   }
   const code = normalizeGiftCode(rawCode);
   if (!code) {
@@ -1070,7 +1080,7 @@ export async function recordStudyActivity(opts: {
   const db = await getDb();
   const [cur, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
   // KHÁCH (chưa đăng nhập): việc học vẫn được ghi nhận đầy đủ (hoàn
-  // thành bài, streak, ngày hoạt động) nhưng XP và Xu Tre cộng 0 —
+  // thành bài, streak, ngày hoạt động) nhưng XP và Xu cộng 0 —
   // tích lũy chỉ dành cho tài khoản đã đăng nhập. Mọi màn hình cộng
   // thưởng đều đi qua hàm trung tâm này nên chỉ cần chặn tại đây.
   const guest = isGuest();
@@ -1090,7 +1100,7 @@ export async function recordStudyActivity(opts: {
   const prevDaily = cur.dailyXpDate === today ? (cur.dailyXp ?? 0) : 0;
   const nextDaily = prevDaily + xpEarned;
 
-  // Virtual currency (Xu Tre) calculation + VIP bonus (+5%..+40% khi học thật)
+  // Virtual currency (Xu) calculation + VIP bonus (+5%..+40% khi học thật)
   const isFirstCompletion = Boolean(opts.completedLessonId && !cur.completedLessons.includes(opts.completedLessonId));
   const rawBaseCoins = guest
     ? 0
@@ -1238,7 +1248,7 @@ export async function recordStudyActivity(opts: {
   return applied.progress;
 }
 
-/** Đồng bộ số dư Ngọc Tre & trạng thái Sổ Mùa chính chủ từ Cloudflare Worker vào IndexedDB. */
+/** Đồng bộ số dư Ngọc & trạng thái Sổ Mùa chính chủ từ Cloudflare Worker vào IndexedDB. */
 export async function syncWalletIntoProgress(
   wallet: ServerBillingWallet,
   seasonId = getCurrentSeasonId(),
@@ -1260,13 +1270,20 @@ export async function syncWalletIntoProgress(
   const mergedVipClaimed = Array.from(
     new Set([...(cur.vipClaimedLevels ?? []), ...(wallet.claimedVipLevels ?? [])])
   ).sort((a, b) => a - b);
-  const nextJade = Math.max(0, Math.floor(wallet.jadeCoins ?? 0));
-  // Lấy sổ cái máy chủ làm nguồn sự thật cho EXP VIP & mốc VIP (tránh giữ vipExp giả từ backup cục bộ).
+  const nextJadeLocked = Math.max(0, Math.floor(wallet.jadeLocked ?? wallet.freeJadeCoins ?? 0));
+  const nextJadePaid =
+    typeof wallet.jadePaid === 'number'
+      ? Math.max(0, Math.floor(wallet.jadePaid))
+      : Math.max(0, Math.floor(wallet.jadeCoins ?? 0) - nextJadeLocked);
+  const nextJade = nextJadePaid + nextJadeLocked;
+  // Lấy sổ cái máy chủ làm nguồn sự thật cho EXP VIP & mốc VIP (chỉ tính Ngọc nạp, không tính Ngọc Khóa).
   const nextVipExp = Math.max(0, Math.floor(wallet.vipExp ?? 0));
 
   const next: ProgressRecord = {
     ...cur,
     jadeCoins: nextJade,
+    jadePaid: nextJadePaid,
+    jadeLocked: nextJadeLocked,
     vipExp: nextVipExp,
     vipClaimedLevels: mergedVipClaimed,
     studyPassUntil: wallet.studyPassUntil ?? cur.studyPassUntil,
@@ -1281,7 +1298,7 @@ export async function syncWalletIntoProgress(
 }
 
 /**
- * Mua bằng Ngọc Tre (trừ trực tiếp từ sổ cái server — không cho trừ cục bộ giả).
+ * Mua bằng Ngọc (trừ trực tiếp từ sổ cái server — không cho trừ cục bộ giả).
  * Hai dùng: (1) món Ngọc CHÍNH THỨC (xe/nhà, currency 'jade', giá trong
  * catalog) và (2) mở nhanh món Xu có giá Ngọc trong JADE_QUICK_PRICES.
  */
@@ -1291,14 +1308,14 @@ export async function buyShopItemWithJade(
   const db = await getDb();
   const cur = await ensureProgress();
   if (isGuest()) {
-    return { ok: false, error: 'Bạn ơi, đăng nhập để dùng Ngọc Tre nhé!', progress: cur };
+    return { ok: false, error: 'Bạn ơi, đăng nhập để dùng Ngọc nhé!', progress: cur };
   }
   const item = getShopItem(itemId);
   if (!item) return { ok: false, error: 'Không tìm thấy vật phẩm.', progress: cur };
   // Món Ngọc chính thức: giá nằm ngay trong catalog. Món Xu: giá mở nhanh.
   // Cả hai phải khớp JADE_SHOP_PRICES phía Worker từng số.
   const jadeCost = item.currency === 'jade' ? item.price : getItemJadePrice(item.id);
-  if (!jadeCost) return { ok: false, error: 'Vật phẩm này không hỗ trợ mở bằng Ngọc Tre.', progress: cur };
+  if (!jadeCost) return { ok: false, error: 'Vật phẩm này không hỗ trợ mở bằng Ngọc.', progress: cur };
 
   const owned = getOwnedItemIds(cur);
   if (owned.has(item.id)) {
@@ -1313,7 +1330,7 @@ export async function buyShopItemWithJade(
 
   const idToken = await getSignedInIdToken();
   if (!idToken) {
-    return { ok: false, error: 'Cần kết nối tài khoản để xác thực Ngọc Tre trên máy chủ.', progress: cur };
+    return { ok: false, error: 'Cần kết nối tài khoản để xác thực Ngọc trên máy chủ.', progress: cur };
   }
 
   const res = await spendJadeWithServer(idToken, item.id);
@@ -1321,21 +1338,28 @@ export async function buyShopItemWithJade(
     const err =
       res.error === 'limited-closed'
         ? LIMITED_CLOSED_MESSAGE
-        : res.error === 'insufficient-jade'
-          ? item.currency === 'jade'
-            ? `Cần ${jadeCost} Ngọc Tre để mua món này — nạp thêm Ngọc ở mục Sổ Mùa nhé!`
-            : `Cần ${jadeCost} Ngọc Tre để mở nhanh món này — bạn có thể nạp ở mục Sổ Mùa hoặc tích Xu Tre miễn phí nhé!`
-          : res.error === 'unauthorized'
-            ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
-            : 'Chưa kết nối được sổ cái Ngọc Tre trên máy chủ. Vui lòng thử lại sau!';
+        : res.error === 'paid-jade-required'
+          ? `Món này chỉ mua bằng Ngọc nạp (${jadeCost} Ngọc), không dùng Ngọc Khóa được nhé!`
+          : res.error === 'insufficient-jade'
+            ? item.currency === 'jade'
+              ? `Cần ${jadeCost} Ngọc để mua món này — nạp thêm Ngọc ở mục Sổ Mùa nhé!`
+              : `Cần ${jadeCost} Ngọc để mở nhanh món này — bạn có thể nạp ở mục Sổ Mùa hoặc tích Xu miễn phí nhé!`
+            : res.error === 'unauthorized'
+              ? 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại nhé!'
+              : 'Chưa kết nối được sổ cái Ngọc trên máy chủ. Vui lòng thử lại sau!';
     return { ok: false, error: err, progress: cur };
   }
 
   owned.add(item.id);
   const wardrobe: BaoWardrobe = { ...resolveWardrobe(cur), [item.slot]: item.id };
+  const nextJadeTotal = typeof res.jadeCoins === 'number' ? res.jadeCoins : Math.max(0, (cur.jadeCoins ?? 0) - jadeCost);
+  const nextJadePaid = typeof res.jadePaid === 'number' ? res.jadePaid : cur.jadePaid;
+  const nextJadeLocked = typeof res.jadeLocked === 'number' ? res.jadeLocked : cur.jadeLocked;
   const next: ProgressRecord = {
     ...cur,
-    jadeCoins: typeof res.jadeCoins === 'number' ? res.jadeCoins : Math.max(0, (cur.jadeCoins ?? 0) - jadeCost),
+    jadeCoins: nextJadeTotal,
+    ...(typeof nextJadePaid === 'number' ? { jadePaid: nextJadePaid } : {}),
+    ...(typeof nextJadeLocked === 'number' ? { jadeLocked: nextJadeLocked } : {}),
     ownedItems: Array.from(owned),
     wardrobe,
     shopReceipts: appendShopReceipt(cur.shopReceipts, res.receipt),
@@ -1468,8 +1492,8 @@ export async function claimSeasonPassTier(
   emitAchievementsUnlocked(applied.newlyUnlocked);
 
   const parts: string[] = [];
-  if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
-  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre`);
+  if (rewardXu > 0) parts.push(`+${rewardXu} Xu`);
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc`);
   if (rewardFreezes > 0) parts.push(`+${rewardFreezes} Đóng băng`);
   if (rewardItemId) {
     const it = getShopItem(rewardItemId);
@@ -1478,7 +1502,7 @@ export async function claimSeasonPassTier(
   return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
-/** Điểm danh Sổ Mùa hàng ngày (1 chạm/ngày): tặng Xu Tre + 30 XP Mùa (+ Ngọc Tre cho chủ Pass Tháng). */
+/** Điểm danh Sổ Mùa hàng ngày (1 chạm/ngày): tặng Xu + 30 XP Mùa (+ Ngọc cho chủ Pass Tháng). */
 export async function checkinSeasonPassDaily(): Promise<{
   ok: boolean;
   error?: string;
@@ -1551,8 +1575,8 @@ export async function checkinSeasonPassDaily(): Promise<{
   await db.put('progress', applied.progress);
   emitAchievementsUnlocked(applied.newlyUnlocked);
 
-  const parts = [`+${rewardXu} Xu Tre`, `+${rewardPassXp} XP Mùa`];
-  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre (Pass)`);
+  const parts = [`+${rewardXu} Xu`, `+${rewardPassXp} XP Mùa`];
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc (Pass)`);
   return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
@@ -1580,7 +1604,7 @@ export async function claimVipTierReward(level: number): Promise<{
   if (vipProg.effectiveExp < tier.minExp) {
     return {
       ok: false,
-      error: `Cần đạt ${tier.minExp} EXP VIP (hoặc ${tier.minExp} Ngọc Tre) để mở khóa VIP ${level}!`,
+      error: `Cần đạt ${tier.minExp} EXP VIP (hoặc ${tier.minExp} Ngọc) để mở khóa VIP ${level}!`,
       progress: cur,
     };
   }
@@ -1628,8 +1652,130 @@ export async function claimVipTierReward(level: number): Promise<{
   emitAchievementsUnlocked(applied.newlyUnlocked);
 
   const parts: string[] = [];
-  if (rewardXu > 0) parts.push(`+${rewardXu} Xu Tre`);
-  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc Tre`);
+  if (rewardXu > 0) parts.push(`+${rewardXu} Xu`);
+  if (rewardJade > 0) parts.push(`+${rewardJade} Ngọc`);
   if (rewardFreezes > 0) parts.push(`+${rewardFreezes} Đóng băng`);
   return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
+}
+
+/** Thưởng Xu thật từ các hoạt động trong Yubao World 2D (giao hàng, câu cá, bán cá, trà sữa, du hành 34 thành phố...). */
+export async function earnWorldCoins(amount: number): Promise<ProgressRecord> {
+  const safe = Math.max(0, Math.min(500_000, Math.round(amount)));
+  const db = await getDb();
+  const cur = await ensureProgress();
+  if (safe <= 0) return cur;
+  const balance = getCoins(cur);
+  const nextCoins = balance + safe;
+  const nextEarned = (cur.totalCoinsEarned ?? balance) + safe;
+  const next: ProgressRecord = {
+    ...cur,
+    coins: nextCoins,
+    totalCoinsEarned: nextEarned,
+    xuEarnedTotal: Math.max(cur.xuEarnedTotal ?? 0, nextEarned),
+    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return next;
+}
+
+/** Chi Xu thật khi mua thời trang, phụ kiện, thú cưng, đồ câu hoặc phương tiện trong Yubao World 2D. */
+export async function spendWorldCoins(amount: number): Promise<{
+  ok: boolean;
+  coins: number;
+  error?: string;
+}> {
+  const safe = Math.max(0, Math.round(amount));
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const balance = getCoins(cur);
+  if (safe <= 0) return { ok: true, coins: balance };
+  if (balance < safe) {
+    return {
+      ok: false,
+      coins: balance,
+      error: `Chưa đủ Xu! Cần ${safe} Xu, bạn đang có ${balance} Xu. Hãy học bài, giao hàng hoặc câu cá kiếm thêm nhé!`,
+    };
+  }
+  const nextCoins = balance - safe;
+  const next: ProgressRecord = {
+    ...cur,
+    coins: nextCoins,
+    xuSpentTotal: (cur.xuSpentTotal ?? 0) + safe,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return { ok: true, coins: nextCoins };
+}
+
+/** Chi Ngọc khi sử dụng dịch vụ đặc biệt trong Yubao World 2D (VD: đổi giới tính tại Salon 99 Ngọc). */
+export async function spendWorldJade(
+  amount: number,
+  opts: { allowLocked?: boolean } = { allowLocked: true },
+): Promise<{
+  ok: boolean;
+  jade: number;
+  jadePaid: number;
+  jadeLocked: number;
+  error?: string;
+}> {
+  const safe = Math.max(0, Math.round(amount));
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const hasSplit = typeof cur.jadePaid === 'number' || typeof cur.jadeLocked === 'number';
+  const curLocked = hasSplit ? Math.max(0, Math.floor(cur.jadeLocked ?? 0)) : 0;
+  const curPaid = hasSplit
+    ? Math.max(0, Math.floor(cur.jadePaid ?? 0))
+    : Math.max(0, Math.floor(cur.jadeCoins ?? 0));
+  const total = curPaid + curLocked;
+  if (safe <= 0) return { ok: true, jade: total, jadePaid: curPaid, jadeLocked: curLocked };
+  const allowLocked = opts.allowLocked !== false;
+  if (total < safe) {
+    return {
+      ok: false,
+      jade: total,
+      jadePaid: curPaid,
+      jadeLocked: curLocked,
+      error: `Chưa đủ Ngọc! Cần 💎 ${safe} Ngọc, bạn đang có 💎 ${curPaid} Ngọc + 🔒 ${curLocked} Ngọc Khóa.`,
+    };
+  }
+  if (!allowLocked && curPaid < safe) {
+    return {
+      ok: false,
+      jade: total,
+      jadePaid: curPaid,
+      jadeLocked: curLocked,
+      error: `Món này chỉ dùng Ngọc nạp! Cần 💎 ${safe} Ngọc nạp, bạn đang có 💎 ${curPaid} Ngọc nạp.`,
+    };
+  }
+  const lockedUsed = allowLocked ? Math.min(curLocked, safe) : 0;
+  const paidUsed = safe - lockedUsed;
+  const nextLocked = curLocked - lockedUsed;
+  const nextPaid = curPaid - paidUsed;
+  const nextTotal = nextPaid + nextLocked;
+  const next: ProgressRecord = {
+    ...cur,
+    jadeCoins: nextTotal,
+    jadePaid: nextPaid,
+    jadeLocked: nextLocked,
+    updatedAt: new Date().toISOString(),
+  };
+  await db.put('progress', next);
+  return { ok: true, jade: nextTotal, jadePaid: nextPaid, jadeLocked: nextLocked };
+}
+
+/** Đồng bộ Sổ Cá vào ProgressRecord và tự động đánh giá 2 huy hiệu sưu tầm 30 Sông / 51 Biển. */
+export async function syncFishDexToProgress(dexIds: string[]): Promise<ProgressRecord> {
+  const db = await getDb();
+  const cur = await ensureProgress();
+  const merged = Array.from(new Set([...(cur.fishDexIds ?? []), ...dexIds])).sort();
+  const prospective: ProgressRecord = {
+    ...cur,
+    fishDexIds: merged,
+    updatedAt: new Date().toISOString(),
+  };
+  const applied = applyAchievements(prospective, { guest: isGuest() });
+  await db.put('progress', applied.progress);
+  emitAchievementsUnlocked(applied.newlyUnlocked);
+  return applied.progress;
 }

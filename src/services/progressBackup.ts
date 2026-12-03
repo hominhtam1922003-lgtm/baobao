@@ -1,10 +1,14 @@
 import { getDb, type ProgressRecord, type ReviewLogRecord, type SettingsRecord, type SrsCardRecord } from './db';
 
-const AUTO_BACKUP_KEY = 'baobao-auto-backup';
+const AUTO_BACKUP_KEY = 'yubao-world-v2-auto-backup';
 let memoryAutoBackup: string | null = null;
+
+/** Đánh dấu mốc dữ liệu sạch của game Yubao World 2D — bỏ qua bản sao lưu từ app cũ. */
+export const CURRENT_GAME_EPOCH = 'yubao-world-2d-v1';
 
 export interface BackupPayload {
   version: 1;
+  gameEpoch?: string;
   exportedAt: string;
   stores: {
     cards: SrsCardRecord[];
@@ -12,6 +16,16 @@ export interface BackupPayload {
     progress: ProgressRecord[];
     settings: SettingsRecord[];
   };
+}
+
+/** Kiểm tra bản sao lưu JSON có thuộc kỷ nguyên game mới hay là dữ liệu app Yubao cũ. */
+export function isCurrentEpochBackup(rawJson: string): boolean {
+  try {
+    const parsed = JSON.parse(rawJson) as { gameEpoch?: unknown };
+    return parsed?.gameEpoch === CURRENT_GAME_EPOCH;
+  } catch {
+    return false;
+  }
 }
 
 export async function exportBackupJson(): Promise<string> {
@@ -24,6 +38,7 @@ export async function exportBackupJson(): Promise<string> {
   ]);
   const payload: BackupPayload = {
     version: 1,
+    gameEpoch: CURRENT_GAME_EPOCH,
     exportedAt: new Date().toISOString(),
     stores: { cards, reviewLog, progress, settings },
   };
@@ -288,7 +303,7 @@ function mergeProgress(a: ProgressRecord, b: ProgressRecord): ProgressRecord {
   merged.vipClaimedLevels = unionNumbers(ra.vipClaimedLevels, rb.vipClaimedLevels).sort((x, y) => x - y);
   for (const f of MAX_FIELDS) merged[f] = maxNum(ra[f], rb[f]);
 
-  // Chống nhân bản Xu Tre khi tiêu ở thiết bị A rồi gộp với thiết bị B chưa đồng bộ:
+  // Chống nhân bản Xu khi tiêu ở thiết bị A rồi gộp với thiết bị B chưa đồng bộ:
   // khi có phát sinh chi tiêu (xuSpentTotal > 0), số dư không vượt (tổng kiếm - tổng tiêu).
   const mergedEarned = Math.max(
     maxNum(ra.xuEarnedTotal, rb.xuEarnedTotal),
@@ -399,6 +414,7 @@ export function mergeBackupJson(localJson: string, cloudJson: string): string {
   const cp = cloud.stores.progress[0];
   const merged: BackupPayload = {
     version: 1,
+    gameEpoch: CURRENT_GAME_EPOCH,
     exportedAt: new Date().toISOString(),
     stores: {
       cards: mergeByKey(local.stores.cards, cloud.stores.cards),

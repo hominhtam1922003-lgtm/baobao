@@ -33,6 +33,9 @@ export function isOrderExpired(
 
 export interface ServerBillingWallet {
   jadeCoins: number;
+  jadePaid?: number;
+  jadeLocked?: number;
+  freeJadeCoins?: number;
   studyPassUntil: string | null;
   passSeasons: Record<string, boolean>;
   claimedFree: Record<string, number[]>;
@@ -100,6 +103,10 @@ export interface CancelOrderResult {
 export interface SpendJadeResult {
   ok: boolean;
   jadeCoins?: number;
+  jadePaid?: number;
+  jadeLocked?: number;
+  lockedUsed?: number;
+  paidUsed?: number;
   receipt?: string;
   error?: string;
 }

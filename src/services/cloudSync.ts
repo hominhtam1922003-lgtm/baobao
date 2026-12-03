@@ -1,4 +1,4 @@
-import { exportBackupJson, importBackupJson, mergeBackupJson } from './progressBackup';
+import { exportBackupJson, importBackupJson, isCurrentEpochBackup, mergeBackupJson } from './progressBackup';
 import { FIREBASE_CONFIG, isFirebaseConfigured } from './firebaseConfig';
 import {
   GUEST_OWNER,
@@ -111,7 +111,7 @@ export function getSyncState(): SyncState {
  * đăng xuất — lúc đó app lật dữ liệu về ngăn khách). Các trạng thái
  * 'loading' / 'error' / 'unconfigured' KHÔNG tính là khách để tránh
  * khoá nhầm trong lúc đang nạp hoặc khi dịch vụ tài khoản lỗi.
- * Khách vẫn học bình thường, nhưng không tích lũy XP / Xu Tre và
+ * Khách vẫn học bình thường, nhưng không tích lũy XP / Xu và
  * không mua sắm được — xem guard ở srsEngine và khoá ở ShopScreen.
  */
 export function isGuestSyncState(s: SyncState): boolean {
@@ -124,7 +124,7 @@ export function isGuest(): boolean {
 }
 
 /** Dòng gợi ý chuẩn hiện cho khách ở các màn hoàn thành / khoá tính năng. */
-export const GUEST_ACCUMULATION_HINT = 'Đăng nhập để tích lũy XP và Xu Tre nhé!';
+export const GUEST_ACCUMULATION_HINT = 'Đăng nhập để tích lũy XP và Xu nhé!';
 
 /** Tài khoản đang đăng nhập (cho tính năng Bạn bè) — null nếu chưa đăng nhập. */
 export function getCurrentCloudUser(): CloudUser | null {
@@ -523,7 +523,13 @@ async function syncOnSignIn(uid: string): Promise<string> {
     return 'Đã đẩy dữ liệu trên máy này lên mây lần đầu.';
   }
   const cloudJson = await downloadBackup(uid, meta);
-  if (!cloudJson || cloudJson === localJson) {
+  if (!cloudJson || !isCurrentEpochBackup(cloudJson)) {
+    // Dữ liệu trên mây thuộc app Yubao cũ (chưa có cờ gameEpoch của game mới) → bỏ qua,
+    // ghi đè bằng dữ liệu sạch của Yubao World 2D.
+    await uploadBackup(uid, localJson, localProgressMeta(localJson));
+    return 'Đã khởi tạo dữ liệu sạch cho Yubao World 2D.';
+  }
+  if (cloudJson === localJson) {
     lastSyncedJson = localJson;
     return 'Dữ liệu đã khớp với bản trên mây.';
   }

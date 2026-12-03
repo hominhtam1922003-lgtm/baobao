@@ -68,7 +68,7 @@ describe('seasonPass & VIP parity & progression', () => {
 
     // VIP từ nạp tiền (Pass Tháng 59k -> 59 EXP VIP -> VIP 2)
     expect(computeVipProgress(59, 0)).toMatchObject({ level: 2, xuBonusPct: 10 });
-    // Hoặc đủ Ngọc Tre tích lũy (150 Ngọc -> VIP 3)
+    // Hoặc đủ Ngọc tích lũy (150 Ngọc -> VIP 3)
     expect(computeVipProgress(0, 150)).toMatchObject({ level: 3, xuBonusPct: 15 });
     // Max VIP 15
     expect(computeVipProgress(25000, 0)).toMatchObject({ level: 15, xuBonusPct: 80, nextTier: null });

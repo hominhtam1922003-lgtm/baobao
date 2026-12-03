@@ -1,21 +1,11 @@
 import confetti from 'canvas-confetti';
 import { renderAppShell } from '../components/AppShell';
-import {
-  createBao3DStage,
-  loadSavedChromas,
-  type Bao3DStageHandle,
-} from '../components/Bao3DStage';
 import { jadeIconSvg } from '../components/CurrencyIcons';
 import { openLegalModal } from '../components/LegalModal';
 import { audioService } from '../services/audioPlayer';
 
 function navigateToLogin(): void {
-  try {
-    sessionStorage.setItem('baobao-open-settings', '1');
-  } catch {
-    // ignore
-  }
-  window.location.hash = '#/profile';
+  window.location.hash = '#/';
 }
 import {
   cancelOrder,
@@ -43,7 +33,7 @@ import {
   type PassRewardSpec,
 } from '../services/seasonPass';
 import { getJadeCoins, isStudyPassActive } from '../services/shopApi';
-import { getOwnedItemIds, getShopItem, getUnlockedPoses, resolveWardrobe } from '../services/shopCatalog';
+import { getOwnedItemIds, getShopItem, resolveWardrobe } from '../services/shopCatalog';
 import {
   checkinSeasonPassDaily,
   claimSeasonPassTier,
@@ -85,8 +75,8 @@ function rewardLabel(r: PassRewardSpec): {
   if (r.freezes && r.xu) return { iconHtml: '🧊', line1: `+${r.freezes} Đóng băng`, line2Html: `+${r.xu} 🎋` };
   if (r.freezes) return { iconHtml: '🧊', line1: `+${r.freezes} Đóng băng` };
   if (r.xu && r.jade) return { iconHtml: jadeIconSvg(24), line1: `+${r.jade} Ngọc`, line2Html: `+${r.xu} Xu` };
-  if (r.jade) return { iconHtml: jadeIconSvg(24), line1: `+${r.jade} Ngọc Tre` };
-  return { iconHtml: '🎋', line1: `+${r.xu ?? 0} Xu Tre` };
+  if (r.jade) return { iconHtml: jadeIconSvg(24), line1: `+${r.jade} Ngọc` };
+  return { iconHtml: '🎋', line1: `+${r.xu ?? 0} Xu` };
 }
 
 export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
@@ -106,7 +96,6 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
   let toastMsg = '';
   let toastOk = true;
   let toastTimer: number | null = null;
-  let stage3d: Bao3DStageHandle | null = null;
   let previewMode: 'full-set' | 'mine' = 'full-set';
   let highlightedPieceId: string | null = null;
   let disposed = false;
@@ -298,7 +287,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     const body = renderAppShell({
       root,
       activeTab: 'pass',
-      title: 'Sổ Mùa, VIP & Nạp Ngọc Tre',
+      title: 'Sổ Mùa, VIP & Nạp Ngọc',
       progress,
       settings,
     });
@@ -332,7 +321,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
 
           <h2 style="margin:0;font-size:22px;font-weight:800;line-height:1.25;">${escapeHtml(season.titleVi)}</h2>
           <p style="margin:6px 0 12px;font-size:13.5px;color:var(--ink-muted);line-height:1.55;">
-            Học bài & điểm danh mỗi ngày chinh phục <b>40 cấp Sổ Mùa</b>! Mở <b>Pass Tháng</b> hoặc <b>Sổ VVIP (+20 cấp ngay)</b> để nhận <b>Full Set 5 món Nguyệt Thần (${ownedMoonCount}/5)</b> + <b>4 món đồ 3D</b> cùng hàng trăm Ngọc Tre & điểm VIP.
+            Học bài & điểm danh mỗi ngày chinh phục <b>40 cấp Sổ Mùa</b>! Mở <b>Pass Tháng</b> hoặc <b>Sổ VVIP (+20 cấp ngay)</b> để nhận <b>Full Set 5 món Nguyệt Thần (${ownedMoonCount}/5)</b> + <b>4 món đồ 3D</b> cùng hàng trăm Ngọc & điểm VIP.
           </p>
 
           <div class="pass-level-box">
@@ -347,8 +336,8 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;">
               <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:800;">
-                <span class="chip coin-chip" style="padding:4px 10px;">🎋 ${coins} Xu Tre</span>
-                <span class="chip jade-chip" style="padding:4px 10px;">${jadeIconSvg(16)} ${jade} Ngọc Tre</span>
+                <span class="chip coin-chip" style="padding:4px 10px;">🎋 ${coins} Xu</span>
+                <span class="chip jade-chip" style="padding:4px 10px;">${jadeIconSvg(16)} ${jade} Ngọc</span>
               </div>
               <button type="button" class="btn btn-sm ${checkedInToday ? 'btn-soft' : 'btn-read'}" data-pass-checkin ${checkedInToday ? 'disabled' : ''}>
                 ${checkedInToday ? '✅ Đã điểm danh hôm nay' : passActive ? `📅 Điểm danh (+25 Xu, +5 ${jadeIconSvg(13)}, +30 XP)` : '📅 Điểm danh hôm nay (+15 Xu, +30 XP)'}
@@ -374,7 +363,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
             <button type="button" class="btn btn-review" data-buy-pack="pass-vvip" ${creatingOrderId ? 'disabled' : ''} style="background:linear-gradient(135deg,#F59E0B,#EF4444);color:#fff;border-color:#B45309;">
               👑 Sổ VVIP (+20 Cấp) — ${formatVnd(vvipPack.amountVnd)}
             </button>
-            <button type="button" class="btn btn-sm btn-soft" data-switch-tab="topup">${jadeIconSvg(15)} Nạp Ngọc Tre</button>
+            <button type="button" class="btn btn-sm btn-soft" data-switch-tab="topup">${jadeIconSvg(15)} Nạp Ngọc</button>
           </div>
         </div>
 
@@ -399,7 +388,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         </div>
       </section>
 
-      <div class="pass-tabs" role="tablist" aria-label="Mục Sổ Mùa, VIP và Nạp Ngọc Tre">
+      <div class="pass-tabs" role="tablist" aria-label="Mục Sổ Mùa, VIP và Nạp Ngọc">
         <button type="button" role="tab" aria-selected="${activeTab === 'pass'}" class="btn ${activeTab === 'pass' ? 'btn-comm' : 'btn-soft'}" data-switch-tab="pass">🎟️ Sổ Mùa (40 mốc)</button>
         <button type="button" role="tab" aria-selected="${activeTab === 'vip'}" class="btn ${activeTab === 'vip' ? 'btn-comm' : 'btn-soft'}" data-switch-tab="vip">👑 Đặc quyền VIP ${vipProg.level > 0 ? `(VIP ${vipProg.level})` : ''}</button>
         <button type="button" role="tab" aria-selected="${activeTab === 'topup'}" class="btn ${activeTab === 'topup' ? 'btn-comm' : 'btn-soft'}" data-switch-tab="topup">${jadeIconSvg(16)} Nạp Ngọc & Sổ</button>
@@ -413,7 +402,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
             <div>
               <div style="font-weight:800;font-size:16px;">🎁 Lộ trình Quà Sổ Mùa — Kéo ngang xem đủ 40 mốc</div>
-              <div style="font-size:12.5px;color:var(--ink-muted);">Hàng trên: Quà Miễn Phí (Xu Tre + Ngọc Tre + Đóng băng) — Hàng dưới: Pass / Sổ VVIP (5 món Set Nguyệt Thần + 4 món 3D + Ngọc Tre)</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">Hàng trên: Quà Miễn Phí (Xu + Ngọc + Đóng băng) — Hàng dưới: Pass / Sổ VVIP (5 món Set Nguyệt Thần + 4 món 3D + Ngọc)</div>
             </div>
             ${guest ? `<button type="button" class="btn btn-sm btn-comm" data-open-login>Đăng nhập để nhận quà</button>` : ''}
           </div>
@@ -491,13 +480,13 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
                 }
                 ${
                   vipProg.xuBonusPct > 0
-                    ? `<span class="chip" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border-color:#34D399;font-size:12px;">🎋 +${vipProg.xuBonusPct}% Xu Tre học bài</span>`
+                    ? `<span class="chip" style="background:rgba(16,185,129,0.22);color:#A7F3D0;border-color:#34D399;font-size:12px;">🎋 +${vipProg.xuBonusPct}% Xu học bài</span>`
                     : ''
                 }
               </div>
               <h3 style="margin:0;font-size:19px;font-weight:900;color:#fff;">Hệ thống VIP Yubao (VIP 1 — VIP ${VIP_MAX_LEVEL})</h3>
               <p style="margin:4px 0 0;font-size:13px;color:rgba(255,255,255,0.85);">
-                Mọi giao dịch nạp Ngọc Tre, Pass Tháng hoặc Sổ VVIP đều tặng điểm VIP (<b>1.000đ = +1 EXP VIP</b>), hoặc tích lũy đủ số Ngọc Tre tương ứng để tự động tăng cấp VIP!
+                Mọi giao dịch nạp Ngọc, Pass Tháng hoặc Sổ VVIP đều tặng điểm VIP (<b>1.000đ = +1 EXP VIP</b>), hoặc tích lũy đủ số Ngọc tương ứng để tự động tăng cấp VIP!
               </p>
             </div>
             <button type="button" class="btn btn-comm" data-switch-tab="topup">${jadeIconSvg(16)} Nạp tăng VIP</button>
@@ -532,12 +521,12 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
                     Mốc: <b>${tier.minExp.toLocaleString('vi-VN')} EXP VIP</b> hoặc đủ <b>${tier.minExp.toLocaleString('vi-VN')}</b> ${jadeIconSvg(13)}
                   </div>
                   <div style="font-size:12.5px;font-weight:800;color:#065F46;background:#ECFDF5;border:1px solid #A7F3D0;border-radius:10px;padding:6px 8px;">
-                    ✨ Đặc quyền: +${tier.xuBonusPct}% Xu Tre mọi bài học
+                    ✨ Đặc quyền: +${tier.xuBonusPct}% Xu mọi bài học
                   </div>
                   <div style="font-size:12.5px;line-height:1.6;flex:1;">
                     <div style="font-weight:800;margin-bottom:2px;">🎁 Quà lên mốc (1 lần):</div>
-                    <div>• +<b>${tier.reward.xu.toLocaleString('vi-VN')}</b> 🎋 Xu Tre</div>
-                    <div>• +<b>${tier.reward.jade.toLocaleString('vi-VN')}</b> ${jadeIconSvg(14)} Ngọc Tre</div>
+                    <div>• +<b>${tier.reward.xu.toLocaleString('vi-VN')}</b> 🎋 Xu</div>
+                    <div>• +<b>${tier.reward.jade.toLocaleString('vi-VN')}</b> ${jadeIconSvg(14)} Ngọc</div>
                     ${tier.reward.freezes > 0 ? `<div>• +<b>${tier.reward.freezes}</b> 🧊 Đóng băng chuỗi</div>` : ''}
                   </div>
                   ${
@@ -557,7 +546,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
             ? `
         <section class="clay-card" style="padding:18px 20px;margin-bottom:16px;">
           <div style="margin-bottom:14px;">
-            <h3 style="margin:0;font-size:18px;font-weight:800;">${jadeIconSvg(22)} Nạp Ngọc Tre, Pass Tháng & Sổ VVIP</h3>
+            <h3 style="margin:0;font-size:18px;font-weight:800;">${jadeIconSvg(22)} Nạp Ngọc, Pass Tháng & Sổ VVIP</h3>
             <p style="margin:4px 0 0;font-size:13px;color:var(--ink-muted);">
               Quét mã VietQR bằng mọi ứng dụng Ngân hàng hoặc ví MoMo / ZaloPay. Mọi gói đều cộng ngay <b>EXP VIP (1.000đ = 1 EXP)</b> và quyền lợi tự động sau vài giây.
             </p>
@@ -623,7 +612,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
                     })
                     .join('')}
                 </div>`
-              : `<p style="margin:0;font-size:13.5px;color:var(--ink-muted);">${guest ? 'Đăng nhập để xem lịch sử giao dịch và số dư Ngọc Tre của bạn.' : 'Chưa có giao dịch nào.'}</p>`
+              : `<p style="margin:0;font-size:13.5px;color:var(--ink-muted);">${guest ? 'Đăng nhập để xem lịch sử giao dịch và số dư Ngọc của bạn.' : 'Chưa có giao dịch nào.'}</p>`
           }
         </section>
       `
@@ -635,18 +624,18 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
               <div style="font-weight:800;font-size:15px;margin-bottom:6px;">🌱 Tài khoản Miễn Phí (Mãi mãi)</div>
               <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:var(--ink-muted);">
                 <li>Học trọn bộ 34 ngày & 4 kỹ năng không giới hạn Tim/Năng lượng</li>
-                <li>Nhận trọn 40 mốc hàng Quà Miễn Phí Sổ Mùa (Xu Tre + Ngọc Tre + Đóng băng)</li>
-                <li>Tự kiếm Xu Tre mua 70 món trang phục 3D trong Tiệm</li>
-                <li>Tích lũy Ngọc Tre miễn phí cũng tự động nâng cấp VIP</li>
+                <li>Nhận trọn 40 mốc hàng Quà Miễn Phí Sổ Mùa (Xu + Ngọc + Đóng băng)</li>
+                <li>Tự kiếm Xu mua 70 món trang phục 3D trong Tiệm</li>
+                <li>Tích lũy Ngọc miễn phí cũng tự động nâng cấp VIP</li>
               </ul>
             </div>
             <div style="padding:14px;border-radius:16px;background:linear-gradient(135deg,#FFF8E6,#FFF0F5);border:2px solid #FFC531;">
               <div style="font-weight:800;font-size:15px;margin-bottom:6px;">👑 Pass Tháng (59k) & Sổ VVIP (149k)</div>
               <ul style="margin:0;padding-left:18px;font-size:13.5px;line-height:1.7;color:var(--ink);">
-                <li><b>Pass Tháng (59.000đ):</b> Mở toàn bộ 40 mốc hàng dưới + tặng ngay <b>+60 Ngọc Tre</b> + <b>+59 EXP VIP</b></li>
-                <li><b>Sổ VVIP (149.000đ):</b> Mở Pass 30 ngày + <b>tăng thẳng +20 Cấp Sổ Mùa</b> + tặng <b>+150 Ngọc Tre</b> + <b>+149 EXP VIP</b></li>
+                <li><b>Pass Tháng (59.000đ):</b> Mở toàn bộ 40 mốc hàng dưới + tặng ngay <b>+60 Ngọc</b> + <b>+59 EXP VIP</b></li>
+                <li><b>Sổ VVIP (149.000đ):</b> Mở Pass 30 ngày + <b>tăng thẳng +20 Cấp Sổ Mùa</b> + tặng <b>+150 Ngọc</b> + <b>+149 EXP VIP</b></li>
                 <li>Nhận trọn <b>5 món Set Nguyệt Thần 3D</b> + <b>4 món đồ 3D</b> (Trà sữa, Giày đỏ, Nón lá, Xe máy)</li>
-                <li>Điểm danh mỗi ngày thưởng thêm <b>+10 Xu Tre & +5 Ngọc Tre</b></li>
+                <li>Điểm danh mỗi ngày thưởng thêm <b>+10 Xu & +5 Ngọc</b></li>
               </ul>
             </div>
           </div>
@@ -726,24 +715,10 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
 
     const host3d = body.querySelector('[data-pass-bao-3d]');
     if (host3d) {
-      const chromas = loadSavedChromas();
-      const ownedIds = getOwnedItemIds(progress);
-      const unlockedPoses = getUnlockedPoses(ownedIds);
-      if (!stage3d) {
-        stage3d = createBao3DStage({
-          height: 250,
-          wardrobe: showcaseWardrobe,
-          mood: 'celebrate',
-          unlockedPoses,
-          chromas,
-          reducedMotion: settings.reducedMotion,
-          onTap: () => audioService.playSfx('pop'),
-        });
-      } else {
-        stage3d.setUnlockedPoses(unlockedPoses);
-        stage3d.update(showcaseWardrobe, 'celebrate', chromas);
-      }
-      host3d.appendChild(stage3d.element);
+      host3d.innerHTML = `<div style="height:220px;border-radius:18px;background:linear-gradient(160deg,#FFF3D6,#E3F8F3);border:2px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;">
+        <img src="${import.meta.env.BASE_URL ?? '/'}bao/bao-base.webp" alt="Bao Nguyệt Thần" style="height:145px;object-fit:contain;" />
+        <div style="font-size:12.5px;font-weight:800;color:var(--ink);">🌙 Bộ Sưu Tập Nguyệt Thần (Xem trực tiếp trong Yubao World 2D)</div>
+      </div>`;
     }
 
     body.querySelectorAll<HTMLElement>('[data-switch-tab]').forEach((b) => {
@@ -1048,8 +1023,6 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     disposed = true;
     unsubSync();
     stopOrderPolling();
-    stage3d?.dispose();
-    stage3d = null;
     if (toastTimer) window.clearTimeout(toastTimer);
   };
 }

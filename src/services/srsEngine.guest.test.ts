@@ -96,16 +96,16 @@ describe('chặn tích lũy cho khách (chưa đăng nhập)', () => {
     guestFlag.value = false;
     const next = await recordStudyActivity({
       xpEarned: 50,
-      coinsEarned: 30,
+      coinsEarned: 200,
       skill: 'nghe',
       completedLessonId: 't1-nghe',
     });
     // 50 XP bài + 20 XP thưởng thành tựu V3 (mở 2 huy hiệu T1: Bước chân
     // đầu tiên + Bao có mục tiêu — mỗi cái +10 XP).
     expect(next.xp).toBe(70);
-    // 20 khởi điểm + 30 Xu bài + 40 thưởng đạt mục tiêu ngày (50 XP ≥ 40)
-    // + 20 Xu thưởng 2 huy hiệu T1 = 110.
-    expect(getCoins(next)).toBe(110);
+    // 20 khởi điểm + 200 Xu bài + 40 thưởng đạt mục tiêu ngày (50 XP ≥ 40)
+    // + 20 Xu thưởng 2 huy hiệu T1 = 280 (đủ mua rattan-slippers 250 Xu theo bảng mục 7).
+    expect(getCoins(next)).toBe(280);
     expect(next.skillXp.nghe).toBe(50);
 
     const buy = await buyShopItem('rattan-slippers');

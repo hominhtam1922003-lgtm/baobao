@@ -24,8 +24,8 @@ export interface VipTierSpec {
 /**
  * 15 mốc VIP Yubao (khớp 100% với `VIP_TIERS` trên Cloudflare Worker).
  * Cách tích điểm:
- * - Mọi giao dịch nạp tiền (mua Ngọc Tre, Pass Tháng hoặc Sổ VVIP): 1.000đ = +1 điểm VIP.
- * - Hoặc tích lũy đủ số Ngọc Tre tương ứng (tự tính theo giá trị lớn hơn giữa điểm nạp và Ngọc Tre hiện có).
+ * - Mọi giao dịch nạp tiền (mua Ngọc, Pass Tháng hoặc Sổ VVIP): 1.000đ = +1 điểm VIP.
+ * - Hoặc tích lũy đủ số Ngọc tương ứng (tự tính theo giá trị lớn hơn giữa điểm nạp và Ngọc hiện có).
  */
 export const VIP_TIERS: readonly VipTierSpec[] = [
   {
@@ -308,7 +308,7 @@ export function renderVipProfileCrestHtml(vip: VipProgressInfo): string {
   ]
     .filter(Boolean)
     .join(' ');
-  return `<button type="button" class="${cls}" data-open-vip title="Đặc quyền VIP ${t.level} — ${escapeHtml(t.titleVi)} (+${t.xuBonusPct}% Xu Tre học bài)" style="background:${t.badgeBg};color:${t.badgeText};border-color:${t.badgeBorder};box-shadow:${t.badgeGlow};">
+  return `<button type="button" class="${cls}" data-open-vip title="Đặc quyền VIP ${t.level} — ${escapeHtml(t.titleVi)} (+${t.xuBonusPct}% Xu học bài)" style="background:${t.badgeBg};color:${t.badgeText};border-color:${t.badgeBorder};box-shadow:${t.badgeGlow};">
     <span class="vip-crest-emblem">${t.emblem}</span>
     <span class="vip-crest-main"><strong>VIP ${t.level}</strong> · ${escapeHtml(t.titleVi)}</span>
     <span class="vip-crest-bonus">+${t.xuBonusPct}% Xu</span>

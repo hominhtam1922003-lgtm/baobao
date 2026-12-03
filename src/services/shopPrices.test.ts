@@ -5,16 +5,19 @@ import {
   LIMITED_ITEM_IDS,
   SHOP_BY_ID,
   SHOP_CATALOG,
+  isShopItemLockedJadeAllowed,
+  scaleShopXuPrice,
 } from './shopCatalog';
 import { isLimitedItemOpen, refreshLimitedStatus } from './shopApi';
 
 /**
- * Đối chiếu bảng giá 02/12 (bản sửa đã duyệt) — phía app phải khớp 100%
- * hợp đồng Worker: JADE_SHOP_PRICES 15 mục + SHOP_ITEM_CATALOG (giá Xu /
- * currency / jadePrice). Lệch một số là mua lỗi ở server.
+ * Đối chiếu bảng giá 03/12 (SPEC-CAU-CA-YUBAO.md mục 7):
+ * - Giá Ngọc giữ nguyên 19 mục hợp đồng Worker.
+ * - Giá Xu nâng theo bảng hệ số: <200 ×5 · 200–1.000 ×4 · 1.001–5.000 ×3 · >5.000 ×2,5
+ *   (riêng 2 ví dụ in đậm trong spec: xe-dap 1.500 → 6.000, nha-tre 2.500 → 10.000).
  */
 const JADE_CONTRACT: Record<string, number> = {
-  // 14 món xe/nhà — giá Ngọc chính thức
+  // 14 món xe/nhà — giá Ngọc chính thức (GIỮ NGUYÊN)
   'xe-may': 120,
   'leu-mong-co': 150,
   'nha-co': 180,
@@ -29,7 +32,7 @@ const JADE_CONTRACT: Record<string, number> = {
   'tu-hop-vien': 650,
   'nha-may': 780,
   'lau-dai': 900,
-  // 5 món Xu — giá mở nhanh bằng Ngọc
+  // 5 món Xu — giá mở nhanh bằng Ngọc (GIỮ NGUYÊN)
   crown: 60,
   'hanfu-set': 55,
   'dragon-dance-set': 70,
@@ -38,78 +41,87 @@ const JADE_CONTRACT: Record<string, number> = {
 };
 
 const XU_EXPECTED: Record<string, number> = {
-  'xe-dap': 1500,
-  'nha-tre': 2500,
-  'bamboo-hat': 50,
-  'sakura-bow': 100,
-  'tea-beret': 220,
-  'bunny-ears': 280,
-  'chef-hat': 340,
-  'explorer-cap': 450,
-  'grad-cap': 550,
-  crown: 3000,
-  'red-scarf': 90,
-  'peach-hoodie': 260,
-  'mint-sweater': 320,
-  'school-uniform': 450,
-  'tang-suit': 750,
-  'panda-hoodie': 390,
-  'raincoat': 460,
-  'red-tang-top': 340,
-  'bamboo-cape': 1900,
-  'heart-blush': 110,
-  'round-scholar': 240,
-  'star-glasses': 350,
-  'cool-shades': 1500,
-  'bamboo-shoot': 45,
-  'boba-tea': 160,
-  'lantern-pin': 300,
-  'orange-backpack': 400,
-  'paper-fan': 560,
-  'music-notes': 1700,
-  'bamboo-grove': 190,
-  'boba-cafe': 320,
-  'lantern-street': 550,
-  'starry-night': 2200,
-  'panda-earmuffs': 180,
-  'tiger-hat': 240,
-  'jade-hairpin': 300,
-  'winter-fur-hat': 320,
-  'dragon-headband': 380,
-  'zhuangyuan-hat': 650,
-  'plum-sticker': 60,
-  'sleep-mask': 130,
-  'opera-mask': 620,
-  'pyjama-set': 300,
-  'sport-set': 360,
-  'kungfu-set': 480,
-  'qipao-set': 700,
-  'hanfu-set': 850,
-  'dragon-dance-set': 2600,
-  tanghulu: 100,
-  'rattle-drum': 140,
-  'calligraphy-brush': 220,
-  'paper-kite': 340,
-  'oil-paper-umbrella': 480,
-  'jade-flute': 650,
-  'rattan-slippers': 50,
-  'rain-boots': 170,
-  'tiger-shoes': 210,
-  'red-sneakers': 230,
-  'kungfu-cloth-shoes': 250,
-  'embroidered-shoes': 290,
-  'west-lake-bg': 480,
-  'great-wall-bg': 750,
-  'forbidden-city-bg': 900,
-  // Đợt Tết 02/12 — 8 món mới của Hades
-  'lion-dance-hat': 560,
-  'tangerine-hat': 260,
-  'peach-blossom-crown': 420,
-  'couplet-headband': 160,
-  'red-envelope': 120,
-  'peach-branch': 340,
-  'mini-lantern': 280,
-  'red-embroidered-shoes': 270,
+  'xe-dap': 6000,
+  'nha-tre': 10000,
+  'bamboo-hat': 250,
+  'sakura-bow': 500,
+  'tea-beret': 880,
+  'bunny-ears': 1120,
+  'chef-hat': 1360,
+  'explorer-cap': 1800,
+  'grad-cap': 2200,
+  crown: 9000,
+  'red-scarf': 450,
+  'peach-hoodie': 1040,
+  'mint-sweater': 1280,
+  'school-uniform': 1800,
+  'tang-suit': 3000,
+  'panda-hoodie': 1560,
+  'raincoat': 1840,
+  'red-tang-top': 1360,
+  'bamboo-cape': 5700,
+  'heart-blush': 550,
+  'round-scholar': 960,
+  'star-glasses': 1400,
+  'cool-shades': 4500,
+  'bamboo-shoot': 225,
+  'boba-tea': 800,
+  'lantern-pin': 1200,
+  'orange-backpack': 1600,
+  'paper-fan': 2240,
+  'music-notes': 5100,
+  'bamboo-grove': 950,
+  'boba-cafe': 1280,
+  'lantern-street': 2200,
+  'starry-night': 6600,
+  'panda-earmuffs': 900,
+  'tiger-hat': 960,
+  'jade-hairpin': 1200,
+  'winter-fur-hat': 1280,
+  'dragon-headband': 1520,
+  'zhuangyuan-hat': 2600,
+  'plum-sticker': 300,
+  'sleep-mask': 650,
+  'opera-mask': 2480,
+  'pyjama-set': 1200,
+  'sport-set': 1440,
+  'kungfu-set': 1920,
+  'qipao-set': 2800,
+  'hanfu-set': 3400,
+  'dragon-dance-set': 7800,
+  tanghulu: 500,
+  'rattle-drum': 700,
+  'calligraphy-brush': 880,
+  'paper-kite': 1360,
+  'oil-paper-umbrella': 1920,
+  'jade-flute': 2600,
+  'rattan-slippers': 250,
+  'rain-boots': 850,
+  'tiger-shoes': 840,
+  'red-sneakers': 920,
+  'kungfu-cloth-shoes': 1000,
+  'embroidered-shoes': 1160,
+  'west-lake-bg': 1920,
+  'great-wall-bg': 3000,
+  'forbidden-city-bg': 3600,
+  'lion-dance-hat': 2240,
+  'tangerine-hat': 1040,
+  'peach-blossom-crown': 1680,
+  'couplet-headband': 800,
+  'red-envelope': 600,
+  'peach-branch': 1360,
+  'mini-lantern': 1120,
+  'red-embroidered-shoes': 1080,
+};
+
+const POSE_XU_EXPECTED: Record<string, number> = {
+  'pose-walk': 600,
+  'pose-sit': 800,
+  'pose-use-prop': 950,
+  'pose-sleep': 880,
+  'pose-photo': 1040,
+  'pose-dance': 1280,
+  'pose-kungfu': 1520,
 };
 
 const LIMITED_EXPECTED = [
@@ -166,7 +178,32 @@ describe('bảng giá Tiệm 02/12 — đối chiếu hợp đồng Worker', () 
     }
     const poseItems = SHOP_CATALOG.filter((i) => i.slot === 'pose');
     expect(poseItems.length).toBe(7);
+    for (const item of poseItems) {
+      expect(item.price, item.id).toBe(POSE_XU_EXPECTED[item.id]);
+    }
     expect(SHOP_CATALOG.length).toBe(97);
+  });
+
+  it('quy tắc Ngọc Khóa OK (mục 7) & hàm scaleShopXuPrice khớp đặc tả', () => {
+    expect(scaleShopXuPrice(100)).toBe(500);
+    expect(scaleShopXuPrice(500)).toBe(2000);
+    expect(scaleShopXuPrice(1500, 'xe-dap')).toBe(6000);
+    expect(scaleShopXuPrice(2500, 'nha-tre')).toBe(10000);
+    expect(scaleShopXuPrice(2000)).toBe(6000);
+    expect(scaleShopXuPrice(6000)).toBe(15000);
+
+    // Không LIMITED và ≤ 150 Ngọc → cho dùng Ngọc Khóa
+    expect(isShopItemLockedJadeAllowed('xe-may')).toBe(true);
+    expect(isShopItemLockedJadeAllowed('leu-mong-co')).toBe(true);
+    expect(isShopItemLockedJadeAllowed('crown')).toBe(true);
+    expect(isShopItemLockedJadeAllowed('hanfu-set')).toBe(true);
+    expect(isShopItemLockedJadeAllowed('great-wall-bg')).toBe(true);
+    // LIMITED hoặc > 150 Ngọc → CHỈ Ngọc nạp
+    expect(isShopItemLockedJadeAllowed('nha-co')).toBe(false);
+    expect(isShopItemLockedJadeAllowed('xe-hoi')).toBe(false);
+    expect(isShopItemLockedJadeAllowed('lau-dai')).toBe(false);
+    expect(isShopItemLockedJadeAllowed('dragon-dance-set')).toBe(false);
+    expect(isShopItemLockedJadeAllowed('forbidden-city-bg')).toBe(false);
   });
 });
 

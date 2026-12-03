@@ -39,7 +39,7 @@ describe('planNameChange — tính trước đổi tên 99 Xu', () => {
     expect(plan.ok).toBe(false);
     expect(plan.charge).toBe(false);
     expect(plan.balanceAfter).toBe(NAME_CHANGE_COST - 1);
-    expect(plan.error).toContain('Chưa đủ Xu Tre');
+    expect(plan.error).toContain('Chưa đủ Xu');
   });
   it('trùng tên cũ → không trừ', () => {
     const plan = planNameChange('Minh Anh', '  Minh Anh  ', 500);

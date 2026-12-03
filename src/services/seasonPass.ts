@@ -36,7 +36,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
     id: 'pass-monthly',
     kind: 'pass',
     titleVi: 'Pass Tháng (30 ngày)',
-    subtitleVi: 'Mở khóa toàn bộ 40 mốc hàng Pass: Full Set 5 món Nguyệt Thần + 4 món 3D + tặng ngay 60 Ngọc Tre',
+    subtitleVi: 'Mở khóa toàn bộ 40 mốc hàng Pass: Full Set 5 món Nguyệt Thần + 4 món 3D + tặng ngay 60 Ngọc',
     amountVnd: 59000,
     bonusJade: 60,
     bonusLevels: 0,
@@ -48,7 +48,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
     id: 'pass-vvip',
     kind: 'pass',
     titleVi: 'Sổ VVIP Siêu Tốc (+20 Cấp)',
-    subtitleVi: 'Mở Pass 30 ngày + tăng thẳng +20 Cấp Sổ Mùa ngay lập tức + tặng 150 Ngọc Tre + 149 EXP VIP',
+    subtitleVi: 'Mở Pass 30 ngày + tăng thẳng +20 Cấp Sổ Mùa ngay lập tức + tặng 150 Ngọc + 149 EXP VIP',
     amountVnd: 149000,
     bonusJade: 150,
     bonusLevels: 20,
@@ -59,7 +59,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
   {
     id: 'jade-60',
     kind: 'jade',
-    titleVi: 'Túi 60 Ngọc Tre',
+    titleVi: 'Túi 60 Ngọc',
     subtitleVi: 'Mở nhanh vật phẩm Huyền thoại yêu thích + cộng 29 EXP VIP',
     amountVnd: 29000,
     jadeAmount: 60,
@@ -68,7 +68,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
   {
     id: 'jade-150',
     kind: 'jade',
-    titleVi: 'Rương 150 Ngọc Tre',
+    titleVi: 'Rương 150 Ngọc',
     subtitleVi: 'Gồm 135 Ngọc + tặng thêm 15 Ngọc (+11%) + cộng 59 EXP VIP',
     amountVnd: 59000,
     jadeAmount: 150,
@@ -79,7 +79,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
   {
     id: 'jade-360',
     kind: 'jade',
-    titleVi: 'Kho Báu 360 Ngọc Tre',
+    titleVi: 'Kho Báu 360 Ngọc',
     subtitleVi: 'Gồm 300 Ngọc + tặng thêm 60 Ngọc (+20%) + cộng 129 EXP VIP',
     amountVnd: 129000,
     jadeAmount: 360,
@@ -89,7 +89,7 @@ export const BILLING_PACKS: BillingPackSpec[] = [
   {
     id: 'jade-800',
     kind: 'jade',
-    titleVi: 'Đại Tiệc 800 Ngọc Tre',
+    titleVi: 'Đại Tiệc 800 Ngọc',
     subtitleVi: 'Gồm 600 Ngọc + tặng thêm 200 Ngọc (+33%) + cộng 249 EXP VIP',
     amountVnd: 249000,
     jadeAmount: 800,

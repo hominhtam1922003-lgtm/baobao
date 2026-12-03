@@ -179,14 +179,14 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
             ${isGuest()
               ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
               : `${earnedXp > 0 ? `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${earnedXp} XP</span>` : ''}
-                 ${earnedCoins > 0 ? `<span class="chip coin-chip">🎋 +${earnedCoins} Xu Tre</span>` : ''}`}
+                 ${earnedCoins > 0 ? `<span class="chip coin-chip">🎋 +${earnedCoins} Xu</span>` : ''}`}
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);font-size:16px;">
             Bạn đạt <strong>${score}/${items.length}</strong> câu (${pct}%)${isGuest() ? '' : ' · cộng đều cả 4 kỹ năng'}.
             ${passed ? ` Huy hiệu Chặng ${stage} đã mở khoá!` : ' Đạt từ 75% trở lên để nhận huy hiệu hoàn thành chặng (không mất lượt thử).'}
           </p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <a href="#/shop" class="btn btn-comm">🛍️ Dùng Xu Tre sắm đồ cho Bao</a>
+            <a href="#/shop" class="btn btn-comm">🛍️ Dùng Xu sắm đồ cho Bao</a>
             <a href="#/" class="btn btn-review">Về bản đồ học</a>
             ${!passed ? `<button type="button" class="btn btn-soft" data-st-retry>Làm lại bài kiểm tra</button>` : ''}
             ${stage < 4 && passed ? `<a href="#/speaking" class="btn btn-comm">🗣️ Luyện nói tiếp →</a>` : ''}

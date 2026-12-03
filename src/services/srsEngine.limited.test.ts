@@ -63,22 +63,22 @@ describe('srsEngine — LIMITED + tiền tệ Ngọc (bảng giá 02/12)', () =>
     expect(res.progress.ownedItems ?? []).not.toContain('starry-night');
   });
 
-  it('món Xu LIMITED đang mở bán: mua được, trừ đúng 2.200 Xu', async () => {
+  it('món Xu LIMITED đang mở bán: mua được, trừ đúng 6.600 Xu (bảng mục 7)', async () => {
     stubLimitedFetch({ ...ALL_CLOSED, 'starry-night': true });
     await refreshLimitedStatus();
     await recordStudyActivity({
       xpEarned: 40,
-      coinsEarned: 3000,
+      coinsEarned: 7000,
       skill: 'giaoTiep',
       completedLessonId: 't1-giao-tiep',
     });
     const before = await ensureProgress();
-    expect(getCoins(before)).toBeGreaterThanOrEqual(2200);
+    expect(getCoins(before)).toBeGreaterThanOrEqual(6600);
 
     const res = await buyShopItem('starry-night');
     expect(res.ok).toBe(true);
     expect(res.progress.ownedItems ?? []).toContain('starry-night');
-    expect(getCoins(res.progress)).toBe(getCoins(before) - 2200);
+    expect(getCoins(res.progress)).toBe(getCoins(before) - 6600);
   });
 
   it('món Ngọc LIMITED đang đóng: chặn cả đường Ngọc trước khi hỏi token', async () => {

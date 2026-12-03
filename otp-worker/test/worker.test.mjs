@@ -14,6 +14,18 @@ import {
   handleBillingGetWallet,
   handleBillingOrderStatus,
   handleBillingSpendJade,
+  handleFishingBuyGear,
+  handleFishingCast,
+  handleFishingRepairRod,
+  handleFishingResolve,
+  handleFishingSell,
+  handleFishingState,
+  handleHousingBuyFurniture,
+  handleHousingBuyHouse,
+  handleHousingBuySurface,
+  handleHousingSaveLayout,
+  handleHousingSellFurniture,
+  handleHousingState,
   handlePassCheckin,
   handlePassClaim,
   handlePayOsWebhook,
@@ -523,7 +535,7 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const tok = await signTestFirebaseJwt({ sub: 'real_uid_123' });
 
     const res = await handleShopValidatePurchase(
-      makeAuthReq({ uid: 'spoofed_victim_uid', itemId: 'boba-tea', balance: 250 }, tok),
+      makeAuthReq({ uid: 'spoofed_victim_uid', itemId: 'boba-tea', balance: 950 }, tok),
       env,
       2_000_000,
       jwksFetch,
@@ -531,15 +543,15 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
-    expect(body.cost).toBe(160);
-    expect(body.nextBalance).toBe(90);
+    expect(body.cost).toBe(800);
+    expect(body.nextBalance).toBe(150);
     const verified = await verifyShopReceipt(SECRET, body.receipt);
-    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 160 });
+    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 800 });
     expect(await kv.get('shop:own:spoofed_victim_uid:boba-tea')).toBeNull();
 
     // Không cho mua lặp cùng món
     const dup = await handleShopValidatePurchase(
-      makeAuthReq({ itemId: 'boba-tea', balance: 250 }, tok),
+      makeAuthReq({ itemId: 'boba-tea', balance: 950 }, tok),
       env,
       2_001_000,
       jwksFetch,
@@ -1352,5 +1364,413 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const blockedGift = await handleShopRedeemGift(makeAuthReq({ code: 'BADCODE99' }, tok), env, nowMs + 5000, jwksFetch);
     expect(blockedGift.status).toBe(429);
     expect((await blockedGift.json()).error).toBe('gift-rate-limit');
+  });
+
+  it('Ví tách 2 trường jadePaid / jadeLocked (mục 7): migrate ví cũ, trừ Ngọc Khóa trước cho món OK, cấm Ngọc Khóa mua LIMITED / >150, không cộng VIP EXP', async () => {
+    const kv = makeKv();
+    const env = {
+      ...makeEnv(kv),
+      LIMITED_OPEN_JSON: JSON.stringify({ 'dragon-dance-set': true, 'lau-dai': true }),
+      SHOP_GIFT_CODES_JSON: JSON.stringify({
+        LOCKED200: { rewardXu: 0, rewardJade: 200, rewardItems: [] },
+      }),
+    };
+    const nowMs = Date.UTC(2026, 11, 3, 6, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'dual_jade_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Seed ví cũ chỉ có jadeCoins=100, freeJadeCoins=30 → GET /billing/wallet tự tách jadePaid=70, jadeLocked=30
+    await kv.put(
+      'w2:billing:wallet:dual_jade_u1',
+      JSON.stringify({ jadeCoins: 100, freeJadeCoins: 30, vipExp: 70, orders: [] }),
+    );
+    const wRes = await handleBillingGetWallet(
+      new Request('https://otp.yubao.online/billing/wallet', {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+      }),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(wRes.status).toBe(200);
+    const wBody = await wRes.json();
+    expect(wBody.wallet.jadePaid).toBe(70);
+    expect(wBody.wallet.jadeLocked).toBe(30);
+    expect(wBody.wallet.jadeCoins).toBe(100);
+
+    // 2. Đổi mã quà +200 Ngọc → cộng vào jadeLocked (30 → 230), jadePaid vẫn 70, vipExp vẫn 70
+    const giftRes = await handleShopRedeemGift(makeAuthReq({ code: 'LOCKED200' }, tok), env, nowMs + 1000, jwksFetch);
+    expect(giftRes.status).toBe(200);
+    const giftBody = await giftRes.json();
+    expect(giftBody.wallet.jadePaid).toBe(70);
+    expect(giftBody.wallet.jadeLocked).toBe(230);
+    expect(giftBody.wallet.jadeCoins).toBe(300);
+
+    // 3. Mua món >150 Ngọc (nha-co: 180) khi jadePaid=70, jadeLocked=230 → TỪ CHỐI paid-jade-required!
+    const blockedHigh = await handleBillingSpendJade(makeAuthReq({ itemId: 'nha-co' }, tok), env, nowMs + 2000, jwksFetch);
+    expect(blockedHigh.status).toBe(400);
+    expect((await blockedHigh.json()).error).toBe('paid-jade-required');
+
+    // 4. Mua món LIMITED ≤150 Ngọc (dragon-dance-set: 70, đã mở sự kiện) bằng jadePaid=70 → trừ đúng jadePaid (70 → 0), jadeLocked giữ nguyên 230!
+    const limRes = await handleBillingSpendJade(makeAuthReq({ itemId: 'dragon-dance-set' }, tok), env, nowMs + 3000, jwksFetch);
+    expect(limRes.status).toBe(200);
+    const limBody = await limRes.json();
+    expect(limBody.jadePaid).toBe(0);
+    expect(limBody.jadeLocked).toBe(230);
+
+    // 5. Mua món Ngọc Khóa OK (xe-may: 120, không limited, ≤150) → trừ jadeLocked trước (230 → 110)!
+    const okLocked = await handleBillingSpendJade(makeAuthReq({ itemId: 'xe-may' }, tok), env, nowMs + 4000, jwksFetch);
+    expect(okLocked.status).toBe(200);
+    const okLockedBody = await okLocked.json();
+    expect(okLockedBody.jadePaid).toBe(0);
+    expect(okLockedBody.jadeLocked).toBe(110);
+    expect(okLockedBody.jadeCoins).toBe(110);
+  });
+
+  it('Câu Cá Hán Tự Server (mục 1–7): cổng 200 lần thả, trần 3/tuần/tài khoản + 100/tuần/server, cá tuột không mất lượt, Thần Thoại 鲲 3/tuần/server roll riêng 0,002%, bán cá cộng Ngọc Khóa chống trùng, mua/sửa cần Ngọc', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const nowMs = Date.UTC(2026, 11, 3, 8, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'fisher_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Khu Biển bị chặn khi rodTier < 4
+    const seaBlocked = await handleFishingCast(
+      makeAuthReq({ zone: 'sea', rodTier: 3, lineTier: 3, baitId: 'bait_common' }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(seaBlocked.status).toBe(400);
+    expect((await seaBlocked.json()).error).toBe('sea-rod-required');
+
+    // 2. Dưới 200 lần thả: kể cả rng ép vào đuôi siêu hiếm (0.9999), server vẫn khóa siêu hiếm và dồn sang Cực hiếm (epic)
+    const earlyCast = await handleFishingCast(
+      makeAuthReq({ zone: 'river', rodTier: 4, lineTier: 4, baitId: 'bait_gold' }, tok),
+      env,
+      nowMs + 1000,
+      jwksFetch,
+      () => 0.9999,
+    );
+    expect(earlyCast.status).toBe(200);
+    const earlyCastBody = await earlyCast.json();
+    expect(earlyCastBody.castsSinceLastSuperRare).toBe(1);
+    const earlyRes = await handleFishingResolve(
+      makeAuthReq({ castId: earlyCastBody.castId, outcome: 'caught', playerName: 'Minh' }, tok),
+      env,
+      nowMs + 5000,
+      jwksFetch,
+    );
+    const earlyResBody = await earlyRes.json();
+    expect(earlyResBody.rarity).toBe('epic'); // dồn sang Cực hiếm
+
+    // 3. Đủ 200 lần thả: roll trúng Siêu hiếm nhưng CÁ TUỘT (escaped) → KHÔNG tốn trần 3/tuần và KHÔNG reset bộ đếm!
+    await kv.put(
+      'fishing:user:fisher_u1',
+      JSON.stringify({ castsSinceLastSuperRare: 199, weeklySuperRare: {}, totalCasts: 199, updatedAt: 1 }),
+    );
+    const srCastEsc = await handleFishingCast(
+      makeAuthReq({ zone: 'west_lake', rodTier: 6, lineTier: 6, baitId: 'bait_common' }, tok),
+      env,
+      nowMs + 10_000,
+      jwksFetch,
+      () => 0.9999,
+    );
+    const srEscBody = await srCastEsc.json();
+    expect(srEscBody.shadowTier).toBe(5);
+    const escResolve = await handleFishingResolve(
+      makeAuthReq({ castId: srEscBody.castId, outcome: 'escaped' }, tok),
+      env,
+      nowMs + 15_000,
+      jwksFetch,
+    );
+    expect((await escResolve.json()).escaped).toBe(true);
+
+    const stateAfterEsc = await (
+      await handleFishingState(
+        new Request('https://otp.yubao.online/fishing/state', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+        }),
+        env,
+        nowMs + 16_000,
+        jwksFetch,
+      )
+    ).json();
+    expect(stateAfterEsc.accountSuperRareWeekCount).toBe(0);
+    expect(stateAfterEsc.serverSuperRareWeekCount).toBe(0);
+    expect(stateAfterEsc.castsSinceLastSuperRare).toBe(200);
+
+    // 4. Câu lên bờ Siêu hiếm thành công ở sông → tăng trần tài khoản (1/3) & server (1/100), reset đếm về 0, sinh catchToken & thông báo toàn server
+    const srCastWin = await handleFishingCast(
+      makeAuthReq({ zone: 'river', rodTier: 6, lineTier: 6, baitId: 'bait_common' }, tok),
+      env,
+      nowMs + 20_000,
+      jwksFetch,
+      () => 0.9999,
+    );
+    const srWinCast = await srCastWin.json();
+    const srWinRes = await (
+      await handleFishingResolve(
+        makeAuthReq({ castId: srWinCast.castId, outcome: 'caught', playerName: 'Bảo An' }, tok),
+        env,
+        nowMs + 25_000,
+        jwksFetch,
+      )
+    ).json();
+    expect(srWinRes.fishId).toBe('rv_30'); // 黄金锦鲤
+    expect(srWinRes.lockedJade).toBe(3);
+    expect(typeof srWinRes.catchToken).toBe('string');
+    expect(srWinRes.announcement).toBeTruthy();
+
+    // Bán cá Siêu hiếm → cộng +3 Ngọc Khóa vào ví KV; gửi lại cùng catchToken lần 2 → chống bán trùng (+0)!
+    const sell1 = await (
+      await handleFishingSell(makeAuthReq({ catches: [{ catchToken: srWinRes.catchToken }] }, tok), env, nowMs + 30_000, jwksFetch)
+    ).json();
+    expect(sell1.ok).toBe(true);
+    expect(sell1.addedLockedJade).toBe(3);
+    expect(sell1.wallet.jadeLocked).toBe(3);
+    expect(sell1.wallet.jadePaid).toBe(0);
+
+    const sellDup = await (
+      await handleFishingSell(makeAuthReq({ catches: [{ catchToken: srWinRes.catchToken }] }, tok), env, nowMs + 31_000, jwksFetch)
+    ).json();
+    expect(sellDup.addedLockedJade).toBe(0);
+    expect(sellDup.wallet.jadeLocked).toBe(3);
+
+    // 5. Thần Thoại 鲲 ở khu Biển: roll riêng 0,002% (rng < 0.00002), giá cố định 3.456 Xu + 50 Ngọc Khóa, KHÔNG ăn vào trần siêu hiếm tài khoản, trần 3 con/tuần toàn server!
+    let mythicIdx = 0;
+    const mythicRng = () => {
+      mythicIdx += 1;
+      return mythicIdx === 1 ? 0.00001 : 0.5; // lần gọi 1: roll Thần Thoại trúng; các lần sau: cỡ Vừa
+    };
+    const kunCast = await (
+      await handleFishingCast(
+        makeAuthReq({ zone: 'sea', rodTier: 6, lineTier: 6, baitId: 'bait_common' }, tok),
+        env,
+        nowMs + 40_000,
+        jwksFetch,
+        mythicRng,
+      )
+    ).json();
+    expect(kunCast.shadowTier).toBe(6);
+    const kunRes = await (
+      await handleFishingResolve(
+        makeAuthReq({ castId: kunCast.castId, outcome: 'caught', playerName: 'Bảo An' }, tok),
+        env,
+        nowMs + 45_000,
+        jwksFetch,
+      )
+    ).json();
+    expect(kunRes.fishId).toBe('se_51');
+    expect(kunRes.xuPrice).toBe(3456);
+    expect(kunRes.lockedJade).toBe(50);
+    expect(kunRes.specialEffect).toBe('mythic_kun');
+
+    // Bán 鲲 → +50 Ngọc Khóa (3 → 53 Ngọc Khóa)
+    const sellKun = await (
+      await handleFishingSell(makeAuthReq({ catches: [{ catchToken: kunRes.catchToken }] }, tok), env, nowMs + 50_000, jwksFetch)
+    ).json();
+    expect(sellKun.wallet.jadeLocked).toBe(53);
+
+    // Kiểm tra trạng thái tuần: serverMythicWeekCount=1/3, accountSuperRareWeekCount vẫn là 1 (không tăng thêm vì 鲲 không ăn trần siêu hiếm)
+    const stMid = await (
+      await handleFishingState(
+        new Request('https://otp.yubao.online/fishing/state', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+        }),
+        env,
+        nowMs + 51_000,
+        jwksFetch,
+      )
+    ).json();
+    expect(stMid.serverMythicWeekCount).toBe(1);
+    expect(stMid.accountSuperRareWeekCount).toBe(1);
+
+    // 6. Mua Cần Vân Rồng (rod_7, 120 Ngọc) chỉ bằng Ngọc Khóa → BỊ CHẶN; mua Cần Titan (rod_6, 45 Ngọc) → TRỪ Ngọc Khóa (53 → 8); sửa Cần Titan (40% = 18 Ngọc Khóa) khi chỉ còn 8 → thiếu, nạp thêm 20 Ngọc Khóa → sửa thành công!
+    const buyDragonBlocked = await handleFishingBuyGear(
+      makeAuthReq({ gearId: 'rod_7' }, tok),
+      env,
+      nowMs + 60_000,
+      jwksFetch,
+    );
+    expect(buyDragonBlocked.status).toBe(400);
+
+    const buyTitan = await (
+      await handleFishingBuyGear(makeAuthReq({ gearId: 'rod_6' }, tok), env, nowMs + 61_000, jwksFetch)
+    ).json();
+    expect(buyTitan.ok).toBe(true);
+    expect(buyTitan.wallet.jadeLocked).toBe(8);
+
+    const wCur = JSON.parse(await kv.get('w2:billing:wallet:fisher_u1'));
+    wCur.jadeLocked = 20;
+    wCur.jadeCoins = 20;
+    wCur.freeJadeCoins = 20;
+    await kv.put('w2:billing:wallet:fisher_u1', JSON.stringify(wCur));
+
+    const repairTitan = await (
+      await handleFishingRepairRod(makeAuthReq({ rodId: 'rod_6' }, tok), env, nowMs + 62_000, jwksFetch)
+    ).json();
+    expect(repairTitan.ok).toBe(true);
+    expect(repairTitan.costLockedJade).toBe(18);
+    expect(repairTitan.wallet.jadeLocked).toBe(2);
+  });
+
+  it('Phần C Nhà & Nội thất: 10 nhà mới · LIMITED fail-closed · Ngọc nạp nhà cao cấp · kiểm tra hạ tầng trên server · bán lại 50% Xu', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const nowMs = Date.UTC(2026, 11, 3, 15, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'house_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+    const jwksFetch = makeJwksFetch();
+
+    // 1. Trạng thái mặc định: sở hữu Lều Tranh Nhỏ, 2 nhà LIMITED mặc định ĐÓNG (fail-closed)
+    const st0 = await (
+      await handleHousingState(
+        new Request('https://otp.yubao.online/housing/state', {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${tok}`, Origin: 'https://yubao.online' },
+        }),
+        env,
+        nowMs,
+        jwksFetch,
+      )
+    ).json();
+    expect(st0.ok).toBe(true);
+    expect(st0.housing.activeHouseId).toBe('leu_tranh_nho');
+    expect(st0.limitedOpen).toEqual({ nha_banh_gung: false, lau_den_long: false });
+
+    // 2. Mua Máy Giặt khi đang ở Lều Tranh Nhỏ → server chặn (house-missing-water-hookup)
+    const washerBlocked = await handleHousingBuyFurniture(
+      makeAuthReq({ itemId: 'washer_front_load', xuBalance: 50000, currentAcCount: 0 }, tok),
+      env,
+      nowMs + 1000,
+      jwksFetch,
+    );
+    expect(washerBlocked.status).toBe(400);
+    expect((await washerBlocked.json()).error).toBe('house-missing-water-hookup');
+
+    // 3. Mua Nhà Bánh Gừng LIMITED khi chưa mở sự kiện → 403 limited-closed
+    const limClosed = await handleHousingBuyHouse(
+      makeAuthReq({ houseId: 'nha_banh_gung', xuBalance: 0 }, tok),
+      env,
+      nowMs + 2000,
+      jwksFetch,
+    );
+    expect(limClosed.status).toBe(403);
+    expect((await limClosed.json()).error).toBe('limited-closed');
+
+    // 4. Nạp 400 Ngọc Khóa (0 Ngọc nạp) → mua Căn Hộ Cao Cấp (240 Ngọc) bị chặn (paid-jade-required)
+    await kv.put(
+      'w2:billing:wallet:house_u1',
+      JSON.stringify({ jadePaid: 0, jadeLocked: 400, jadeCoins: 400, freeJadeCoins: 400, orders: [] }),
+    );
+    const lockedBlocked = await handleHousingBuyHouse(
+      makeAuthReq({ houseId: 'can_ho_cao_cap', xuBalance: 0 }, tok),
+      env,
+      nowMs + 3000,
+      jwksFetch,
+    );
+    expect(lockedBlocked.status).toBe(400);
+    expect((await lockedBlocked.json()).error).toBe('paid-jade-required');
+
+    // 5. Mua Nhà Phố 2 Tầng bằng Xu (45.000 Xu) → thành công, có điểm nước & bồn tắm → mua được Máy Giặt & bán lại 50% Xu (2.400 Xu)
+    const buyPho = await (
+      await handleHousingBuyHouse(
+        makeAuthReq({ houseId: 'nha_pho_2_tang', xuBalance: 60000 }, tok),
+        env,
+        nowMs + 4000,
+        jwksFetch,
+      )
+    ).json();
+    expect(buyPho.ok).toBe(true);
+    expect(buyPho.nextXuBalance).toBe(15000);
+    expect(buyPho.housing.activeHouseId).toBe('nha_pho_2_tang');
+
+    const buyWasher = await (
+      await handleHousingBuyFurniture(
+        makeAuthReq({ itemId: 'washer_front_load', xuBalance: 15000, currentAcCount: 0 }, tok),
+        env,
+        nowMs + 5000,
+        jwksFetch,
+      )
+    ).json();
+    expect(buyWasher.ok).toBe(true);
+    expect(buyWasher.nextXuBalance).toBe(10200);
+
+    const sellWasher = await (
+      await handleHousingSellFurniture(
+        makeAuthReq({ entryUid: buyWasher.entryUid }, tok),
+        env,
+        nowMs + 6000,
+        jwksFetch,
+      )
+    ).json();
+    expect(sellWasher.ok).toBe(true);
+    expect(sellWasher.refundXu).toBe(2400);
+
+    // 6. Mua Biệt Thự Biển (650 Ngọc nạp) → mở không gian Piano → mua Piano Cơ (85 Ngọc, dùng Ngọc Khóa OK!) → chặn bán lại Piano Ngọc!
+    await kv.put(
+      'w2:billing:wallet:house_u1',
+      JSON.stringify({ jadePaid: 700, jadeLocked: 100, jadeCoins: 800, freeJadeCoins: 100, orders: [] }),
+    );
+    const buyVilla = await (
+      await handleHousingBuyHouse(makeAuthReq({ houseId: 'biet_thu_bien', xuBalance: 0 }, tok), env, nowMs + 7000, jwksFetch)
+    ).json();
+    expect(buyVilla.ok).toBe(true);
+    expect(buyVilla.wallet.jadePaid).toBe(50);
+
+    const buyPiano = await (
+      await handleHousingBuyFurniture(
+        makeAuthReq({ itemId: 'piano_grand_concert', xuBalance: 0, currentAcCount: 0 }, tok),
+        env,
+        nowMs + 8000,
+        jwksFetch,
+      )
+    ).json();
+    expect(buyPiano.ok).toBe(true);
+    expect(buyPiano.lockedUsed).toBe(85);
+    expect(buyPiano.paidUsed).toBe(0);
+    expect(buyPiano.wallet.jadeLocked).toBe(15);
+
+    const sellPianoBlocked = await handleHousingSellFurniture(
+      makeAuthReq({ entryUid: buyPiano.entryUid }, tok),
+      env,
+      nowMs + 9000,
+      jwksFetch,
+    );
+    expect(sellPianoBlocked.status).toBe(400);
+    expect((await sellPianoBlocked.json()).error).toBe('jade-item-unsellable');
+
+    // 7. Mua gói bề mặt 3 lớp & lưu layout
+    const buySurf = await (
+      await handleHousingBuySurface(makeAuthReq({ packId: 'surf_bien_xanh', xuBalance: 10000 }, tok), env, nowMs + 10000, jwksFetch)
+    ).json();
+    expect(buySurf.ok).toBe(true);
+    expect(buySurf.nextXuBalance).toBe(5800);
+
+    const saveLay = await (
+      await handleHousingSaveLayout(
+        makeAuthReq({ activeHouseId: 'nha_pho_2_tang', layouts: {} }, tok),
+        env,
+        nowMs + 11000,
+        jwksFetch,
+      )
+    ).json();
+    expect(saveLay.ok).toBe(true);
+    expect(saveLay.housing.activeHouseId).toBe('nha_pho_2_tang');
   });
 });

@@ -225,7 +225,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
             ${
               answeredAll
                 ? `<div class="milestone-banner" style="margin-top:18px;padding:16px;border-radius:18px;background:var(--read-soft);border:2px solid var(--read);display:flex;flex-direction:column;gap:10px;">
-                     <div style="font-weight:800;font-size:16px;">${isGuest() ? `🎉 Hoàn thành bài đọc! 🔐 ${GUEST_ACCUMULATION_HINT}` : `🎉 Hoàn thành bài đọc! +25 XP · 🎋 +${coinReward} Xu Tre`}</div>
+                     <div style="font-weight:800;font-size:16px;">${isGuest() ? `🎉 Hoàn thành bài đọc! 🔐 ${GUEST_ACCUMULATION_HINT}` : `🎉 Hoàn thành bài đọc! +25 XP · 🎋 +${coinReward} Xu`}</div>
                      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
                        <a href="#/shop" class="btn btn-sm btn-review">🛍️ Tiệm của Bao</a>
                        ${!reading.isStoryChapter ? `<a href="#/listening/${reading.id.match(/^(nc-|bc-)/)?.[1] ?? ''}t${reading.topicId}-nghe" class="btn btn-sm btn-listen">🎧 Sang bài Nghe cùng chủ đề →</a>` : ''}

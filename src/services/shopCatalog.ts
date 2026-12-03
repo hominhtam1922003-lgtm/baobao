@@ -1,9 +1,20 @@
-import type { BaoInteractivePose } from './bao3d/types';
 import type { BaoAccessory, BaoWardrobe, ProgressRecord, WardrobeSlot } from './db';
+
+export type BaoInteractivePose =
+  | 'idle'
+  | 'wave'
+  | 'cheer'
+  | 'walk'
+  | 'sit'
+  | 'use_prop'
+  | 'sleep'
+  | 'photo'
+  | 'dance'
+  | 'kungfu';
 
 export type ItemRarity = 'co-ban' | 'de-thuong' | 'le-hoi' | 'huyen-thoai';
 
-/** Tiền tệ của món: 'xu' = Xu Tre (price là số Xu), 'jade' = Ngọc Tre (price là số Ngọc). */
+/** Tiền tệ của món: 'xu' = Xu (price là số Xu), 'jade' = Ngọc (price là số Ngọc). */
 export type ShopCurrency = 'xu' | 'jade';
 
 export interface ShopItem {
@@ -20,9 +31,9 @@ export interface ShopItem {
   limited?: boolean;
   /** Ẩn tạm khỏi Tiệm: không hiện trong lưới, không mua/thử được. Dữ liệu giữ nguyên để mở lại sau. */
   hidden?: boolean;
-  /** Giá mở nhanh bằng Ngọc Tre (nếu món hỗ trợ thanh toán Ngọc Tre trực tiếp từ sổ cái server). */
+  /** Giá mở nhanh bằng Ngọc (nếu món hỗ trợ thanh toán Ngọc trực tiếp từ sổ cái server). */
   jadePrice?: number;
-  /** Nguồn độc quyền (không bán bằng Xu Tre trong tiệm — nhận từ Sổ Mùa / Pass Tháng). */
+  /** Nguồn độc quyền (không bán bằng Xu trong tiệm — nhận từ Sổ Mùa / Pass Tháng). */
   exclusiveSource?: 'monthly-pass';
   rarity: ItemRarity;
   tagColor: string;
@@ -116,7 +127,22 @@ export const DEFAULT_WARDROBE: BaoWardrobe = {
   pose: 'none',
 };
 
-export const SHOP_CATALOG: ShopItem[] = [
+/**
+ * Hệ số nâng giá Xu mục 7 (SPEC-CAU-CA-YUBAO.md):
+ * <200 → ×5 · 200–1.000 → ×4 · 1.001–5.000 → ×3 · >5.000 → ×2,5 (làm tròn lên).
+ * Riêng 2 ví dụ in đậm trong spec: xe-dap 1.500 → 6.000 · nha-tre 2.500 → 10.000.
+ */
+export function scaleShopXuPrice(oldPrice: number, itemId?: string): number {
+  if (!Number.isFinite(oldPrice) || oldPrice <= 0) return 0;
+  if (itemId === 'xe-dap') return 6000;
+  if (itemId === 'nha-tre') return 10000;
+  if (oldPrice < 200) return Math.ceil(oldPrice * 5);
+  if (oldPrice <= 1000) return Math.ceil(oldPrice * 4);
+  if (oldPrice <= 5000) return Math.ceil(oldPrice * 3);
+  return Math.ceil(oldPrice * 2.5);
+}
+
+const RAW_SHOP_CATALOG: ShopItem[] = [
   // HATS (8)
   {
     id: 'bamboo-hat', slot: 'hat', nameVi: 'Nón lá tre vàng', nameZh: '竹笠', pinyin: 'zhú lì',
@@ -532,10 +558,15 @@ export const SHOP_CATALOG: ShopItem[] = [
   },
 ];
 
+export const SHOP_CATALOG: ShopItem[] = RAW_SHOP_CATALOG.map((item) =>
+  item.currency === 'xu' && item.price > 0 && !item.exclusiveSource
+    ? { ...item, price: scaleShopXuPrice(item.price, item.id) }
+    : item
+);
+
 /**
- * Giá Ngọc Tre mở nhanh cho 5 món Xu biểu tượng — đồng bộ với
- * `JADE_SHOP_PRICES` trên Cloudflare Worker. (5 món xe/nhà trước đây nằm
- * ở bảng này đã chuyển thành giá Ngọc CHÍNH THỨC trong catalog từ 02/12.)
+ * Giá Ngọc mở nhanh cho 5 món Xu biểu tượng — đồng bộ với
+ * `JADE_SHOP_PRICES` trên Cloudflare Worker (giữ nguyên giá Ngọc theo mục 7).
  */
 export const JADE_QUICK_PRICES: Record<string, number> = {
   crown: 60,
@@ -546,7 +577,7 @@ export const JADE_QUICK_PRICES: Record<string, number> = {
 };
 
 /**
- * Toàn bộ giá Ngọc phía app (10 món xe/nhà giá chính thức + 5 giá mở
+ * Toàn bộ giá Ngọc phía app (14 món xe/nhà giá chính thức + 5 giá mở
  * nhanh) — phải khớp 100% `JADE_SHOP_PRICES` phía Worker, test đối
  * chiếu ở shopPrices.test.ts.
  */
@@ -559,6 +590,16 @@ export const JADE_SHOP_PRICES: Record<string, number> = {
 
 /** Danh sách món LIMITED (chỉ mở bán theo sự kiện, cờ do Worker giữ). */
 export const LIMITED_ITEM_IDS: string[] = SHOP_CATALOG.filter((i) => i.limited).map((i) => i.id);
+
+/**
+ * Món Ngọc có được mua bằng Ngọc Khóa hay không (SPEC-CAU-CA-YUBAO.md mục 7):
+ * Chỉ món KHÔNG LIMITED và giá Ngọc ≤ 150 mới được trừ Ngọc Khóa trước.
+ */
+export function isShopItemLockedJadeAllowed(itemId: string): boolean {
+  if (LIMITED_ITEM_IDS.includes(itemId)) return false;
+  const cost = JADE_SHOP_PRICES[itemId];
+  return typeof cost === 'number' && cost > 0 && cost <= 150;
+}
 
 export function getItemJadePrice(itemId: string): number | undefined {
   return JADE_QUICK_PRICES[itemId] ?? SHOP_BY_ID.get(itemId)?.jadePrice;

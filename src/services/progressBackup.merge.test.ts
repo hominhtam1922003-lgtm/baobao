@@ -152,7 +152,7 @@ describe('mergeBackupJson — gộp đồng bộ không mất tiến độ', () 
     expect(Object.prototype.hasOwnProperty.call(lp, 'prototype')).toBe(false);
   });
 
-  it('chống nhân bản Xu Tre và lá chắn đóng băng khi tiêu ở máy A rồi gộp với máy B cũ', () => {
+  it('chống nhân bản Xu và lá chắn đóng băng khi tiêu ở máy A rồi gộp với máy B cũ', () => {
     const devA = payload({
       coins: 100,
       xuEarnedTotal: 1000,

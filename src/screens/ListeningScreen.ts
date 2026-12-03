@@ -132,7 +132,7 @@ export async function renderListeningScreen(root: HTMLElement, lessonId: string)
             ${isGuest()
               ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 ${GUEST_ACCUMULATION_HINT}</span>`
               : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
-                 <span class="chip coin-chip">🎋 +${coinReward} Xu Tre</span>`}
+                 <span class="chip coin-chip">🎋 +${coinReward} Xu</span>`}
           </div>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
             <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
