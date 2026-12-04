@@ -111,6 +111,7 @@ import {
   type WorldEmote,
 } from '../world2d/types';
 import {
+  drawVehicleContactShadows,
   drawWorldVehicleBack,
   drawWorldVehicleFront,
   drawWorldVehicleWheels,
@@ -354,9 +355,9 @@ function ensureWorldStyles() {
     }
     .yw-hud-top {
       position: absolute;
-      top: 12px;
-      left: 14px;
-      right: 14px;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      right: max(12px, env(safe-area-inset-right));
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
@@ -486,9 +487,9 @@ function ensureWorldStyles() {
     }
     .yw-hud-bottom {
       position: absolute;
-      left: 16px;
-      right: 16px;
-      bottom: 14px;
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
@@ -496,11 +497,14 @@ function ensureWorldStyles() {
       pointer-events: none;
       z-index: 10;
     }
-    /* === CẦN GẠT TRÒN CẢM ỨNG 360° (VIRTUAL ANALOG JOYSTICK — PC & MOBILE!) === */
+    /* === CẦN GẠT TRÒN CẢM ỨNG 360° — CHỈ HIỆN TRÊN THIẾT BỊ CẢM ỨNG (ẨN TỰ ĐỘNG TRÊN PC/LAPTOP) === */
     .yw-joy-wrap {
       pointer-events: auto;
-      display: flex;
+      display: none;
       align-items: flex-end;
+    }
+    @media (pointer: coarse), (hover: none) and (pointer: coarse) {
+      .yw-joy-wrap { display: flex; }
     }
     .yw-joystick-base {
       position: relative;
@@ -546,6 +550,10 @@ function ensureWorldStyles() {
     .yw-joystick-knob.is-dragging { transition: none; border-color: #15B89A; }
     .yw-center-controls {
       pointer-events: auto;
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -590,6 +598,7 @@ function ensureWorldStyles() {
     .yw-emote-pop.is-open { display: inline-flex; }
     .yw-right-actions {
       pointer-events: auto;
+      margin-left: auto;
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -830,11 +839,25 @@ function ensureWorldStyles() {
       text-overflow: ellipsis;
     }
     .yw-hide-sm { display: inline-flex; }
-    @media (max-width: 860px) {
-      /* N-034: Giữ thanh Xu/Ngọc & nút Tài khoản hiển thị gọn trên mobile ≤860px, không ẩn hẳn! */
+    @media (max-width: 860px), (max-height: 500px) {
+      /* Thu gọn thanh HUD phía trên cho điện thoại / màn hình thấp để không che mái nhà (vẫn giữ Xu/Ngọc & Tài khoản) */
+      .yw-hud-top {
+        top: max(6px, env(safe-area-inset-top));
+        left: max(8px, env(safe-area-inset-left));
+        right: max(8px, env(safe-area-inset-right));
+        gap: 6px;
+      }
+      .yw-hud-cluster { gap: 5px; }
+      .yw-player-card { padding: 3px 9px 3px 3px; gap: 6px; }
+      .yw-avatar-ring, .yw-avatar-ring canvas { width: 32px; height: 32px; }
+      .yw-player-name { font-size: 11.5px; max-width: 88px; }
+      .yw-player-rank { font-size: 9.5px; }
       .yw-currency-bar { padding: 4px 8px; font-size: 11px; gap: 5px; }
-      .yw-scene-pill { max-width: 145px; }
-      .yw-pill { padding: 5px 8px; font-size: 11.5px; }
+      .yw-scene-pill { max-width: 128px; }
+      .yw-pill { padding: 4px 8px; font-size: 11px; gap: 4px; }
+      .yw-circle-ico { width: 34px; height: 34px; }
+      .yw-health-notice { font-size: 9px; padding: 1.5px 7px; }
+      .yw-joystick-base { width: 92px; height: 92px; }
     }
     @media (max-width: 780px) {
       .yw-shop-layout { grid-template-columns: 1fr; }
@@ -1898,14 +1921,29 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         };
         vCtx.save();
         vCtx.translate(105, veh.id === 'truc-thang' ? 132 : 122);
-        const sc = veh.id === 'limousine' ? 0.8 : veh.id === 'truc-thang' ? 0.82 : 0.96;
+        const sc = veh.id === 'limousine' ? 0.8 : veh.id === 'truc-thang' ? 0.82 : 1.02;
         vCtx.scale(sc, sc);
         const sepWheels = hasSeparateVehicleWheels(veh.id);
+        const useSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
         const bob = sepWheels ? Math.sin(t * 14) * 1.35 : 0;
         if (sepWheels) drawWorldVehicleWheels(vCtx, veh.id, vst);
         vCtx.save();
         if (bob !== 0) vCtx.translate(0, bob);
+        if (useSandwich) {
+          drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
+            dir: 'right',
+            pose: veh.riderPose,
+            walking: false,
+            time: t,
+            scale: veh.driverSeat.scale,
+            hideShadow: true,
+            hideShoes: veh.hideShoes,
+            hideProp: true,
+            renderLayer: 'farLimbs',
+          });
+        }
         drawWorldVehicleBack(vCtx, veh.id, vst);
+        if (useSandwich) drawVehicleContactShadows(vCtx, veh.id);
         drawPetBao(vCtx, veh.petSeat.x, veh.petSeat.y, {
           dir: 'right',
           species: avatar.petSpecies,
@@ -1916,6 +1954,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           scale: veh.petSeat.scale,
           hideShadow: true,
           syncToVehicle: true,
+          tiltRad: useSandwich ? 0.11 : 0,
         });
         drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
           dir: 'right',
@@ -1927,6 +1966,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           hideShadow: true,
           hideShoes: veh.hideShoes,
           hideProp: true,
+          renderLayer: useSandwich ? 'main' : 'all',
         });
         drawWorldVehicleFront(vCtx, veh.id, vst);
         vCtx.restore();

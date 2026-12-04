@@ -51,9 +51,9 @@ export interface ArtDrawContext {
   houseStyle?: HouseStyleId;
 }
 
-/** Chiều cao vỉa hè chuẩn (28% chiều sâu mặt đất -> NPC đứng gọn 100% trên vỉa hè). */
+/** Chiều cao vỉa hè chuẩn (44.5% dải đất 45% → Vỉa hè ~20% · Lòng đường ~25% màn hình, khớp 100% A4). */
 export function getSidewalkCurbY(floorTop: number, floorBot: number): number {
-  return floorTop + Math.max(40, Math.round((floorBot - floorTop) * 0.28));
+  return floorTop + Math.max(54, Math.round((floorBot - floorTop) * 0.445));
 }
 
 export function drawArtPill(
@@ -1761,7 +1761,8 @@ export function drawCustomHouseFacade(
 
 export function drawRichStreetPortals(a: ArtDrawContext) {
   const { ctx, scene, viewW, floorTop, camX, time, night, nearId } = a;
-  const compactScale = Math.max(0.68, Math.min(1, (floorTop - 52) / 262));
+  // Phóng to công trình cân đối trong dải nhà ~33% chiều cao ảo (hiển thị 3.5–4 công trình trên màn 16:9)
+  const compactScale = Math.max(0.92, Math.min(1.16, (floorTop - 42) / 310));
 
   for (const p of scene.portals) {
     const sx = p.x - camX;

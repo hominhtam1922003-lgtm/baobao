@@ -17,6 +17,7 @@ import {
   type WorldEmote,
 } from './types';
 import {
+  drawVehicleContactShadows,
   drawWorldVehicleBack,
   drawWorldVehicleFront,
   drawWorldVehicleWheels,
@@ -178,6 +179,59 @@ export function setWorldQualityTier(tier: WorldQualityTier): void {
 const DAY_CYCLE: ('auto' | DayPeriod)[] = ['auto', 'dawn', 'day', 'sunset', 'night'];
 const WEATHER_CYCLE: WeatherKind[] = ['petals', 'rain', 'snow', 'lanterns', 'clear'];
 
+/** Chiều cao ảo khóa cứng (Bottom-Anchored, Fixed Virtual Height) cho hệ Camera Responsive đa thiết bị */
+export const VIRTUAL_HEIGHT = 720;
+
+export interface ResponsiveCameraMetrics {
+  zoom: number;
+  worldViewW: number;
+  worldViewH: number;
+  deviceKind: 'pc' | 'tablet' | 'mobile_landscape';
+}
+
+/**
+ * Tính hệ số Zoom & khung tọa độ thế giới theo thiết bị (PC/Laptop, iPad/Tablet, Mobile Landscape):
+ * - `baseScale = viewportH / 720`
+ * - PC / Laptop (16:9, 16:10): `zoom = baseScale * 1.0`
+ * - iPad / Tablet (`aspect < 1.5`): `zoom = baseScale * 0.9`
+ * - Mobile Landscape (`viewportH < 500` hoặc cảm ứng nhỏ): `zoom = baseScale * 1.05`
+ */
+export function computeResponsiveCamera(
+  viewportW: number,
+  viewportH: number,
+  isCoarsePointer = false,
+): ResponsiveCameraMetrics {
+  const safeW = Math.max(320, viewportW);
+  const safeH = Math.max(240, viewportH);
+  const baseScale = safeH / VIRTUAL_HEIGHT;
+  const aspect = safeW / safeH;
+
+  let deviceKind: ResponsiveCameraMetrics['deviceKind'] = 'pc';
+  let mult = 1.0;
+  if (safeH < 500 || (isCoarsePointer && Math.min(safeW, safeH) < 520 && aspect >= 1.2)) {
+    deviceKind = 'mobile_landscape';
+    mult = 1.05;
+  } else if (aspect < 1.5) {
+    deviceKind = 'tablet';
+    mult = 0.9;
+  }
+
+  const zoom = Math.max(0.35, baseScale * mult);
+  return {
+    zoom,
+    worldViewW: Math.round(safeW / zoom),
+    worldViewH: Math.round(safeH / zoom),
+    deviceKind,
+  };
+}
+
+export function clampCameraX(rawCamX: number, sceneWidth: number, worldViewW: number): number {
+  if (sceneWidth <= worldViewW) {
+    return -(worldViewW - sceneWidth) / 2;
+  }
+  return Math.max(0, Math.min(sceneWidth - worldViewW, rawCamX));
+}
+
 export class WorldEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -186,6 +240,9 @@ export class WorldEngine {
   private time = 0;
   private disposed = false;
 
+  private cssW = 1280;
+  private cssH = 720;
+  private camZoom = 1;
   private viewW = 1280;
   private viewH = 720;
   private dpr = 1;
@@ -340,28 +397,42 @@ export class WorldEngine {
 
   public resize() {
     const rect = this.canvas.getBoundingClientRect();
-    const w = Math.max(320, Math.round(rect.width || window.innerWidth));
-    const h = Math.max(240, Math.round(rect.height || window.innerHeight));
+    const cssW = Math.max(320, Math.round(rect.width || window.innerWidth));
+    const cssH = Math.max(240, Math.round(rect.height || window.innerHeight));
     const q = getWorldQualityTier();
     const maxDpr = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
     const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-    const targetW = Math.round(w * dpr);
-    const targetH = Math.round(h * dpr);
+    const isCoarse =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    const cam = computeResponsiveCamera(cssW, cssH, isCoarse);
+    const targetW = Math.round(cssW * dpr);
+    const targetH = Math.round(cssH * dpr);
     if (
-      this.viewW === w &&
-      this.viewH === h &&
+      this.cssW === cssW &&
+      this.cssH === cssH &&
+      this.camZoom === cam.zoom &&
+      this.viewW === cam.worldViewW &&
+      this.viewH === cam.worldViewH &&
       this.dpr === dpr &&
       this.canvas.width === targetW &&
       this.canvas.height === targetH
     ) {
       return;
     }
-    this.viewW = w;
-    this.viewH = h;
+    this.cssW = cssW;
+    this.cssH = cssH;
+    this.camZoom = cam.zoom;
+    this.viewW = cam.worldViewW;
+    this.viewH = cam.worldViewH;
     this.dpr = dpr;
     this.canvas.width = targetW;
     this.canvas.height = targetH;
     this.staticLayerKey = '';
+    if (this.scene) {
+      this.camX = clampCameraX(this.camX, this.scene.width, this.viewW);
+    }
   }
 
   public getDayPeriod(): DayPeriod {
@@ -791,11 +862,8 @@ export class WorldEngine {
       this.playerAlt = veh.baseHoverY;
     }
 
-    // A5: Căn giữa camera tức thì khi phòng nhỏ hơn viewport (không giật frame đầu)
-    this.camX =
-      def.width <= this.viewW
-        ? -(this.viewW - def.width) / 2
-        : Math.max(0, Math.min(def.width - this.viewW, this.playerX - this.viewW * 0.45));
+    // A5 & Responsive Camera: Căn giữa phòng nhỏ hoặc clamp chặt trong [0, mapWidth - viewportWorldWidth]
+    this.camX = clampCameraX(this.playerX - this.viewW * 0.45, def.width, this.viewW);
     this.particles = [];
     this.nearby = null;
 
@@ -820,17 +888,26 @@ export class WorldEngine {
     this.pushHud(true);
   }
 
-  // ==================== GEOMETRY ====================
+  // ==================== GEOMETRY (BOTTOM-ANCHORED · VIRTUAL_HEIGHT = 720) ====================
 
   private floorTopY(): number {
-    if (this.viewH < 480) {
-      return Math.round(this.viewH * (this.scene.kind === 'interior' ? 0.48 : 0.49));
+    if (this.scene.kind === 'interior') {
+      return Math.round(this.viewH * 0.52);
     }
-    return Math.round(this.viewH * (this.scene.kind === 'interior' ? 0.52 : 0.54));
+    // Khóa neo đáy theo VIRTUAL_HEIGHT = 720:
+    // Bầu trời ~22% (158px) · Nhà cửa ~33% (238px) · Vỉa hè ~20% (144px) · Lòng đường ~25% (180px)
+    return Math.max(220, this.viewH - Math.round(VIRTUAL_HEIGHT * 0.45));
   }
 
   private floorBotY(): number {
-    return Math.round(this.viewH * (this.viewH < 480 ? 0.92 : 0.96));
+    if (this.scene.kind === 'interior') {
+      return Math.round(this.viewH * 0.96);
+    }
+    return this.viewH;
+  }
+
+  private entityScale(): number {
+    return this.scene.kind === 'street' ? 1.24 : 1.14;
   }
 
   private laneToY(lane: number): number {
@@ -876,8 +953,10 @@ export class WorldEngine {
   private onPointerDown(e: PointerEvent) {
     if (this.pendingTransition || e.button !== 0) return;
     const rect = this.canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
+    const rawX = e.clientX - rect.left;
+    const rawY = e.clientY - rect.top;
+    const sx = rawX / this.camZoom;
+    const sy = rawY / this.camZoom;
 
     // 0. Click trúng nút icon loa trên bong bóng thoại Hán tự -> đọc phát âm tiếng Trung (TTS)
     for (const hit of this.bubbleSpeakerHitboxes) {
@@ -898,10 +977,10 @@ export class WorldEngine {
       }
     }
 
-    // Bỏ qua các cú bấm trong vùng HUD trên/dưới, vùng cần gạt trái & cụm nút phải (tránh tự chạy sang trái!)
-    if (sy < 68 || sy > this.viewH - 78) return;
-    if (sx < 190 && sy > this.viewH - 195) return;
-    if (sx > this.viewW - 210 && sy > this.viewH - 195) return;
+    // Bỏ qua các cú bấm trong vùng HUD trên/dưới (tính theo pixel CSS độc lập với canvas zoom!)
+    if (rawY < 64 || rawY > this.cssH - 72) return;
+    if (rawX < 180 && rawY > this.cssH - 185) return;
+    if (rawX > this.cssW - 200 && rawY > this.cssH - 185) return;
     const wx = sx + this.camX;
     const topY = this.floorTopY();
     const botY = this.floorBotY();
@@ -1102,7 +1181,8 @@ export class WorldEngine {
       this.playerX = colRes.x;
       // Xoay bánh xe đồng bộ chính xác theo vận tốc thực (deltaX / radius), tự đảo chiều khi đổi hướng trái/phải
       const deltaX = this.playerX - prevPlayerX;
-      const wheelRadiusPx = (veh.wheelSpec?.front.r ?? 15) * 1.14;
+      const eScale = this.entityScale();
+      const wheelRadiusPx = (veh.wheelSpec?.front.r ?? 15) * eScale;
       this.wheelAngle += deltaX / Math.max(8, wheelRadiusPx);
 
       if (veh.controller === 'fly') {
@@ -1115,14 +1195,14 @@ export class WorldEngine {
         this.playerAlt += (targetAlt - this.playerAlt) * Math.min(1, 8 * dt);
       }
 
-      // Hệ hạt khói ống xả kiểu chibi (tự lật vị trí theo flipX, đứng yên thưa · đề-pa có 1 nhịp burst · chạy tăng tần suất)
+      // Hệ hạt khói ống xả kiểu chibi (sát miệng pô, tự lật vị trí theo flipX, đứng yên thưa · đề-pa burst · chạy tăng tần suất)
       if (veh.exhaustTip) {
         const sign = this.playerDir === 'left' ? -1 : 1;
         const speed = Math.abs(this.playerVx);
         const isMovingNow = speed > 14;
         const groundY = this.laneToY(this.playerLane);
-        const tipX = this.playerX + sign * veh.exhaustTip.x * 1.14;
-        const tipY = groundY - this.playerAlt + veh.exhaustTip.y * 1.14;
+        const tipX = this.playerX + sign * veh.exhaustTip.x * eScale;
+        const tipY = groundY - this.playerAlt + veh.exhaustTip.y * eScale;
 
         if (this.exhaustBurstCooldown > 0) this.exhaustBurstCooldown = Math.max(0, this.exhaustBurstCooldown - dt);
 
@@ -1270,12 +1350,13 @@ export class WorldEngine {
     }
     this.petLane += pdl * Math.min(1, 5.2 * dt);
 
-    // Camera
+    // Camera (luôn clamp chặt trong [0, mapWidth - viewportWorldWidth] chống hở viền trên 20:9 / 21:9)
+    const targetCam = clampCameraX(this.playerX - this.viewW * 0.48, this.scene.width, this.viewW);
     if (this.scene.width <= this.viewW) {
-      this.camX = -(this.viewW - this.scene.width) / 2;
+      this.camX = targetCam;
     } else {
-      const targetCam = Math.max(0, Math.min(this.scene.width - this.viewW, this.playerX - this.viewW * 0.48));
       this.camX += (targetCam - this.camX) * Math.min(1, 8 * dt);
+      this.camX = clampCameraX(this.camX, this.scene.width, this.viewW);
     }
 
     // Nearby portal / station (kiểm tra CẢ X lẫn Y — phải đứng sát thảm cửa / sát trạm!)
@@ -1474,8 +1555,9 @@ export class WorldEngine {
 
   private render() {
     const ctx = this.ctx;
+    const renderScale = this.dpr * this.camZoom;
     ctx.save();
-    ctx.scale(this.dpr, this.dpr);
+    ctx.scale(renderScale, renderScale);
 
     const period = this.getDayPeriod();
     const weather = this.getWeather();
@@ -1499,15 +1581,15 @@ export class WorldEngine {
     };
 
     // Làn 6 (N-035): Cache lớp nền tĩnh (bầu trời, kiến trúc phố / nội thất) ra offscreen canvas
-    // chỉ vẽ lại khi đổi cảnh, buổi, khung hình, camX hoặc vật thể tương tác gần.
+    // chỉ vẽ lại khi đổi cảnh, buổi, khung hình, camZoom, camX hoặc vật thể tương tác gần.
     const camSnap = Math.round(this.camX);
-    const cacheKey = `${this.scene.id}|${period}|${this.viewW}x${this.viewH}@${this.dpr}|${camSnap}|${this.nearby?.id ?? ''}|${this.avatar.houseStyle}|${this.scene.id === 'int_garage' ? JSON.stringify(this.vehicleColors) : ''}`;
+    const cacheKey = `${this.scene.id}|${period}|${this.cssW}x${this.cssH}@${renderScale.toFixed(3)}|${camSnap}|${this.nearby?.id ?? ''}|${this.avatar.houseStyle}|${this.scene.id === 'int_garage' ? JSON.stringify(this.vehicleColors) : ''}`;
     if (typeof document !== 'undefined') {
       if (!this.staticLayerCanvas) {
         this.staticLayerCanvas = document.createElement('canvas');
       }
-      const needW = Math.round(this.viewW * this.dpr);
-      const needH = Math.round(this.viewH * this.dpr);
+      const needW = Math.round(this.cssW * this.dpr);
+      const needH = Math.round(this.cssH * this.dpr);
       if (this.staticLayerCanvas.width !== needW || this.staticLayerCanvas.height !== needH) {
         this.staticLayerCanvas.width = needW;
         this.staticLayerCanvas.height = needH;
@@ -1517,7 +1599,7 @@ export class WorldEngine {
         const sctx = this.staticLayerCanvas.getContext('2d');
         if (sctx) {
           sctx.save();
-          sctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          sctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
           sctx.clearRect(0, 0, this.viewW, this.viewH);
           const staticArtCtx = { ...artCtx, ctx: sctx, camX: camSnap };
           if (this.scene.kind === 'street') {
@@ -1613,6 +1695,7 @@ export class WorldEngine {
     if (this.mounted && this.scene.allowVehicles) {
       const veh = this.getActiveVehicle();
       const faceSign = this.playerDir === 'left' ? -1 : 1;
+      const eScale = this.entityScale();
       const separateWheels = hasSeparateVehicleWheels(veh.id);
       const bob =
         veh.controller === 'fly' || veh.controller === 'boat'
@@ -1625,10 +1708,10 @@ export class WorldEngine {
       const chassisBobY = separateWheels ? bob : 0;
 
       const shScale = Math.max(0.35, 1 - this.playerAlt / 260);
-      // Bóng đổ tiếp đất elip mờ dưới gầm toàn bộ phương tiện (`rgba(20, 15, 30, 0.28)`)
+      // Lớp 1: Bóng đổ tiếp đất elip mờ dưới gầm toàn bộ phương tiện (`rgba(20, 15, 30, 0.28)`)
       ctx.fillStyle = `rgba(20, 15, 30, ${(0.28 * shScale).toFixed(2)})`;
       ctx.beginPath();
-      ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 58 : 42) * shScale, 9.5 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 54 : 42) * shScale, 9.0 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const speedRatio = this.playerVx / Math.max(1, veh.maxSpeed);
@@ -1643,29 +1726,57 @@ export class WorldEngine {
 
       ctx.save();
       ctx.translate(sx, rootY);
-      // A3: Lật hướng TRƯỚC, xoay góc nghiêng trong khung tọa độ xe SAU để chạy trái/phải đối xứng 100%
-      const localTilt = computeVehicleLocalTilt(
-        this.playerVx,
-        veh.maxSpeed,
-        faceSign,
-        veh.tiltAmount,
-        this.boostTimer > 0,
-        veh.id === 'xe-may',
-      );
-      ctx.scale(faceSign * 1.14, 1.14);
-      ctx.rotate(localTilt);
+      // Khóa góc xe tay ga về 0° khi chạy thường để cả 2 bánh bám phẳng mặt đường, không bị bốc đầu hổng bánh trước
+      const localTilt =
+        veh.tiltAmount === 0
+          ? 0
+          : computeVehicleLocalTilt(
+              this.playerVx,
+              veh.maxSpeed,
+              faceSign,
+              veh.tiltAmount,
+              this.boostTimer > 0,
+              veh.id === 'xe-may',
+            );
+      ctx.scale(faceSign * eScale, eScale);
+      if (localTilt !== 0) ctx.rotate(localTilt);
 
-      // Lớp 1 (bám cứng mặt đất): 2 bánh xe tách riêng xoay quanh tâm theo deltaX / radius
+      const useScooterSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
+
+      // Lớp 2 (bám cứng mặt đất — KHÔNG nhún): 2 bánh xe vector chuẩn hình học xoay quanh tâm theo deltaX / radius
       if (separateWheels) {
         drawWorldVehicleWheels(ctx, veh.id, vst);
       }
 
-      // Lớp 2 (nhún đồng bộ trục Y): Thân xe + Gấu trúc/Khách + Nhân vật chính bám chung 1 hệ tọa độ!
+      // Lớp 3→6 (nhún đồng bộ trục Y): Tay/Chân xa -> Thân xe -> 3 Contact Shadows -> Gấu trúc -> Thân + Đầu + Tay/Chân gần
       ctx.save();
       if (chassisBobY !== 0) ctx.translate(0, chassisBobY);
 
+      if (useScooterSandwich) {
+        // Lớp 2b: Tay bên xa (farArm) & Chân bên xa (farLeg) khuất phía sau thân xe
+        drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
+          dir: 'right',
+          pose: veh.riderPose,
+          walking: false,
+          time: this.time,
+          emote: this.playerEmote,
+          scale: veh.driverSeat.scale,
+          hideShadow: true,
+          hideShoes: veh.hideShoes,
+          hideProp: true,
+          renderLayer: 'farLimbs',
+        });
+      }
+
+      // Lớp 3: Thân xe
       drawWorldVehicleBack(ctx, veh.id, vst);
 
+      // Lớp 4: 3 Contact Shadow (bóng tiếp xúc dưới mông trên yên, dưới giày trên sàn, dưới gấu trúc yên sau)
+      if (useScooterSandwich) {
+        drawVehicleContactShadows(ctx, veh.id);
+      }
+
+      // Lớp 5: Gấu trúc / Khách ngồi yên sau (hạ sát yên, nghiêng nhẹ áp lưng người lái)
       if (this.passengerNpc && veh.passengerSeat) {
         drawChibiCharacter(ctx, this.passengerNpc.avatar, veh.passengerSeat.x, veh.passengerSeat.y, {
           dir: 'right',
@@ -1689,9 +1800,11 @@ export class WorldEngine {
           scale: veh.petSeat.scale,
           hideShadow: true,
           syncToVehicle: true,
+          tiltRad: useScooterSandwich ? 0.11 : 0,
         });
       }
 
+      // Lớp 6: Nhân vật chính (Thân nghiêng ~10° + Đầu + Chân bên gần + Tay bên gần gập khuỷu bám tay lái)
       drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
@@ -1704,6 +1817,7 @@ export class WorldEngine {
         hideShadow: true,
         hideShoes: veh.hideShoes,
         hideProp: true,
+        renderLayer: useScooterSandwich ? 'main' : 'all',
       });
 
       drawWorldVehicleFront(ctx, veh.id, vst);
@@ -1714,6 +1828,7 @@ export class WorldEngine {
     } else {
       const walking = Math.abs(this.playerVx) > 8 || Math.abs(this.playerVy) > 0.05;
       const shScale = Math.max(0.45, 1 - this.playerAlt / 220);
+      const eScale = this.entityScale();
       ctx.fillStyle = `rgba(20, 15, 30, ${(0.28 * shScale).toFixed(2)})`;
       ctx.beginPath();
       ctx.ellipse(sx, groundY + 1.5, 20 * shScale, 7 * shScale, 0, 0, Math.PI * 2);
@@ -1725,7 +1840,7 @@ export class WorldEngine {
         walking,
         time: this.time,
         emote: this.playerEmote,
-        scale: 1.14,
+        scale: eScale,
         hideShadow: true,
       });
       this.drawNameTag(ctx, sx, groundY + 20, `${this.playerRankTitle} · ${this.playerName}`, true);
@@ -1766,13 +1881,30 @@ export class WorldEngine {
         night,
       };
       ctx.save();
+      const eScale = this.entityScale();
       const npcSepWheels = hasSeparateVehicleWheels(veh.id);
+      const npcScooterSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
       ctx.translate(sx, npcSepWheels ? gy - veh.baseHoverY : gy - veh.baseHoverY + bob);
-      ctx.scale(sign * 1.14, 1.14);
+      ctx.scale(sign * eScale, eScale);
       if (npcSepWheels) drawWorldVehicleWheels(ctx, veh.id, vst);
       ctx.save();
       if (npcSepWheels) ctx.translate(0, bob);
+      if (npcScooterSandwich) {
+        drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
+          dir: 'right',
+          pose: veh.riderPose,
+          walking: false,
+          time: this.time,
+          emote: npc.emote,
+          scale: veh.driverSeat.scale,
+          hideShadow: true,
+          hideShoes: veh.hideShoes,
+          hideProp: true,
+          renderLayer: 'farLimbs',
+        });
+      }
       drawWorldVehicleBack(ctx, veh.id, vst);
+      if (npcScooterSandwich) drawVehicleContactShadows(ctx, veh.id);
       drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
@@ -1784,11 +1916,13 @@ export class WorldEngine {
         hideShadow: true,
         hideShoes: veh.hideShoes,
         hideProp: true,
+        renderLayer: npcScooterSandwich ? 'main' : 'all',
       });
       drawWorldVehicleFront(ctx, veh.id, vst);
       ctx.restore();
       ctx.restore();
     } else {
+      const eScale = this.entityScale();
       ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
       ctx.beginPath();
       ctx.ellipse(sx, gy + 1.5, 19, 6.6, 0, 0, Math.PI * 2);
@@ -1800,7 +1934,7 @@ export class WorldEngine {
         time: this.time,
         phase: npc.homeX * 0.01,
         emote: npc.emote,
-        scale: 1.14,
+        scale: eScale,
         hideShadow: true,
       });
     }

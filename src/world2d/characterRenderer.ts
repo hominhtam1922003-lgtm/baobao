@@ -58,6 +58,8 @@ export interface CharacterRenderOpts {
   hideShadow?: boolean;
   hideShoes?: boolean;
   hideProp?: boolean;
+  /** Kỹ thuật kẹp lớp (Z-Order) khi ngồi lái xe: 'farLimbs' vẽ tay/chân bên xa SAU thân xe; 'main' vẽ thân + đầu + tay/chân bên gần TRƯỚC thân xe */
+  renderLayer?: 'all' | 'farLimbs' | 'main';
 }
 
 interface OutfitPalette {
@@ -2604,7 +2606,11 @@ export function drawChibiCharacter(
         : opts.walking
           ? -Math.abs(Math.sin(t * 11)) * 4.2
           : Math.sin(t * 3) * 1.0;
-  let bodyTilt = isMoto ? 0.06 : isFloat ? 0.08 : isBike ? 0.03 : 0;
+  // Tư thế có trọng lượng khi lái xe tay ga: nghiêng nhẹ thân về trước ~10° (0.175 rad) hướng theo tay lái
+  let bodyTilt = isMoto ? 0.175 : isFloat ? 0.08 : isBike ? 0.03 : 0;
+  const renderLayer = opts.renderLayer ?? 'all';
+  const onlyFarLimbs = renderLayer === 'farLimbs';
+  const skipFarLimbs = renderLayer === 'main';
 
   if (emote === 'dance') {
     bobY = -Math.abs(Math.sin(t * 9)) * 6.5;
@@ -2627,6 +2633,102 @@ export function drawChibiCharacter(
   ctx.translate(0, bobY);
   ctx.rotate(bodyTilt);
   if (flipX) ctx.scale(-1, 1);
+
+  // Kỹ thuật kẹp lớp (Z-Order) cho tư thế lái xe tay ga (`renderLayer === 'farLimbs'`):
+  // Chỉ vẽ riêng Tay bên xa (`farArm`) & Chân bên xa (`farLeg`) nằm PHÍA SAU thân xe!
+  const drawBentMotoArm = (sx: number, sy: number, ex: number, ey: number, hx: number, hy: number, isFar: boolean) => {
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const sleeveW = pal.sleeveWide ? 7.6 : 6.4;
+    // Viền ngoài #3B2A2E / #352832
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = sleeveW + 2.8;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(ex, ey, hx, hy);
+    ctx.stroke();
+    // Lõi tay áo gập khuỷu mềm mại
+    ctx.strokeStyle = isFar ? pal.topShade : pal.topMain;
+    ctx.lineWidth = sleeveW;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(ex, ey, hx, hy);
+    ctx.stroke();
+    // Bo cổ tay áo
+    const ang = Math.atan2(hy - ey, hx - ex);
+    ctx.save();
+    ctx.translate(hx - Math.cos(ang) * 2.2, hy - Math.sin(ang) * 2.2);
+    ctx.rotate(ang);
+    ctx.fillStyle = pal.topTrim;
+    ctx.fillRect(-1.5, -sleeveW * 0.42, 2.4, sleeveW * 0.84);
+    ctx.restore();
+    // Bàn tay ôm gọn tay nắm ghi đông
+    ctx.fillStyle = isFar ? shadeHex(cfg.skinColor, 0.92) : cfg.skinColor;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(hx + 1.0, hy, 3.1, 2.9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  if (onlyFarLimbs && isMoto && spriteDir === 'side') {
+    const sh = cfg.shoes;
+    const shoeColor =
+      sh === 'embroidered_red'
+        ? '#EE5270'
+        : sh === 'cloth_black'
+          ? '#2F2A3E'
+          : sh === 'boots_yellow'
+            ? '#F0B229'
+            : sh === 'high_boots_white'
+              ? '#FFFDF9'
+              : sh === 'roller_skates'
+                ? '#FF7FA0'
+                : sh === 'cyber_kicks'
+                  ? '#242B42'
+                  : sh === 'cloud_sandals'
+                    ? '#8CE8D2'
+                    : '#16B597';
+    // Chân bên xa (khuất sau thân xe)
+    const kneeX = 13.6;
+    const kneeY = -6.2;
+    const footX = 13.4;
+    const footY = 4.2;
+    ctx.save();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 8.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(1.2, -13.5);
+    ctx.lineTo(kneeX, kneeY);
+    ctx.lineTo(footX, footY);
+    ctx.stroke();
+    const legCol = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
+    ctx.strokeStyle = shadeHex(legCol, 0.84);
+    ctx.lineWidth = 5.0;
+    ctx.beginPath();
+    ctx.moveTo(1.2, -13.5);
+    ctx.lineTo(kneeX, kneeY);
+    ctx.lineTo(footX, footY);
+    ctx.stroke();
+    if (!opts.hideShoes) {
+      ctx.fillStyle = shadeHex(shoeColor, 0.82);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      roundRectPath(ctx, footX - 2.6, footY - 2.0, 10.2, 4.9, 2.4);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Tay bên xa (gập khuỷu tự nhiên, bám phía xa ghi đông)
+    drawBentMotoArm(3.8, -32.2, 11.4, -29.2, 17.6, -34.2, true);
+    ctx.restore();
+    return;
+  }
 
   drawAura(ctx, cfg.aura, t, false);
 
@@ -2720,17 +2822,17 @@ export function drawChibiCharacter(
     if (isMoto && spriteDir === 'side') {
       // Xe tay ga / xe máy: đầu gối cong tự nhiên có khoảng thoáng với yếm xe, bàn chân đặt gọn trên sàn để chân
       const drawMotoLeg = (dx: number, dy: number, isFar: boolean) => {
-        const kneeX = 11.4 + dx;
-        const kneeY = -6.6 + dy;
+        const kneeX = 11.2 + dx;
+        const kneeY = -5.8 + dy;
         const footX = 11.2 + dx;
-        const footY = 3.8 + dy;
+        const footY = 4.8 + dy;
         ctx.save();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 8.4;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(0 + dx * 0.4, -14);
+        ctx.moveTo(0 + dx * 0.4, -13.5);
         ctx.lineTo(kneeX, kneeY);
         ctx.lineTo(footX, footY);
         ctx.stroke();
@@ -2738,7 +2840,7 @@ export function drawChibiCharacter(
         ctx.strokeStyle = isFar ? shadeHex(legCol, 0.86) : legCol;
         ctx.lineWidth = 5.2;
         ctx.beginPath();
-        ctx.moveTo(0 + dx * 0.4, -14);
+        ctx.moveTo(0 + dx * 0.4, -13.5);
         ctx.lineTo(kneeX, kneeY);
         ctx.lineTo(footX, footY);
         ctx.stroke();
@@ -2752,8 +2854,9 @@ export function drawChibiCharacter(
         }
         ctx.restore();
       };
-      drawMotoLeg(2.2, -1.0, true);
-      drawMotoLeg(-0.5, 0.4, false);
+      // Khi chạy ở chế độ kẹp lớp `main`, chân bên xa đã vẽ ở lớp `farLimbs` sau thân xe!
+      if (!skipFarLimbs) drawMotoLeg(2.2, -0.8, true);
+      drawMotoLeg(-0.4, 0.2, false);
     } else if (isBike && spriteDir === 'side') {
       const drawPedalLeg = (phaseOff: number) => {
         const px = 8 + Math.cos(pedalPhase + phaseOff) * 7.5;
@@ -2833,9 +2936,13 @@ export function drawChibiCharacter(
   const waveAngle = emote === 'wave' || emote === 'cheer' ? -2.25 + Math.sin(t * 14) * 0.3 : 0;
 
   if (spriteDir === 'side') {
-    // Xe máy/tay ga: cánh tay chếch lên ~16–18° (-1.86 rad) và vươn tới đúng tay nắm ghi đông đen
-    const backArmAngle = isMoto ? -1.86 : isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
-    drawSlenderArm(isMoto ? 4.2 : 3.0, -33.0, backArmAngle, true, isMoto ? 15.8 : 11.2);
+    if (isMoto) {
+      // Khi chạy kẹp lớp `main`, tay bên xa đã vẽ ở lớp `farLimbs` sau thân xe
+      if (!skipFarLimbs) drawBentMotoArm(3.8, -32.2, 11.4, -29.2, 17.6, -34.2, true);
+    } else {
+      const backArmAngle = isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
+      drawSlenderArm(3.0, -33.0, backArmAngle, true, 11.2);
+    }
   } else {
     const leftScreenAngle = hasTwoHand
       ? -0.35
@@ -3114,10 +3221,12 @@ export function drawChibiCharacter(
   }
 
   if (spriteDir === 'side') {
-    const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
-    const frontArmAngle = isMoto
-      ? -1.83
-      : isRiding
+    if (isMoto) {
+      // Tay bên gần: hơi gập khuỷu tự nhiên (chếch lên hướng ghi đông), bàn tay bám chuẩn tay nắm đen
+      drawBentMotoArm(-0.8, -32.2, 8.2, -27.8, 16.4, -33.8, false);
+    } else {
+      const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
+      const frontArmAngle = isRiding
         ? -1.06
         : isSeated
           ? -1.02
@@ -3128,7 +3237,8 @@ export function drawChibiCharacter(
               : holdingProp
                 ? -0.46 + stride * 0.1
                 : stride * 0.36;
-    drawSlenderArm(isMoto ? 0.8 : -2.0, -33.0, frontArmAngle, false, isMoto ? 16.4 : 11.2);
+      drawSlenderArm(-2.0, -33.0, frontArmAngle, false, 11.2);
+    }
   }
 
   // Cổ nối
@@ -3263,6 +3373,8 @@ export function drawPetBao(
     hideShadow?: boolean;
     /** Khi ngồi trên xe: khóa chặt bob = 0 để nhún 100% đồng bộ với thân xe & người lái */
     syncToVehicle?: boolean;
+    /** Góc nghiêng nhẹ (rad) — dùng để gấu trúc nghiêng nhẹ áp vào lưng người lái khi ngồi yên sau */
+    tiltRad?: number;
   },
 ) {
   const { spriteDir, flipX } = facingToSpriteDir(opts.dir);
@@ -3291,6 +3403,7 @@ export function drawPetBao(
   }
 
   ctx.translate(0, bob);
+  if (opts.tiltRad) ctx.rotate(opts.tiltRad);
   if (flipX) ctx.scale(-1, 1);
 
   if (opts.onCloud) {
