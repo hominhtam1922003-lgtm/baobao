@@ -64,11 +64,11 @@ export function openFishShopModal(
   const overlay = document.createElement('div');
   overlay.className = 'yw-modal-backdrop';
   overlay.style.cssText =
-    'position:fixed;inset:0;z-index:85;background:rgba(18,16,32,0.58);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:12px;';
+    'position:fixed;inset:0;z-index:85;background:rgba(15,23,42,0.48);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:12px;';
 
   const card = document.createElement('div');
   card.style.cssText =
-    'width:min(920px,100%);max-height:90vh;overflow:auto;background:#FFFDF8;border:3px solid #3B2A2E;border-radius:22px;padding:16px 18px;box-shadow:0 20px 48px rgba(18,14,32,0.34);color:#1F1B2E;font-family:"Baloo 2","Segoe UI",sans-serif;';
+    'width:min(920px,100%);max-height:90vh;overflow:auto;background:#FAF6F0;border:2.5px solid #5C4033;border-radius:22px;padding:16px 18px;box-shadow:0 20px 48px rgba(15,23,42,0.34);color:#352832;font-family:"Baloo 2","Segoe UI",sans-serif;';
   overlay.appendChild(card);
 
   let activeTab: ShopTab = 'sell';

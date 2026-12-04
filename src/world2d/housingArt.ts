@@ -7,6 +7,7 @@
 
 import { drawFishIllustration } from './fishingArt';
 import { FISH_BY_ID } from './fishingCatalog';
+import { drawHouseSpriteIfAvailable } from './assetLoader';
 import {
   normalizeHouseId,
   WORLD_HOUSE_BY_ID,
@@ -15,7 +16,7 @@ import {
   type WorldHouseSpec,
 } from './housingCatalog';
 
-const INK = '#3B2A2E';
+const INK = '#352832';
 
 /** Vẽ mặt tiền 10 loại nhà mới (dùng cho Hồ Tây Hồ, Tiệm Địa Ốc và Nhà Của Tôi). */
 export function drawHouseFacade2D(
@@ -28,6 +29,11 @@ export function drawHouseFacade2D(
 ): void {
   const id = normalizeHouseId(houseId);
   const spec = WORLD_HOUSE_BY_ID.get(id)!;
+
+  // Ưu tiên sprite .webp/.png chuẩn V4 trong `public/world/buildings/nha_*.webp` (khóa đáy ngang phẳng)
+  if (drawHouseSpriteIfAvailable(ctx, id, w, h, night)) {
+    return;
+  }
 
   ctx.save();
   ctx.strokeStyle = INK;

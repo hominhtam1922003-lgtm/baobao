@@ -45,7 +45,12 @@ import {
   type FriendHouseShowcase,
   type HousingSaveData,
 } from '../world2d/housingState';
-import { HUD_SVG } from '../world2d/hudIcons';
+import { HUD_SVG, renderUiIcon, type HudIconKey } from '../world2d/hudIcons';
+import { getVehicleChromaMode, getVehicleThumbUrl } from '../world2d/assetLoader';
+import {
+  startWorldPlaytimeGuard,
+  VN_HEALTH_WARNING_TEXT,
+} from '../world2d/playtimeGuard';
 import {
   addSnackToBag,
   BARGAIN_CHALLENGES,
@@ -663,13 +668,13 @@ function ensureWorldStyles() {
     .yw-npc-popup {
       position: absolute;
       z-index: 22;
-      width: 288px;
+      width: 294px;
       padding: 14px;
       border-radius: 20px;
-      background: rgba(255, 251, 243, 0.98);
-      border: 2px solid #EAE2D7;
-      box-shadow: 0 18px 42px rgba(24, 18, 42, 0.28);
-      color: #1F1B2E;
+      background: #FAF6F0;
+      border: 2px solid #5C4033;
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.28);
+      color: #352832;
     }
     .yw-word-chip {
       display: inline-block;
@@ -689,8 +694,8 @@ function ensureWorldStyles() {
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgba(20, 15, 34, 0.56);
-      backdrop-filter: blur(4px);
+      background: rgba(15, 23, 42, 0.48);
+      backdrop-filter: blur(5px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -700,12 +705,64 @@ function ensureWorldStyles() {
       width: min(740px, 95vw);
       max-height: 88vh;
       overflow-y: auto;
-      background: #FFFBF3;
-      border: 2px solid #EAE2D7;
+      background: #FAF6F0;
+      border: 2.5px solid #5C4033;
       border-radius: 24px;
       padding: 18px 20px;
-      box-shadow: 0 24px 60px rgba(15, 10, 30, 0.38);
-      color: #1F1B2E;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.34);
+      color: #352832;
+    }
+    /* Chuẩn Art Bible V4: chữ trên nút màu đậm BẮT BUỘC màu trắng #FFFFFF kèm text-shadow nhẹ */
+    .yw-modal-card .btn-comm,
+    .yw-npc-popup .btn-comm,
+    .yw-root .btn-comm {
+      --btn-bg: #F43F5E;
+      --btn-lip: #BE123C;
+      --btn-ink: #FFFFFF;
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .yw-modal-card .btn-read,
+    .yw-npc-popup .btn-read,
+    .yw-root .btn-read {
+      --btn-bg: #10B981;
+      --btn-lip: #047857;
+      --btn-ink: #FFFFFF;
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .yw-modal-card .btn-vocab,
+    .yw-npc-popup .btn-vocab,
+    .yw-root .btn-vocab {
+      --btn-bg: #0284C7;
+      --btn-lip: #0369A1;
+      --btn-ink: #FFFFFF;
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .yw-modal-card .btn-listen,
+    .yw-npc-popup .btn-listen {
+      --btn-ink: #FFFFFF;
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    .yw-btn-primary,
+    .yw-btn-mint {
+      color: #FFFFFF;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+    /* Khuyến cáo sức khỏe 180 phút theo quy định Việt Nam — hiển thị liên tục, gọn, dễ đọc */
+    .yw-health-notice {
+      font-size: 10.5px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #FFFDF8;
+      background: rgba(24, 20, 38, 0.56);
+      padding: 2px 9px;
+      border-radius: 999px;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+      pointer-events: none;
     }
     .yw-shop-layout {
       display: grid;
@@ -847,26 +904,29 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <span style="opacity:.2;">|</span>
             <span class="yw-cur-item" title="Ngọc nạp (mua được mọi món)">${HUD_SVG.jade}<span data-yw-jade-pill>${jadePaid}</span></span>
             <span style="opacity:.2;">|</span>
-            <span class="yw-cur-item" title="Ngọc Khóa (ngọc free từ câu cá, mã quà, Sổ Mùa)" style="color:#0D826C;">🔒${HUD_SVG.jade}<span data-yw-jade-locked-pill>${jadeLocked}</span></span>
+            <span class="yw-cur-item" title="Ngọc Khóa (ngọc free từ câu cá, mã quà, Sổ Mùa)" style="color:#0D826C;">${renderUiIcon('lock', 'ui-lock', 13)}${HUD_SVG.jade}<span data-yw-jade-locked-pill>${jadeLocked}</span></span>
           </span>
           <button type="button" class="yw-circle-tool yw-hide-sm" data-yw-social-quick title="Tài khoản Cloud · Bạn bè · Cài đặt">
             <span class="yw-circle-ico">${HUD_SVG.cloud}</span>
           </button>
         </div>
 
-        <div class="yw-hud-cluster">
-          <div class="yw-pill" style="gap:8px;padding:5px 11px;">
-            <span style="display:inline-flex;align-items:center;gap:5px;">
-              ${HUD_SVG.pin}
-              <span class="yw-scene-pill" data-yw-scene-pill>Quảng Trường Ngọc Bảo</span>
-            </span>
-            <span style="opacity:.2;">|</span>
-            <button type="button" data-yw-clock title="Đổi buổi (Bình minh · Ngày · Hoàng hôn · Đêm)" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;">
-              ${HUD_SVG.sun}<span data-yw-clock-txt>12:00</span>
-            </button>
-            <button type="button" data-yw-weather title="Đổi thời tiết" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;color:inherit;">
-              ${HUD_SVG.weather}
-            </button>
+        <div class="yw-hud-cluster" style="align-items:flex-start;">
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+            <div class="yw-pill" style="gap:8px;padding:5px 11px;">
+              <span style="display:inline-flex;align-items:center;gap:5px;">
+                ${HUD_SVG.pin}
+                <span class="yw-scene-pill" data-yw-scene-pill>Quảng Trường Ngọc Bảo</span>
+              </span>
+              <span style="opacity:.2;">|</span>
+              <button type="button" data-yw-clock title="Đổi buổi (Bình minh · Ngày · Hoàng hôn · Đêm)" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;gap:4px;font:inherit;color:inherit;">
+                ${HUD_SVG.sun}<span data-yw-clock-txt>12:00</span>
+              </button>
+              <button type="button" data-yw-weather title="Đổi thời tiết" style="border:none;background:none;padding:0;cursor:pointer;display:inline-flex;align-items:center;color:inherit;">
+                ${HUD_SVG.weather}
+              </button>
+            </div>
+            <div class="yw-health-notice" data-yw-health-notice>${VN_HEALTH_WARNING_TEXT}</div>
           </div>
           <span class="yw-pill yw-hide-sm" data-yw-speed-pill style="display:none;">Đi bộ</span>
           <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 5 Khu Phố">
@@ -1112,13 +1172,18 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         ).join('')}
       </div>
       <div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed #EAE2D7;">
-        <div style="font-size:13px;font-weight:800;color:#0D9488;margin-bottom:8px;">🏠 Nhà Riêng & Nội Thất (10 Nhà Mới · Tiệm Địa Ốc & Tiệm Nội Thất riêng trên Phố Mua Sắm):</div>
+        <div style="font-size:13px;font-weight:800;color:#4F6D9A;margin-bottom:8px;">Danh Thắng & Kiến Trúc Nổi Bật:</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-read" data-map-go-realestate>🏠 Tiệm Địa Ốc (10 Nhà mới)</button>
-          <button type="button" class="btn btn-sm btn-vocab" data-map-go-furniture>🛋️ Tiệm Nội Thất (Theo hạ tầng)</button>
-          <button type="button" class="btn btn-sm btn-comm" data-map-open-my-homes>🔑 Nhà Của Tôi & Vào Nhà</button>
+          <button type="button" class="btn btn-sm btn-vocab" data-map-go-cathedral>Thánh Đường Ngọc Bảo</button>
+          <button type="button" class="btn btn-sm btn-comm" data-map-go-temple>Chùa Đại Bảo Tự</button>
         </div>
-        <div style="font-size:13px;font-weight:800;color:#186E8C;margin-bottom:8px;">🎣 3 Khu Câu Cá Hán Tự Lớn (Đông người câu quanh bờ & trên cầu · Có Tiệm Cá tại chỗ):</div>
+        <div style="font-size:13px;font-weight:800;color:#0D9488;margin-bottom:8px;">Nhà Riêng & Nội Thất:</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <button type="button" class="btn btn-sm btn-read" data-map-go-realestate>Tiệm Địa Ốc</button>
+          <button type="button" class="btn btn-sm btn-vocab" data-map-go-furniture>Tiệm Nội Thất</button>
+          <button type="button" class="btn btn-sm btn-comm" data-map-open-my-homes>Nhà Của Tôi & Vào Nhà</button>
+        </div>
+        <div style="font-size:13px;font-weight:800;color:#186E8C;margin-bottom:8px;">3 Khu Câu Cá Lớn:</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
           <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="west_lake">🌸 Ao Sen Hồ Tây (30 loài)</button>
           <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="river">🏞️ Bến Sông Ngọc Bảo (30 loài)</button>
@@ -1140,6 +1205,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             closeModal();
             engine.travelToScene(target);
           });
+        });
+        card.querySelector('[data-map-go-cathedral]')?.addEventListener('click', () => {
+          closeModal();
+          engine.travelToScene('street_culture', 1520);
+        });
+        card.querySelector('[data-map-go-temple]')?.addEventListener('click', () => {
+          closeModal();
+          engine.travelToScene('street_culture', 2420);
         });
         card.querySelector('[data-map-go-realestate]')?.addEventListener('click', () => {
           closeModal();
@@ -1578,25 +1651,35 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       const veh = WORLD_VEHICLE_BY_ID.get(selectedId) ?? WORLD_VEHICLES[0];
       const curColor = engine.getVehicleColor(veh.id);
       const equippedId = engine.getActiveVehicle().id;
+      const chromaMode = getVehicleChromaMode(veh.id);
+      const chromaLabel = chromaMode === 'hue' ? 'Màu đèn Neon' : 'Màu sơn';
+
+      const renderVehThumb = (vId: string, nameVi: string) => {
+        const url = getVehicleThumbUrl(vId);
+        if (url) {
+          return `<img src="${url}" alt="${escapeHtml(nameVi)}" width="68" height="42" style="width:68px;height:42px;object-fit:contain;display:block;margin:0 auto 2px;" draggable="false" />`;
+        }
+        return `<canvas data-veh-thumb="${vId}" width="96" height="58" style="width:68px;height:42px;display:block;margin:0 auto 2px;"></canvas>`;
+      };
 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:20px;">🏎️ Showroom Gara 12 Phương Tiện 2D (超级车库)</h3>
-            <div style="font-size:12.5px;color:#6A637B;">Chọn xe cho phím <strong>F</strong>, đổi màu sơn Chroma xem trực tiếp 2D, hoặc chạy thử ra Đường Đua 3800px!</div>
+            <h3 style="margin:0;font-size:20px;display:flex;align-items:center;gap:7px;">${renderUiIcon('garage', 'ui-garage', 20)}<span>Showroom Gara ${WORLD_VEHICLES.length} Phương Tiện 2D (超级车库)</span></h3>
+            <div style="font-size:12.5px;color:#6A637B;">Chọn xe cho phím <strong>F</strong>, đổi màu sơn theo ý thích, hoặc chạy thử ra Trường Đua!</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:12px;align-items:center;padding:12px;border-radius:18px;background:linear-gradient(155deg,#1E263D 0%,#2F3B5C 100%);border:2px solid #3D4E75;color:#FFF;">
+        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:12px;align-items:center;padding:12px;border-radius:18px;background:linear-gradient(155deg,#1E263D 0%,#2F3B5C 100%);border:2px solid #5C4033;color:#FFF;">
           <canvas data-veh-preview width="210" height="150" style="width:210px;height:150px;"></canvas>
           <div>
-            <div style="font-weight:800;font-size:17px;">${veh.emoji} ${escapeHtml(veh.nameVi)} <span class="hanzi" style="color:#FFE066;">${escapeHtml(veh.nameZh)}</span></div>
+            <div style="font-weight:800;font-size:17px;">${escapeHtml(veh.nameVi)} <span class="hanzi" style="color:#FFE066;">${escapeHtml(veh.nameZh)}</span></div>
             <div style="font-size:12.5px;color:#CBD5E8;margin-top:4px;">
               Tốc độ: <strong>${Math.round(veh.maxSpeed * 0.14)} km/h</strong> · Chỗ ngồi: <strong>${veh.seats} người + Pet</strong> · Kỹ năng: <strong>${escapeHtml(veh.actionLabel)}</strong>
             </div>
             <div style="display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap;">
-              <span style="font-size:12px;font-weight:800;color:#FFE066;">🎨 Sơn Chroma:</span>
+              <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#FFE066;">${HUD_SVG.palette}<span>${chromaLabel}:</span></span>
               ${veh.chromaColors
                 .map(
                   (c) => `<button type="button" data-paint="${c.hex}" title="${escapeHtml(c.name)}" style="width:24px;height:24px;border-radius:999px;background:${c.hex};border:${curColor === c.hex ? '3px solid #FFFFFF' : '1.5px solid #999'};cursor:pointer;"></button>`,
@@ -1604,26 +1687,50 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
                 .join('')}
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button type="button" class="btn btn-sm btn-read" data-equip-veh>🔑 Gắn phím F & Lái luôn</button>
-              <button type="button" class="btn btn-sm btn-comm" data-test-drive>🏁 Chạy thử ra Đường Đua!</button>
+              <button type="button" class="btn btn-sm btn-read" data-equip-veh style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.key}<span>Gắn phím F & Lái luôn</span></button>
+              <button type="button" class="btn btn-sm btn-comm" data-test-drive style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.flag}<span>Chạy thử ra Đường Đua!</span></button>
             </div>
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:220px;overflow-y:auto;padding-right:4px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:228px;overflow-y:auto;padding-right:4px;">
           ${WORLD_VEHICLES.map(
             (v) => `
             <button type="button" class="yw-item-btn ${v.id === selectedId ? 'is-active' : ''}" data-sel-veh="${v.id}" style="padding:8px;">
-              <span style="font-size:24px;">${v.emoji}</span>
-              <div style="font-size:12px;font-weight:800;color:#1F1B2E;">${escapeHtml(v.nameVi)}</div>
+              ${renderVehThumb(v.id, v.nameVi)}
+              <div style="font-size:12px;font-weight:800;color:#352832;">${escapeHtml(v.nameVi)}</div>
               <div class="hanzi" style="font-size:10.5px;color:#6A637B;">${escapeHtml(v.nameZh)} · ${v.seats} chỗ</div>
-              <div style="font-size:10px;font-weight:800;color:${v.id === equippedId ? '#0E7A64' : '#6A637B'};">
+              <div style="font-size:10px;font-weight:800;color:${v.id === equippedId ? '#047857' : '#6A637B'};">
                 ${v.id === equippedId ? '✓ Đang gắn phím F' : escapeHtml(v.priceLabel)}
               </div>
             </button>`,
           ).join('')}
         </div>
       `;
+
+      // Vẽ thumbnail sprite 2D thật lên các thẻ xe chưa có file `.webp` (0 Emoji hệ thống)
+      card.querySelectorAll<HTMLCanvasElement>('[data-veh-thumb]').forEach((tc) => {
+        const vid = tc.dataset.vehThumb;
+        const vSpec = vid ? WORLD_VEHICLE_BY_ID.get(vid) : undefined;
+        const tctx = tc.getContext('2d');
+        if (!vSpec || !tctx) return;
+        const st = {
+          time: 0.4,
+          wheelAngle: 0,
+          speedRatio: 0,
+          boostTimer: 0,
+          paintColor: engine.getVehicleColor(vSpec.id),
+          night: false,
+        };
+        tctx.save();
+        const isTall = vSpec.id === 'khinh-khi-cau';
+        tctx.translate(48, isTall ? 55 : 50);
+        const sc = isTall ? 0.28 : vSpec.id === 'xe-keo-co-phong' ? 0.44 : 0.56;
+        tctx.scale(sc, sc);
+        drawWorldVehicleBack(tctx, vSpec.id, st);
+        drawWorldVehicleFront(tctx, vSpec.id, st);
+        tctx.restore();
+      });
 
       const vCanvas = card.querySelector('[data-veh-preview]') as HTMLCanvasElement | null;
       const vCtx = vCanvas?.getContext('2d');
@@ -2377,38 +2484,45 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     const drawInv = (card: HTMLElement) => {
       const equippedVeh = engine.getActiveVehicle();
       const curHouseSpec = WORLD_HOUSE_BY_ID.get(avatar.houseStyle) ?? WORLD_HOUSES[0];
+      const renderInvVehThumb = (vId: string, nameVi: string) => {
+        const url = getVehicleThumbUrl(vId);
+        if (url) {
+          return `<img src="${url}" alt="${escapeHtml(nameVi)}" width="64" height="38" style="width:64px;height:38px;object-fit:contain;display:block;margin:0 auto 2px;" draggable="false" />`;
+        }
+        return `<canvas data-inv-veh-thumb="${vId}" width="92" height="54" style="width:64px;height:38px;display:block;margin:0 auto 2px;"></canvas>`;
+      };
+      const slotSpecs: readonly [string, string, string, HudIconKey, string][] = [
+        ['Kiểu tóc', 'hairStyle', avatar.hairStyle, 'hair', 'ui-hair'],
+        ['Kiểu mắt', 'eyeStyle', avatar.eyeStyle, 'eyes', 'ui-eyes'],
+        ['Kiểu mặt', 'faceStyle', avatar.faceStyle, 'smile', 'ui-face'],
+        ['Áo & Váy', 'outfit', avatar.outfit, 'outfit', 'ui-outfit'],
+        ['Quần / Váy', 'bottom', avatar.bottom, 'bottom', 'ui-bottom'],
+        ['Giày / Chân', 'shoes', avatar.shoes, 'shoes', 'ui-shoes'],
+        ['Đầu / Mũ', 'hat', avatar.hat, 'hat', 'ui-hat'],
+        ['Kính / Mặt', 'glasses', avatar.glasses, 'glasses', 'ui-glasses'],
+        ['Phụ kiện lưng', 'wing', avatar.wing, 'wing', 'ui-wing'],
+        ['Hào quang', 'aura', avatar.aura, 'sparkle', 'ui-aura'],
+        ['Vệt chạy xe', 'vehicleTrail', avatar.vehicleTrail ?? 'none', 'trail', 'ui-trail'],
+        ['Tay trái', 'prop', avatar.prop, 'propLeft', 'ui-prop-left'],
+        ['Tay phải', 'rightProp', avatar.rightProp, 'propRight', 'ui-prop-right'],
+        ['Cầm 2 tay', 'twoHandProp', avatar.twoHandProp, 'propTwo', 'ui-prop-two'],
+      ];
       const tabContent =
         invTab === 'fashion'
           ? `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-              <div style="font-weight:800;font-size:13.5px;">Đồ đang mặc (14 lớp · Kho Đồ Cá Nhân):</div>
+              <div style="font-weight:800;font-size:13.5px;">Trang phục đang mặc:</div>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-sm btn-comm" data-inv-dress>🛍️ Mở SHOP Mua & Thử Đồ</button>
-                <button type="button" class="btn btn-sm btn-read" data-inv-go-shop>🚶 Tới Phố Mua Sắm</button>
+                <button type="button" class="btn btn-sm btn-comm" data-inv-dress style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.shop}<span>Mở SHOP Mua & Thử Đồ</span></button>
+                <button type="button" class="btn btn-sm btn-read" data-inv-go-shop style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.pin}<span>Tới Phố Mua Sắm</span></button>
               </div>
             </div>
             <div class="yw-item-grid" style="max-height:290px;overflow-y:auto;">
-              ${(
-                [
-                  ['Kiểu tóc', 'hairStyle', avatar.hairStyle, '✂️'],
-                  ['Kiểu mắt', 'eyeStyle', avatar.eyeStyle, '👀'],
-                  ['Kiểu mặt', 'faceStyle', avatar.faceStyle, '😊'],
-                  ['Áo & Váy', 'outfit', avatar.outfit, '👘'],
-                  ['Quần / Váy', 'bottom', avatar.bottom, '👖'],
-                  ['Giày / Chân', 'shoes', avatar.shoes, '👟'],
-                  ['Đầu / Mũ', 'hat', avatar.hat, '👑'],
-                  ['Kính / Mặt', 'glasses', avatar.glasses, '👓'],
-                  ['Phụ kiện lưng', 'wing', avatar.wing, '🦋'],
-                  ['Hào quang', 'aura', avatar.aura, '✨'],
-                  ['Vệt chạy xe', 'vehicleTrail', avatar.vehicleTrail ?? 'none', '🌈'],
-                  ['Tay trái', 'prop', avatar.prop, '🍵'],
-                  ['Tay phải', 'rightProp', avatar.rightProp, '☂️'],
-                  ['Cầm 2 tay', 'twoHandProp', avatar.twoHandProp, '🎸'],
-                ] as const
-              )
-                .map(([lbl, cat, val, em]) => {
+              ${slotSpecs
+                .map(([lbl, cat, val, icoKey, assetName]) => {
                   const found = WORLD_COSMETICS.find((c) => c.category === cat && c.id === val);
-                  return `<div class="yw-item-btn is-active" style="cursor:default;padding:7px;"><span style="font-size:20px;">${em}</span><div style="font-size:10.5px;color:#6A637B;">${lbl}</div><div style="font-size:11.5px;font-weight:800;">${escapeHtml(found?.nameVi ?? val)}</div></div>`;
+                  const thumbHint = val && val !== 'none' ? val.replace(/_/g, '-') : assetName;
+                  return `<div class="yw-item-btn is-active" style="cursor:default;padding:7px;gap:3px;">${renderUiIcon(icoKey, thumbHint, 24)}<div style="font-size:10.5px;color:#6A637B;">${lbl}</div><div style="font-size:11.5px;font-weight:800;color:#352832;">${escapeHtml(found?.nameVi ?? val)}</div></div>`;
                 })
                 .join('')}
             </div>`
@@ -2417,17 +2531,17 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
               <div style="font-weight:800;font-size:13px;">Bộ sưu tập ${WORLD_VEHICLES.length} Phương Tiện 2D:</div>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-sm btn-comm" data-inv-open-garage>🏎️ Showroom Đổi Màu</button>
-                <button type="button" class="btn btn-sm btn-vocab" data-inv-buy-trails>🌈 Mua Vệt Chạy Xe</button>
+                <button type="button" class="btn btn-sm btn-comm" data-inv-open-garage style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.garage}<span>Showroom Đổi Màu</span></button>
+                <button type="button" class="btn btn-sm btn-vocab" data-inv-buy-trails style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.trail}<span>Mua Vệt Chạy Xe</span></button>
               </div>
             </div>
             <div class="yw-item-grid" style="max-height:280px;overflow-y:auto;">
               ${WORLD_VEHICLES.map(
                 (v) => `
                 <button type="button" class="yw-item-btn ${v.id === equippedVeh.id ? 'is-active' : ''}" data-inv-veh="${v.id}">
-                  <span style="font-size:24px;">${v.emoji}</span>
-                  <div style="font-size:11.5px;font-weight:800;">${escapeHtml(v.nameVi)}</div>
-                  <div style="font-size:10px;color:#0E7A64;">${v.id === equippedVeh.id ? '✓ Đang gắn phím F' : 'Bấm để lái'}</div>
+                  ${renderInvVehThumb(v.id, v.nameVi)}
+                  <div style="font-size:11.5px;font-weight:800;color:#352832;">${escapeHtml(v.nameVi)}</div>
+                  <div style="font-size:10px;color:#047857;font-weight:800;">${v.id === equippedVeh.id ? '✓ Đang gắn phím F' : 'Bấm để lái'}</div>
                 </button>`,
               ).join('')}
             </div>`
@@ -2435,43 +2549,48 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               ? (() => {
                   const hs = computeHomeScore(housingState);
                   return `
-                  <div style="padding:14px;border-radius:16px;background:#FFF7EB;border:1.5px solid #F5C443;">
-                    <div style="font-weight:800;font-size:16px;">${curHouseSpec.emoji} Đang ở: ${escapeHtml(curHouseSpec.nameVi)} (${curHouseSpec.infra.floors} tầng · ${curHouseSpec.rooms.length} phòng)</div>
+                  <div style="padding:14px;border-radius:16px;background:#FFF7EB;border:2px solid #5C4033;">
+                    <div style="font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;">${HUD_SVG.house}<span>Đang ở: ${escapeHtml(curHouseSpec.nameVi)} (${curHouseSpec.infra.floors} tầng · ${curHouseSpec.rooms.length} phòng)</span></div>
                     <div style="font-size:12.5px;color:#574E66;margin:4px 0 6px;">${escapeHtml(curHouseSpec.infra.summaryVi)}</div>
-                    <div style="font-size:12.5px;color:#0E7A64;font-weight:800;margin-bottom:10px;">🏆 Điểm Nhà: ${hs.totalScore.toLocaleString('vi-VN')} (${escapeHtml(hs.rankBadgeVi)}) · Đang sở hữu ${housingState.ownedHouses.length}/10 nhà</div>
+                    <div style="font-size:12.5px;color:#047857;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:5px;">${HUD_SVG.trophy}<span>Điểm Nhà: ${hs.totalScore.toLocaleString('vi-VN')} (${escapeHtml(hs.rankBadgeVi)}) · Đang sở hữu ${housingState.ownedHouses.length}/10 nhà</span></div>
                     <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                      <button type="button" class="btn btn-sm btn-comm" data-inv-open-home>🔑 Mở Nhà Của Tôi (Quản lý & Thăm bạn)</button>
+                      <button type="button" class="btn btn-sm btn-comm" data-inv-open-home style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.key}<span>Mở Nhà Của Tôi (Quản lý & Thăm bạn)</span></button>
                     </div>
                   </div>`;
                 })()
               : invTab === 'pet'
                 ? `
-              <div style="padding:14px;border-radius:16px;background:#E3F8F3;border:1.5px solid #15B89A;">
-                <div style="font-weight:800;font-size:16px;">🐼 Pet Gấu Trúc Bao · Lv.${petState.level}</div>
-                <div style="font-size:13px;color:#1F1B2E;margin:4px 0 10px;">EXP: <strong>${petState.exp}/100</strong> · 🍖 Độ no: <strong>${petState.hunger}%</strong> · ❤️ Độ vui: <strong>${petState.mood}%</strong></div>
+              <div style="padding:14px;border-radius:16px;background:#E3F8F3;border:2px solid #5C4033;">
+                <div style="font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;">${HUD_SVG.paw}<span>Pet Đồng Hành · Lv.${petState.level}</span></div>
+                <div style="font-size:13px;color:#352832;margin:4px 0 10px;">EXP: <strong>${petState.exp}/100</strong> · Độ no: <strong>${petState.hunger}%</strong> · Độ vui: <strong>${petState.mood}%</strong></div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sm btn-comm" data-inv-train-pet>🎓 Vào Sân Huấn Luyện Pet</button>
-                  <button type="button" class="btn btn-sm btn-read" data-inv-pet-skin>🐾 Đổi 5 Loài Pet & Đồ Pet</button>
+                  <button type="button" class="btn btn-sm btn-comm" data-inv-train-pet style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.book}<span>Vào Sân Huấn Luyện Pet</span></button>
+                  <button type="button" class="btn btn-sm btn-read" data-inv-pet-skin style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.paw}<span>Đổi 5 Loài Pet & Đồ Pet</span></button>
                 </div>
               </div>`
                 : `
               <div class="yw-item-grid">
-                <div class="yw-item-btn"><span style="font-size:26px;">🎋</span><div style="font-weight:800;font-size:12.5px;">Măng Tre</div><div style="font-size:11.5px;color:#0E7A64;">x${petState.bambooCount} (Cho Pet ăn)</div></div>
-                <div class="yw-item-btn"><span style="font-size:26px;">🐟</span><div style="font-weight:800;font-size:12.5px;">Cá Tây Hồ</div><div style="font-size:11.5px;color:#0E7A64;">x${petState.fishCount} (Cho Pet ăn)</div></div>
-                <div class="yw-item-btn"><span style="font-size:26px;">🔖</span><div style="font-weight:800;font-size:12.5px;">Tem Hộ Chiếu</div><div style="font-size:11.5px;color:#C5314E;">${passportStamps.size}/34 thành phố</div></div>
-                <div class="yw-item-btn"><span style="font-size:26px;">📦</span><div style="font-weight:800;font-size:12.5px;">Đơn Shipper</div><div style="font-size:11.5px;color:#F59414;">${petState.deliveriesDone} đơn đã giao</div></div>
+                <div class="yw-item-btn">${HUD_SVG.bamboo}<div style="font-weight:800;font-size:12.5px;">Măng Tre</div><div style="font-size:11.5px;color:#047857;">x${petState.bambooCount} (Cho Pet ăn)</div></div>
+                <div class="yw-item-btn">${HUD_SVG.fish}<div style="font-weight:800;font-size:12.5px;">Cá Tây Hồ</div><div style="font-size:11.5px;color:#047857;">x${petState.fishCount} (Cho Pet ăn)</div></div>
+                <div class="yw-item-btn">${HUD_SVG.stamp}<div style="font-weight:800;font-size:12.5px;">Tem Hộ Chiếu</div><div style="font-size:11.5px;color:#C5314E;">${passportStamps.size}/34 thành phố</div></div>
+                <div class="yw-item-btn">${HUD_SVG.box}<div style="font-weight:800;font-size:12.5px;">Đơn Shipper</div><div style="font-size:11.5px;color:#D97706;">${petState.deliveriesDone} đơn đã giao</div></div>
               </div>`;
 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
           <div>
-            <h3 style="margin:0;font-size:20px;">👤 Thông Tin Nhân Vật & Kho Đồ Cá Nhân</h3>
-            <div style="font-size:12.5px;color:#6A637B;">${rank.badgeEmoji} ${escapeHtml(rank.titleVi)} · 🎋 ${coins} Xu · 💎 ${jade} Ngọc · 🔥 Streak ${progress.streak} ngày</div>
+            <h3 style="margin:0;font-size:20px;display:flex;align-items:center;gap:7px;">${HUD_SVG.user}<span>Thông Tin Nhân Vật & Kho Đồ Cá Nhân</span></h3>
+            <div style="font-size:12.5px;color:#6A637B;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
+              <span>${escapeHtml(rank.titleVi)}</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.coin}${coins} Xu</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.jade}${jade} Ngọc</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.streak}Streak ${progress.streak} ngày</span>
+            </div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
         <div class="yw-shop-layout">
-          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF3D6,#E3F8F3);border:1.5px solid #EAE2D7;">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px;border-radius:18px;background:linear-gradient(160deg,#FFF3D6,#E3F8F3);border:2px solid #5C4033;">
             <canvas data-inv-cv width="180" height="190" style="width:180px;height:190px;"></canvas>
             <div style="font-weight:800;font-size:15px;">${escapeHtml(learnerName)}</div>
             <div style="display:flex;gap:4px;">
@@ -2479,22 +2598,46 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               <button type="button" class="yw-pill yw-btn" data-idir="right" style="padding:3px 8px;font-size:11px;">Ngang</button>
               <button type="button" class="yw-pill yw-btn" data-idir="up" style="padding:3px 8px;font-size:11px;">Sau</button>
             </div>
-            <button type="button" class="btn btn-sm btn-vocab" data-inv-salon-gender style="width:100%;text-align:center;">✂️ Đổi Nam/Nữ tại Salon (99 Ngọc)</button>
-            <button type="button" class="btn btn-sm btn-comm" data-inv-rename style="width:100%;text-align:center;">Đổi tên (99 Xu)</button>
-            <button type="button" class="btn btn-sm btn-read" data-inv-social style="width:100%;text-align:center;">Tài khoản · Bạn bè · Cài đặt</button>
+            <button type="button" class="btn btn-sm btn-vocab" data-inv-salon-gender style="width:100%;justify-content:center;gap:5px;">${HUD_SVG.hair}<span>Đổi Nam/Nữ tại Salon (99 Ngọc)</span></button>
+            <button type="button" class="btn btn-sm btn-comm" data-inv-rename style="width:100%;justify-content:center;">Đổi tên (99 Xu)</button>
+            <button type="button" class="btn btn-sm btn-read" data-inv-social style="width:100%;justify-content:center;">Tài khoản · Bạn bè · Cài đặt</button>
           </div>
           <div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
-              <button type="button" class="yw-pill yw-btn ${invTab === 'fashion' ? 'yw-btn-primary' : ''}" data-itab="fashion">👘 Thời trang</button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">🏎️ ${WORLD_VEHICLES.length} Xe</button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">🏠 Nhà</button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'pet' ? 'yw-btn-primary' : ''}" data-itab="pet">🐾 Pet</button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'bag' ? 'yw-btn-primary' : ''}" data-itab="bag">🎒 Túi</button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'fashion' ? 'yw-btn-primary' : ''}" data-itab="fashion">${HUD_SVG.outfit}<span>Thời trang</span></button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">${HUD_SVG.garage}<span>${WORLD_VEHICLES.length} Xe</span></button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">${HUD_SVG.house}<span>Nhà</span></button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'pet' ? 'yw-btn-primary' : ''}" data-itab="pet">${HUD_SVG.paw}<span>Pet</span></button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'bag' ? 'yw-btn-primary' : ''}" data-itab="bag">${HUD_SVG.bag}<span>Túi</span></button>
             </div>
             ${tabContent}
           </div>
         </div>
       `;
+
+      // Vẽ thumbnail sprite 2D thật lên các thẻ xe trong tab Xe của Kho Đồ
+      card.querySelectorAll<HTMLCanvasElement>('[data-inv-veh-thumb]').forEach((tc) => {
+        const vid = tc.dataset.invVehThumb;
+        const vSpec = vid ? WORLD_VEHICLE_BY_ID.get(vid) : undefined;
+        const tctx = tc.getContext('2d');
+        if (!vSpec || !tctx) return;
+        const st = {
+          time: 0.4,
+          wheelAngle: 0,
+          speedRatio: 0,
+          boostTimer: 0,
+          paintColor: engine.getVehicleColor(vSpec.id),
+          night: false,
+        };
+        tctx.save();
+        const isTall = vSpec.id === 'khinh-khi-cau';
+        tctx.translate(46, isTall ? 51 : 46);
+        const sc = isTall ? 0.26 : vSpec.id === 'xe-keo-co-phong' ? 0.42 : 0.52;
+        tctx.scale(sc, sc);
+        drawWorldVehicleBack(tctx, vSpec.id, st);
+        drawWorldVehicleFront(tctx, vSpec.id, st);
+        tctx.restore();
+      });
 
       const cv = card.querySelector('[data-inv-cv]') as HTMLCanvasElement;
       const c2 = cv.getContext('2d');
@@ -3085,6 +3228,56 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           vi: `Thu hoạch +10 Xu & +2 Măng Tre (Kho có ${petState.bambooCount} 🎋) — mang về cho Pet ăn nha!`,
         });
         break;
+      case 'open_cathedral_bless': {
+        const blessings = [
+          'Chúc bạn luôn giữ tâm an lành, học tập tiến bộ và gặp thật nhiều niềm vui!',
+          'Ngọn nến bình an đã được thắp sáng — cầu chúc mọi điều tốt đẹp đến với bạn và gia đình.',
+          'Mỗi ngày kiên trì một chút sẽ đưa bạn đi thật xa. Chúc bạn một ngày tràn đầy ánh sáng!',
+        ];
+        const msg = blessings[Math.floor(Math.random() * blessings.length)];
+        openModal(
+          `
+          <div style="text-align:center;padding:8px 6px;">
+            <h3 style="margin:0 0 8px;font-size:21px;color:#352832;">Thánh Đường Ngọc Bảo</h3>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(msg)}</p>
+            <button type="button" class="btn btn-read" data-cathedral-light>Thắp nến cầu bình an (+10 Xu)</button>
+          </div>`,
+          (card) => {
+            card.querySelector('[data-cathedral-light]')?.addEventListener('click', () => {
+              confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+              audioService.playSfx('ok');
+              void grantWorldCoins(10, 'Thắp nến bình an tại Thánh Đường');
+              closeModal();
+            });
+          },
+        );
+        break;
+      }
+      case 'open_temple_wish': {
+        const fortunes = [
+          'Quẻ Đại Cát: Học một biết mười, mọi dự định hôm nay đều thuận buồm xuôi gió!',
+          'Quẻ Bình An: Tâm tĩnh trí sáng, gặp quý nhân giúp đỡ trên đường học tập.',
+          'Quẻ Hanh Thông: Nỗ lực bền bỉ của bạn sắp hái được quả ngọt rực rỡ!',
+        ];
+        const picked = fortunes[Math.floor(Math.random() * fortunes.length)];
+        openModal(
+          `
+          <div style="text-align:center;padding:8px 6px;">
+            <h3 style="margin:0 0 8px;font-size:21px;color:#92400E;">Chính Điện Đại Bảo Tự</h3>
+            <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(picked)}</p>
+            <button type="button" class="btn btn-comm" data-temple-draw>Dâng hoa sen & Nhận lời chúc (+10 Xu)</button>
+          </div>`,
+          (card) => {
+            card.querySelector('[data-temple-draw]')?.addEventListener('click', () => {
+              confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+              audioService.playSfx('ok');
+              void grantWorldCoins(10, 'Dâng hoa sen tại Chùa Đại Bảo Tự');
+              closeModal();
+            });
+          },
+        );
+        break;
+      }
       case 'open_police_report':
         openPoliceStationModal(openModal, {
           initialTab: 'player_report',
@@ -3424,7 +3617,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
             <h3 style="margin:0;font-size:18px;">💬 Nhắn tin riêng · ${escapeHtml(peerName)}</h3>
-            <div style="font-size:12px;color:#6A637B;">${escapeHtml(roleVi)} · 🛡️ Kiểm duyệt Safe-Chat 4 lớp</div>
+            <div style="font-size:12px;color:#6A637B;">${escapeHtml(roleVi)} · Trò chuyện văn minh</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
@@ -3585,58 +3778,67 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     const questInfo = getNpcQuestStatus(npc.def.id);
     const friendAdded = isLocalFriend(npc.def.id);
 
-    const npcIcon = npc.def.isPandaNpc
-      ? npc.def.pandaRole === 'driver'
-        ? '🦊'
-        : npc.def.pandaRole === 'postman'
-          ? '🐕'
-          : npc.def.pandaRole === 'fisher'
-            ? '🐱'
-            : npc.def.pandaRole === 'master'
-              ? '🐯'
-              : '🐼'
-      : '🧑';
-
     pop.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
         <div>
-          <div style="font-weight:800;font-size:15px;">${npcIcon} ${escapeHtml(npc.def.name)} <span style="color:#F59414;font-size:12px;">🔥${npc.def.streak}</span></div>
+          <div style="font-weight:800;font-size:15px;display:flex;align-items:center;gap:5px;">
+            ${npc.def.isPandaNpc ? HUD_SVG.paw : HUD_SVG.user}
+            <span>${escapeHtml(npc.def.name)}</span>
+            <span style="display:inline-flex;align-items:center;gap:2px;color:#D97706;font-size:12px;">${HUD_SVG.streak}${npc.def.streak}</span>
+          </div>
           <div style="font-size:11.5px;color:#6A637B;">${escapeHtml(npc.def.roleVi)}</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-npc-x style="padding:2px 8px;">✕</button>
       </div>
-      <div style="padding:8px 10px;border-radius:12px;background:#F3EFE8;margin-bottom:10px;">
+      <div style="padding:9px 11px;border-radius:14px;background:#FFFDF7;border:2px solid #5C4033;margin-bottom:10px;position:relative;">
         ${
           npcAllowZh
             ? `
-              <div style="font-size:11px;color:#6A637B;margin-bottom:2px;">Bấm từ màu vàng để tra nghĩa & lưu Ôn tập:</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+                <span style="font-size:11px;color:#6A637B;font-weight:700;">Bấm từ vàng để tra nghĩa:</span>
+                <button type="button" data-npc-speak-zh="${escapeHtml(ph.zh)}" title="Nghe phát âm tiếng Trung" style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;border:1.5px solid #352832;background:#10B981;color:#FFFFFF;font:800 11px inherit;cursor:pointer;">${HUD_SVG.speaker}<span>Nghe</span></button>
+              </div>
               <div style="line-height:1.8;">${renderClickableHanzi(ph.zh)}</div>
-              <div style="font-size:12px;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;margin-top:2px;">${escapeHtml(resolveDisplayPinyin(ph.zh, ph.py))}</div>
+              <div style="font-size:12px;color:#0D826C;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:700;margin-top:2px;">${escapeHtml(resolveDisplayPinyin(ph.zh, ph.py))}</div>
               <div style="font-size:11.5px;color:#6A637B;margin-top:3px;">${escapeHtml(ph.vi)}</div>
             `
-            : `<div style="font-size:13.5px;font-weight:700;color:#1F1B2E;line-height:1.5;">${escapeHtml(ph.vi || ph.zh)}</div>`
+            : `<div style="font-size:13.5px;font-weight:700;color:#352832;line-height:1.5;">${escapeHtml(ph.vi || ph.zh)}</div>`
         }
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
         ${
           questInfo && questInfo.status !== 'completed'
-            ? `<button type="button" class="btn btn-sm btn-comm" data-npc-quest style="grid-column:1 / -1;justify-content:center;">${questInfo.status === 'ready' ? '🎁 Trả nhiệm vụ (+Xu!)' : questInfo.status === 'active' ? '📜 Xem nhiệm vụ đang làm' : '❗ Nhận nhiệm vụ (+Xu!)'}</button>`
+            ? `<button type="button" class="btn btn-sm btn-comm" data-npc-quest style="grid-column:1 / -1;justify-content:center;">${questInfo.status === 'ready' ? 'Trả nhiệm vụ (+Xu!)' : questInfo.status === 'active' ? 'Xem nhiệm vụ đang làm' : 'Nhận nhiệm vụ (+Xu!)'}</button>`
             : ''
         }
-        ${canRide ? `<button type="button" class="btn btn-sm btn-read" data-npc-ride>🚗 Mời lên xe</button>` : ''}
-        ${npc.def.actionOnTalk ? `<button type="button" class="btn btn-sm btn-comm" data-npc-act>✨ Tương tác</button>` : ''}
-        <button type="button" class="btn btn-sm ${friendAdded ? 'btn-soft' : 'btn-vocab'}" data-npc-friend>${friendAdded ? '✓ Đã kết bạn' : '➕ Kết bạn'}</button>
-        <button type="button" class="btn btn-sm btn-read" data-npc-dm>💬 Nhắn tin riêng</button>
-        <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>👋 Vẫy tay</button>
-        <button type="button" class="btn btn-sm btn-soft" data-npc-dance>💃 Nhảy cùng</button>
+        ${canRide ? `<button type="button" class="btn btn-sm btn-read" data-npc-ride style="gap:4px;">${HUD_SVG.garage}<span>Mời lên xe</span></button>` : ''}
+        ${npc.def.actionOnTalk ? `<button type="button" class="btn btn-sm btn-comm" data-npc-act style="gap:4px;">${HUD_SVG.sparkle}<span>Tương tác</span></button>` : ''}
+        <button type="button" class="btn btn-sm ${friendAdded ? 'btn-soft' : 'btn-vocab'}" data-npc-friend>${friendAdded ? '✓ Đã kết bạn' : '+ Kết bạn'}</button>
+        <button type="button" class="btn btn-sm btn-read" data-npc-dm style="gap:4px;">${HUD_SVG.chat}<span>Nhắn riêng</span></button>
+        <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>Vẫy tay</button>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-dance>Nhảy cùng</button>
       </div>
-      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #EAE2D7;display:flex;justify-content:space-between;font-size:11px;color:#6A637B;">
-        <span>🛡️ An toàn Safe-Chat</span>
-        <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;">🚩 Báo cáo (Đồn CS)</button>
+      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #D6C7B2;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#6A637B;">
+        <span style="display:inline-flex;align-items:center;gap:4px;">${HUD_SVG.shield}<span>An toàn Safe-Chat</span></span>
+        <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.flag}<span>Báo cáo</span></button>
       </div>
     `;
 
     wireWordChips(pop);
+    pop.querySelector<HTMLElement>('[data-npc-speak-zh]')?.addEventListener('click', (ev) => {
+      const zh = (ev.currentTarget as HTMLElement).dataset.npcSpeakZh;
+      if (zh && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(zh);
+          u.lang = 'zh-CN';
+          u.rate = 0.92;
+          window.speechSynthesis.speak(u);
+        } catch {
+          // ignore
+        }
+      }
+    });
     pop.querySelector('[data-npc-x]')?.addEventListener('click', closeNpcPopup);
     pop.querySelector('[data-npc-quest]')?.addEventListener('click', () => {
       closeNpcPopup();
@@ -4104,7 +4306,24 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   maybeOpenCreator();
   window.addEventListener('yubao-entry-gate-passed', maybeOpenCreator);
 
+  // Theo dõi thời gian chơi trong ngày: đạt 3 tiếng (180 phút) hiện thông báo nhắc nghỉ ngơi đúng quy định Việt Nam
+  const stopPlaytimeGuard = startWorldPlaytimeGuard((reminderMessage) => {
+    openModal(
+      `
+      <div style="text-align:center;padding:10px 6px;">
+        <div style="display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:999px;background:#FEF3C7;border:2px solid #D97706;margin-bottom:10px;">
+          ${HUD_SVG.info}
+        </div>
+        <h3 style="margin:0 0 8px;font-size:20px;color:#352832;">Nhắc nhở sức khỏe</h3>
+        <p style="margin:0 0 8px;font-size:15px;font-weight:800;color:#B45309;line-height:1.5;">${escapeHtml(reminderMessage)}</p>
+        <p style="margin:0 0 16px;font-size:12.5px;color:#6A637B;">${escapeHtml(VN_HEALTH_WARNING_TEXT)}.</p>
+        <button type="button" class="btn btn-read" data-modal-close style="min-width:180px;justify-content:center;">Đã hiểu, tôi sẽ nghỉ ngơi</button>
+      </div>`,
+    );
+  });
+
   return () => {
+    stopPlaytimeGuard();
     window.removeEventListener('yubao-entry-gate-passed', maybeOpenCreator);
     window.removeEventListener('pointerup', onWindowPointerEnd);
     window.removeEventListener('pointercancel', resetJoystick);

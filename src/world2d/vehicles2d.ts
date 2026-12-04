@@ -5,8 +5,9 @@
  */
 
 import type { RiderPose, VehicleControllerKind } from './types';
+import { drawVehicleSpriteIfAvailable, hasVehicleSpriteLoaded } from './assetLoader';
 
-const INK = '#3B2A2E';
+const INK = '#352832';
 
 export interface SeatPoint {
   x: number;
@@ -589,6 +590,28 @@ function drawWheel(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
 
 /** Vẽ lớp SAU của xe (nằm sau lưng người lái & Pet Bao). */
 export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
+  const spec = WORLD_VEHICLE_BY_ID.get(id);
+  // Nếu đã có sprite `.webp` chuẩn ngang 90° trong `public/vehicles/`, ưu tiên vẽ sprite (hỗ trợ Chroma 2 lớp & hue-rotate)
+  if (spec && drawVehicleSpriteIfAvailable(ctx, id, st.paintColor, spec.defaultColor, 132)) {
+    if (st.night) {
+      // Luồng đèn pha vàng ấm `#FFB84D` vào ban đêm
+      ctx.save();
+      const beam = ctx.createLinearGradient(42, -26, 155, -26);
+      beam.addColorStop(0, 'rgba(255, 184, 77, 0.45)');
+      beam.addColorStop(1, 'rgba(255, 184, 77, 0)');
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(42, -32);
+      ctx.lineTo(155, -52);
+      ctx.lineTo(155, 0);
+      ctx.lineTo(42, -18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    return;
+  }
+
   ctx.save();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.4;
@@ -1116,6 +1139,10 @@ export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, 
 
 /** Vẽ lớp TRƯỚC của xe (che gọn thân dưới người lái & Pet Bao). */
 export function drawWorldVehicleFront(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
+  // Khi sprite `.webp` nguyên chiếc đã được vẽ ở lớp Back (hoặc mode 2layer), không vẽ đè mảng Canvas cũ lên trên
+  if (hasVehicleSpriteLoaded(id)) {
+    return;
+  }
   ctx.save();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.4;

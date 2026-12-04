@@ -14,20 +14,17 @@ export interface BaoOptions {
 const base = import.meta.env.BASE_URL;
 
 /**
- * Mot con Bao duy nhat trong toan app: Bao dat nan (anh that).
- * Moi cho tung ve Bao SVG phang nay tra ve anh Bao dat nan theo tam trang;
- * lop wardrobe SVG cu da bo han — do mac len Bao duoc the hien bang anh
- * Bao-dang-mac rieng trong Tiem (ITEM_ART) va san Bao o Ho so.
+ * Mascot 2D chuẩn Cozy Oriental Chibi 2D (đã gỡ bỏ hoàn toàn style 3D đất sét `bao-clay.webp`).
  */
 const MOOD_IMG: Record<BaoMood, string> = {
-  happy: 'bao/bao-clay.webp',
-  wave: 'bao/bao-clay.webp',
-  celebrate: 'bao/bao-clay.webp',
-  love: 'bao/bao-clay.webp',
-  think: 'bao/bao-clay.webp',
-  point: 'bao/bao-clay.webp',
-  headphones: 'bao/bao-clay.webp',
-  backpack: 'bao/bao-clay.webp',
+  happy: 'characters/nhan-vat_hanfu_blue.png',
+  wave: 'characters/nhan-vat_hanfu_blue.png',
+  celebrate: 'characters/nhan-vat_hanfu_blue.png',
+  love: 'characters/nhan-vat_hanfu_blue.png',
+  think: 'characters/nhan-vat_nam-modern.png',
+  point: 'characters/nhan-vat_hanfu_blue.png',
+  headphones: 'characters/nhan-vat_nam-modern.png',
+  backpack: 'characters/nhan-vat_hanfu_blue.png',
 };
 
 export function baoMoodSrc(mood: BaoMood): string {

@@ -33,7 +33,9 @@ export type SceneId =
   | 'int_police'
   | 'int_hospital'
   | 'int_library'
-  | 'int_bank';
+  | 'int_bank'
+  | 'int_cathedral'
+  | 'int_temple';
 
 export type StationActionId =
   | 'open_tour_bus'
@@ -71,7 +73,9 @@ export type StationActionId =
   | 'open_city_library'
   | 'open_city_bank'
   | 'open_street_vendor'
-  | 'open_night_fashion_bargain';
+  | 'open_night_fashion_bargain'
+  | 'open_cathedral_bless'
+  | 'open_temple_wish';
 
 export interface ScenePortal {
   id: string;
@@ -171,7 +175,7 @@ export const OUTDOOR_DISTRICTS: { id: SceneId; nameVi: string; nameZh: string; e
   { id: 'street_school', nameVi: 'Khu Học Viện Tiếng Trung', nameZh: '中文学院区', emoji: '🏫', desc: 'Trường Học Tiếng Trung 34 Ngày, Thư Viện, Lôi Đài Hán Tự & Trà Quán' },
   { id: 'street_chinatown', nameVi: 'Khu Người Hoa', nameZh: '唐人街', emoji: '🏮', desc: 'Phố Hoa đèn lồng đỏ: Bánh Bao Mì Kéo, Kẹo Hồ Lô, Lẩu Tứ Xuyên & Cổ Nhạc' },
   { id: 'street_shopping', nameVi: 'Phố Mua Sắm & Nội Thất', nameZh: '', emoji: '🛍️', desc: 'Salon Tóc, Thời trang, Phụ kiện, Pet, Tiệm Địa Ốc & Tiệm Nội Thất' },
-  { id: 'street_garage', nameVi: 'Khu Gara & Trường Đua', nameZh: '', emoji: '🏎️', desc: 'Showroom Gara Xe riêng & đường đua tốc độ 3.800px' },
+  { id: 'street_garage', nameVi: 'Khu Gara & Trường Đua', nameZh: '', emoji: '🏎️', desc: 'Showroom Gara Xe & Trường Đua Tốc Độ' },
   { id: 'street_nightmarket', nameVi: 'Phố Ẩm Thực & Chợ Đêm', nameZh: '', emoji: '🍢', desc: 'Chợ đêm nhộn nhịp, sạp thời trang mặc cả & ẩm thực đường phố' },
   { id: 'street_culture', nameVi: 'Phố Cổ & Bảo Tàng', nameZh: '', emoji: '🏛️', desc: 'Thư Pháp Đường, Bảo Tàng & điểm giao lưu nghệ thuật' },
   { id: 'street_station', nameVi: 'Nhà Ga Cao Tốc Liên Thành', nameZh: '', emoji: '🚄', desc: 'Sảnh Ga Cao Tốc 2D & Ngân Hàng Ngọc Bảo' },
@@ -805,7 +809,7 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
     kind: 'street',
     nameVi: 'Khu Gara & Đường Đua Test',
     nameZh: '超级车库',
-    subtitleVi: 'Vào Showroom chọn/đổi màu xe · Phóng hết tốc lực dọc đường đua 3800px!',
+    subtitleVi: 'Vào Showroom chọn màu xe và tăng tốc trên Trường Đua!',
     width: 3800,
     allowVehicles: true,
     skyDayTop: '#89CFFF',
@@ -1296,7 +1300,7 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
     kind: 'interior',
     nameVi: 'Tiệm Địa Ốc Ngọc Bảo',
     nameZh: 'Tiệm Địa Ốc',
-    subtitleVi: 'Xem mặt bằng 1–3 tầng, Phiếu Hạ Tầng & chọn mua 10 loại nhà mới!',
+    subtitleVi: 'Xem thiết kế 1–3 tầng và chọn mua ngôi nhà mơ ước của bạn!',
     width: 1380,
     allowVehicles: false,
     skyDayTop: '#E6FAF7',
@@ -1311,8 +1315,8 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
       { id: 'exit-realestate', x: 110, width: 110, labelVi: 'Ra Phố Mua Sắm', labelZh: 'Ra ngoài', emoji: '◀', targetScene: 'street_shopping', targetX: 3380, style: 'exit', accent: '#0D9488' },
     ],
     stations: [
-      { id: 'st-realestate-desk', x: 640, yLane: 0.28, labelVi: 'Quầy Mua Nhà & Xem Mặt Bằng (10 mẫu mới)', labelZh: '10 Mẫu Nhà Mới', emoji: '🏠', accent: '#0D9488', action: 'open_shop_realestate' },
-      { id: 'st-my-homes-kiosk', x: 1020, yLane: 0.28, labelVi: 'Nhà Của Tôi (Quản lý & Chọn nhà đang ở)', labelZh: 'Nhà Của Tôi', emoji: '🔑', accent: '#2563EB', action: 'open_my_homes' },
+      { id: 'st-realestate-desk', x: 340, yLane: 0.42, labelVi: 'Quầy Tư Vấn & Mua Nhà', labelZh: '', emoji: '🏠', accent: '#0D9488', action: 'open_shop_realestate' },
+      { id: 'st-my-homes-kiosk', x: 1080, yLane: 0.42, labelVi: 'Nhà Của Tôi', labelZh: '', emoji: '🔑', accent: '#2563EB', action: 'open_my_homes' },
     ],
     npcs: [
       {
@@ -1327,7 +1331,7 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
         avatar: { gender: 'male', hairStyle: 'side_part', hairColor: '#362730', outfit: 'blazer_cream', glasses: 'round_scholar' },
         phrases: [
           { zh: '', py: '', vi: 'Chào mừng tới Tiệm Địa Ốc! Có đủ 10 mẫu nhà từ Lều Tranh 6.000 Xu tới Lâu Đài Ngọc 3 tầng đó!' },
-          { zh: '', py: '', vi: 'Bạn cứ xem kỹ mặt bằng tầng và Phiếu Hạ Tầng trước khi chốt mua nhé!' },
+          { zh: '', py: '', vi: 'Bạn cứ xem kỹ từng tầng và tiện nghi căn nhà trước khi chọn nhé!' },
         ],
         actionOnTalk: 'open_shop_realestate',
       },
@@ -1604,10 +1608,10 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
   street_culture: {
     id: 'street_culture',
     kind: 'street',
-    nameVi: 'Phố Cổ Thư Pháp & Rạp Hát',
-    nameZh: '非遗文化街',
-    subtitleVi: 'Bước vào Rạp Hát Cổ Nhạc, luyện Thư Pháp & khám phá Bảo Tàng Trung Hoa!',
-    width: 3400,
+    nameVi: 'Phố Văn Hóa · Thánh Đường & Đại Bảo Tự',
+    nameZh: '',
+    subtitleVi: 'Chiêm ngưỡng Thánh Đường Ngọc Bảo lộng lẫy, vãn cảnh Đại Bảo Tự và khám phá Bảo Tàng!',
+    width: 4000,
     allowVehicles: true,
     skyDayTop: '#B5D8FA',
     skyDayBot: '#FBF2E6',
@@ -1617,27 +1621,53 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
     floorBot: '#CFC5B4',
     specialDeco: 'campus_statue',
     portals: [
-      { id: 'gate-culture-to-night', x: 96, width: 110, labelVi: 'Về Phố Ẩm Thực Đêm', labelZh: '夜市美食街', emoji: '🍲', targetScene: 'street_nightmarket', targetX: 3120, style: 'gate', accent: '#E05A3F' },
-      { id: 'door-theater', x: 980, width: 270, labelVi: 'Rạp Hát & Cổ Nhạc Đường', labelZh: '古风戏院', emoji: '🎭', targetScene: 'int_theater', targetX: 220, style: 'door', accent: '#9B4D96', roofColor: '#7A3275', wallColor: '#FFF5F9' },
-      { id: 'gate-culture-to-station', x: 3300, width: 110, labelVi: 'Sang Nhà Ga Liên Thành', labelZh: '玉宝高铁站', emoji: '🚄', targetScene: 'street_station', targetX: 240, style: 'gate', accent: '#1AA3E8' },
+      { id: 'gate-culture-to-night', x: 96, width: 110, labelVi: 'Về Phố Ẩm Thực Đêm', labelZh: '', emoji: '🍲', targetScene: 'street_nightmarket', targetX: 3120, style: 'gate', accent: '#E05A3F' },
+      { id: 'door-theater', x: 760, width: 270, labelVi: 'Nhà Hát Cổ Nhạc', labelZh: '', emoji: '🎭', targetScene: 'int_theater', targetX: 220, style: 'door', accent: '#9B4D96', roofColor: '#7A3275', wallColor: '#FFF5F9' },
+      { id: 'door-cathedral', x: 1520, width: 380, labelVi: 'Thánh Đường Ngọc Bảo', labelZh: '', emoji: '⛪', targetScene: 'int_cathedral', targetX: 220, style: 'door', accent: '#4F6D9A', roofColor: '#4A5E82', wallColor: '#FAF6F0' },
+      { id: 'door-temple', x: 2420, width: 380, labelVi: 'Chùa Đại Bảo Tự', labelZh: '', emoji: '🛕', targetScene: 'int_temple', targetX: 220, style: 'door', accent: '#D97706', roofColor: '#C87A18', wallColor: '#FFF7E8' },
+      { id: 'gate-culture-to-station', x: 3900, width: 110, labelVi: 'Sang Nhà Ga Liên Thành', labelZh: '', emoji: '🚄', targetScene: 'street_station', targetX: 240, style: 'gate', accent: '#1AA3E8' },
     ],
     stations: [
-      { id: 'calligraphy-pavilion', x: 1860, yLane: 0.14, labelVi: 'Thư Pháp & Tranh Thủy Mặc', labelZh: '书法馆', emoji: '🖌️', accent: '#2D6A62', action: 'open_calligraphy_quiz' },
-      { id: 'museum-pavilion', x: 2660, yLane: 0.14, labelVi: 'Bảo Tàng Văn Hóa Ngọc Bảo', labelZh: '文化博物馆', emoji: '🏛️', accent: '#B87A28', action: 'open_museum_quiz' },
+      { id: 'calligraphy-pavilion', x: 3100, yLane: 0.14, labelVi: 'Phòng Tranh & Thư Pháp', labelZh: '', emoji: '🖌️', accent: '#2D6A62', action: 'open_calligraphy_quiz' },
+      { id: 'museum-pavilion', x: 3520, yLane: 0.14, labelVi: 'Bảo Tàng Ngọc Bảo', labelZh: '', emoji: '🏛️', accent: '#B87A28', action: 'open_museum_quiz' },
     ],
     npcs: [
       {
         id: 'culture-artist',
         name: 'Nghệ Nhân Hạc Bạch',
-        roleVi: 'Cầm Sư · Rạp Hát Cổ Nhạc',
+        roleVi: 'Cầm Sư · Nhà Hát Cổ Nhạc',
         streak: 210,
-        x: 1320,
+        x: 1080,
         lane: 0.15,
         walkSpeed: 0,
         walkRange: 0,
         avatar: { gender: 'male', hairStyle: 'prince_flow', hairColor: '#ECE8F5', outfit: 'hanfu_blue', twoHandProp: 'pipa_lute' },
-        phrases: [{ zh: '来戏院听古筝琵琶，辨别声调吧！', py: 'Lái xì yuàn tīng gǔ zhēng pí pa, biàn bié shēng diào ba!', vi: 'Vào Rạp Hát thưởng thức đàn Tỳ Bà & luyện thanh điệu nhé!' }],
+        phrases: [{ zh: '', py: '', vi: 'Mời bạn ghé Nhà Hát thưởng thức cổ nhạc hoặc dạo bước sang Thánh Đường và Chùa Đại Bảo Tự nhé!' }],
         actionOnTalk: 'open_theater_quiz',
+      },
+      {
+        id: 'culture-choir',
+        name: 'An Bình',
+        roleVi: 'Hướng dẫn viên · Thánh Đường Ngọc Bảo',
+        streak: 160,
+        x: 1810,
+        lane: 0.16,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { gender: 'female', hairStyle: 'wavy_princess', hairColor: '#5C3D2E', outfit: 'blazer_cream' },
+        phrases: [{ zh: '', py: '', vi: 'Thánh Đường Ngọc Bảo có cửa sổ kính màu tuyệt đẹp — mời bạn bước vào tham quan và thắp nến cầu bình an!' }],
+      },
+      {
+        id: 'culture-monk-greeter',
+        name: 'Tiểu Minh',
+        roleVi: 'Phật tử · Chùa Đại Bảo Tự',
+        streak: 195,
+        x: 2720,
+        lane: 0.16,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { gender: 'male', hairStyle: 'boy_short', hairColor: '#2B2330', outfit: 'kungfu_jade' },
+        phrases: [{ zh: '', py: '', vi: 'Nam Mô A Di Đà Phật! Mời bạn lên bậc đá vào Chính Điện Đại Bảo Tự vãn cảnh và xin quẻ bình an.' }],
       },
     ],
   },
@@ -1940,6 +1970,88 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
         avatar: { hairStyle: 'bob', hairColor: '#6B3E26', outfit: 'blazer_cream', glasses: 'monocle_gold' },
         phrases: [{ zh: '欢迎来到玉宝银行！今天领竹币利息吧！', py: 'Huān yíng lái dào Yù bǎo yín háng! Jīn tiān lǐng zhú bì lì xī ba!', vi: 'Chào mừng tới Ngân Hàng Ngọc Bảo! Nhận lãi suất Xu hôm nay nào!' }],
         actionOnTalk: 'open_city_bank',
+      },
+    ],
+  },
+
+  int_cathedral: {
+    id: 'int_cathedral',
+    kind: 'interior',
+    nameVi: 'Thánh Đường Ngọc Bảo',
+    nameZh: '',
+    subtitleVi: 'Không gian thánh đường yên bình rực rỡ kính màu — thắp nến gửi lời chúc bình an.',
+    width: 1480,
+    allowVehicles: false,
+    skyDayTop: '#F3EEE6',
+    skyDayBot: '#E6DCCC',
+    skyNightTop: '#1E233A',
+    skyNightBot: '#2E3452',
+    floorTop: '#EFE7D8',
+    floorBot: '#D8CCB8',
+    wallColor: '#F7F1E6',
+    wallTrim: '#C99A49',
+    portals: [
+      { id: 'exit-cathedral', x: 110, width: 110, labelVi: 'Ra Phố Văn Hóa', labelZh: '', emoji: '◀', targetScene: 'street_culture', targetX: 1520, style: 'exit', accent: '#4F6D9A' },
+    ],
+    stations: [
+      { id: 'st-cathedral-candle', x: 740, yLane: 0.34, labelVi: 'Bàn Thắp Nến Cầu Bình An', labelZh: '', emoji: '🕯️', accent: '#C99A49', action: 'open_cathedral_bless' },
+    ],
+    npcs: [
+      {
+        id: 'int-cathedral-host',
+        name: 'Cha Minh Tâm',
+        roleVi: 'Trông coi Thánh Đường Ngọc Bảo',
+        streak: 365,
+        x: 960,
+        lane: 0.25,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { gender: 'male', hairStyle: 'side_part', hairColor: '#7C7484', outfit: 'royal_scholar', glasses: 'round_scholar' },
+        phrases: [
+          { zh: '', py: '', vi: 'Chúc bạn một ngày thật an lành! Hãy thắp một ngọn nến nhỏ và gửi điều ước tốt đẹp nhé.' },
+        ],
+        actionOnTalk: 'open_cathedral_bless',
+      },
+    ],
+  },
+
+  int_temple: {
+    id: 'int_temple',
+    kind: 'interior',
+    nameVi: 'Chính Điện Đại Bảo Tự',
+    nameZh: '',
+    subtitleVi: 'Chính điện trang nghiêm hương trầm dịu nhẹ — dâng hoa sen & rút quẻ bình an.',
+    width: 1480,
+    allowVehicles: false,
+    skyDayTop: '#FBF1DF',
+    skyDayBot: '#EED6B2',
+    skyNightTop: '#261B1A',
+    skyNightBot: '#3A2824',
+    floorTop: '#D9A773',
+    floorBot: '#BD8652',
+    wallColor: '#FAF0DC',
+    wallTrim: '#B83232',
+    portals: [
+      { id: 'exit-temple', x: 110, width: 110, labelVi: 'Ra Phố Văn Hóa', labelZh: '', emoji: '◀', targetScene: 'street_culture', targetX: 2420, style: 'exit', accent: '#D97706' },
+    ],
+    stations: [
+      { id: 'st-temple-wish', x: 740, yLane: 0.34, labelVi: 'Dâng Hoa Sen & Xin Quẻ Bình An', labelZh: '', emoji: '🪷', accent: '#D97706', action: 'open_temple_wish' },
+    ],
+    npcs: [
+      {
+        id: 'int-temple-monk',
+        name: 'Sư Thầy Trí Minh',
+        roleVi: 'Trụ Trì · Chùa Đại Bảo Tự',
+        streak: 500,
+        x: 960,
+        lane: 0.25,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { gender: 'male', hairStyle: 'boy_short', hairColor: '#3A3238', outfit: 'tang_gold' },
+        phrases: [
+          { zh: '', py: '', vi: 'Tâm an vạn sự an. Mời thí chủ dâng hoa sen và rút một quẻ chúc lành cho ngày học tập hanh thông.' },
+        ],
+        actionOnTalk: 'open_temple_wish',
       },
     ],
   },

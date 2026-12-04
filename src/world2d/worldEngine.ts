@@ -181,6 +181,7 @@ export class WorldEngine {
   private npcs: LiveNpc[] = [];
   private particles: Particle[] = [];
   private weatherDrops: WeatherDrop[] = [];
+  private bubbleSpeakerHitboxes: { x: number; y: number; r: number; zh: string }[] = [];
   private nearby: NearbyInteractable | null = null;
   private lastHudPush = 0;
 
@@ -637,6 +638,26 @@ export class WorldEngine {
     const rect = this.canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+
+    // 0. Click trúng nút icon loa trên bong bóng thoại Hán tự -> đọc phát âm tiếng Trung (TTS)
+    for (const hit of this.bubbleSpeakerHitboxes) {
+      if (Math.hypot(sx - hit.x, sy - hit.y) <= hit.r + 6) {
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(hit.zh);
+            u.lang = 'zh-CN';
+            u.rate = 0.92;
+            window.speechSynthesis.speak(u);
+          } catch {
+            // Bỏ qua nếu thiết bị không hỗ trợ TTS
+          }
+        }
+        this.spawnBurst(hit.x + this.camX, hit.y, '#10B981', 'dot', 6);
+        return;
+      }
+    }
+
     // Bỏ qua các cú bấm trong vùng HUD trên/dưới, vùng cần gạt trái & cụm nút phải (tránh tự chạy sang trái!)
     if (sy < 68 || sy > this.viewH - 78) return;
     if (sx < 190 && sy > this.viewH - 195) return;
@@ -1146,6 +1167,11 @@ export class WorldEngine {
           const psx = this.petX - this.camX;
           const psy = this.laneToY(this.petLane);
           const petWalking = Math.abs(this.petX - this.playerX) > 54;
+          // Bóng đổ tiếp đất elip mờ chuẩn Art Bible (`rgba(20, 15, 30, 0.28)`) dưới chân Pet
+          ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(psx, psy + 1.5, 14, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
           drawPetBao(ctx, psx, psy, {
             dir: this.petDir,
             species: this.avatar.petSpecies,
@@ -1153,6 +1179,7 @@ export class WorldEngine {
             walking: petWalking,
             time: this.time,
             scale: 1.04,
+            hideShadow: true,
           });
         },
       });
@@ -1199,9 +1226,10 @@ export class WorldEngine {
       const bodyY = groundY - this.playerAlt + bob;
 
       const shScale = Math.max(0.35, 1 - this.playerAlt / 260);
-      ctx.fillStyle = `rgba(31, 27, 46, ${(0.24 * shScale).toFixed(2)})`;
+      // Bóng đổ tiếp đất elip mờ dưới gầm toàn bộ 16 phương tiện (`rgba(20, 15, 30, 0.28)`)
+      ctx.fillStyle = `rgba(20, 15, 30, ${(0.28 * shScale).toFixed(2)})`;
       ctx.beginPath();
-      ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 56 : 40) * shScale, 9 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 58 : 42) * shScale, 9.5 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       const speedRatio = this.playerVx / Math.max(1, veh.maxSpeed);
@@ -1269,9 +1297,9 @@ export class WorldEngine {
     } else {
       const walking = Math.abs(this.playerVx) > 8 || Math.abs(this.playerVy) > 0.05;
       const shScale = Math.max(0.45, 1 - this.playerAlt / 220);
-      ctx.fillStyle = `rgba(31, 27, 46, ${(0.22 * shScale).toFixed(2)})`;
+      ctx.fillStyle = `rgba(20, 15, 30, ${(0.28 * shScale).toFixed(2)})`;
       ctx.beginPath();
-      ctx.ellipse(sx, groundY + 1, 20 * shScale, 7 * shScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, groundY + 1.5, 20 * shScale, 7 * shScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       drawChibiCharacter(ctx, this.avatar, sx, groundY - this.playerAlt, {
@@ -1294,18 +1322,12 @@ export class WorldEngine {
 
     if (npc.def.isPandaNpc) {
       const role = npc.def.pandaRole ?? 'classic';
-      const roleIcon =
-        role === 'driver'
-          ? '🦊'
-          : role === 'postman'
-            ? '🐕'
-            : role === 'fisher'
-              ? '🐱'
-              : role === 'master'
-                ? '🐯'
-                : '🐼';
+      ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(sx, gy + 1.5, 22, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawSpecialPandaNpc(ctx, sx, gy, role, this.time, 1.46);
-      this.drawNameTag(ctx, sx, gy + 19, `${roleIcon} ${npc.def.name}`, false);
+      this.drawNameTag(ctx, sx, gy + 19, npc.def.name, false);
       return;
     }
 
@@ -1313,6 +1335,11 @@ export class WorldEngine {
       const veh = WORLD_VEHICLE_BY_ID.get(npc.def.vehicleId)!;
       const sign = npc.dir === 'left' ? -1 : 1;
       const bob = Math.sin(this.time * 3.5 + npc.homeX) * veh.bobAmp;
+      // Bóng đổ tiếp đất dưới gầm xe NPC (`rgba(20, 15, 30, 0.28)`)
+      ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(sx, gy + 2, veh.seats >= 2 ? 54 : 38, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
       const vst = {
         time: this.time,
         wheelAngle: this.time * 5 * sign,
@@ -1340,6 +1367,10 @@ export class WorldEngine {
       drawWorldVehicleFront(ctx, veh.id, vst);
       ctx.restore();
     } else {
+      ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(sx, gy + 1.5, 19, 6.6, 0, 0, Math.PI * 2);
+      ctx.fill();
       drawChibiCharacter(ctx, npc.avatar, sx, gy, {
         dir: npc.dir,
         pose: 'walk',
@@ -1348,10 +1379,11 @@ export class WorldEngine {
         phase: npc.homeX * 0.01,
         emote: npc.emote,
         scale: 1.14,
+        hideShadow: true,
       });
     }
 
-    this.drawNameTag(ctx, sx, gy + 20, `${npc.def.name} 🔥${npc.def.streak}`, false);
+    this.drawNameTag(ctx, sx, gy + 20, `${npc.def.name} · ${npc.def.streak}d`, false);
 
     // Huy hiệu Nhiệm vụ `!` (chưa nhận) / `?` (sẵn sàng trả thưởng) nhấp nháy nổi bật trên đầu NPC
     const qInfo = getNpcQuestStatus(npc.def.id);
@@ -1464,6 +1496,7 @@ export class WorldEngine {
   }
 
   private drawAllSpeechBubbles(ctx: CanvasRenderingContext2D) {
+    this.bubbleSpeakerHitboxes = [];
     for (const npc of this.npcs) {
       if (!npc.bubble) continue;
       const sx = (npc.ridingPlayer ? this.playerX - 38 : npc.x) - this.camX;
@@ -1551,7 +1584,8 @@ export class WorldEngine {
     const padY = 9;
     const zhLineH = 18;
     const pyLineH = 15;
-    const boxW = Math.min(maxContentW + padX * 2, Math.max(96, Math.max(zhMaxW, pyMaxW) + padX * 2));
+    const speakerPad = hasHanzi ? 28 : 0;
+    const boxW = Math.min(maxContentW + padX * 2 + speakerPad, Math.max(102, Math.max(zhMaxW, pyMaxW) + padX * 2 + speakerPad));
     const boxH = padY * 2 + zhLines.length * zhLineH + (pyLines.length > 0 ? 3 + pyLines.length * pyLineH : 0);
     // BẮT BUỘC gắn ô thoại theo tọa độ nhân vật `sx` (KHÔNG kẹp vào mép màn hình để tránh ô thoại trượt bỏ rơi NPC!)
     if (sx + boxW / 2 < -8 || sx - boxW / 2 > this.viewW + 8) {
@@ -1561,10 +1595,11 @@ export class WorldEngine {
     const cx = sx;
     const topY = Math.max(60, sy - boxH);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
-    ctx.strokeStyle = '#DDD3C5';
+    // Bong bóng thoại chuẩn Art Bible V4: nền kem `#FFFDF7`, viền gỗ `#5C4033`, đuôi nhọn chỉ đúng nhân vật
+    ctx.fillStyle = '#FFFDF7';
+    ctx.strokeStyle = '#5C4033';
     ctx.lineWidth = 2;
-    ctx.shadowColor = 'rgba(31, 27, 46, 0.16)';
+    ctx.shadowColor = 'rgba(20, 15, 30, 0.18)';
     ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.roundRect(cx - boxW / 2, topY, boxW, boxH, 13);
@@ -1572,31 +1607,70 @@ export class WorldEngine {
     ctx.shadowBlur = 0;
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+    // Đuôi nhọn đồng màu + viền `#5C4033`
+    ctx.fillStyle = '#FFFDF7';
     ctx.beginPath();
     ctx.moveTo(cx - 6, topY + boxH - 1);
     ctx.lineTo(cx + 6, topY + boxH - 1);
     ctx.lineTo(cx, topY + boxH + 7);
     ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#5C4033';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 6, topY + boxH);
+    ctx.lineTo(cx, topY + boxH + 7);
+    ctx.lineTo(cx + 6, topY + boxH);
+    ctx.stroke();
 
+    const textCx = cx - speakerPad * 0.45;
     ctx.textAlign = 'center';
     let curY = topY + padY + 13;
-    ctx.fillStyle = ART_INK;
+    ctx.fillStyle = '#352832';
     ctx.font = zhFont;
     for (const ln of zhLines) {
-      ctx.fillText(ln, cx, curY);
+      ctx.fillText(ln, textCx, curY);
       curY += zhLineH;
     }
 
     if (pyLines.length > 0) {
       curY += 1;
-      ctx.fillStyle = '#5D5670';
+      ctx.fillStyle = '#0D826C';
       ctx.font = pyFont;
       for (const ln of pyLines) {
-        ctx.fillText(ln, cx, curY);
+        ctx.fillText(ln, textCx, curY);
         curY += pyLineH;
       }
+    }
+
+    // Thêm nút icon loa nhỏ bấm nghe phát âm tiếng Trung (TTS) khi bóng thoại chứa Hán tự
+    if (hasHanzi) {
+      const spX = cx + boxW / 2 - 16;
+      const spY = topY + boxH / 2;
+      ctx.fillStyle = '#10B981';
+      ctx.strokeStyle = '#352832';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(spX, spY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Biểu tượng loa vector trắng
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.moveTo(spX - 4.5, spY - 2.2);
+      ctx.lineTo(spX - 1.8, spY - 2.2);
+      ctx.lineTo(spX + 1.4, spY - 4.8);
+      ctx.lineTo(spX + 1.4, spY + 4.8);
+      ctx.lineTo(spX - 1.8, spY + 2.2);
+      ctx.lineTo(spX - 4.5, spY + 2.2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(spX + 1.8, spY, 3.2, -0.7, 0.7);
+      ctx.stroke();
+      this.bubbleSpeakerHitboxes.push({ x: spX, y: spY, r: 12, zh: primaryText });
     }
     ctx.restore();
   }

@@ -158,7 +158,7 @@ export function openOtpGate(opts: OtpGateOptions): void {
   const safeEmail = escapeHtml(opts.email);
   backdrop.innerHTML = `
     <div class="modal-card" role="dialog" aria-modal="true" aria-label="Nhập mã xác nhận" style="max-width:420px;text-align:center;">
-      <img src="bao/bao-clay.webp" alt="Bao" style="width:96px;height:96px;object-fit:contain;display:block;margin:0 auto 8px;" />
+      <img src="characters/nhan-vat_hanfu_blue.png" alt="Yubao" style="width:96px;height:96px;object-fit:contain;object-position:bottom center;display:block;margin:0 auto 8px;" />
       <h2 style="margin:0 0 6px;">Nhập mã xác nhận 📧</h2>
       ${
         configured

@@ -12,10 +12,15 @@ import {
   type FishSpeciesDef,
   type FishingRodDef,
 } from './fishingCatalog';
+import {
+  drawCityBuildingSpriteIfAvailable,
+  drawFishFromAtlasIfAvailable,
+} from './assetLoader';
 import { drawChibiCharacter } from './characterRenderer';
 import { DEFAULT_FEMALE_AVATAR, DEFAULT_MALE_AVATAR } from './types';
 
-const INK = '#3B2A2E';
+const INK = '#352832';
+const FISH_INDEX_BY_ID = new Map(Array.from(FISH_BY_ID.keys()).map((id, idx) => [id, idx]));
 
 /** Vẽ hình minh họa 2D cel-shading của 1 loài cá tại tâm `(cx, cy)` với tỉ lệ `scale` (chuẩn 1.0 = ~120×72px). */
 export function drawFishIllustration(
@@ -28,6 +33,12 @@ export function drawFishIllustration(
 ): void {
   const sp = typeof fishOrId === 'string' ? FISH_BY_ID.get(fishOrId) : fishOrId;
   if (!sp) return;
+
+  // Ưu tiên Atlas 9x9 `.webp` chuẩn V4 (`fishing/fish-atlas.webp`) nếu đã có file
+  const atlasIdx = FISH_INDEX_BY_ID.get(sp.id) ?? -1;
+  if (atlasIdx >= 0 && drawFishFromAtlasIfAvailable(ctx, atlasIdx, cx, cy, 86 * scale)) {
+    return;
+  }
 
   const wag = Math.sin(time * 4.2) * 0.08;
   ctx.save();
@@ -591,7 +602,7 @@ export function drawFishIllustration(
   ctx.restore();
 }
 
-/** Vẽ bóng cá dưới mặt nước gần phao — cá càng hiếm bóng càng to (SPEC mục 9 Bước 1). */
+/** Vẽ bóng cá dưới mặt nước — 4 kích cỡ rõ rệt tương ứng Thường / Hiếm / Cực hiếm / Thần thoại, bơi uốn lượn tự nhiên. */
 export function drawWaterFishShadow(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -600,27 +611,42 @@ export function drawWaterFishShadow(
   angleRad: number,
   time: number,
 ): void {
-  const scale = 0.65 + Math.min(6, Math.max(1, shadowTier)) * 0.24;
-  const wag = Math.sin(time * 6) * 0.16;
+  // Chuẩn hóa 4 bậc kích cỡ rõ ràng: 1 Thường (0.72), 2-3 Hiếm (1.0), 4 Cực hiếm (1.32), 5-6 Thần thoại (1.72)
+  const bucket = shadowTier >= 5 ? 4 : shadowTier >= 4 ? 3 : shadowTier >= 2 ? 2 : 1;
+  const scale = bucket === 1 ? 0.72 : bucket === 2 ? 1.02 : bucket === 3 ? 1.34 : 1.72;
+  const wag = Math.sin(time * (6.2 - bucket * 0.45)) * 0.22;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angleRad);
   ctx.scale(scale, scale);
-  ctx.fillStyle = shadowTier >= 5 ? 'rgba(18, 42, 74, 0.56)' : 'rgba(18, 42, 74, 0.36)';
+
+  // Vây ngực hai bên uốn nhẹ
+  ctx.fillStyle = bucket >= 4 ? 'rgba(12, 34, 62, 0.56)' : 'rgba(14, 38, 66, 0.36)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, 18, 7.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(2, -8, 6, 3.2, -0.5 + wag * 0.4, 0, Math.PI * 2);
+  ctx.ellipse(2, 8, 6, 3.2, 0.5 - wag * 0.4, 0, Math.PI * 2);
   ctx.fill();
+
+  // Thân bóng mềm có độ cong tự nhiên
   ctx.beginPath();
-  ctx.moveTo(-14, 0);
-  ctx.lineTo(-26, -7 + wag * 14);
-  ctx.lineTo(-26, 7 + wag * 14);
+  ctx.ellipse(0, 0, 19, 7.6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Đuôi cá xòe uốn lượn theo sóng
+  ctx.beginPath();
+  ctx.moveTo(-15, 0);
+  ctx.quadraticCurveTo(-22, -4 + wag * 12, -28, -8 + wag * 18);
+  ctx.quadraticCurveTo(-24, wag * 10, -28, 8 + wag * 18);
+  ctx.quadraticCurveTo(-22, 4 + wag * 12, -15, 0);
   ctx.closePath();
   ctx.fill();
-  if (shadowTier >= 5) {
-    ctx.strokeStyle = shadowTier === 6 ? 'rgba(56, 189, 248, 0.65)' : 'rgba(250, 204, 21, 0.65)';
+
+  // Viền ánh sáng nhẹ cho Cực hiếm / Thần thoại
+  if (bucket >= 3) {
+    ctx.strokeStyle = bucket >= 4 ? 'rgba(56, 189, 248, 0.72)' : 'rgba(250, 204, 21, 0.58)';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.ellipse(0, 0, 21, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 22, 10.5, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.restore();
@@ -641,6 +667,8 @@ export function drawFishingRod(
     scale?: number;
     time?: number;
     showLine?: boolean;
+    /** Độ căng dây câu: 0 = dây chùng tự nhiên khi chờ, 1 = căng cong theo lực kéo cá. */
+    lineTension?: number;
     bobberOffset?: { dx: number; dy: number };
   } = {},
 ): { tipX: number; tipY: number } {
@@ -731,24 +759,35 @@ export function drawFishingRod(
   ctx.arc(14, -3, 2.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Dây câu & Phao nổi đỏ-trắng
+  // Dây câu Bézier (`quadraticCurveTo`) — tự chùng khi chờ và căng cong theo lực kéo cá!
   if (opts.showLine) {
     const bx = opts.bobberOffset ? opts.bobberOffset.dx : tipX + 12;
     const by = opts.bobberOffset ? opts.bobberOffset.dy : 22;
-    ctx.strokeStyle = rod.tier >= 7 ? '#FDE047' : 'rgba(255,255,255,0.88)';
-    ctx.lineWidth = 1.5;
+    const tension = Math.max(0, Math.min(1, opts.lineTension ?? 0));
+    const midX = (tipX + bx) * 0.5;
+    const midY = (tipY + by) * 0.5;
+    const sag = (1 - tension) * 26 + Math.sin(time * (tension > 0.5 ? 24 : 3)) * (tension > 0.5 ? 2.5 : 3.2);
+    const ctrlLineX = midX + (tension > 0.5 ? (bx - tipX) * 0.08 : 0);
+    const ctrlLineY = midY + sag - tension * 12;
+
+    ctx.strokeStyle = rod.tier >= 7 ? '#FDE047' : tension > 0.5 ? '#FFFBEB' : 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = tension > 0.5 ? 1.9 : 1.5;
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
-    ctx.quadraticCurveTo((tipX + bx) * 0.5, Math.max(tipY, by) - 6, bx, by);
+    ctx.quadraticCurveTo(ctrlLineX, ctrlLineY, bx, by);
     ctx.stroke();
 
-    // Vòng gợn sóng quanh phao
-    const ripple = 8 + Math.sin(time * 5) * 2.5;
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.ellipse(bx, by + 3, ripple, 3.2, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    // 2 vòng gợn sóng lan tỏa mượt quanh phao
+    const ripple1 = 8 + ((time * 12) % 14);
+    const ripple2 = 8 + ((time * 12 + 7) % 14);
+    for (const r of [ripple1, ripple2]) {
+      const a = Math.max(0, 1 - (r - 8) / 14) * 0.72;
+      ctx.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.ellipse(bx, by + 3, r, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Phao câu tròn đỏ-trắng cel-shading
     ctx.fillStyle = '#FFFFFF';
@@ -757,7 +796,7 @@ export function drawFishingRod(
     ctx.beginPath();
     ctx.arc(bx, by, 5.5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#EE4B6A';
+    ctx.fillStyle = '#F43F5E';
     ctx.beginPath();
     ctx.arc(bx, by, 5.5, Math.PI, Math.PI * 2);
     ctx.fill();
@@ -784,6 +823,26 @@ export function drawFishShopStall(
   time = 0,
   labelVi = 'Tiệm Cá',
 ): void {
+  // Ưu tiên sprite `.webp` chuẩn V4 (`world/buildings/city_tiem_ca_ho_tay.webp`) nếu đã có file
+  if (drawCityBuildingSpriteIfAvailable(ctx, 'city_tiem_ca_ho_tay', cx, groundY + 6, 178, night)) {
+    ctx.save();
+    ctx.translate(cx, groundY);
+    ctx.fillStyle = '#10B981';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-58, -196, 116, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 11.5px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelVi, 0, -185);
+    ctx.restore();
+    return;
+  }
+
   ctx.save();
   ctx.translate(cx, groundY);
   ctx.lineJoin = 'round';
@@ -986,8 +1045,8 @@ export function drawFishShopStall(
     ctx.fillRect(lx + sway - 4, -69, 8, 3);
   }
 
-  // Thẻ tên tiếng Việt gọn phía trên nóc
-  ctx.fillStyle = '#15B89A';
+  // Thẻ tên tiếng Việt gọn phía trên nóc (không dùng emoji hệ thống)
+  ctx.fillStyle = '#10B981';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -996,7 +1055,7 @@ export function drawFishShopStall(
   ctx.stroke();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 11px "Segoe UI", Arial, sans-serif';
-  ctx.fillText(`🐟 ${labelVi}`, 0, -148);
+  ctx.fillText(labelVi, 0, -148);
 
   ctx.restore();
 }

@@ -675,7 +675,7 @@ export function openMyHomesModal(ctx: HousingModalContext): void {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
         <div>
           <h3 style="margin:0;font-size:19.5px;color:#0F172A;">🔑 Nhà Của Tôi (Quản Lý & Xếp Hạng)</h3>
-          <div style="font-size:12px;color:#64748B;">Chọn nhà đang ở · Xem Phiếu Hạ Tầng · Thăm nhà bạn bè (Mua nhà mới tại Tiệm Địa Ốc trên phố)</div>
+          <div style="font-size:12px;color:#64748B;">Chọn nhà đang ở · Xem tiện nghi căn nhà · Thăm nhà bạn bè</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
       </div>
