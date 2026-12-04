@@ -234,6 +234,7 @@ export const WORLD2D_PUBLIC_ASSETS: readonly string[] = [
   "vehicles/xe_xe-the-thao.webp",
   "world/buildings/city_chua_dai_bao.png",
   "world/buildings/city_nha_tho_lon.png",
+  "world/buildings/city_quan_tra_sua.webp",
   "world/buildings/nha_lau_den_long.png",
   "world/interiors/int_real_estate.jpg",
 ] as const;

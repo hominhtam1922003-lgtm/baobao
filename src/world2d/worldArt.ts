@@ -1785,17 +1785,18 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
       const target = p.targetScene;
       const cityAsset = mapPortalSceneToCityAsset(target);
       const isLandmarkGiant = target === 'int_cathedral' || target === 'int_temple';
-      const spriteTargetH = target === 'int_cathedral' ? 308 : target === 'int_temple' ? 292 : 254;
-      if (cityAsset && drawCityBuildingSpriteIfAvailable(ctx, cityAsset, 0, isLandmarkGiant ? 20 : 8, spriteTargetH, night)) {
-        // Bảng tên tiếng Việt nổi bật & chỉ dẫn (E) Vào khi lại gần cửa
+      const spriteTargetH = target === 'int_cathedral' ? 326 : target === 'int_temple' ? 312 : 298;
+      if (cityAsset && drawCityBuildingSpriteIfAvailable(ctx, cityAsset, 0, isLandmarkGiant ? 20 : 10, spriteTargetH, night)) {
+        // Đặt tên tiếng Việt gọn vào bảng gỗ mặt tiền (nếu là công trình chuẩn V4 trực diện) & hiện chỉ dẫn (E) Vào khi lại gần
+        const plaqueY = isLandmarkGiant ? -spriteTargetH + 28 : -Math.round(spriteTargetH * 0.485);
         drawArtPill(
           ctx,
           0,
-          -spriteTargetH + (isLandmarkGiant ? 28 : 8) + (isNear ? pulse * 0.35 : 0),
+          plaqueY + (isNear ? pulse * 0.35 : 0),
           isNear ? `${p.labelVi} (E)` : p.labelVi,
-          isNear ? p.accent : '#FAF6F0',
-          isNear ? '#FFFFFF' : '#352832',
-          p.accent,
+          isNear ? p.accent : '#8C5230',
+          '#FFFDF5',
+          '#FFD046',
         );
         ctx.restore();
         continue;
