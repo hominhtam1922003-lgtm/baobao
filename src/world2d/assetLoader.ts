@@ -193,16 +193,7 @@ export function drawCityBuildingSpriteIfAvailable(
 
 /** Chiến lược sơn Chroma chuẩn V4 Phần 4 cho toàn bộ 16 phương tiện. */
 export function getVehicleChromaMode(vehicleId: string): VehicleChromaMode {
-  if (vehicleId === 'sieu-moto-cyber' || vehicleId === 'van-truot') return 'hue';
-  if (
-    vehicleId === 'thuyen-rong' ||
-    vehicleId === 'ngu-kiem' ||
-    vehicleId === 'xe-keo-co-phong' ||
-    vehicleId === 'may-can-dau' ||
-    vehicleId === 'phi-thuyen-tre' ||
-    vehicleId === 'bach-ma-co-phong' ||
-    vehicleId === 'tham-bay-don-hoang'
-  ) {
+  if (vehicleId === 'ngu-kiem' || vehicleId === 'truc-thang') {
     return 'fixed';
   }
   return '2layer';

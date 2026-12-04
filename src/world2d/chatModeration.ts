@@ -615,8 +615,31 @@ export function validateDisplayName(rawName: string): ModerationResult {
 }
 
 const AUTO_MOD_REPORTS_KEY = 'yubao-world2d-auto-mod-reports-v1';
+const CHAT_MUTE_UNTIL_KEY = 'yubao-world2d-chat-mute-until-v1';
 const CHAT_MUTE_24H_MS = 24 * 60 * 60 * 1000;
 const GLOBAL_CHANNEL_COOLDOWN_MS = 10_000; // Kênh Tổng: 1 tin / 10 giây (Phần A mục 4)
+
+function loadPersistedMuteUntil(): number {
+  try {
+    const raw = localStorage.getItem(CHAT_MUTE_UNTIL_KEY);
+    const val = Number(raw ?? '0');
+    return Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function savePersistedMuteUntil(untilMs: number): void {
+  try {
+    if (untilMs > Date.now()) {
+      localStorage.setItem(CHAT_MUTE_UNTIL_KEY, String(untilMs));
+    } else {
+      localStorage.removeItem(CHAT_MUTE_UNTIL_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadAutoModReports(): AutoModerationReport[] {
   try {
@@ -654,6 +677,14 @@ export class ChatRateLimiter {
   private severeSafetyViolations = 0;
   private severeBlockedSamples: string[] = [];
   private mutedUntil = 0;
+  private persistMute: boolean;
+
+  constructor(opts?: { persistMute?: boolean }) {
+    this.persistMute = opts?.persistMute ?? false;
+    if (this.persistMute) {
+      this.mutedUntil = loadPersistedMuteUntil();
+    }
+  }
 
   public getGlobalCooldownRemainingMs(nowMs = Date.now()): number {
     if (this.lastGlobalSentAt <= 0) return 0;
@@ -709,6 +740,7 @@ export class ChatRateLimiter {
         this.severeBlockedSamples.push(String(rawInput ?? '').trim().slice(0, 140));
         if (this.severeSafetyViolations >= 3) {
           this.mutedUntil = nowMs + CHAT_MUTE_24H_MS;
+          if (this.persistMute) savePersistedMuteUntil(this.mutedUntil);
           const autoReport: AutoModerationReport = {
             id: `AUTO-RPT-${nowMs.toString(36).toUpperCase()}`,
             createdAt: nowMs,

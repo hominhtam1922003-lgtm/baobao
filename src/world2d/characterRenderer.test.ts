@@ -160,10 +160,10 @@ describe('characterRenderer — A1 Master Chibi Side-View Rig', () => {
     }
   });
 
-  it('chỉ duy nhất xe-dap dùng ride_bike (đạp chân); mọi xe có động cơ (xe-may, vespa-kem, sieu-moto-cyber) & ngựa dùng ride_moto chân đặt yên', () => {
+  it('chỉ duy nhất xe-dap dùng ride_bike (đạp chân); xe máy & xe đạp điện dùng ride_moto chân đặt yên', () => {
     const bikePoseIds = WORLD_VEHICLES.filter((v) => v.riderPose === 'ride_bike').map((v) => v.id);
     expect(bikePoseIds).toEqual(['xe-dap']);
-    for (const id of ['xe-may', 'vespa-kem', 'sieu-moto-cyber', 'bach-ma-co-phong']) {
+    for (const id of ['xe-may', 'xe-dap-dien']) {
       const v = WORLD_VEHICLES.find((x) => x.id === id);
       expect(v?.riderPose, id).toBe('ride_moto');
     }

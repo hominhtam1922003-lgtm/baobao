@@ -3881,6 +3881,138 @@ export async function handleLegalStatus(request, env, nowMs = Date.now(), fetchI
   }
 }
 
+// ---------- Safety & Moderation Reports (F2 — Gói Fix 04/12/2026) ----------
+
+const SAFETY_REPORTS_INDEX_KEY = 'safety:reports:index:v1';
+const SAFETY_REPORTS_MAX = 200;
+const SAFETY_REPORTS_TTL_SECONDS = 90 * 24 * 3600; // lưu 90 ngày
+const SAFETY_RATE_LIMIT_PER_HOUR = 20;
+
+export async function handleSafetySubmitReport(request, env, nowMs = Date.now()) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-json' });
+  }
+  const kind = ['player_report', 'auto_chat_mod', 'bug_report'].includes(body?.kind)
+    ? body.kind
+    : 'player_report';
+  const targetOrCategory = String(body?.targetOrCategory ?? '').trim().slice(0, 100);
+  const reason = String(body?.reason ?? '').trim().slice(0, 120);
+  const details = String(body?.details ?? '').trim().slice(0, 800);
+  if (!targetOrCategory || !reason) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'missing-fields' });
+  }
+
+  // Giới hạn tần suất theo IP chống spam KV
+  const ip =
+    request.headers.get('CF-Connecting-IP') ||
+    request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() ||
+    'unknown';
+  const hourBucket = Math.floor(nowMs / 3_600_000);
+  const rateKey = `safety:rate:${ip}:${hourBucket}`;
+  const curCount = Number((await env.OTP_KV.get(rateKey)) || 0);
+  if (curCount >= SAFETY_RATE_LIMIT_PER_HOUR) {
+    return jsonResponse(request, env, 429, { ok: false, error: 'rate-limited' });
+  }
+
+  // Nếu có Firebase ID token hợp lệ thì gắn kèm uid thật (không bắt buộc để khách vẫn báo cáo được)
+  let reporterUid = null;
+  try {
+    const auth = await authenticateShopCaller(request, env, nowMs);
+    if (auth?.uid) reporterUid = auth.uid;
+  } catch {
+    reporterUid = null;
+  }
+
+  const chatContext = Array.isArray(body?.chatContext)
+    ? body.chatContext
+        .map((line) => String(line ?? '').trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(-15)
+    : [];
+
+  const reportId =
+    String(body?.ticketId ?? '')
+      .trim()
+      .replace(/[^A-Za-z0-9_-]/g, '')
+      .slice(0, 48) || `RPT-${nowMs.toString(36).toUpperCase()}`;
+
+  const entry = {
+    id: reportId,
+    kind,
+    reporterUid,
+    reporterName: String(body?.reporterName ?? 'Người chơi').trim().slice(0, 60),
+    targetOrCategory,
+    reason,
+    details,
+    sceneName: String(body?.sceneName ?? '').trim().slice(0, 80),
+    channel: String(body?.channel ?? '').trim().slice(0, 24),
+    chatContext,
+    muteDurationMs: Number(body?.muteDurationMs ?? 0) || 0,
+    receivedAt: new Date(nowMs).toISOString(),
+    receivedAtMs: nowMs,
+    status: 'open',
+  };
+
+  await env.OTP_KV.put(`safety:report:${reportId}`, JSON.stringify(entry), {
+    expirationTtl: SAFETY_REPORTS_TTL_SECONDS,
+  });
+
+  let indexList = [];
+  try {
+    const rawIdx = await env.OTP_KV.get(SAFETY_REPORTS_INDEX_KEY);
+    const parsed = rawIdx ? JSON.parse(rawIdx) : [];
+    if (Array.isArray(parsed)) indexList = parsed;
+  } catch {
+    indexList = [];
+  }
+  const nextIndex = [entry, ...indexList.filter((r) => r && r.id !== reportId)].slice(0, SAFETY_REPORTS_MAX);
+  await env.OTP_KV.put(SAFETY_REPORTS_INDEX_KEY, JSON.stringify(nextIndex), {
+    expirationTtl: SAFETY_REPORTS_TTL_SECONDS,
+  });
+  await env.OTP_KV.put(rateKey, String(curCount + 1), { expirationTtl: 3700 });
+
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    id: reportId,
+    receivedAt: entry.receivedAt,
+  });
+}
+
+export async function handleSafetyAdminListReports(request, env) {
+  if (!env || !env.OTP_KV || !env.ADMIN_SECRET) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'admin-not-configured' });
+  }
+  const providedSecret = extractAuthTokenFromHeaders(request, ['X-Admin-Secret', 'Authorization']);
+  if (!providedSecret || !(await timingSafeEqualSecret(providedSecret, String(env.ADMIN_SECRET).trim()))) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const url = new URL(request.url);
+  const kindFilter = url.searchParams.get('kind');
+  const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
+  let reports = [];
+  try {
+    const rawIdx = await env.OTP_KV.get(SAFETY_REPORTS_INDEX_KEY);
+    const parsed = rawIdx ? JSON.parse(rawIdx) : [];
+    if (Array.isArray(parsed)) reports = parsed;
+  } catch {
+    reports = [];
+  }
+  if (kindFilter) {
+    reports = reports.filter((r) => r && r.kind === kindFilter);
+  }
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    count: reports.length,
+    reports: reports.slice(0, limit),
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -3987,6 +4119,12 @@ export default {
     }
     if (url.pathname === '/legal/status' && request.method === 'GET') {
       return handleLegalStatus(request, env);
+    }
+    if (url.pathname === '/safety/report' && request.method === 'POST') {
+      return handleSafetySubmitReport(request, env);
+    }
+    if (url.pathname === '/safety/admin/reports' && request.method === 'GET') {
+      return handleSafetyAdminListReports(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

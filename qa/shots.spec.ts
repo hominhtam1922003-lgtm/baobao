@@ -14,11 +14,12 @@
 import { test, type BrowserContext, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 const OUT_ROOT =
   process.env.QA_OUT_DIR ??
-  path.join(process.env.HOME ?? '', 'workspace', 'your_files', 'yubao-qa');
+  path.join(process.env.HOME ?? process.env.USERPROFILE ?? os.homedir(), 'workspace', 'your_files', 'yubao-qa');
 const RUN_DIR = path.join(
   OUT_ROOT,
   `run-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}`,

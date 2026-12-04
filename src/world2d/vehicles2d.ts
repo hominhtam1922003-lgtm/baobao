@@ -15,6 +15,10 @@ export interface SeatPoint {
   scale: number;
 }
 
+export type VehicleCurrency = 'xu' | 'jade' | 'jade_paid';
+export type VehicleTier = 'normal' | 'legendary';
+export type VehicleAccelTierVi = 'Chậm' | 'Vừa' | 'Nhanh' | 'Nhanh nhất';
+
 export interface WorldVehicleSpec {
   id: string;
   nameVi: string;
@@ -22,6 +26,9 @@ export interface WorldVehicleSpec {
   pinyin: string;
   emoji: string;
   controller: VehicleControllerKind;
+  /** Tốc độ hiển thị chuẩn theo bảng Phần D (km/h) */
+  speedKmh: number;
+  accelTierVi: VehicleAccelTierVi;
   maxSpeed: number;
   accel: number;
   friction: number;
@@ -32,6 +39,12 @@ export interface WorldVehicleSpec {
   defaultColor: string;
   chromaColors: { id: string; name: string; hex: string }[];
   seats: number;
+  currency: VehicleCurrency;
+  price: number;
+  tier: VehicleTier;
+  raceEligible: boolean;
+  /** Nếu có (vd Phi Kiếm): được mở miễn phí khi đạt học vị này */
+  unlockRankTitle?: string;
   priceLabel: string;
   actionLabel: string;
   actionBubble: { zh: string; py: string; vi: string };
@@ -51,42 +64,88 @@ export interface VehicleRenderState {
 }
 
 export const WORLD_VEHICLES: WorldVehicleSpec[] = [
+  // ==================== 11 XE THƯỜNG (SPEC PHẦN D) ====================
   {
     id: 'xe-dap',
-    nameVi: 'Xe đạp tre xanh',
+    nameVi: 'Xe Đạp',
     nameZh: '自行车',
     pinyin: 'zì xíng chē',
     emoji: '🚲',
     controller: 'bike',
-    maxSpeed: 260,
-    accel: 960,
+    speedKmh: 15,
+    accelTierVi: 'Chậm',
+    maxSpeed: 240,
+    accel: 680,
     friction: 6.5,
     tiltAmount: 0.05,
-    bobAmp: 2.2,
+    bobAmp: 2.0,
     riderPose: 'ride_bike',
     hideShoes: false,
     defaultColor: '#2EC49E',
     chromaColors: [
-      { id: 'mint', name: 'Tre Xanh', hex: '#2EC49E' },
+      { id: 'mint', name: 'Xanh Bạc Hà', hex: '#2EC49E' },
       { id: 'peach', name: 'Hồng Đào', hex: '#FF7FA0' },
       { id: 'sky', name: 'Xanh Trời', hex: '#3AA6E8' },
       { id: 'gold', name: 'Vàng Mật', hex: '#F5B82E' },
     ],
-    seats: 1,
-    priceLabel: 'Miễn phí · Tập lái',
+    seats: 2,
+    currency: 'xu',
+    price: 6000,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '6.000 Xu · 2 ghế · 15 km/h',
     actionLabel: 'Bấm chuông',
     actionBubble: { zh: '叮铃铃！借过一下！', py: 'Dīng líng líng! Jiè guò yí xià!', vi: 'Kính coong! Cho qua chút nha!' },
     driverSeat: { x: -12, y: -20, scale: 1.0 },
+    passengerSeat: { x: -30, y: -24, scale: 0.9 },
     petSeat: { x: 30, y: -35, scale: 0.78 },
     baseHoverY: 0,
   },
   {
+    id: 'xe-dap-dien',
+    nameVi: 'Xe Đạp Điện',
+    nameZh: '电动车',
+    pinyin: 'diàn dòng chē',
+    emoji: '🛴',
+    controller: 'bike',
+    speedKmh: 28,
+    accelTierVi: 'Vừa',
+    maxSpeed: 310,
+    accel: 940,
+    friction: 5.8,
+    tiltAmount: 0.06,
+    bobAmp: 1.6,
+    riderPose: 'ride_moto',
+    hideShoes: false,
+    defaultColor: '#3AA6E8',
+    chromaColors: [
+      { id: 'sky', name: 'Xanh Trời', hex: '#3AA6E8' },
+      { id: 'mint', name: 'Bạc Hà', hex: '#2EC49E' },
+      { id: 'peach', name: 'Hồng Kem', hex: '#FF85A2' },
+      { id: 'cream', name: 'Trắng Sữa', hex: '#FFF4E0' },
+    ],
+    seats: 2,
+    currency: 'xu',
+    price: 15000,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '15.000 Xu · 2 ghế · 28 km/h',
+    actionLabel: 'Tăng ga êm',
+    actionBubble: { zh: '电动车出发啦！', py: 'Diàn dòng chē chū fā la!', vi: 'Xe đạp điện lướt phố êm ru!' },
+    driverSeat: { x: -6, y: -24, scale: 0.96 },
+    passengerSeat: { x: -28, y: -27, scale: 0.9 },
+    petSeat: { x: 26, y: -34, scale: 0.78 },
+    baseHoverY: 0,
+  },
+  {
     id: 'xe-may',
-    nameVi: 'Xe máy thể thao dạo phố',
+    nameVi: 'Xe Máy',
     nameZh: '摩托车',
     pinyin: 'mó tuō chē',
     emoji: '🛵',
     controller: 'bike',
+    speedKmh: 50,
+    accelTierVi: 'Nhanh',
     maxSpeed: 390,
     accel: 1380,
     friction: 5.0,
@@ -103,7 +162,11 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
       { id: 'gold', name: 'Vàng Mật Ong', hex: '#F5B82E' },
     ],
     seats: 2,
-    priceLabel: '120 Ngọc · 2 chỗ · 50 km/h',
+    currency: 'jade',
+    price: 120,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '120 Ngọc · 2 ghế · 50 km/h',
     actionLabel: 'Bốc ga',
     actionBubble: { zh: '出发啦！好快呀！', py: 'Chū fā la! Hǎo kuài ya!', vi: 'Xuất phát nào! Nhanh quá đi!' },
     driverSeat: { x: -2, y: -26, scale: 0.94 },
@@ -112,103 +175,379 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     baseHoverY: 0,
   },
   {
-    id: 'xe-hoi',
-    nameVi: 'Ô tô mui trần 2 chỗ',
-    nameZh: '敞篷车',
-    pinyin: 'chǎng péng chē',
+    id: 'xe-hoi-nho',
+    nameVi: 'Xe Hơi Nhỏ',
+    nameZh: '小轿车',
+    pinyin: 'xiǎo jiào chē',
     emoji: '🚗',
     controller: 'car',
-    maxSpeed: 460,
-    accel: 1300,
-    friction: 4.3,
+    speedKmh: 55,
+    accelTierVi: 'Vừa',
+    maxSpeed: 415,
+    accel: 1050,
+    friction: 4.6,
     tiltAmount: 0.04,
-    bobAmp: 1.4,
+    bobAmp: 1.3,
     riderPose: 'sit_car',
     hideShoes: true,
-    defaultColor: '#FFD046',
+    defaultColor: '#8CE8D2',
     chromaColors: [
+      { id: 'mint', name: 'Bạc Hà Kem', hex: '#8CE8D2' },
+      { id: 'peach', name: 'Hồng Đào', hex: '#FFB3C6' },
+      { id: 'butter', name: 'Vàng Bơ', hex: '#FFE082' },
+      { id: 'sky', name: 'Xanh Trời', hex: '#7EC8F2' },
+    ],
+    seats: 4,
+    currency: 'xu',
+    price: 40000,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '40.000 Xu · 4 ghế · 55 km/h',
+    actionLabel: 'Bấm còi',
+    actionBubble: { zh: '小汽车滴答走！', py: 'Xiǎo qì chē dī dā zǒu!', vi: 'Xe hơi nhỏ gọn vi vu dạo phố!' },
+    driverSeat: { x: 10, y: -15, scale: 0.88 },
+    passengerSeat: { x: -18, y: -15, scale: 0.86 },
+    petSeat: { x: -24, y: -26, scale: 0.76 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'xe-hoi',
+    nameVi: 'Ô Tô Con',
+    nameZh: '轿车',
+    pinyin: 'jiào chē',
+    emoji: '🚘',
+    controller: 'car',
+    speedKmh: 65,
+    accelTierVi: 'Vừa',
+    maxSpeed: 450,
+    accel: 1150,
+    friction: 4.3,
+    tiltAmount: 0.04,
+    bobAmp: 1.3,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#3AB4F2',
+    chromaColors: [
+      { id: 'azure', name: 'Xanh Biển', hex: '#3AB4F2' },
       { id: 'yellow', name: 'Vàng Nắng', hex: '#FFD046' },
       { id: 'coral', name: 'Hồng San Hô', hex: '#FF6B88' },
-      { id: 'azure', name: 'Xanh Biển', hex: '#3AB4F2' },
       { id: 'mint', name: 'Xanh Bạc Hà', hex: '#28C7A5' },
     ],
-    seats: 2,
-    priceLabel: '260 Ngọc · 2 chỗ ngồi',
+    seats: 4,
+    currency: 'jade',
+    price: 260,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '260 Ngọc · 4 ghế · 65 km/h',
     actionLabel: 'Bấm còi',
-    actionBubble: { zh: '嘀嘀！上车一起兜风吧！', py: 'Dī dī! Shàng chē yì qǐ dōu fēng ba!', vi: 'Bíp bíp! Lên xe đi hóng gió nào!' },
+    actionBubble: { zh: '嘀嘀！上车一起兜风吧！', py: 'Dī dī! Shàng chē yì qǐ dōu fēng ba!', vi: 'Bíp bíp! Lên ô tô đi hóng gió nào!' },
     driverSeat: { x: 2, y: -15, scale: 0.92 },
     passengerSeat: { x: -24, y: -15, scale: 0.9 },
     petSeat: { x: -25, y: -36, scale: 0.86 },
     baseHoverY: 0,
   },
   {
-    id: 'thuyen-rong',
-    nameVi: 'Thuyền rồng lễ hội',
-    nameZh: '龙舟',
-    pinyin: 'lóng zhōu',
-    emoji: '🐉',
-    controller: 'boat',
-    maxSpeed: 350,
-    accel: 950,
-    friction: 3.6,
-    tiltAmount: 0.05,
-    bobAmp: 5.5,
+    id: 'o-to-mui-tran',
+    nameVi: 'Ô Tô Mui Trần',
+    nameZh: '敞篷车',
+    pinyin: 'chǎng péng chē',
+    emoji: '🏎️',
+    controller: 'car',
+    speedKmh: 70,
+    accelTierVi: 'Nhanh',
+    maxSpeed: 475,
+    accel: 1380,
+    friction: 4.1,
+    tiltAmount: 0.045,
+    bobAmp: 1.2,
     riderPose: 'sit_car',
     hideShoes: true,
-    defaultColor: '#E83D5B',
+    defaultColor: '#FFD046',
     chromaColors: [
-      { id: 'crimson', name: 'Đỏ Hoàng Gia', hex: '#E83D5B' },
-      { id: 'jade', name: 'Ngọc Bích', hex: '#19A88C' },
-      { id: 'gold', name: 'Hoàng Kim', hex: '#F5B82E' },
+      { id: 'yellow', name: 'Vàng Nắng', hex: '#FFD046' },
+      { id: 'crimson', name: 'Đỏ Đam Mê', hex: '#EE3B58' },
+      { id: 'mint', name: 'Ngọc Bích', hex: '#19C29F' },
+      { id: 'cream', name: 'Trắng Ngọc Trai', hex: '#FFF4E0' },
     ],
-    seats: 2,
-    priceLabel: '220 Ngọc · Lướt hồ',
-    actionLabel: 'Đánh trống hội',
-    actionBubble: { zh: '咚咚锵！划龙舟啦！', py: 'Dōng dōng qiāng! Huá lóng zhōu la!', vi: 'Tùng tùng xèng! Đua thuyền rồng thôi!' },
-    driverSeat: { x: -8, y: -12, scale: 0.92 },
-    passengerSeat: { x: -34, y: -12, scale: 0.9 },
-    petSeat: { x: 24, y: -22, scale: 0.82 },
-    baseHoverY: 12,
+    seats: 4,
+    currency: 'jade',
+    price: 340,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '340 Ngọc · 4 ghế · 70 km/h',
+    actionLabel: 'Hóng gió',
+    actionBubble: { zh: '敞篷兜风真舒服！', py: 'Chǎng péng dōu fēng zhēn shū fu!', vi: 'Lái xe mui trần hóng gió quá đã!' },
+    driverSeat: { x: 12, y: -14, scale: 0.9 },
+    passengerSeat: { x: -20, y: -14, scale: 0.88 },
+    petSeat: { x: -24, y: -26, scale: 0.8 },
+    baseHoverY: 0,
   },
   {
-    id: 'khinh-khi-cau',
-    nameVi: 'Khinh khí cầu sọc đỏ',
-    nameZh: '热气球',
-    pinyin: 'rè qì qiú',
-    emoji: '🎈',
-    controller: 'fly',
-    maxSpeed: 255,
-    accel: 720,
-    friction: 3.0,
-    tiltAmount: 0.07,
-    bobAmp: 6.5,
+    id: 'xe-ban-tai',
+    nameVi: 'Xe Bán Tải',
+    nameZh: '皮卡车',
+    pinyin: 'pí kǎ chē',
+    emoji: '🛻',
+    controller: 'car',
+    speedKmh: 58,
+    accelTierVi: 'Chậm',
+    maxSpeed: 425,
+    accel: 820,
+    friction: 4.8,
+    tiltAmount: 0.035,
+    bobAmp: 1.5,
     riderPose: 'sit_car',
     hideShoes: true,
-    defaultColor: '#EE5270',
+    defaultColor: '#D97706',
     chromaColors: [
-      { id: 'red', name: 'Sọc Đỏ Kem', hex: '#EE5270' },
-      { id: 'sky', name: 'Sọc Xanh Trời', hex: '#2DA6E8' },
-      { id: 'sunset', name: 'Cam Hoàng Hôn', hex: '#F59414' },
+      { id: 'amber', name: 'Cam Hoàng Hôn', hex: '#D97706' },
+      { id: 'forest', name: 'Xanh Rừng', hex: '#15803D' },
+      { id: 'navy', name: 'Xanh Thép', hex: '#2563EB' },
+      { id: 'crimson', name: 'Đỏ Đậm', hex: '#DC2626' },
+    ],
+    seats: 3,
+    currency: 'jade',
+    price: 380,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '380 Ngọc · 3 ghế · 58 km/h',
+    actionLabel: 'Bấm còi lớn',
+    actionBubble: { zh: '皮卡载满欢乐！', py: 'Pí kǎ zài mǎn huān lè!', vi: 'Xe bán tải chở đầy đồ và pet lớn!' },
+    driverSeat: { x: 14, y: -18, scale: 0.88 },
+    passengerSeat: { x: -6, y: -18, scale: 0.86 },
+    petSeat: { x: -34, y: -22, scale: 0.86 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'suv-gia-dinh',
+    nameVi: 'SUV Gia Đình',
+    nameZh: '越野车',
+    pinyin: 'yuè yě chē',
+    emoji: '🚙',
+    controller: 'car',
+    speedKmh: 62,
+    accelTierVi: 'Vừa',
+    maxSpeed: 440,
+    accel: 1040,
+    friction: 4.5,
+    tiltAmount: 0.035,
+    bobAmp: 1.4,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#199E85',
+    chromaColors: [
+      { id: 'jade', name: 'Xanh Ngọc Bích', hex: '#199E85' },
+      { id: 'pearl', name: 'Trắng Ngọc', hex: '#F4F1EA' },
+      { id: 'cobalt', name: 'Xanh Đậm', hex: '#2B59C3' },
+      { id: 'wine', name: 'Đỏ Rượu', hex: '#B91C1C' },
+    ],
+    seats: 5,
+    currency: 'jade',
+    price: 420,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '420 Ngọc · 5 ghế · 62 km/h',
+    actionLabel: 'Bật đèn gầm',
+    actionBubble: { zh: '全家一起去旅行！', py: 'Quán jiā yì qǐ qù lǚ xíng!', vi: 'SUV 5 chỗ rộng rãi đi chơi cả nhóm!' },
+    driverSeat: { x: 14, y: -18, scale: 0.88 },
+    passengerSeat: { x: -16, y: -18, scale: 0.86 },
+    petSeat: { x: -34, y: -24, scale: 0.8 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'xe-co-vintage',
+    nameVi: 'Xe Cổ Vintage',
+    nameZh: '老爷车',
+    pinyin: 'lǎo yé chē',
+    emoji: '🚕',
+    controller: 'car',
+    speedKmh: 45,
+    accelTierVi: 'Chậm',
+    maxSpeed: 370,
+    accel: 780,
+    friction: 4.8,
+    tiltAmount: 0.03,
+    bobAmp: 1.5,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#C93048',
+    chromaColors: [
+      { id: 'royal', name: 'Đỏ Cổ Điển', hex: '#C93048' },
+      { id: 'emerald', name: 'Xanh Lục Bảo', hex: '#166534' },
+      { id: 'cream', name: 'Kem Vintage', hex: '#F3DFC1' },
+      { id: 'navy', name: 'Xanh Hải Quân', hex: '#1E3A8A' },
+    ],
+    seats: 4,
+    currency: 'jade',
+    price: 480,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '480 Ngọc · 4 ghế · 45 km/h',
+    actionLabel: 'Còi kèn cổ',
+    actionBubble: { zh: '复古风情最优雅！', py: 'Fù gǔ fēng qíng zuì yōu yǎ!', vi: 'Xe cổ Vintage dạo phố cực chất!' },
+    driverSeat: { x: 10, y: -18, scale: 0.88 },
+    passengerSeat: { x: -20, y: -18, scale: 0.86 },
+    petSeat: { x: -32, y: -26, scale: 0.78 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'xe-the-thao',
+    nameVi: 'Xe Thể Thao',
+    nameZh: '跑车',
+    pinyin: 'pǎo chē',
+    emoji: '🏎️',
+    controller: 'car',
+    speedKmh: 95,
+    accelTierVi: 'Nhanh nhất',
+    maxSpeed: 540,
+    accel: 1680,
+    friction: 3.7,
+    tiltAmount: 0.055,
+    bobAmp: 1.0,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#1AA3E8',
+    chromaColors: [
+      { id: 'electric', name: 'Xanh Điện', hex: '#1AA3E8' },
+      { id: 'crimson', name: 'Đỏ Thể Thao', hex: '#EE3B58' },
+      { id: 'gold', name: 'Vàng Tia Chớp', hex: '#F5B82E' },
+      { id: 'obsidian', name: 'Đen Than', hex: '#28314A' },
     ],
     seats: 2,
-    priceLabel: '320 Ngọc · Bay tự do',
-    actionLabel: 'Thổi lửa bay cao',
-    actionBubble: { zh: '飞起来了！上面风景真美！', py: 'Fēi qǐ lái le! Shàng miàn fēng jǐng zhēn měi!', vi: 'Bay lên rồi! Cảnh trên cao đẹp quá!' },
-    driverSeat: { x: 9, y: -10, scale: 0.84 },
-    passengerSeat: { x: -13, y: -10, scale: 0.82 },
-    petSeat: { x: -13, y: -22, scale: 0.78 },
-    baseHoverY: 74,
+    currency: 'jade',
+    price: 550,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '550 Ngọc · 2 ghế · 95 km/h',
+    actionLabel: 'Bật Turbo',
+    actionBubble: { zh: '跑车加速冲刺啦！', py: 'Pǎo chē jiā sù chōng cì la!', vi: 'Xe thể thao bứt tốc 95 km/h!' },
+    driverSeat: { x: 8, y: -11, scale: 0.88 },
+    passengerSeat: { x: -16, y: -11, scale: 0.86 },
+    petSeat: { x: -22, y: -23, scale: 0.76 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'limousine',
+    nameVi: 'Limousine',
+    nameZh: '加长轿车',
+    pinyin: 'jiā cháng jiào chē',
+    emoji: '🚐',
+    controller: 'car',
+    speedKmh: 60,
+    accelTierVi: 'Chậm',
+    maxSpeed: 432,
+    accel: 760,
+    friction: 4.9,
+    tiltAmount: 0.025,
+    bobAmp: 1.0,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#2B2F42',
+    chromaColors: [
+      { id: 'onyx', name: 'Đen Sang Trọng', hex: '#2B2F42' },
+      { id: 'pearl', name: 'Trắng Hoàng Gia', hex: '#FFFBF2' },
+      { id: 'gold', name: 'Vàng Champagne', hex: '#D4A84B' },
+      { id: 'rose', name: 'Hồng Dạ Tiệc', hex: '#E16C8C' },
+    ],
+    seats: 6,
+    currency: 'jade',
+    price: 750,
+    tier: 'normal',
+    raceEligible: true,
+    priceLabel: '750 Ngọc · 6 ghế · 60 km/h',
+    actionLabel: 'Mở đèn tiệc',
+    actionBubble: { zh: '朋友都上车吧！', py: 'Péng you dōu shàng chē ba!', vi: 'Limousine 6 chỗ chở cả hội bạn thân!' },
+    driverSeat: { x: 22, y: -16, scale: 0.86 },
+    passengerSeat: { x: -14, y: -16, scale: 0.85 },
+    petSeat: { x: -38, y: -22, scale: 0.78 },
+    baseHoverY: 0,
+  },
+
+  // ==================== 3 XE HUYỀN THOẠI (CHỈ NGỌC NẠP — SPEC PHẦN D) ====================
+  {
+    id: 'sieu-xe',
+    nameVi: 'Siêu Xe',
+    nameZh: '超级跑车',
+    pinyin: 'chāo jí pǎo chē',
+    emoji: '⚡',
+    controller: 'car',
+    speedKmh: 120,
+    accelTierVi: 'Nhanh nhất',
+    maxSpeed: 600,
+    accel: 1850,
+    friction: 3.4,
+    tiltAmount: 0.06,
+    bobAmp: 0.9,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#EE3B58',
+    chromaColors: [
+      { id: 'crimson', name: 'Đỏ Đua F1', hex: '#EE3B58' },
+      { id: 'electric', name: 'Xanh Điện', hex: '#1AA3E8' },
+      { id: 'cyber', name: 'Đen Ngọc', hex: '#28314A' },
+      { id: 'gold', name: 'Vàng Siêu Xe', hex: '#F5B82E' },
+    ],
+    seats: 2,
+    currency: 'jade_paid',
+    price: 1200,
+    tier: 'legendary',
+    raceEligible: true,
+    priceLabel: '1.200 Ngọc nạp · Huyền Thoại · 120 km/h',
+    actionLabel: 'Bật Nitro',
+    actionBubble: { zh: '涡轮加速！全速前进！', py: 'Wō lún jiā sù! Quán sù qián jìn!', vi: 'Siêu Xe Huyền Thoại bật Nitro 120 km/h!' },
+    driverSeat: { x: 3, y: -14, scale: 0.9 },
+    passengerSeat: { x: -23, y: -14, scale: 0.88 },
+    petSeat: { x: -24, y: -33, scale: 0.84 },
+    baseHoverY: 0,
+  },
+  {
+    id: 'truc-thang',
+    nameVi: 'Trực Thăng',
+    nameZh: '直升机',
+    pinyin: 'zhí shēng jī',
+    emoji: '🚁',
+    controller: 'fly',
+    speedKmh: 150,
+    accelTierVi: 'Nhanh',
+    maxSpeed: 660,
+    accel: 1620,
+    friction: 3.6,
+    tiltAmount: 0.09,
+    bobAmp: 4.5,
+    riderPose: 'sit_car',
+    hideShoes: true,
+    defaultColor: '#2563EB',
+    chromaColors: [
+      { id: 'sky', name: 'Xanh Bầu Trời', hex: '#2563EB' },
+      { id: 'crimson', name: 'Đỏ Cứu Hộ', hex: '#DC2626' },
+      { id: 'jade', name: 'Ngọc Bích', hex: '#0D9488' },
+      { id: 'gold', name: 'Vàng Hoàng Kim', hex: '#D97706' },
+    ],
+    seats: 4,
+    currency: 'jade_paid',
+    price: 2000,
+    tier: 'legendary',
+    raceEligible: false,
+    priceLabel: '2.000 Ngọc nạp · Huyền Thoại · Bay 150 km/h',
+    actionLabel: 'Bay lên cao',
+    actionBubble: { zh: '直升机起飞巡航！', py: 'Zhí shēng jī qǐ fēi xún háng!', vi: 'Trực Thăng Huyền Thoại cất cánh bay ngang bầu trời!' },
+    driverSeat: { x: 14, y: -24, scale: 0.86 },
+    passengerSeat: { x: -12, y: -24, scale: 0.84 },
+    petSeat: { x: -28, y: -26, scale: 0.76 },
+    baseHoverY: 54,
   },
   {
     id: 'ngu-kiem',
-    nameVi: 'Ngự kiếm lá tre',
-    nameZh: '御剑飞行',
-    pinyin: 'yù jiàn fēi xíng',
+    nameVi: 'Phi Kiếm',
+    nameZh: '飞剑',
+    pinyin: 'fēi jiàn',
     emoji: '⚔️',
     controller: 'fly',
-    maxSpeed: 470,
-    accel: 1500,
-    friction: 4.0,
+    speedKmh: 180,
+    accelTierVi: 'Nhanh nhất',
+    maxSpeed: 720,
+    accel: 1950,
+    friction: 3.4,
     tiltAmount: 0.11,
     bobAmp: 4.8,
     riderPose: 'float',
@@ -220,309 +559,19 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
       { id: 'frost', name: 'Băng Lam', hex: '#4CC3FF' },
       { id: 'sakura', name: 'Hồng Anh Đào', hex: '#FF7FA0' },
     ],
-    seats: 1,
-    priceLabel: 'Học vị Trạng Nguyên',
-    actionLabel: 'Lướt kiếm khí',
-    actionBubble: { zh: '御剑飞行！一起去长安！', py: 'Yù jiàn fēi xíng! Yì qǐ qù Cháng ān!', vi: 'Ngự kiếm phi hành! Đi Trường An thôi!' },
+    seats: 2,
+    currency: 'jade_paid',
+    price: 2500,
+    tier: 'legendary',
+    raceEligible: false,
+    unlockRankTitle: 'Trạng Nguyên',
+    priceLabel: 'Học vị Trạng Nguyên · hoặc 2.500 Ngọc nạp · 180 km/h',
+    actionLabel: 'Lướt kiếm quang',
+    actionBubble: { zh: '御剑飞行！一起去长安！', py: 'Yù jiàn fēi xíng! Yì qǐ qù Cháng ān!', vi: 'Ngự Phi Kiếm lướt mây 180 km/h!' },
     driverSeat: { x: 2, y: -18, scale: 0.96 },
+    passengerSeat: { x: -24, y: -18, scale: 0.92 },
     petSeat: { x: -46, y: -42, scale: 0.82, onCloud: true },
     baseHoverY: 66,
-  },
-  {
-    id: 'van-truot',
-    nameVi: 'Ván trượt Neon Street',
-    nameZh: '霓虹滑板',
-    pinyin: 'ní hóng huá bǎn',
-    emoji: '🛹',
-    controller: 'bike',
-    maxSpeed: 340,
-    accel: 1220,
-    friction: 4.8,
-    tiltAmount: 0.09,
-    bobAmp: 1.6,
-    riderPose: 'float',
-    hideShoes: false,
-    defaultColor: '#3DF2D0',
-    chromaColors: [
-      { id: 'cyber', name: 'Ngọc Neon', hex: '#3DF2D0' },
-      { id: 'pink', name: 'Hồng Street', hex: '#FF6B93' },
-      { id: 'gold', name: 'Vàng Chanh', hex: '#FFD046' },
-      { id: 'violet', name: 'Tím Đêm', hex: '#8D72CC' },
-    ],
-    seats: 1,
-    priceLabel: '160 Xu · Lướt cực mượt',
-    actionLabel: 'Bốc ván Ollie',
-    actionBubble: { zh: '看我的酷炫滑板！', py: 'Kàn wǒ de kù xuàn huá bǎn!', vi: 'Xem tớ biểu diễn ván trượt Neon nè!' },
-    driverSeat: { x: 0, y: -12, scale: 0.98 },
-    petSeat: { x: -34, y: -14, scale: 0.78 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'vespa-kem',
-    nameVi: 'Xe Vespa Cổ Điển 2 chỗ',
-    nameZh: '复古小摩托',
-    pinyin: 'fù gǔ xiǎo mó tuō',
-    emoji: '🛵',
-    controller: 'bike',
-    maxSpeed: 410,
-    accel: 1360,
-    friction: 5.0,
-    tiltAmount: 0.08,
-    bobAmp: 1.5,
-    riderPose: 'ride_moto',
-    hideShoes: false,
-    defaultColor: '#8CE8D2',
-    chromaColors: [
-      { id: 'mint', name: 'Bạc Hà Kem', hex: '#8CE8D2' },
-      { id: 'rose', name: 'Hồng Pastel', hex: '#FF9EBB' },
-      { id: 'butter', name: 'Vàng Bơ', hex: '#FFE082' },
-      { id: 'sky', name: 'Xanh Trời', hex: '#7EC8F2' },
-    ],
-    seats: 2,
-    priceLabel: '240 Xu · 2 chỗ cổ điển',
-    actionLabel: 'Bấm còi cổ điển',
-    actionBubble: { zh: '兜风去喝珍珠奶茶吧！', py: 'Dōu fēng qù hē zhēn zhū nǎi chá ba!', vi: 'Lên Vespa đi dạo uống trà sữa nào!' },
-    driverSeat: { x: 4, y: -24, scale: 0.94 },
-    passengerSeat: { x: -22, y: -26, scale: 0.9 },
-    petSeat: { x: -24, y: -34, scale: 0.78 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'sieu-xe',
-    nameVi: 'Siêu Xe Thể Thao F1',
-    nameZh: '超级跑车',
-    pinyin: 'chāo jí pǎo chē',
-    emoji: '🏎️',
-    controller: 'car',
-    maxSpeed: 540,
-    accel: 1680,
-    friction: 4.5,
-    tiltAmount: 0.05,
-    bobAmp: 1.0,
-    riderPose: 'sit_car',
-    hideShoes: true,
-    defaultColor: '#EE3B58',
-    chromaColors: [
-      { id: 'crimson', name: 'Đỏ Đua F1', hex: '#EE3B58' },
-      { id: 'electric', name: 'Xanh Điện', hex: '#1AA3E8' },
-      { id: 'cyber', name: 'Đen Ngọc', hex: '#28314A' },
-      { id: 'gold', name: 'Vàng Siêu Xe', hex: '#F5B82E' },
-    ],
-    seats: 2,
-    priceLabel: '520 Xu · Nhanh nhất 540!',
-    actionLabel: 'Bật Turbo Nitro',
-    actionBubble: { zh: '涡轮加速！全速前进！', py: 'Wō lún jiā sù! Quán sù qián jìn!', vi: 'Kích hoạt Turbo Nitro! Vút bay!' },
-    driverSeat: { x: 3, y: -14, scale: 0.9 },
-    passengerSeat: { x: -23, y: -14, scale: 0.88 },
-    petSeat: { x: -24, y: -33, scale: 0.84 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'xe-keo-co-phong',
-    nameVi: 'Xe Kiệu Hoa Cổ Phong',
-    nameZh: '古风花轿',
-    pinyin: 'gǔ fēng huā jiào',
-    emoji: '🏮',
-    controller: 'car',
-    maxSpeed: 370,
-    accel: 1050,
-    friction: 4.2,
-    tiltAmount: 0.03,
-    bobAmp: 2.2,
-    riderPose: 'sit_car',
-    hideShoes: true,
-    defaultColor: '#C93048',
-    chromaColors: [
-      { id: 'royal', name: 'Đỏ Son Vàng', hex: '#C93048' },
-      { id: 'jade', name: 'Ngọc Bích', hex: '#178F78' },
-      { id: 'plum', name: 'Tím Hoàng Gia', hex: '#6B55B5' },
-    ],
-    seats: 2,
-    priceLabel: '380 Xu · Quý tộc 2 chỗ',
-    actionLabel: 'Rung chuông kiệu',
-    actionBubble: { zh: '状元巡街啦！请让一让！', py: 'Zhuàng yuán xún jiē la! Qǐng ràng yí ràng!', vi: 'Trạng Nguyên vi hành dạo phố nè!' },
-    driverSeat: { x: 12, y: -14, scale: 0.92 },
-    passengerSeat: { x: -16, y: -14, scale: 0.9 },
-    petSeat: { x: -16, y: -24, scale: 0.82 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'may-can-dau',
-    nameVi: 'Cân Đẩu Vân Tề Thiên',
-    nameZh: '筋斗云',
-    pinyin: 'jīn dǒu yún',
-    emoji: '☁️',
-    controller: 'fly',
-    maxSpeed: 490,
-    accel: 1550,
-    friction: 3.6,
-    tiltAmount: 0.09,
-    bobAmp: 5.5,
-    riderPose: 'float',
-    hideShoes: false,
-    defaultColor: '#FFE58A',
-    chromaColors: [
-      { id: 'gold', name: 'Mây Vàng Tề Thiên', hex: '#FFE58A' },
-      { id: 'white', name: 'Bạch Vân Tiên', hex: '#FFFFFF' },
-      { id: 'sakura', name: 'Mây Hồng Đào', hex: '#FFD0E0' },
-      { id: 'aqua', name: 'Mây Ngọc Lam', hex: '#B8F2FF' },
-    ],
-    seats: 2,
-    priceLabel: '460 Xu · Bay 2 chỗ',
-    actionLabel: 'Lướt mây thần tốc',
-    actionBubble: { zh: '筋斗云！十万八千里！', py: 'Jīn dǒu yún! Shí wàn bā qiān lǐ!', vi: 'Cân Đẩu Vân! Một bước vạn dặm!' },
-    driverSeat: { x: 12, y: -20, scale: 0.95 },
-    passengerSeat: { x: -20, y: -20, scale: 0.92 },
-    petSeat: { x: -22, y: -24, scale: 0.84 },
-    baseHoverY: 72,
-  },
-  {
-    id: 'phi-thuyen-tre',
-    nameVi: 'Đĩa Bay UFO Ngọc Bích',
-    nameZh: '玉宝飞碟',
-    pinyin: 'yù bǎo fēi dié',
-    emoji: '🛸',
-    controller: 'fly',
-    maxSpeed: 520,
-    accel: 1620,
-    friction: 3.8,
-    tiltAmount: 0.08,
-    bobAmp: 4.5,
-    riderPose: 'sit_car',
-    hideShoes: true,
-    defaultColor: '#3DF2D0',
-    chromaColors: [
-      { id: 'jade', name: 'Ngọc Neon', hex: '#3DF2D0' },
-      { id: 'violet', name: 'Tím Vũ Trụ', hex: '#9B72CF' },
-      { id: 'gold', name: 'Vàng Công Nghệ', hex: '#FFD046' },
-      { id: 'coral', name: 'Đỏ Sao Hỏa', hex: '#FF6B88' },
-    ],
-    seats: 2,
-    priceLabel: '620 Xu · UFO Bay 2 chỗ',
-    actionLabel: 'Phát tia ánh sáng',
-    actionBubble: { zh: '飞碟起飞！探索玉宝星！', py: 'Fēi dié qǐ fēi! Tàn suǒ Yù bǎo xīng!', vi: 'Đĩa bay UFO cất cánh khám phá Thành Phố!' },
-    driverSeat: { x: 10, y: -15, scale: 0.88 },
-    passengerSeat: { x: -16, y: -15, scale: 0.86 },
-    petSeat: { x: -16, y: -24, scale: 0.8 },
-    baseHoverY: 78,
-  },
-  {
-    id: 'xe-dien-mini',
-    nameVi: 'Xe Điện Mini Gấu Trúc',
-    nameZh: '熊猫迷你电车',
-    pinyin: 'xióng māo mí nǐ diàn chē',
-    emoji: '🐼',
-    controller: 'car',
-    maxSpeed: 420,
-    accel: 1260,
-    friction: 4.5,
-    tiltAmount: 0.04,
-    bobAmp: 1.5,
-    riderPose: 'sit_car',
-    hideShoes: true,
-    defaultColor: '#FFFDF8',
-    chromaColors: [
-      { id: 'panda', name: 'Trắng Gấu Trúc', hex: '#FFFDF8' },
-      { id: 'mint', name: 'Bạc Hà Xanh', hex: '#8CF0D2' },
-      { id: 'peach', name: 'Hồng Kem', hex: '#FFB3C6' },
-      { id: 'butter', name: 'Vàng Kem', hex: '#FFE68A' },
-    ],
-    seats: 2,
-    priceLabel: '280 Xu · 2 chỗ siêu cưng',
-    actionLabel: 'Bíp còi dễ thương',
-    actionBubble: { zh: '熊猫电车出发！环保又可爱！', py: 'Xióng māo diàn chē chū fā! Huán bǎo yòu kě ài!', vi: 'Xe điện Gấu Trúc xuất phát! Vừa xanh vừa siêu cưng!' },
-    driverSeat: { x: 4, y: -15, scale: 0.9 },
-    passengerSeat: { x: -22, y: -15, scale: 0.88 },
-    petSeat: { x: -22, y: -34, scale: 0.85 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'sieu-moto-cyber',
-    nameVi: 'Siêu Mô Tô Cyber Neon',
-    nameZh: '赛博机车',
-    pinyin: 'sài bó jī chē',
-    emoji: '🏍️',
-    controller: 'bike',
-    maxSpeed: 510,
-    accel: 1620,
-    friction: 4.8,
-    tiltAmount: 0.12,
-    bobAmp: 1.3,
-    riderPose: 'ride_moto',
-    hideShoes: false,
-    defaultColor: '#3DF2D0',
-    chromaColors: [
-      { id: 'cyber', name: 'Ngọc Neon', hex: '#3DF2D0' },
-      { id: 'crimson', name: 'Đỏ Laze', hex: '#FF4D6D' },
-      { id: 'violet', name: 'Tím Cyber', hex: '#9B72CF' },
-      { id: 'gold', name: 'Vàng Tia Chớp', hex: '#FFD046' },
-    ],
-    seats: 1,
-    priceLabel: '450 Xu · Siêu mô tô 510',
-    actionLabel: 'Bật tăng áp Neon',
-    actionBubble: { zh: '霓虹引擎启动！冲呀！', py: 'Ní hóng yǐn qíng qǐ dòng! Chōng ya!', vi: 'Động cơ Neon khởi động! Phóng thôi!' },
-    driverSeat: { x: -2, y: -25, scale: 0.94 },
-    petSeat: { x: -30, y: -36, scale: 0.78 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'bach-ma-co-phong',
-    nameVi: 'Bạch Mã Cổ Phong',
-    nameZh: '古风白马',
-    pinyin: 'gǔ fēng bái mǎ',
-    emoji: '🐎',
-    controller: 'bike',
-    maxSpeed: 430,
-    accel: 1320,
-    friction: 4.4,
-    tiltAmount: 0.06,
-    bobAmp: 4.2,
-    riderPose: 'ride_moto',
-    hideShoes: false,
-    defaultColor: '#FFFBF5',
-    chromaColors: [
-      { id: 'white', name: 'Bạch Mã Tiên', hex: '#FFFBF5' },
-      { id: 'gold', name: 'Hoàng Kim Mã', hex: '#F6D08A' },
-      { id: 'chestnut', name: 'Xích Thố Nâu', hex: '#C26A4A' },
-      { id: 'night', name: 'Ô Truy Đen', hex: '#3E374C' },
-    ],
-    seats: 1,
-    priceLabel: '390 Xu · Phi nước đại',
-    actionLabel: 'Hí vang phi nhanh',
-    actionBubble: { zh: '策马奔腾！去游长安街！', py: 'Cè mǎ bēn téng! Qù yóu Cháng ān jiē!', vi: 'Thúc ngựa phi nước đại dạo phố cổ nào!' },
-    driverSeat: { x: -6, y: -29, scale: 0.94 },
-    petSeat: { x: -30, y: -38, scale: 0.78 },
-    baseHoverY: 0,
-  },
-  {
-    id: 'tham-bay-don-hoang',
-    nameVi: 'Thảm Bay Đôn Hoàng',
-    nameZh: '敦煌飞毯',
-    pinyin: 'Dūn huáng fēi tǎn',
-    emoji: '🪄',
-    controller: 'fly',
-    maxSpeed: 480,
-    accel: 1500,
-    friction: 3.7,
-    tiltAmount: 0.08,
-    bobAmp: 5.0,
-    riderPose: 'sit_car',
-    hideShoes: true,
-    defaultColor: '#C93552',
-    chromaColors: [
-      { id: 'crimson', name: 'Đỏ Đôn Hoàng', hex: '#C93552' },
-      { id: 'jade', name: 'Lụa Ngọc Bích', hex: '#199E85' },
-      { id: 'indigo', name: 'Lam Tinh Tú', hex: '#3A5BA0' },
-      { id: 'gold', name: 'Vàng Hoàng Kim', hex: '#E6A82E' },
-    ],
-    seats: 2,
-    priceLabel: '490 Xu · Thảm bay 2 chỗ',
-    actionLabel: 'Lướt gió cổ phong',
-    actionBubble: { zh: '飞毯起飞！俯瞰玉宝城！', py: 'Fēi tǎn qǐ fēi! Fǔ kàn Yù bǎo chéng!', vi: 'Thảm bay cất cánh! Ngắm toàn cảnh Thành Phố Ngọc Bảo!' },
-    driverSeat: { x: 10, y: -15, scale: 0.92 },
-    passengerSeat: { x: -18, y: -15, scale: 0.9 },
-    petSeat: { x: -20, y: -22, scale: 0.84 },
-    baseHoverY: 70,
   },
 ];
 
@@ -1120,6 +1169,94 @@ export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, 
       ctx.fill();
       ctx.stroke();
       ctx.restore();
+      break;
+    }
+
+    case 'xe-dap-dien': {
+      drawWheel(ctx, -28, -14, 14, st.wheelAngle, '#E6FAF4');
+      drawWheel(ctx, 28, -14, 14, st.wheelAngle, '#E6FAF4');
+      ctx.fillStyle = st.paintColor;
+      rRect(ctx, -34, -36, 48, 18, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#3B2A2E';
+      rRect(ctx, -32, -41, 30, 8, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFF7EA';
+      rRect(ctx, 18, -46, 18, 14, 4);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'xe-hoi-nho':
+    case 'o-to-mui-tran':
+    case 'xe-ban-tai':
+    case 'suv-gia-dinh':
+    case 'xe-co-vintage':
+    case 'xe-the-thao':
+    case 'limousine': {
+      const isLong = id === 'limousine';
+      const isTall = id === 'suv-gia-dinh' || id === 'xe-ban-tai' || id === 'xe-co-vintage';
+      const halfW = isLong ? 74 : id === 'xe-hoi-nho' ? 48 : 58;
+      ctx.fillStyle = '#2B2536';
+      rRect(ctx, -halfW + 6, -16, halfW * 2 - 12, 10, 4);
+      ctx.fill();
+      ctx.fillStyle = '#FFF1DC';
+      rRect(ctx, -halfW + 18, -36, 22, 18, 6);
+      ctx.fill();
+      ctx.stroke();
+      rRect(ctx, 6, -36, 22, 18, 6);
+      ctx.fill();
+      ctx.stroke();
+      if (id !== 'o-to-mui-tran' && id !== 'xe-ban-tai') {
+        ctx.fillStyle = st.paintColor;
+        rRect(ctx, -halfW + 14, isTall ? -56 : -50, halfW * 1.35, isTall ? 26 : 20, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(218, 244, 255, 0.72)';
+        rRect(ctx, -halfW + 22, isTall ? -51 : -45, halfW * 1.15, isTall ? 18 : 14, 6);
+        ctx.fill();
+        ctx.stroke();
+      } else if (id === 'xe-ban-tai') {
+        ctx.fillStyle = st.paintColor;
+        rRect(ctx, -6, -54, 44, 24, 8);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(218, 244, 255, 0.75)';
+        rRect(ctx, 2, -49, 28, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+      }
+      break;
+    }
+
+    case 'truc-thang': {
+      ctx.fillStyle = st.paintColor;
+      ctx.beginPath();
+      ctx.moveTo(-20, -32);
+      ctx.lineTo(-74, -40);
+      ctx.lineTo(-78, -54);
+      ctx.lineTo(-66, -54);
+      ctx.lineTo(-60, -40);
+      ctx.lineTo(-20, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#DCEEFF';
+      rRect(ctx, -28, -56, 68, 34, 16);
+      ctx.fill();
+      ctx.stroke();
+      const rotorW = 66 + Math.sin(st.time * 42) * 18;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(4, -56);
+      ctx.lineTo(4, -68);
+      ctx.moveTo(4 - rotorW, -68);
+      ctx.lineTo(4 + rotorW, -68);
+      ctx.stroke();
       break;
     }
 
@@ -1853,6 +1990,84 @@ export function drawWorldVehicleFront(ctx: CanvasRenderingContext2D, id: string,
       ctx.strokeStyle = '#FFD046';
       ctx.lineWidth = 2;
       ctx.strokeRect(-14, -41, 20, 6);
+      break;
+    }
+
+    case 'xe-dap-dien': {
+      ctx.fillStyle = st.paintColor;
+      rRect(ctx, 12, -42, 16, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFE066';
+      ctx.beginPath();
+      ctx.arc(30, -36, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      break;
+    }
+
+    case 'xe-hoi-nho':
+    case 'o-to-mui-tran':
+    case 'xe-ban-tai':
+    case 'suv-gia-dinh':
+    case 'xe-co-vintage':
+    case 'xe-the-thao':
+    case 'limousine': {
+      const isLong = id === 'limousine';
+      const isSport = id === 'xe-the-thao';
+      const halfW = isLong ? 74 : id === 'xe-hoi-nho' ? 48 : 58;
+      const bodyH = isSport ? 22 : 28;
+      ctx.fillStyle = st.paintColor;
+      rRect(ctx, -halfW, -bodyH - 12, halfW * 2, bodyH, isSport ? 10 : 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      rRect(ctx, -halfW + 10, -bodyH - 7, halfW * 2 - 20, 6, 3);
+      ctx.fill();
+      if (id === 'o-to-mui-tran' || isSport) {
+        ctx.strokeStyle = '#9BE3FF';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(22, -bodyH - 12);
+        ctx.lineTo(10, -bodyH - 28);
+        ctx.stroke();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2.4;
+      }
+      ctx.fillStyle = st.night ? '#FFF59D' : '#FFE066';
+      ctx.beginPath();
+      ctx.ellipse(halfW - 4, -bodyH + 2, 5.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FF4D6D';
+      ctx.beginPath();
+      ctx.ellipse(-halfW + 4, -bodyH + 2, 4.5, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      const wheelX = halfW - 18;
+      drawWheel(ctx, -wheelX, -14, 15, st.wheelAngle, '#FFF4D6');
+      drawWheel(ctx, wheelX, -14, 15, st.wheelAngle, '#FFF4D6');
+      break;
+    }
+
+    case 'truc-thang': {
+      ctx.fillStyle = st.paintColor;
+      rRect(ctx, -32, -34, 76, 22, 11);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#FFD046';
+      rRect(ctx, -26, -26, 62, 6, 3);
+      ctx.fill();
+      ctx.strokeStyle = '#352832';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -12);
+      ctx.lineTo(-16, -3);
+      ctx.moveTo(24, -12);
+      ctx.lineTo(24, -3);
+      ctx.moveTo(-28, -3);
+      ctx.lineTo(38, -3);
+      ctx.stroke();
       break;
     }
 

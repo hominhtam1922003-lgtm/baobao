@@ -24,6 +24,13 @@ import {
   type WorldVehicleSpec,
 } from './vehicles2d';
 import {
+  buildSceneColliders,
+  getSceneWalkableBounds,
+  resolveMovementWithCollision,
+  type WalkableBounds,
+  type WorldCollider,
+} from './worldCollision';
+import {
   ART_INK,
   drawRichInteriorRoom,
   drawRichStreetBackdrop,
@@ -82,9 +89,11 @@ export interface WorldEngineCallbacks {
   onNearbyChange?: (near: NearbyInteractable | null) => void;
   onStationTrigger?: (action: StationActionId, station?: InteriorStation) => void;
   onNpcClick?: (npc: LiveNpc, screenX: number, screenY: number) => void;
+  onNeedVehicle?: () => void;
   onHudUpdate?: (st: {
     mounted: boolean;
     allowVehicles: boolean;
+    hasOwnedVehicle: boolean;
     vehicleId: string;
     speedKmh: number;
     altitudeM: number;
@@ -95,6 +104,22 @@ export interface WorldEngineCallbacks {
     autoClock: boolean;
     weather: WeatherKind;
   }) => void;
+}
+
+/**
+ * A3: Tính góc nghiêng thân xe trong hệ tọa độ CỤC BỘ (đã lật hướng trước, xoay sau).
+ * Khi chạy tiến sang phải hay sang trái đều cho cùng một góc âm (ngẩng đầu xe khi tăng tốc / bốc ga).
+ */
+export function computeVehicleLocalTilt(
+  playerVx: number,
+  maxSpeed: number,
+  faceSign: 1 | -1,
+  tiltAmount: number,
+  boostActive: boolean,
+  isMotorbike: boolean,
+): number {
+  const forwardSpeedRatio = (playerVx * faceSign) / Math.max(1, maxSpeed);
+  return -forwardSpeedRatio * tiltAmount - (boostActive && isMotorbike ? 0.14 : 0);
 }
 
 interface Particle {
@@ -171,11 +196,16 @@ export class WorldEngine {
   private petLane = 0.56;
   private petDir: FacingDir = 'right';
 
-  // Vehicle
+  // Vehicle (A1: chỉ lái được xe đã sở hữu)
   private mounted = false;
-  private activeVehicleId = 'xe-hoi';
+  private activeVehicleId = 'xe-dap';
+  private ownedVehicleIds = new Set<string>();
   private vehicleColors: Record<string, string> = {};
   private passengerNpc: LiveNpc | null = null;
+
+  // Walkable bounds & solid furniture/cart colliders (A4)
+  private sceneBounds: WalkableBounds = getSceneWalkableBounds(WORLD_SCENES.street_plaza);
+  private sceneColliders: WorldCollider[] = buildSceneColliders(WORLD_SCENES.street_plaza);
 
   // World entities & weather particles
   private npcs: LiveNpc[] = [];
@@ -204,7 +234,9 @@ export class WorldEngine {
       rankTitle: string;
       avatar: ChibiAvatarConfig;
       initialScene?: SceneId;
-      initialVehicleId?: string;
+      initialVehicleId?: string | null;
+      ownedVehicleIds?: string[];
+      initialVehicleColors?: Record<string, string>;
       callbacks?: WorldEngineCallbacks;
     },
   ) {
@@ -215,8 +247,19 @@ export class WorldEngine {
     this.playerName = opts.playerName;
     this.playerRankTitle = opts.rankTitle;
     this.avatar = { ...opts.avatar };
-    if (opts.initialVehicleId && WORLD_VEHICLE_BY_ID.has(opts.initialVehicleId)) {
+    if (Array.isArray(opts.ownedVehicleIds)) {
+      for (const id of opts.ownedVehicleIds) {
+        if (WORLD_VEHICLE_BY_ID.has(id)) this.ownedVehicleIds.add(id);
+      }
+    }
+    if (opts.initialVehicleColors) {
+      this.vehicleColors = { ...opts.initialVehicleColors };
+    }
+    if (opts.initialVehicleId && WORLD_VEHICLE_BY_ID.has(opts.initialVehicleId) && this.ownedVehicleIds.has(opts.initialVehicleId)) {
       this.activeVehicleId = opts.initialVehicleId;
+    } else {
+      const firstOwned = Array.from(this.ownedVehicleIds)[0];
+      if (firstOwned) this.activeVehicleId = firstOwned;
     }
     this.cb = opts.callbacks ?? {};
 
@@ -309,6 +352,35 @@ export class WorldEngine {
     return this.scene;
   }
 
+  public jumpToSceneImmediate(sceneId: SceneId, spawnX?: number) {
+    const def = WORLD_SCENES[sceneId];
+    if (!def) return;
+    this.pendingTransition = null;
+    this.fadeAlpha = 0;
+    this.loadSceneImmediate(sceneId, spawnX ?? Math.round(def.width * 0.45), false);
+    this.cb.onSceneChange?.(this.scene);
+    this.pushHud(true);
+  }
+
+  public getQaSnapshot() {
+    return {
+      sceneId: this.scene.id,
+      sceneKind: this.scene.kind,
+      sceneWidth: this.scene.width,
+      viewW: this.viewW,
+      viewH: this.viewH,
+      camX: this.camX,
+      playerX: this.playerX,
+      playerLane: this.playerLane,
+      playerDir: this.playerDir,
+      mounted: this.mounted,
+      hasOwnedVehicle: this.hasOwnedVehicle(),
+      vehicleId: this.activeVehicleId,
+      hasBubble: Boolean(this.playerBubble),
+      bubbleText: this.playerBubble?.vi ?? '',
+    };
+  }
+
   public getAvatar(): ChibiAvatarConfig {
     return { ...this.avatar };
   }
@@ -327,6 +399,31 @@ export class WorldEngine {
     return WORLD_VEHICLE_BY_ID.get(this.activeVehicleId) ?? WORLD_VEHICLES[0];
   }
 
+  public hasOwnedVehicle(vehicleId?: string): boolean {
+    if (vehicleId) return this.ownedVehicleIds.has(vehicleId);
+    return this.ownedVehicleIds.size > 0 && this.ownedVehicleIds.has(this.activeVehicleId);
+  }
+
+  public getOwnedVehicleIds(): string[] {
+    return Array.from(this.ownedVehicleIds);
+  }
+
+  public setOwnedVehicles(ids: string[], activeId?: string | null) {
+    this.ownedVehicleIds = new Set(ids.filter((id) => WORLD_VEHICLE_BY_ID.has(id)));
+    if (activeId && this.ownedVehicleIds.has(activeId)) {
+      this.activeVehicleId = activeId;
+    } else if (!this.ownedVehicleIds.has(this.activeVehicleId)) {
+      const first = Array.from(this.ownedVehicleIds)[0];
+      if (first) {
+        this.activeVehicleId = first;
+      } else if (this.mounted) {
+        this.mounted = false;
+        this.dropPassenger();
+      }
+    }
+    this.pushHud(true);
+  }
+
   public getVehicleColor(vehicleId: string): string {
     return this.vehicleColors[vehicleId] ?? WORLD_VEHICLE_BY_ID.get(vehicleId)?.defaultColor ?? '#FFD046';
   }
@@ -335,8 +432,16 @@ export class WorldEngine {
     this.vehicleColors[vehicleId] = hex;
   }
 
-  public selectVehicle(vehicleId: string, autoMount = false) {
-    if (!WORLD_VEHICLE_BY_ID.has(vehicleId)) return;
+  public selectVehicle(vehicleId: string, autoMount = false): boolean {
+    if (!WORLD_VEHICLE_BY_ID.has(vehicleId) || !this.ownedVehicleIds.has(vehicleId)) {
+      this.sayPlayer({
+        zh: '',
+        py: '',
+        vi: 'Bạn chưa sở hữu mẫu xe này! Hãy ghé Showroom Gara để mua xe nhé!',
+      });
+      this.cb.onNeedVehicle?.();
+      return false;
+    }
     this.activeVehicleId = vehicleId;
     const veh = this.getActiveVehicle();
     if (veh.seats < 2 && this.passengerNpc) this.dropPassenger();
@@ -348,6 +453,7 @@ export class WorldEngine {
       this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 24, '#15B89A', 'star', 12);
     }
     this.pushHud(true);
+    return true;
   }
 
   public toggleMount(): boolean {
@@ -358,6 +464,20 @@ export class WorldEngine {
         vi: 'Trong tòa nhà không chạy xe được, ra ngoài phố lái nhé!',
       });
       return false;
+    }
+    if (!this.mounted && !this.hasOwnedVehicle(this.activeVehicleId)) {
+      const firstOwned = Array.from(this.ownedVehicleIds)[0];
+      if (firstOwned) {
+        this.activeVehicleId = firstOwned;
+      } else {
+        this.sayPlayer({
+          zh: '',
+          py: '',
+          vi: 'Bạn chưa sở hữu xe nào! Ghé Showroom Gara để mua chiếc xe đầu tiên nhé!',
+        });
+        this.cb.onNeedVehicle?.();
+        return false;
+      }
     }
     const veh = this.getActiveVehicle();
     this.mounted = !this.mounted;
@@ -378,6 +498,15 @@ export class WorldEngine {
   }
 
   public launchGarageTestDrive(vehicleId: string) {
+    if (!this.ownedVehicleIds.has(vehicleId)) {
+      this.sayPlayer({
+        zh: '',
+        py: '',
+        vi: 'Hãy mua xe tại Showroom trước khi mang ra Đường Đua nhé!',
+      });
+      this.cb.onNeedVehicle?.();
+      return;
+    }
     this.activeVehicleId = vehicleId;
     this.transitionTo('street_garage', 1150, false, () => {
       this.mounted = true;
@@ -388,7 +517,7 @@ export class WorldEngine {
       this.sayPlayer({
         zh: '试驾出发！冲鸭！',
         py: 'Shì jià chū fā! Chōng ya!',
-        vi: `Đang chạy thử ${veh.nameVi} trên Đường Đua Gara!`,
+        vi: `Đang lái ${veh.nameVi} trên Đường Đua Gara!`,
       });
       this.pushHud(true);
     });
@@ -471,12 +600,69 @@ export class WorldEngine {
     this.playerBubble = { ...phrase, until: this.time + 4.8 };
   }
 
+  /**
+   * A2.2: NPC đứng gần nhất trong tầm nghe (≤260px) quay mặt và đáp lời theo ngữ cảnh kênh Gần.
+   */
+  public replyNearbyNpc(playerText: string): { npcName: string; replyVi: string } | null {
+    let closest: LiveNpc | null = null;
+    let bestDist = 260;
+    for (const npc of this.npcs) {
+      if (npc.ridingPlayer) continue;
+      const d = Math.abs(npc.x - this.playerX);
+      if (d <= bestDist) {
+        bestDist = d;
+        closest = npc;
+      }
+    }
+    if (!closest) return null;
+
+    const lower = playerText.toLowerCase();
+    let replyVi: string;
+    if (/(chào|hello|hi|xin chào|bạn ơi|alo)/.test(lower)) {
+      replyVi = `Chào bạn! Mình là ${closest.def.name} (${closest.def.roleVi}), chúc bạn một ngày thật vui ở ${this.scene.nameVi}!`;
+    } else if (/(ở đâu|đường|đi đâu|chỉ đường|câu cá|hồ|gara|xe|nhà)/.test(lower)) {
+      if (/(câu cá|cá|hồ)/.test(lower)) {
+        replyVi = 'Muốn câu cá bạn đi qua Khu Nhà & Hồ Tây hoặc bấm Bản đồ chọn Câu Cá Hồ Tây nhé!';
+      } else if (/(xe|gara|đua)/.test(lower)) {
+        replyVi = 'Showroom 14 mẫu xe và Trường Đua nằm ở Khu Gara, bạn bấm Bản đồ tới thẳng được đó!';
+      } else if (/(nhà|địa ốc|nội thất)/.test(lower)) {
+        replyVi = 'Tiệm Địa Ốc và Tiệm Nội Thất ở ngay Phố Mua Sắm, còn nhà riêng nằm bên Khu Nhà & Hồ Tây nhé!';
+      } else {
+        replyVi = `Bạn có thể bấm nút Bản đồ ở góc trên để di chuyển nhanh giữa các khu phố quanh ${this.scene.nameVi} nha!`;
+      }
+    } else if (/(nhiệm vụ|việc|xu|kiếm tiền|giúp)/.test(lower)) {
+      replyVi = 'Bạn hãy bấm vào mình hoặc các cư dân quanh phố để xem nhiệm vụ và nhận thưởng Xu nhé!';
+    } else if (/(cảm ơn|thanks|thank)/.test(lower)) {
+      replyVi = 'Không có gì đâu! Cần gì cứ gọi mình trên kênh Gần nhé!';
+    } else {
+      const sample = closest.def.phrases[closest.phraseIdx % Math.max(1, closest.def.phrases.length)];
+      closest.phraseIdx++;
+      replyVi = sample?.vi || `Mình nghe rồi nè! Rất vui được trò chuyện cùng bạn ở ${this.scene.nameVi}!`;
+    }
+
+    closest.dir = this.playerX >= closest.x ? 'right' : 'left';
+    closest.emote = 'wave';
+    closest.emoteUntil = this.time + 2.6;
+    closest.bubble = { zh: '', py: '', vi: replyVi, until: this.time + 5.2 };
+    return { npcName: closest.def.name, replyVi };
+  }
+
   public inviteNpcToCar(npcId: string) {
     const npc = this.npcs.find((n) => n.def.id === npcId);
     if (!npc || !this.scene.allowVehicles) return;
+    const ownedMultiSeat = Array.from(this.ownedVehicleIds).find((id) => (WORLD_VEHICLE_BY_ID.get(id)?.seats ?? 0) >= 2);
+    if (!ownedMultiSeat) {
+      this.sayPlayer({
+        zh: '',
+        py: '',
+        vi: 'Hãy mua ít nhất 1 xe ở Showroom Gara trước khi mời bạn lên xe nhé!',
+      });
+      this.cb.onNeedVehicle?.();
+      return;
+    }
     const curVeh = this.getActiveVehicle();
-    if (!this.mounted || curVeh.seats < 2) {
-      this.selectVehicle('xe-hoi', true);
+    if (!this.mounted || !this.ownedVehicleIds.has(curVeh.id) || curVeh.seats < 2) {
+      this.selectVehicle(ownedMultiSeat, true);
     }
     if (this.passengerNpc && this.passengerNpc.def.id !== npc.def.id) {
       this.dropPassenger();
@@ -538,24 +724,30 @@ export class WorldEngine {
   private loadSceneImmediate(sceneId: SceneId, spawnX: number, keepMount: boolean) {
     const def = WORLD_SCENES[sceneId];
     this.scene = def;
-    this.playerX = Math.max(80, Math.min(def.width - 80, spawnX));
-    this.playerLane = def.kind === 'interior' ? 0.56 : 0.58;
+    this.sceneBounds = getSceneWalkableBounds(def);
+    this.sceneColliders = buildSceneColliders(def);
+    this.playerX = Math.max(this.sceneBounds.minX + 20, Math.min(this.sceneBounds.maxX - 20, spawnX));
+    this.playerLane = def.kind === 'interior' ? Math.max(this.sceneBounds.minLane + 0.28, 0.56) : 0.58;
     this.playerVx = 0;
     this.playerVy = 0;
     this.playerAlt = 0;
     this.playerAltVel = 0;
-    this.petX = Math.max(50, this.playerX - 46);
+    this.petX = Math.max(this.sceneBounds.minX, this.playerX - 46);
     this.petLane = this.playerLane;
     this.passengerNpc = null;
 
-    if (!def.allowVehicles || !keepMount) {
+    if (!def.allowVehicles || !keepMount || !this.hasOwnedVehicle(this.activeVehicleId)) {
       this.mounted = false;
     } else if (this.mounted) {
       const veh = this.getActiveVehicle();
       this.playerAlt = veh.baseHoverY;
     }
 
-    this.camX = Math.max(0, Math.min(Math.max(0, def.width - this.viewW), this.playerX - this.viewW * 0.45));
+    // A5: Căn giữa camera tức thì khi phòng nhỏ hơn viewport (không giật frame đầu)
+    this.camX =
+      def.width <= this.viewW
+        ? -(this.viewW - def.width) / 2
+        : Math.max(0, Math.min(def.width - this.viewW, this.playerX - this.viewW * 0.45));
     this.particles = [];
     this.nearby = null;
 
@@ -715,11 +907,13 @@ export class WorldEngine {
           }
         } else {
           const atDoorMat =
-            Math.abs(this.playerX - p.x) < 58 && this.playerLane < 0.24 && this.playerAlt < 50;
+            Math.abs(this.playerX - p.x) < 58 &&
+            this.playerLane <= this.sceneBounds.minLane + 0.08 &&
+            this.playerAlt < 50;
           if (atDoorMat) {
             trigger();
           } else {
-            this.moveTarget = { x: p.x, lane: 0.11, onArrive: trigger };
+            this.moveTarget = { x: p.x, lane: Math.max(this.sceneBounds.minLane, 0.12), onArrive: trigger };
           }
         }
         return;
@@ -838,7 +1032,23 @@ export class WorldEngine {
         if (Math.abs(this.playerVx) < 4) this.playerVx = 0;
       }
       this.playerVx = Math.max(-maxSpd, Math.min(maxSpd, this.playerVx));
-      this.playerX = Math.max(48, Math.min(this.scene.width - 48, this.playerX + this.playerVx * dt));
+      const nextX = this.playerX + this.playerVx * dt;
+      const nextLane =
+        veh.controller === 'fly'
+          ? this.playerLane
+          : this.playerLane + iy * 0.72 * dt;
+      const ignoreObs = veh.controller === 'fly' && this.playerAlt > 28;
+      const colRes = resolveMovementWithCollision(
+        this.playerX,
+        this.playerLane,
+        nextX,
+        nextLane,
+        this.sceneBounds,
+        this.sceneColliders,
+        ignoreObs,
+      );
+      if (colRes.blockedX) this.playerVx = 0;
+      this.playerX = colRes.x;
       this.wheelAngle += (this.playerVx * dt) / 15;
 
       if (veh.controller === 'fly') {
@@ -846,7 +1056,7 @@ export class WorldEngine {
           this.playerAlt = Math.max(32, Math.min(this.maxFlyAltitude(), this.playerAlt - iy * 130 * dt));
         }
       } else {
-        this.playerLane = Math.max(0.08, Math.min(0.94, this.playerLane + iy * 0.72 * dt));
+        this.playerLane = colRes.lane;
         const targetAlt = veh.controller === 'boat' ? veh.baseHoverY : 0;
         this.playerAlt += (targetAlt - this.playerAlt) * Math.min(1, 8 * dt);
       }
@@ -903,8 +1113,23 @@ export class WorldEngine {
       } else if (Math.abs(iy) > 0.08) {
         this.playerDir = iy > 0 ? 'down' : 'up';
       }
-      this.playerX = Math.max(48, Math.min(this.scene.width - 48, this.playerX + this.playerVx * dt));
-      this.playerLane = Math.max(0.06, Math.min(0.94, this.playerLane + this.playerVy * dt));
+      const desiredX = this.playerX + this.playerVx * dt;
+      const desiredLane = this.playerLane + this.playerVy * dt;
+      const walkRes = resolveMovementWithCollision(
+        this.playerX,
+        this.playerLane,
+        desiredX,
+        desiredLane,
+        this.sceneBounds,
+        this.sceneColliders,
+        false,
+      );
+      this.playerX = walkRes.x;
+      this.playerLane = walkRes.lane;
+      // Nếu đang chạm-để-đi mà đụng hẳn góc vật cản theo cả 2 trục → hủy mục tiêu để không chạy tại chỗ
+      if (this.moveTarget && walkRes.blockedX && walkRes.blockedLane) {
+        this.moveTarget = null;
+      }
 
       if (this.playerAlt > 0 || this.playerAltVel !== 0) {
         this.playerAlt += this.playerAltVel * dt;
@@ -981,10 +1206,10 @@ export class WorldEngine {
             break;
           }
         } else {
-          // Cửa 'door' và 'exit': BẮT BUỘC đứng sát thảm cửa (X < 58px VÀ playerLane < 0.24)!
+          // Cửa 'door' và 'exit': BẮT BUỘC đứng sát thảm cửa (X < 58px VÀ sát mép trên sàn đi được)!
           if (
             Math.abs(this.playerX - p.x) < 58 &&
-            this.playerLane < 0.24 &&
+            this.playerLane <= this.sceneBounds.minLane + 0.08 &&
             this.playerAlt < 50
           ) {
             nextNear = {
@@ -1099,6 +1324,7 @@ export class WorldEngine {
     this.cb.onHudUpdate?.({
       mounted: this.mounted,
       allowVehicles: this.scene.allowVehicles,
+      hasOwnedVehicle: this.hasOwnedVehicle(),
       vehicleId: this.activeVehicleId,
       speedKmh: Math.round(Math.abs(this.playerVx) * 0.14),
       altitudeM: Math.round(this.playerAlt * 0.25),
@@ -1244,11 +1470,17 @@ export class WorldEngine {
 
       ctx.save();
       ctx.translate(sx, bodyY);
-      const tilt =
-        -speedRatio * veh.tiltAmount * faceSign -
-        (this.boostTimer > 0 && veh.id === 'xe-may' ? 0.14 * faceSign : 0);
-      ctx.rotate(tilt);
+      // A3: Lật hướng TRƯỚC, xoay góc nghiêng trong khung tọa độ xe SAU để chạy trái/phải ngẩng đầu giống hệt nhau
+      const localTilt = computeVehicleLocalTilt(
+        this.playerVx,
+        veh.maxSpeed,
+        faceSign,
+        veh.tiltAmount,
+        this.boostTimer > 0,
+        veh.id === 'xe-may',
+      );
       ctx.scale(faceSign * 1.14, 1.14);
+      ctx.rotate(localTilt);
 
       drawWorldVehicleBack(ctx, veh.id, vst);
 

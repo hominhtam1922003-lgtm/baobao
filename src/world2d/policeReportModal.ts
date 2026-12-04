@@ -5,6 +5,7 @@
  */
 
 import { escapeHtml } from '../utils/html';
+import { submitSafetyReport } from '../services/safetyReportApi';
 
 export const YUBAO_SUPPORT_EMAIL = 'nihao@yubao.online';
 const REPORTS_KEY = 'yubao-world2d-police-reports-v1';
@@ -17,6 +18,7 @@ export interface PoliceTicket {
   details: string;
   sceneName: string;
   createdAt: string;
+  deliveryStatus?: 'sent' | 'queued';
 }
 
 export function loadPoliceTickets(): PoliceTicket[] {
@@ -83,6 +85,8 @@ export function openPoliceStationModal(
     prefillTarget?: string;
     sceneName: string;
     playerName: string;
+    recentChatLines?: string[];
+    getIdToken?: () => Promise<string | null>;
     onFeedback?: (msg: { zh: string; py: string; vi: string }) => void;
   },
 ) {
@@ -94,7 +98,7 @@ export function openPoliceStationModal(
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;font-size:19px;">🚔 Đồn Cảnh Sát Ngọc Bảo (玉宝派出所)</h3>
+          <h3 style="margin:0;font-size:19px;">Đồn Cảnh Sát Ngọc Bảo</h3>
           <div style="font-size:12.5px;color:#6A637B;">Bảo vệ môi trường học tập an toàn · Email hỗ trợ: <strong>${YUBAO_SUPPORT_EMAIL}</strong></div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
@@ -160,8 +164,8 @@ export function openPoliceStationModal(
               .map(
                 (tk) => `
               <div style="font-size:11.5px;padding:6px 9px;border-radius:9px;background:#F7F3EC;border:1px solid #E6DDD0;">
-                <strong>${escapeHtml(tk.id)}</strong> · ${tk.kind === 'player_report' ? '🚨 Báo cáo' : '🐞 Lỗi'}: ${escapeHtml(tk.targetOrCategory)}
-                <span style="color:#6A637B;">(${escapeHtml(tk.createdAt)})</span>
+                <strong>${escapeHtml(tk.id)}</strong> · ${tk.kind === 'player_report' ? 'Báo cáo' : 'Lỗi'}: ${escapeHtml(tk.targetOrCategory)}
+                <span style="color:#6A637B;">(${escapeHtml(tk.createdAt)} · ${tk.deliveryStatus === 'sent' ? 'Đã gửi quản trị' : 'Đã lưu hàng chờ'})</span>
               </div>`,
               )
               .join('')}
@@ -189,10 +193,38 @@ export function openPoliceStationModal(
             details: String(fd.get('details') ?? ''),
             sceneName: opts.sceneName,
           });
+          // F2: gửi thật hồ sơ báo cáo + đoạn chat gần nhất lên Worker quản trị
+          void (async () => {
+            const token = await opts.getIdToken?.().catch(() => null);
+            const res = await submitSafetyReport(
+              {
+                ticketId: tk.id,
+                kind: 'player_report',
+                reporterName: opts.playerName,
+                targetOrCategory: tk.targetOrCategory,
+                reason: tk.reason,
+                details: tk.details,
+                sceneName: opts.sceneName,
+                chatContext: (opts.recentChatLines ?? []).slice(-10),
+                createdAtMs: Date.now(),
+              },
+              token,
+            );
+            if (res.delivered) {
+              const all = loadPoliceTickets().map((item) =>
+                item.id === tk.id ? { ...item, deliveryStatus: 'sent' as const } : item,
+              );
+              try {
+                localStorage.setItem(REPORTS_KEY, JSON.stringify(all));
+              } catch {
+                // ignore
+              }
+            }
+          })();
           opts.onFeedback?.({
             zh: '谢谢你的举报！我们会保护大家的安全！',
             py: 'Xiè xie nǐ de jǔ bào! Wǒ men huì bǎo hù dà jiā de ān quán!',
-            vi: `Đã ghi nhận hồ sơ ${tk.id}! Cảnh sát Ngọc Bảo cảm ơn bạn đã giữ phố an toàn!`,
+            vi: `Đã gửi hồ sơ ${tk.id} tới quản trị viên! Cảm ơn bạn đã giữ phố an toàn!`,
           });
           render();
         });

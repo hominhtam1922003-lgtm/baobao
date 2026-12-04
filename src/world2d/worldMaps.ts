@@ -1012,14 +1012,14 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
       {
         id: 'lake-boat-npc',
         name: 'Tùng Lâm',
-        roleVi: 'Người chèo Thuyền Rồng',
+        roleVi: 'Người dạo ven Hồ Tây',
         streak: 33,
         x: 2480,
         lane: 0.72,
         walkSpeed: 65,
         walkRange: 340,
         avatar: { gender: 'male', hairStyle: 'prince_flow', hairColor: '#362730', outfit: 'kungfu_jade', hat: 'bamboo_hat' },
-        vehicleId: 'thuyen-rong',
+        vehicleId: 'xe-dap-dien',
         phrases: [
           { zh: '西湖的风景真美呀！', py: 'Xī Hú de fēng jǐng zhēn měi ya!', vi: 'Cảnh Hồ Tây Hồ đẹp quá trời luôn!' },
         ],
@@ -1431,10 +1431,10 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
       { id: 'exit-garage', x: 110, width: 110, labelVi: 'Ra Đường Đua Gara', labelZh: '去赛道', emoji: '🏁', targetScene: 'street_garage', targetX: 640, style: 'exit', accent: '#1AA3E8' },
     ],
     stations: [
-      { id: 'st-veh-1', x: 420, yLane: 0.28, labelVi: 'Xe Đạp Tre', labelZh: '自行车', emoji: '🚲', accent: '#15B89A', action: 'open_garage_showroom', showcaseVehicleId: 'xe-dap' },
-      { id: 'st-veh-2', x: 700, yLane: 0.28, labelVi: 'Xe Máy Đỏ', labelZh: '摩托车', emoji: '🛵', accent: '#EE5270', action: 'open_garage_showroom', showcaseVehicleId: 'xe-may' },
-      { id: 'st-veh-3', x: 1000, yLane: 0.28, labelVi: 'Ô Tô Mui Trần 2 Chỗ', labelZh: '敞篷车', emoji: '🚗', accent: '#F5B82E', action: 'open_garage_showroom', showcaseVehicleId: 'xe-hoi' },
-      { id: 'st-veh-4', x: 1320, yLane: 0.28, labelVi: 'Ngự Kiếm & Khinh Khí Cầu', labelZh: '飞行座驾', emoji: '⚔️', accent: '#7E6FD1', action: 'open_garage_showroom', showcaseVehicleId: 'ngu-kiem' },
+      { id: 'st-veh-1', x: 420, yLane: 0.28, labelVi: 'Xe Đạp (6.000 Xu)', labelZh: '', emoji: '🚲', accent: '#15B89A', action: 'open_garage_showroom', showcaseVehicleId: 'xe-dap' },
+      { id: 'st-veh-2', x: 700, yLane: 0.28, labelVi: 'Xe Máy (120 Ngọc)', labelZh: '', emoji: '🛵', accent: '#EE5270', action: 'open_garage_showroom', showcaseVehicleId: 'xe-may' },
+      { id: 'st-veh-3', x: 1000, yLane: 0.28, labelVi: 'Ô Tô Mui Trần (340 Ngọc)', labelZh: '', emoji: '🚗', accent: '#F5B82E', action: 'open_garage_showroom', showcaseVehicleId: 'o-to-mui-tran' },
+      { id: 'st-veh-4', x: 1320, yLane: 0.28, labelVi: 'Siêu Xe & Phi Kiếm', labelZh: '', emoji: '⚡', accent: '#7E6FD1', action: 'open_garage_showroom', showcaseVehicleId: 'sieu-xe' },
     ],
     npcs: [
       {

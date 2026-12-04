@@ -21,6 +21,8 @@ import {
 } from '../services/srsEngine';
 import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
+import { getCurrentCloudUser } from '../services/cloudSync';
+import { flushPendingSafetyReports, submitSafetyReport } from '../services/safetyReportApi';
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
 import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
@@ -93,6 +95,14 @@ import {
   WORLD_VEHICLE_BY_ID,
   WORLD_VEHICLES,
 } from '../world2d/vehicles2d';
+import {
+  formatVehiclePriceBadge,
+  isVehicleOwned,
+  loadVehicleOwnership,
+  purchaseVehicleFromShowroom,
+  saveVehicleOwnership,
+  type VehicleOwnershipState,
+} from '../world2d/vehicleOwnership';
 import { WorldEngine, type LiveNpc, type NearbyInteractable } from '../world2d/worldEngine';
 import {
   isChineseEnvScene,
@@ -869,6 +879,16 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     friends: [{ sender: 'Hệ thống', text: 'Kênh Bạn: trò chuyện cùng nhóm bạn bè đã kết bạn.', time: '' }],
     global: [{ sender: 'Hệ thống', text: 'Kênh Tổng toàn thành phố (giới hạn 1 tin / 10 giây chống spam).', time: '' }],
   };
+  const collectRecentChatContext = (): string[] => {
+    const ch = activeChatChannel === 'dm' ? 'near' : activeChatChannel;
+    return channelLogs[ch]
+      .filter((m) => m.sender !== 'Hệ thống')
+      .slice(-10)
+      .map((m) => `[${ch}${m.time ? ' ' + m.time : ''}] ${m.sender}: ${m.text}`);
+  };
+  void getSignedInIdToken()
+    .then((tok) => flushPendingSafetyReports(tok))
+    .catch(() => {});
   let previewRaf: number | null = null;
   let activeDelivery: (typeof DELIVERY_ORDERS)[number] | null = null;
   let activeFishingCleanup: (() => void) | null = null;
@@ -880,6 +900,26 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   }
   const passportStamps = loadPassportStamps();
   const ownedCosmetics = loadOwnedCosmetics(avatar);
+  const currentAccountUid = getCurrentCloudUser()?.uid ?? null;
+  let vehicleOwnership: VehicleOwnershipState = loadVehicleOwnership(currentAccountUid);
+  const BLOCKED_USERS_KEY = 'yubao-world2d-blocked-users-v1';
+  const loadBlockedUsers = (): Set<string> => {
+    try {
+      const raw = localStorage.getItem(BLOCKED_USERS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  };
+  const blockedUsers = loadBlockedUsers();
+  const saveBlockedUsers = () => {
+    try {
+      localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(Array.from(blockedUsers)));
+    } catch {
+      // ignore
+    }
+  };
 
   root.innerHTML = `
     <div class="yw-root">
@@ -1639,9 +1679,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   };
 
   const openGarageModal = (focusVehicleId?: string) => {
-    let selectedId = focusVehicleId && WORLD_VEHICLE_BY_ID.has(focusVehicleId)
-      ? focusVehicleId
-      : engine.getActiveVehicle().id;
+    let selectedId =
+      focusVehicleId && WORLD_VEHICLE_BY_ID.has(focusVehicleId)
+        ? focusVehicleId
+        : (vehicleOwnership.activeVehicleId ?? WORLD_VEHICLES[0].id);
+    let garageNotice = '';
+    let garageNoticeTone: 'ok' | 'err' = 'ok';
 
     const renderBody = (card: HTMLElement) => {
       if (previewRaf !== null) {
@@ -1649,10 +1692,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         previewRaf = null;
       }
       const veh = WORLD_VEHICLE_BY_ID.get(selectedId) ?? WORLD_VEHICLES[0];
+      const owned = isVehicleOwned(vehicleOwnership, veh.id);
       const curColor = engine.getVehicleColor(veh.id);
-      const equippedId = engine.getActiveVehicle().id;
+      const equippedId = vehicleOwnership.activeVehicleId;
       const chromaMode = getVehicleChromaMode(veh.id);
       const chromaLabel = chromaMode === 'hue' ? 'Màu đèn Neon' : 'Màu sơn';
+      const isTrangNguyen = rank.titleVi === 'Trạng Nguyên';
 
       const renderVehThumb = (vId: string, nameVi: string) => {
         const url = getVehicleThumbUrl(vId);
@@ -1662,23 +1707,40 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         return `<canvas data-veh-thumb="${vId}" width="96" height="58" style="width:68px;height:42px;display:block;margin:0 auto 2px;"></canvas>`;
       };
 
+      const buyBtnLabel =
+        veh.unlockRankTitle && isTrangNguyen
+          ? 'Mở khóa miễn phí (Trạng Nguyên)'
+          : `Mua xe · ${formatVehiclePriceBadge(veh)}`;
+
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:20px;display:flex;align-items:center;gap:7px;">${renderUiIcon('garage', 'ui-garage', 20)}<span>Showroom Gara ${WORLD_VEHICLES.length} Phương Tiện 2D (超级车库)</span></h3>
-            <div style="font-size:12.5px;color:#6A637B;">Chọn xe cho phím <strong>F</strong>, đổi màu sơn theo ý thích, hoặc chạy thử ra Trường Đua!</div>
+            <h3 style="margin:0;font-size:20px;display:flex;align-items:center;gap:7px;">${renderUiIcon('garage', 'ui-garage', 20)}<span>Showroom Gara (${WORLD_VEHICLES.length} Phương Tiện)</span></h3>
+            <div style="font-size:12.5px;color:#6A637B;">Đang sở hữu <strong>${vehicleOwnership.ownedIds.length}/${WORLD_VEHICLES.length}</strong> xe · Số dư: <strong>${coins.toLocaleString('vi-VN')} Xu</strong> · <strong>${jadePaid} Ngọc nạp</strong> · <strong>${jadeLocked} Ngọc Khóa</strong></div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
 
-        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:12px;align-items:center;padding:12px;border-radius:18px;background:linear-gradient(155deg,#1E263D 0%,#2F3B5C 100%);border:2px solid #5C4033;color:#FFF;">
+        <div style="display:grid;grid-template-columns:220px 1fr;gap:12px;margin-bottom:10px;align-items:center;padding:12px;border-radius:18px;background:linear-gradient(155deg,#1E263D 0%,#2F3B5C 100%);border:2px solid #5C4033;color:#FFF;">
           <canvas data-veh-preview width="210" height="150" style="width:210px;height:150px;"></canvas>
           <div>
-            <div style="font-weight:800;font-size:17px;">${escapeHtml(veh.nameVi)} <span class="hanzi" style="color:#FFE066;">${escapeHtml(veh.nameZh)}</span></div>
-            <div style="font-size:12.5px;color:#CBD5E8;margin-top:4px;">
-              Tốc độ: <strong>${Math.round(veh.maxSpeed * 0.14)} km/h</strong> · Chỗ ngồi: <strong>${veh.seats} người + Pet</strong> · Kỹ năng: <strong>${escapeHtml(veh.actionLabel)}</strong>
+            <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+              <span style="font-weight:800;font-size:17px;">${escapeHtml(veh.nameVi)}</span>
+              ${
+                veh.tier === 'legendary'
+                  ? `<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#F59E0B;color:#1F1B2E;">Huyền Thoại · Chỉ Ngọc nạp</span>`
+                  : ''
+              }
+              ${
+                owned
+                  ? `<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:#10B981;color:#FFFFFF;">Đã sở hữu</span>`
+                  : `<span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,0.16);color:#FFE066;">Chưa mua</span>`
+              }
             </div>
-            <div style="display:flex;align-items:center;gap:6px;margin-top:10px;flex-wrap:wrap;">
+            <div style="font-size:12.5px;color:#CBD5E8;margin-top:4px;">
+              Tốc độ: <strong>${veh.speedKmh} km/h</strong> · Tăng tốc: <strong>${veh.accelTierVi}</strong> · Ghế: <strong>${veh.seats} chỗ (+ Pet)</strong> · ${veh.raceEligible ? 'Đua được ở Trường Đua' : 'Phương tiện bay (không đua)'}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap;">
               <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;color:#FFE066;">${HUD_SVG.palette}<span>${chromaLabel}:</span></span>
               ${veh.chromaColors
                 .map(
@@ -1686,25 +1748,40 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
                 )
                 .join('')}
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button type="button" class="btn btn-sm btn-read" data-equip-veh style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.key}<span>Gắn phím F & Lái luôn</span></button>
-              <button type="button" class="btn btn-sm btn-comm" data-test-drive style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.flag}<span>Chạy thử ra Đường Đua!</span></button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;">
+              ${
+                owned
+                  ? `
+                    <button type="button" class="btn btn-sm btn-read" data-equip-veh style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.key}<span>${veh.id === equippedId ? '✓ Đang gắn phím F · Lái luôn' : 'Gắn phím F & Lái luôn'}</span></button>
+                    <button type="button" class="btn btn-sm btn-comm" data-test-drive style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.flag}<span>${veh.raceEligible ? 'Ra Đường Đua Gara' : 'Bay thử tại Gara'}</span></button>
+                  `
+                  : `
+                    <button type="button" class="btn btn-sm btn-comm" data-buy-veh style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.coin}<span>${escapeHtml(buyBtnLabel)}</span></button>
+                  `
+              }
             </div>
           </div>
         </div>
+        ${
+          garageNotice
+            ? `<div style="margin-bottom:9px;padding:7px 11px;border-radius:11px;font-size:12.5px;font-weight:800;background:${garageNoticeTone === 'ok' ? '#ECFDF5' : '#FEF2F2'};border:1.5px solid ${garageNoticeTone === 'ok' ? '#10B981' : '#EF4444'};color:${garageNoticeTone === 'ok' ? '#065F46' : '#B91C1C'};">${escapeHtml(garageNotice)}</div>`
+            : ''
+        }
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:7px;max-height:228px;overflow-y:auto;padding-right:4px;">
-          ${WORLD_VEHICLES.map(
-            (v) => `
-            <button type="button" class="yw-item-btn ${v.id === selectedId ? 'is-active' : ''}" data-sel-veh="${v.id}" style="padding:8px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:7px;max-height:228px;overflow-y:auto;padding-right:4px;">
+          ${WORLD_VEHICLES.map((v) => {
+            const vOwned = isVehicleOwned(vehicleOwnership, v.id);
+            const vEquipped = v.id === equippedId && vOwned;
+            return `
+            <button type="button" class="yw-item-btn ${v.id === selectedId ? 'is-active' : ''}" data-sel-veh="${v.id}" style="padding:8px;${!vOwned ? 'opacity:0.86;' : ''}">
               ${renderVehThumb(v.id, v.nameVi)}
               <div style="font-size:12px;font-weight:800;color:#352832;">${escapeHtml(v.nameVi)}</div>
-              <div class="hanzi" style="font-size:10.5px;color:#6A637B;">${escapeHtml(v.nameZh)} · ${v.seats} chỗ</div>
-              <div style="font-size:10px;font-weight:800;color:${v.id === equippedId ? '#047857' : '#6A637B'};">
-                ${v.id === equippedId ? '✓ Đang gắn phím F' : escapeHtml(v.priceLabel)}
+              <div style="font-size:10.5px;color:#6A637B;">${v.speedKmh} km/h · ${v.seats} ghế</div>
+              <div style="font-size:10px;font-weight:800;color:${vEquipped ? '#047857' : vOwned ? '#2563EB' : v.tier === 'legendary' ? '#B45309' : '#C5314E'};">
+                ${vEquipped ? '✓ Đang gắn phím F' : vOwned ? '✓ Đã sở hữu' : escapeHtml(formatVehiclePriceBadge(v))}
               </div>
-            </button>`,
-          ).join('')}
+            </button>`;
+          }).join('')}
         </div>
       `;
 
@@ -1723,9 +1800,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           night: false,
         };
         tctx.save();
-        const isTall = vSpec.id === 'khinh-khi-cau';
-        tctx.translate(48, isTall ? 55 : 50);
-        const sc = isTall ? 0.28 : vSpec.id === 'xe-keo-co-phong' ? 0.44 : 0.56;
+        tctx.translate(48, vSpec.id === 'truc-thang' ? 54 : 50);
+        const sc = vSpec.id === 'limousine' ? 0.46 : vSpec.id === 'truc-thang' ? 0.48 : 0.56;
         tctx.scale(sc, sc);
         drawWorldVehicleBack(tctx, vSpec.id, st);
         drawWorldVehicleFront(tctx, vSpec.id, st);
@@ -1747,9 +1823,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           night: false,
         };
         vCtx.save();
-        const isTall = veh.id === 'khinh-khi-cau';
-        vCtx.translate(105, isTall ? 142 : 122);
-        const sc = isTall ? 0.62 : veh.id === 'xe-keo-co-phong' ? 0.84 : 0.96;
+        vCtx.translate(105, veh.id === 'truc-thang' ? 132 : 122);
+        const sc = veh.id === 'limousine' ? 0.8 : veh.id === 'truc-thang' ? 0.82 : 0.96;
         vCtx.scale(sc, sc);
         drawWorldVehicleBack(vCtx, veh.id, vst);
         drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
@@ -1773,6 +1848,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelectorAll<HTMLElement>('[data-sel-veh]').forEach((b) => {
         b.addEventListener('click', () => {
           selectedId = b.dataset.selVeh ?? selectedId;
+          garageNotice = '';
           renderBody(card);
         });
       });
@@ -1781,16 +1857,62 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           const hex = b.dataset.paint;
           if (hex) {
             engine.setVehicleColor(veh.id, hex);
+            vehicleOwnership = {
+              ...vehicleOwnership,
+              paintColors: { ...vehicleOwnership.paintColors, [veh.id]: hex },
+            };
+            saveVehicleOwnership(vehicleOwnership, currentAccountUid);
             renderBody(card);
           }
         });
       });
+      card.querySelector('[data-buy-veh]')?.addEventListener('click', () => {
+        void (async () => {
+          const res = await purchaseVehicleFromShowroom(
+            vehicleOwnership,
+            veh.id,
+            {
+              spendXu: async (amt) => {
+                const r = await spendWorldCoins(amt);
+                if (r.ok) updateCoinsDisplay(r.coins);
+                return { ok: r.ok, error: r.ok ? undefined : `Chưa đủ ${amt.toLocaleString('vi-VN')} Xu! Hiện có ${r.coins.toLocaleString('vi-VN')} Xu.` };
+              },
+              spendJade: async (amt, opts) => {
+                const r = await spendWorldJade(amt, opts);
+                if (r.ok) updateJadeDisplay(r.jade, r.jadePaid, r.jadeLocked);
+                return { ok: r.ok, error: r.error };
+              },
+              isTrangNguyenRank: isTrangNguyen,
+            },
+            currentAccountUid,
+          );
+          if (!res.ok) {
+            audioService.playSfx('err');
+            garageNoticeTone = 'err';
+            garageNotice = res.error ?? 'Chưa đủ Xu/Ngọc để mua xe này!';
+            renderBody(card);
+            return;
+          }
+          vehicleOwnership = res.nextState;
+          engine.setOwnedVehicles(vehicleOwnership.ownedIds, vehicleOwnership.activeVehicleId);
+          audioService.playSfx('ok');
+          confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+          garageNoticeTone = 'ok';
+          garageNotice = `Chúc mừng! Bạn đã sở hữu ${veh.nameVi} và gắn sẵn vào phím F!`;
+          renderBody(card);
+        })();
+      });
       card.querySelector('[data-equip-veh]')?.addEventListener('click', () => {
+        if (!isVehicleOwned(vehicleOwnership, veh.id)) return;
+        vehicleOwnership = { ...vehicleOwnership, activeVehicleId: veh.id };
+        saveVehicleOwnership(vehicleOwnership, currentAccountUid);
+        engine.setOwnedVehicles(vehicleOwnership.ownedIds, veh.id);
         engine.selectVehicle(veh.id, engine.getScene().allowVehicles);
         audioService.playSfx('ok');
         closeModal();
       });
       card.querySelector('[data-test-drive]')?.addEventListener('click', () => {
+        if (!isVehicleOwned(vehicleOwnership, veh.id)) return;
         closeModal();
         engine.launchGarageTestDrive(veh.id);
       });
@@ -2482,7 +2604,6 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     let pDir: FacingDir = 'down';
 
     const drawInv = (card: HTMLElement) => {
-      const equippedVeh = engine.getActiveVehicle();
       const curHouseSpec = WORLD_HOUSE_BY_ID.get(avatar.houseStyle) ?? WORLD_HOUSES[0];
       const renderInvVehThumb = (vId: string, nameVi: string) => {
         const url = getVehicleThumbUrl(vId);
@@ -2529,21 +2650,35 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           : invTab === 'vehicles'
             ? `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-              <div style="font-weight:800;font-size:13px;">Bộ sưu tập ${WORLD_VEHICLES.length} Phương Tiện 2D:</div>
+              <div style="font-weight:800;font-size:13px;">Gara cá nhân (${vehicleOwnership.ownedIds.length}/${WORLD_VEHICLES.length} xe đã sở hữu):</div>
               <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-sm btn-comm" data-inv-open-garage style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.garage}<span>Showroom Đổi Màu</span></button>
+                <button type="button" class="btn btn-sm btn-comm" data-inv-open-garage style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.garage}<span>Showroom Mua & Sơn Xe</span></button>
                 <button type="button" class="btn btn-sm btn-vocab" data-inv-buy-trails style="display:inline-flex;align-items:center;gap:5px;">${HUD_SVG.trail}<span>Mua Vệt Chạy Xe</span></button>
               </div>
             </div>
-            <div class="yw-item-grid" style="max-height:280px;overflow-y:auto;">
-              ${WORLD_VEHICLES.map(
-                (v) => `
-                <button type="button" class="yw-item-btn ${v.id === equippedVeh.id ? 'is-active' : ''}" data-inv-veh="${v.id}">
+            ${
+              vehicleOwnership.ownedIds.length === 0
+                ? `<div style="padding:12px 14px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;margin-bottom:8px;font-size:12.5px;color:#5C4033;">
+                    <strong>Bạn chưa sở hữu phương tiện nào.</strong> Hãy bấm <strong>Showroom Mua &amp; Sơn Xe</strong> (hoặc bấm vào mẫu xe bên dưới) để mua chiếc xe đầu tiên nhé!
+                  </div>`
+                : ''
+            }
+            <div class="yw-item-grid" style="max-height:260px;overflow-y:auto;">
+              ${WORLD_VEHICLES.slice()
+                .sort((a, b) => Number(isVehicleOwned(vehicleOwnership, b.id)) - Number(isVehicleOwned(vehicleOwnership, a.id)))
+                .map((v) => {
+                  const vOwned = isVehicleOwned(vehicleOwnership, v.id);
+                  const isActive = vOwned && v.id === vehicleOwnership.activeVehicleId;
+                  return `
+                <button type="button" class="yw-item-btn ${isActive ? 'is-active' : ''}" data-inv-veh="${v.id}" data-inv-veh-owned="${vOwned ? '1' : '0'}" style="${vOwned ? '' : 'opacity:0.62;'}">
                   ${renderInvVehThumb(v.id, v.nameVi)}
                   <div style="font-size:11.5px;font-weight:800;color:#352832;">${escapeHtml(v.nameVi)}</div>
-                  <div style="font-size:10px;color:#047857;font-weight:800;">${v.id === equippedVeh.id ? '✓ Đang gắn phím F' : 'Bấm để lái'}</div>
-                </button>`,
-              ).join('')}
+                  <div style="font-size:10px;color:${isActive ? '#047857' : vOwned ? '#2563EB' : '#9A3412'};font-weight:800;">
+                    ${isActive ? '✓ Đang gắn phím F' : vOwned ? 'Bấm để lái' : `🔒 Chưa mua · ${escapeHtml(formatVehiclePriceBadge(v))}`}
+                  </div>
+                </button>`;
+                })
+                .join('')}
             </div>`
             : invTab === 'houses'
               ? (() => {
@@ -2605,7 +2740,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;">
               <button type="button" class="yw-pill yw-btn ${invTab === 'fashion' ? 'yw-btn-primary' : ''}" data-itab="fashion">${HUD_SVG.outfit}<span>Thời trang</span></button>
-              <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">${HUD_SVG.garage}<span>${WORLD_VEHICLES.length} Xe</span></button>
+              <button type="button" class="yw-pill yw-btn ${invTab === 'vehicles' ? 'yw-btn-primary' : ''}" data-itab="vehicles">${HUD_SVG.garage}<span>Xe (${vehicleOwnership.ownedIds.length}/${WORLD_VEHICLES.length})</span></button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'houses' ? 'yw-btn-primary' : ''}" data-itab="houses">${HUD_SVG.house}<span>Nhà</span></button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'pet' ? 'yw-btn-primary' : ''}" data-itab="pet">${HUD_SVG.paw}<span>Pet</span></button>
               <button type="button" class="yw-pill yw-btn ${invTab === 'bag' ? 'yw-btn-primary' : ''}" data-itab="bag">${HUD_SVG.bag}<span>Túi</span></button>
@@ -2630,9 +2765,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           night: false,
         };
         tctx.save();
-        const isTall = vSpec.id === 'khinh-khi-cau';
-        tctx.translate(46, isTall ? 51 : 46);
-        const sc = isTall ? 0.26 : vSpec.id === 'xe-keo-co-phong' ? 0.42 : 0.52;
+        tctx.translate(46, vSpec.id === 'truc-thang' ? 50 : 46);
+        const sc = vSpec.id === 'limousine' ? 0.42 : vSpec.id === 'truc-thang' ? 0.44 : 0.52;
         tctx.scale(sc, sc);
         drawWorldVehicleBack(tctx, vSpec.id, st);
         drawWorldVehicleFront(tctx, vSpec.id, st);
@@ -2690,10 +2824,17 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelectorAll<HTMLElement>('[data-inv-veh]').forEach((b) => {
         b.addEventListener('click', () => {
           const vid = b.dataset.invVeh;
-          if (vid) {
-            engine.selectVehicle(vid, engine.getScene().allowVehicles);
-            closeModal();
+          if (!vid) return;
+          // A1: Chỉ lái được xe đã sở hữu; xe chưa mua dẫn thẳng tới Showroom để mua
+          if (!isVehicleOwned(vehicleOwnership, vid)) {
+            openGarageModal(vid);
+            return;
           }
+          vehicleOwnership = { ...vehicleOwnership, activeVehicleId: vid };
+          saveVehicleOwnership(vehicleOwnership, currentAccountUid);
+          engine.setOwnedVehicles(vehicleOwnership.ownedIds, vid);
+          engine.selectVehicle(vid, engine.getScene().allowVehicles);
+          closeModal();
         });
       });
       card.querySelector('[data-inv-train-pet]')?.addEventListener('click', openPetTrainingModal);
@@ -3216,7 +3357,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       case 'open_home_wardrobe':
         openHomeModal();
         break;
-      case 'open_bamboo_harvest':
+      case 'open_bamboo_harvest': {
+        const bDay = `yubao-bamboo-harvest-${new Date().toLocaleDateString('en-CA')}`;
+        const curCount = Number(localStorage.getItem(bDay) ?? '0');
+        if (curCount >= 3) {
+          showWorldToast('Vườn tre hôm nay đã thu hoạch đủ 3 lần — quay lại ngày mai nhé!');
+          break;
+        }
+        localStorage.setItem(bDay, String(curCount + 1));
         petState.bambooCount += 2;
         savePetState();
         confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
@@ -3225,10 +3373,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         engine.sayPlayer({
           zh: '收获嫩竹啦！喂给玉宝吃吧！',
           py: 'Shōu huò nèn zhú la! Wèi gěi Yù bǎo chī ba!',
-          vi: `Thu hoạch +10 Xu & +2 Măng Tre (Kho có ${petState.bambooCount} 🎋) — mang về cho Pet ăn nha!`,
+          vi: `Thu hoạch +10 Xu & +2 Măng Tre (${curCount + 1}/3 lần hôm nay) — mang về cho Pet ăn nha!`,
         });
         break;
+      }
       case 'open_cathedral_bless': {
+        const cDay = `yubao-cathedral-bless-${new Date().toLocaleDateString('en-CA')}`;
+        const alreadyBlessed = localStorage.getItem(cDay) === '1';
         const blessings = [
           'Chúc bạn luôn giữ tâm an lành, học tập tiến bộ và gặp thật nhiều niềm vui!',
           'Ngọn nến bình an đã được thắp sáng — cầu chúc mọi điều tốt đẹp đến với bạn và gia đình.',
@@ -3240,10 +3391,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div style="text-align:center;padding:8px 6px;">
             <h3 style="margin:0 0 8px;font-size:21px;color:#352832;">Thánh Đường Ngọc Bảo</h3>
             <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(msg)}</p>
-            <button type="button" class="btn btn-read" data-cathedral-light>Thắp nến cầu bình an (+10 Xu)</button>
+            <button type="button" class="btn btn-read" data-cathedral-light ${alreadyBlessed ? 'disabled' : ''}>${alreadyBlessed ? '✓ Đã thắp nến cầu bình an hôm nay' : 'Thắp nến cầu bình an (+10 Xu)'}</button>
           </div>`,
           (card) => {
             card.querySelector('[data-cathedral-light]')?.addEventListener('click', () => {
+              if (localStorage.getItem(cDay) === '1') return;
+              localStorage.setItem(cDay, '1');
               confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
               audioService.playSfx('ok');
               void grantWorldCoins(10, 'Thắp nến bình an tại Thánh Đường');
@@ -3254,6 +3407,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         break;
       }
       case 'open_temple_wish': {
+        const tDay = `yubao-temple-wish-${new Date().toLocaleDateString('en-CA')}`;
+        const alreadyWished = localStorage.getItem(tDay) === '1';
         const fortunes = [
           'Quẻ Đại Cát: Học một biết mười, mọi dự định hôm nay đều thuận buồm xuôi gió!',
           'Quẻ Bình An: Tâm tĩnh trí sáng, gặp quý nhân giúp đỡ trên đường học tập.',
@@ -3265,10 +3420,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div style="text-align:center;padding:8px 6px;">
             <h3 style="margin:0 0 8px;font-size:21px;color:#92400E;">Chính Điện Đại Bảo Tự</h3>
             <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(picked)}</p>
-            <button type="button" class="btn btn-comm" data-temple-draw>Dâng hoa sen & Nhận lời chúc (+10 Xu)</button>
+            <button type="button" class="btn btn-comm" data-temple-draw ${alreadyWished ? 'disabled' : ''}>${alreadyWished ? '✓ Đã dâng hoa sen hôm nay' : 'Dâng hoa sen & Nhận lời chúc (+10 Xu)'}</button>
           </div>`,
           (card) => {
             card.querySelector('[data-temple-draw]')?.addEventListener('click', () => {
+              if (localStorage.getItem(tDay) === '1') return;
+              localStorage.setItem(tDay, '1');
               confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
               audioService.playSfx('ok');
               void grantWorldCoins(10, 'Dâng hoa sen tại Chùa Đại Bảo Tự');
@@ -3283,6 +3440,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           initialTab: 'player_report',
           sceneName: engine.getScene().nameVi,
           playerName: learnerName,
+          recentChatLines: collectRecentChatContext(),
+          getIdToken: getSignedInIdToken,
           onFeedback: (msg) => engine.sayPlayer(msg),
         });
         break;
@@ -3291,6 +3450,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           initialTab: 'bug_report',
           sceneName: engine.getScene().nameVi,
           playerName: learnerName,
+          recentChatLines: collectRecentChatContext(),
+          getIdToken: getSignedInIdToken,
           onFeedback: (msg) => engine.sayPlayer(msg),
         });
         break;
@@ -3365,13 +3526,15 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       },
     ];
     let idx = 0;
+    const libDayKey = `yubao-library-story-${new Date().toLocaleDateString('en-CA')}`;
     const renderLib = () => {
       const s = stories[idx % stories.length];
+      const alreadyClaimed = localStorage.getItem(libDayKey) === '1';
       openModal(
         `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:19px;">📚 Thư Viện Song Ngữ Ngọc Bảo (玉宝图书馆)</h3>
+            <h3 style="margin:0;font-size:19px;">📚 Thư Viện Song Ngữ Ngọc Bảo</h3>
             <div style="font-size:12.5px;color:#6A637B;">Đọc truyện ngắn song ngữ Hán-Pinyin-Việt & bấm từ vàng để tra nghĩa</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
@@ -3385,7 +3548,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div style="font-size:13px;font-weight:600;color:#4B445E;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;margin-top:6px;">${escapeHtml(generatePinyin(s.zh))}</div>
           <div style="font-size:13px;color:#574E66;margin-top:8px;padding-top:8px;border-top:1px dashed #DFD2BC;">${escapeHtml(s.vi)}</div>
         </div>
-        <button type="button" class="btn btn-sm btn-comm" data-lib-claim>✨ Đã đọc xong truyện (+20 Xu)</button>
+        <button type="button" class="btn btn-sm btn-comm" data-lib-claim ${alreadyClaimed ? 'disabled' : ''}>${alreadyClaimed ? '✓ Đã nhận thưởng đọc truyện hôm nay (quay lại ngày mai nhé!)' : '✨ Đã đọc xong truyện (+20 Xu / ngày)'}</button>
       `,
         (card) => {
           wireWordChips(card);
@@ -3396,10 +3559,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             });
           });
           card.querySelector('[data-lib-claim]')?.addEventListener('click', () => {
+            if (localStorage.getItem(libDayKey) === '1') return;
+            localStorage.setItem(libDayKey, '1');
             audioService.playSfx('ok');
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
             void grantWorldCoins(20, 'Đọc truyện song ngữ tại Thư Viện');
-            engine.sayPlayer({ zh: '读书真有趣！', py: 'Dú shū zhēn yǒu qù!', vi: 'Đọc truyện song ngữ ở Thư Viện nhận +20 Xu!' });
+            engine.sayPlayer({ zh: '读书真有趣！', py: 'Dú shū zhēn yǒu qù!', vi: 'Đọc truyện song ngữ ở Thư Viện nhận +20 Xu hôm nay!' });
             closeModal();
           });
         },
@@ -3818,9 +3983,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>Vẫy tay</button>
         <button type="button" class="btn btn-sm btn-soft" data-npc-dance>Nhảy cùng</button>
       </div>
-      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #D6C7B2;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#6A637B;">
+      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #D6C7B2;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#6A637B;gap:8px;">
         <span style="display:inline-flex;align-items:center;gap:4px;">${HUD_SVG.shield}<span>An toàn Safe-Chat</span></span>
-        <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.flag}<span>Báo cáo</span></button>
+        <div style="display:inline-flex;align-items:center;gap:10px;">
+          <button type="button" data-npc-block style="background:none;border:none;color:#6B7280;font-weight:700;cursor:pointer;padding:0;">${blockedUsers.has(npc.def.id) ? 'Bỏ chặn' : 'Chặn'}</button>
+          <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.flag}<span>Báo cáo</span></button>
+        </div>
       </div>
     `;
 
@@ -3851,8 +4019,27 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       openNpcMenu(npc, sx, sy);
     });
     pop.querySelector('[data-npc-dm]')?.addEventListener('click', () => {
+      if (blockedUsers.has(npc.def.id)) {
+        showWorldToast(`Bạn đang chặn ${npc.def.name} — hãy bỏ chặn trước khi nhắn riêng.`);
+        return;
+      }
+      if (!isLocalFriend(npc.def.id)) {
+        showWorldToast(`Hãy bấm "+ Kết bạn" với ${npc.def.name} trước khi nhắn riêng 1–1 nhé!`);
+        return;
+      }
       closeNpcPopup();
       openPrivateDmModal(npc.def.id, npc.def.name, npc.def.roleVi);
+    });
+    pop.querySelector('[data-npc-block]')?.addEventListener('click', () => {
+      if (blockedUsers.has(npc.def.id)) {
+        blockedUsers.delete(npc.def.id);
+        showWorldToast(`Đã bỏ chặn ${npc.def.name}.`);
+      } else {
+        blockedUsers.add(npc.def.id);
+        showWorldToast(`Đã chặn ${npc.def.name}. Bạn sẽ không nhận tin nhắn từ người này.`);
+      }
+      saveBlockedUsers();
+      openNpcMenu(npc, sx, sy);
     });
     pop.querySelector('[data-npc-ride]')?.addEventListener('click', () => {
       engine.inviteNpcToCar(npc.def.id);
@@ -3878,6 +4065,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         prefillTarget: npc.def.name,
         sceneName: engine.getScene().nameVi,
         playerName: learnerName,
+        recentChatLines: collectRecentChatContext(),
+        getIdToken: getSignedInIdToken,
         onFeedback: (msg) => engine.sayPlayer(msg),
       });
     });
@@ -3900,8 +4089,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     rankTitle: `${rank.badgeEmoji} ${rank.titleVi}`,
     avatar,
     initialScene: 'street_plaza',
-    initialVehicleId: 'xe-hoi',
+    initialVehicleId: vehicleOwnership.activeVehicleId,
+    ownedVehicleIds: vehicleOwnership.ownedIds,
+    initialVehicleColors: vehicleOwnership.paintColors,
     callbacks: {
+      onNeedVehicle: () => {
+        showWorldToast('Bạn chưa sở hữu xe này — mở Showroom Gara để mua xe nhé!');
+        openGarageModal();
+      },
       onSceneChange: (scene) => {
         closeNpcPopup();
         const shortName = scene.nameVi.replace(/^Nội thất · /, '');
@@ -3945,6 +4140,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             veh.controller === 'fly'
               ? `Bay · ${st.speedKmh} km/h · ${st.altitudeM}m`
               : `${st.speedKmh} km/h`;
+        } else if (!st.hasOwnedVehicle) {
+          mountBtn.style.opacity = '0.78';
+          mountBtn.classList.remove('is-mounted');
+          if (mountLbl) mountLbl.textContent = 'Mua xe';
+          if (actionLbl) actionLbl.textContent = 'Nhảy';
+          speedPill.textContent = `${st.speedKmh} km/h`;
         } else {
           mountBtn.style.opacity = '1';
           mountBtn.classList.remove('is-mounted');
@@ -4014,7 +4215,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   });
 
   // Chat 4 kênh (Gần · Khu · Bạn · Tổng) + Chat riêng 1–1 thuần tiếng Việt & bộ lọc cứng PII/gạ gẫm
-  const chatLimiter = new ChatRateLimiter();
+  // Lưu ý kiến trúc (A2.3): hiện tại xử lý phạm vi kênh ở mức local + NPC kênh Gần;
+  // đồng bộ kênh giữa nhiều người chơi thật sẽ đi qua WebSocket/Durable Objects ở Phần E.
+  const chatLimiter = new ChatRateLimiter({ persistMute: true });
   const chatForm = root.querySelector('[data-yw-chat-form]') as HTMLFormElement;
   const chatInput = root.querySelector('[data-yw-chat-input]') as HTMLInputElement;
   const chatWarn = root.querySelector('[data-yw-chat-warn]') as HTMLElement;
@@ -4091,6 +4294,30 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       audioService.playSfx('err');
       chatWarn.textContent = res.messageVi ?? 'Tin nhắn không hợp lệ.';
       chatWarn.style.display = 'block';
+      // A2.4 + F2: Vi phạm xin thông tin cá nhân / gạ gẫm lần 3 → tự khóa chat 24h & gửi báo cáo quản trị thật!
+      if (res.autoReport) {
+        const rep = res.autoReport;
+        void getSignedInIdToken()
+          .catch(() => null)
+          .then((token) =>
+            submitSafetyReport(
+              {
+                ticketId: rep.id,
+                kind: 'auto_chat_mod',
+                reporterName: learnerName,
+                targetOrCategory: learnerName,
+                reason: rep.reason,
+                details: 'Tự động khóa chat 24 giờ sau 3 lần vi phạm xin thông tin cá nhân / gạ gẫm.',
+                sceneName: engine.getScene().nameVi,
+                channel: rep.channel,
+                chatContext: rep.blockedMessages,
+                muteDurationMs: rep.muteDurationMs,
+                createdAtMs: rep.createdAt,
+              },
+              token,
+            ),
+          );
+      }
       return false;
     }
     chatWarn.style.display = 'none';
@@ -4099,7 +4326,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     if (activeChatChannel === 'dm') {
       const friend = loadLocalFriends().find((f) => f.id === activeDmFriendId);
       if (!friend) {
-        chatWarn.textContent = 'Hãy kết bạn trước khi nhắn tin riêng 1–1 nhé!';
+        chatWarn.textContent = 'Chat riêng 1–1 chỉ dành cho bạn bè đã kết bạn nhé!';
+        chatWarn.style.display = 'block';
+        return false;
+      }
+      if (blockedUsers.has(friend.id)) {
+        chatWarn.textContent = `Bạn đang chặn ${friend.name} — hãy bỏ chặn trước khi nhắn tin.`;
         chatWarn.style.display = 'block';
         return false;
       }
@@ -4109,16 +4341,47 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         chatWarn.style.display = 'block';
         return false;
       }
+      engine.sayPlayer({ zh: clean, py: '', vi: clean });
       renderChatChannelView();
       return true;
     }
 
-    channelLogs[activeChatChannel].push({ sender: learnerName, text: clean, time: formatHm() });
+    if (activeChatChannel === 'friends' && loadLocalFriends().length === 0) {
+      chatWarn.textContent = 'Kênh Bạn bè yêu cầu có ít nhất 1 bạn bè — hãy bấm vào cư dân để kết bạn nhé!';
+      chatWarn.style.display = 'block';
+      return false;
+    }
+
+    const scopePrefix =
+      activeChatChannel === 'zone'
+        ? `[${engine.getScene().nameVi}] `
+        : activeChatChannel === 'friends'
+          ? '[Bạn bè] '
+          : activeChatChannel === 'global'
+            ? '[Tổng] '
+            : '';
+
+    channelLogs[activeChatChannel].push({
+      sender: learnerName,
+      text: `${scopePrefix}${clean}`,
+      time: formatHm(),
+    });
     if (channelLogs[activeChatChannel].length > 40) channelLogs[activeChatChannel].shift();
 
-    // Kênh Gần: hiện bong bóng thoại thuần tiếng Việt trên đầu nhân vật (Phần A mục 4)
+    // A2.1: Gửi tin ở MỌI kênh đều hiện bong bóng thoại trên đầu nhân vật ngay lập tức
+    engine.sayPlayer({ zh: clean, py: '', vi: clean });
+
+    // A2.2: Kênh Gần — NPC trong tầm nghe (≤260px) quay mặt & trả lời theo ngữ cảnh vào log
     if (activeChatChannel === 'near') {
-      engine.sayPlayer({ zh: clean, py: '', vi: clean });
+      const npcReply = engine.replyNearbyNpc(clean);
+      if (npcReply) {
+        channelLogs.near.push({
+          sender: npcReply.npcName,
+          text: npcReply.replyVi,
+          time: formatHm(),
+        });
+        if (channelLogs.near.length > 40) channelLogs.near.shift();
+      }
       if (closeAfterNear) {
         safeChatOpen = false;
         chatDrawer.classList.remove('is-open');
@@ -4322,7 +4585,44 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     );
   });
 
+  // Cầu điều hướng & đọc trạng thái cho bộ kiểm thử QA tự động (qa/world.spec.ts — F1)
+  const qaBridge = {
+    goScene: (sceneId: SceneId, spawnX?: number) => {
+      closeModal();
+      closeNpcPopup();
+      if (activeFishingCleanup) {
+        activeFishingCleanup();
+        activeFishingCleanup = null;
+      }
+      if (activeHouseView) {
+        activeHouseView.destroy();
+        activeHouseView = null;
+      }
+      engine.jumpToSceneImmediate(sceneId, spawnX);
+    },
+    openFishing: (zone: FishZone) => {
+      closeModal();
+      closeNpcPopup();
+      openFishingZone(zone);
+    },
+    closeFishing: () => {
+      if (activeFishingCleanup) {
+        activeFishingCleanup();
+        activeFishingCleanup = null;
+      }
+    },
+    openGarage: () => openGarageModal(),
+    openInventory: () => openCharacterInventoryModal(),
+    closeModal: () => closeModal(),
+    getState: () => ({
+      ...engine.getQaSnapshot(),
+      fishingOpen: Boolean(activeFishingCleanup),
+    }),
+  };
+  (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa = qaBridge;
+
   return () => {
+    delete (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa;
     stopPlaytimeGuard();
     window.removeEventListener('yubao-entry-gate-passed', maybeOpenCreator);
     window.removeEventListener('pointerup', onWindowPointerEnd);

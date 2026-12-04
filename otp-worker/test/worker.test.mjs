@@ -28,6 +28,8 @@ import {
   handleHousingState,
   handleLegalAccept,
   handleLegalStatus,
+  handleSafetyAdminListReports,
+  handleSafetySubmitReport,
   handlePassCheckin,
   handlePassClaim,
   handlePayOsWebhook,
@@ -1809,5 +1811,62 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     ).json();
     expect(stAfter.accepted).toBe(true);
     expect(stAfter.version).toBe('1.1');
+  });
+
+  it('F2: /safety/report lưu báo cáo kèm đoạn chat vào KV và /safety/admin/reports đọc được khi có ADMIN_SECRET', async () => {
+    const kv = makeKv();
+    const env = {
+      OTP_KV: kv,
+      ADMIN_SECRET: 'super-admin-test-secret',
+      ALLOWED_ORIGINS: 'https://yubao.online',
+    };
+    const nowMs = Date.UTC(2026, 11, 4, 8, 0, 0);
+
+    const postRes = await handleSafetySubmitReport(
+      new Request('https://otp.yubao.online/safety/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://yubao.online', 'CF-Connecting-IP': '1.2.3.4' },
+        body: JSON.stringify({
+          ticketId: 'AUTO-RPT-TEST1',
+          kind: 'auto_chat_mod',
+          reporterName: 'Người chơi A',
+          targetOrCategory: 'Người chơi A',
+          reason: 'grooming_lure',
+          details: 'Vi phạm lần 3 tự động khóa chat 24 giờ',
+          sceneName: 'Quảng Trường Ngọc Bảo',
+          channel: 'near',
+          chatContext: ['cho anh zalo đi em', 'gặp riêng nha em'],
+          muteDurationMs: 86_400_000,
+        }),
+      }),
+      env,
+      nowMs,
+    );
+    expect(postRes.status).toBe(200);
+    const postJson = await postRes.json();
+    expect(postJson.ok).toBe(true);
+    expect(postJson.id).toBe('AUTO-RPT-TEST1');
+
+    // Không có Admin Secret → bị từ chối 401
+    const unauth = await handleSafetyAdminListReports(
+      new Request('https://otp.yubao.online/safety/admin/reports', { method: 'GET' }),
+      env,
+    );
+    expect(unauth.status).toBe(401);
+
+    // Có Admin Secret đúng → quản trị đọc được đủ báo cáo + đoạn chat
+    const authRes = await handleSafetyAdminListReports(
+      new Request('https://otp.yubao.online/safety/admin/reports?kind=auto_chat_mod', {
+        method: 'GET',
+        headers: { 'X-Admin-Secret': 'super-admin-test-secret' },
+      }),
+      env,
+    );
+    expect(authRes.status).toBe(200);
+    const authJson = await authRes.json();
+    expect(authJson.ok).toBe(true);
+    expect(authJson.count).toBe(1);
+    expect(authJson.reports[0].id).toBe('AUTO-RPT-TEST1');
+    expect(authJson.reports[0].chatContext).toEqual(['cho anh zalo đi em', 'gặp riêng nha em']);
   });
 });

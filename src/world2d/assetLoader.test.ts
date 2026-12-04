@@ -33,14 +33,12 @@ describe('assetLoader (V4 Ironclad .webp chuẩn Anchor)', () => {
     expect(mapHouseIdToAssetStem('lau_dai_ngoc')).toBe('world/buildings/nha_lau_dai_ngoc');
   });
 
-  it('phân loại đúng 3 chế độ Sơn Chroma V4 (2layer / hue / fixed) cho 16 phương tiện', () => {
-    expect(getVehicleChromaMode('sieu-moto-cyber')).toBe('hue');
-    expect(getVehicleChromaMode('van-truot')).toBe('hue');
+  it('phân loại đúng chế độ Sơn Chroma V4 (2layer / fixed) cho 14 phương tiện Spec Phần D', () => {
     expect(getVehicleChromaMode('xe-may')).toBe('2layer');
     expect(getVehicleChromaMode('xe-hoi')).toBe('2layer');
-    expect(getVehicleChromaMode('thuyen-rong')).toBe('fixed');
+    expect(getVehicleChromaMode('sieu-xe')).toBe('2layer');
+    expect(getVehicleChromaMode('truc-thang')).toBe('fixed');
     expect(getVehicleChromaMode('ngu-kiem')).toBe('fixed');
-    expect(getVehicleChromaMode('bach-ma-co-phong')).toBe('fixed');
   });
 
   it('tính góc xoay sắc độ hue-rotate mượt từ hex nguồn sang hex đích', () => {

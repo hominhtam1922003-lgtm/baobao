@@ -3744,7 +3744,10 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     const imgAspect = bgSprite.naturalWidth / Math.max(1, bgSprite.naturalHeight);
     const drawW = Math.max(scene.width, viewW, viewH * imgAspect);
     const drawH = drawW / imgAspect;
-    const drawX = Math.min(0, Math.max(viewW - drawW, -camX * ((drawW - viewW) / Math.max(1, scene.width - viewW))));
+    const drawX =
+      scene.width <= viewW
+        ? (viewW - drawW) / 2
+        : Math.min(0, Math.max(viewW - drawW, -camX * ((drawW - viewW) / Math.max(1, scene.width - viewW))));
     const drawY = Math.min(0, viewH - drawH);
     ctx.drawImage(bgSprite, drawX, drawY, drawW, drawH);
 
@@ -3836,31 +3839,41 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, viewW, floorTop + 8);
 
-  ctx.fillStyle = isGarage ? '#252E47' : night ? '#282238' : homeSpec?.interiorWall ?? scene.wallColor ?? '#FFF8EC';
-  ctx.fillRect(roomLeft, wallTop, scene.width, floorTop - wallTop);
+  // A5: Phủ kín họa tiết tường/chân tường/nẹp ngang toàn bộ viewport ở mọi tỉ lệ màn hình rộng (tránh 2 dải trống hai bên)
+  const coverLeft = Math.min(0, roomLeft);
+  const coverRight = Math.max(viewW, roomLeft + scene.width);
+  const coverW = coverRight - coverLeft;
+  const alignStart = (origin: number, step: number) => {
+    const delta = coverLeft - origin;
+    const mod = ((delta % step) + step) % step;
+    return coverLeft - mod;
+  };
 
-  // Họa tiết giấy dán tường
+  ctx.fillStyle = isGarage ? '#252E47' : night ? '#282238' : homeSpec?.interiorWall ?? scene.wallColor ?? '#FFF8EC';
+  ctx.fillRect(coverLeft, wallTop, coverW, floorTop - wallTop);
+
+  // Họa tiết giấy dán tường phủ kín toàn màn
   ctx.fillStyle = isGarage
     ? 'rgba(255, 255, 255, 0.03)'
     : night
       ? 'rgba(255,255,255,0.03)'
       : 'rgba(170, 132, 98, 0.055)';
-  for (let x = roomLeft; x < roomLeft + scene.width; x += 52) {
+  for (let x = alignStart(roomLeft, 52); x < coverRight; x += 52) {
     ctx.fillRect(x, wallTop, 24, floorTop - wallTop);
   }
 
-  // Ốp chân tường gỗ (wainscoting) có ô panel sang trọng
+  // Ốp chân tường gỗ (wainscoting) phủ kín toàn màn
   const dadoH = Math.min(58, (floorTop - wallTop) * 0.27);
   ctx.fillStyle = isGarage ? '#1A2133' : night ? '#372E4A' : '#EADBC8';
-  ctx.fillRect(roomLeft, floorTop - dadoH, scene.width, dadoH);
+  ctx.fillRect(coverLeft, floorTop - dadoH, coverW, dadoH);
   ctx.strokeStyle = isGarage ? 'rgba(61, 242, 208, 0.14)' : 'rgba(110, 74, 48, 0.16)';
   ctx.lineWidth = 1.4;
-  for (let x = roomLeft + 18; x < roomLeft + scene.width - 40; x += 84) {
+  for (let x = alignStart(roomLeft + 18, 84); x < coverRight; x += 84) {
     ctx.strokeRect(x, floorTop - dadoH + 10, 62, dadoH - 18);
   }
   ctx.fillStyle = scene.wallTrim ?? '#EE5270';
-  ctx.fillRect(roomLeft, floorTop - dadoH - 5, scene.width, 6);
-  ctx.fillRect(roomLeft, wallTop, scene.width, 9);
+  ctx.fillRect(coverLeft, floorTop - dadoH - 5, coverW, 6);
+  ctx.fillRect(coverLeft, wallTop, coverW, 9);
 
   // 2. Sàn nhà theo chất liệu từng phòng
   const fg = ctx.createLinearGradient(0, floorTop, 0, viewH);
@@ -3885,12 +3898,12 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
   const rowH = isGarage ? 48 : 34;
   for (let y = floorTop + rowH, row = 0; y < viewH; y += rowH, row++) {
     ctx.beginPath();
-    ctx.moveTo(roomLeft, y);
-    ctx.lineTo(roomLeft + scene.width, y);
+    ctx.moveTo(coverLeft, y);
+    ctx.lineTo(coverRight, y);
     ctx.stroke();
     const step = isGarage ? 80 : 128;
     const offset = (row % 2) * (step / 2);
-    for (let x = roomLeft + offset; x < roomLeft + scene.width; x += step) {
+    for (let x = alignStart(roomLeft + offset, step); x < coverRight; x += step) {
       ctx.beginPath();
       ctx.moveTo(x, y - rowH);
       ctx.lineTo(x, y);
