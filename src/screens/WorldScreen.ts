@@ -991,13 +991,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div class="yw-health-notice" data-yw-health-notice>${VN_HEALTH_WARNING_TEXT}</div>
           </div>
           <span class="yw-pill yw-hide-sm" data-yw-speed-pill style="display:none;">Đi bộ</span>
-          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 10 Khu Phố & Minimap">
+          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 10 Khu Phố & Minimap" aria-label="Mở bản đồ 10 khu phố">
             <span class="yw-circle-ico is-gold">${HUD_SVG.map}</span>
-            <span class="yw-circle-lbl">Bản đồ</span>
           </button>
-          <button type="button" class="yw-circle-tool" data-yw-study-now title="Mở Học Viện 34 Ngày">
+          <button type="button" class="yw-circle-tool" data-yw-study-now title="Mở Học Viện 34 Ngày" aria-label="Mở Học Viện 34 Ngày">
             <span class="yw-circle-ico is-coral">${HUD_SVG.book}</span>
-            <span class="yw-circle-lbl">Học Viện</span>
           </button>
         </div>
       </header>
@@ -1039,7 +1037,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       <!-- HUD DƯỚI: Cần gạt tròn 360° bên trái · Chat/Biểu cảm giữa · Cụm nút tròn game bên phải -->
       <div class="yw-hud-bottom">
         <div class="yw-joy-wrap">
-          <div class="yw-joystick-base" data-yw-joystick aria-label="Cần gạt tròn di chuyển 360 độ">
+          <div class="yw-joystick-base" data-yw-joystick role="group" aria-label="Cần gạt tròn di chuyển 360 độ">
             <span class="yw-joy-dot n"></span>
             <span class="yw-joy-dot s"></span>
             <span class="yw-joy-dot w"></span>

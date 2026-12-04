@@ -1,7 +1,7 @@
 {
-  "name": "Yubao — Học tiếng Trung cùng Bao",
-  "short_name": "Yubao",
-  "description": "Web app học tiếng Trung giao tiếp & đọc hiểu cho người trẻ Việt Nam",
+  "name": "Yubao World — Thành Phố Ngọc Bảo",
+  "short_name": "Yubao World",
+  "description": "Thế giới 2D tương tác học tiếng Trung: dạo phố, thời trang Chibi, lái xe, câu cá, xây nhà và Học Viện 34 Ngày.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -9,10 +9,22 @@
   "theme_color": "#FFFBF3",
   "icons": [
     {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
       "src": "icons/bao-icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }

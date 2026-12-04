@@ -3,7 +3,7 @@ import type { CurriculumTrack } from './db';
 import { ensureSettings } from './srsEngine';
 
 export interface RadicalsBundle {
-  radicals: Record<string, { radical: string; meaning: string; chars: string[] }>;
+  radicals: Record<string, { radical: string; meaning: string; pinyin?: string; strokes?: number; chars: string[] }>;
   characters: Record<string, { radical: string; decomposition: string; etymology?: { type?: string; hint?: string }; definition: string }>;
 }
 

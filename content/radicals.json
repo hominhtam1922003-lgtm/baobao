@@ -2,7 +2,7 @@
   "radicals": {
     "一": {
       "radical": "一",
-      "meaning": "one",
+      "meaning": "một, nét ngang",
       "chars": [
         "一",
         "七",
@@ -16,11 +16,13 @@
         "且",
         "世",
         "业"
-      ]
+      ],
+      "pinyin": "yī",
+      "strokes": 1
     },
     "丨": {
       "radical": "丨",
-      "meaning": "number one",
+      "meaning": "nét sổ thẳng",
       "chars": [
         "丨",
         "个",
@@ -28,33 +30,39 @@
         "丰",
         "临",
         "书"
-      ]
+      ],
+      "pinyin": "gǔn",
+      "strokes": 1
     },
     "丶": {
       "radical": "丶",
-      "meaning": "dot",
+      "meaning": "nét chấm",
       "chars": [
         "丶",
         "为",
         "主",
         "丽",
         "举"
-      ]
+      ],
+      "pinyin": "zhǔ",
+      "strokes": 1
     },
     "丷": {
       "radical": "丷",
-      "meaning": "kwukyel",
+      "meaning": "bát ngược (hai nét chấm đối nhau)",
       "chars": [
         "丷",
         "兰",
         "关",
         "养",
         "单"
-      ]
+      ],
+      "pinyin": "bā",
+      "strokes": 2
     },
     "丿": {
       "radical": "丿",
-      "meaning": "slash",
+      "meaning": "nét phẩy",
       "chars": [
         "丿",
         "乂",
@@ -65,35 +73,43 @@
         "乎",
         "乐",
         "乘"
-      ]
+      ],
+      "pinyin": "piě",
+      "strokes": 1
     },
     "乙": {
       "radical": "乙",
-      "meaning": "second",
+      "meaning": "ất, thứ hai, nét gập",
       "chars": [
         "乙",
         "九"
-      ]
+      ],
+      "pinyin": "yǐ",
+      "strokes": 1
     },
     "乚": {
       "radical": "乚",
-      "meaning": "secret, hidden, mysterious",
+      "meaning": "nét sổ cong móc (biến thể 乙)",
       "chars": [
         "乚",
         "也"
-      ]
+      ],
+      "pinyin": "yǐ",
+      "strokes": 1
     },
     "乛": {
       "radical": "乛",
-      "meaning": "kwukyel",
+      "meaning": "nét ngang gập (biến thể 乙)",
       "chars": [
         "乛",
         "卫"
-      ]
+      ],
+      "pinyin": "yǐ",
+      "strokes": 1
     },
     "冫": {
       "radical": "冫",
-      "meaning": "ice",
+      "meaning": "băng, nước đá",
       "chars": [
         "习",
         "冫",
@@ -106,19 +122,23 @@
         "准",
         "凉",
         "减"
-      ]
+      ],
+      "pinyin": "bīng",
+      "strokes": 2
     },
     "幺": {
       "radical": "幺",
-      "meaning": "",
+      "meaning": "nhỏ bé, sợi tơ mảnh",
       "chars": [
         "乡",
         "幾"
-      ]
+      ],
+      "pinyin": "yāo",
+      "strokes": 3
     },
     "大": {
       "radical": "大",
-      "meaning": "big, great, vast, high, deep",
+      "meaning": "to lớn, rộng lớn",
       "chars": [
         "买",
         "大",
@@ -131,21 +151,25 @@
         "奔",
         "套",
         "类"
-      ]
+      ],
+      "pinyin": "dà",
+      "strokes": 3
     },
     "亅": {
       "radical": "亅",
-      "meaning": "hook",
+      "meaning": "nét sổ móc",
       "chars": [
         "亅",
         "了",
         "予",
         "事"
-      ]
+      ],
+      "pinyin": "jué",
+      "strokes": 1
     },
     "二": {
       "radical": "二",
-      "meaning": "two",
+      "meaning": "số hai",
       "chars": [
         "二",
         "于",
@@ -153,11 +177,13 @@
         "互",
         "五",
         "些"
-      ]
+      ],
+      "pinyin": "èr",
+      "strokes": 2
     },
     "亠": {
       "radical": "亠",
-      "meaning": "lid, cover",
+      "meaning": "nắp đậy, đầu trên",
       "chars": [
         "亠",
         "亡",
@@ -165,11 +191,13 @@
         "产",
         "京",
         "亮"
-      ]
+      ],
+      "pinyin": "tóu",
+      "strokes": 2
     },
     "立": {
       "radical": "立",
-      "meaning": "to stand",
+      "meaning": "đứng thẳng, dựng lập",
       "chars": [
         "亲",
         "立",
@@ -177,11 +205,13 @@
         "竟",
         "章",
         "童"
-      ]
+      ],
+      "pinyin": "lì",
+      "strokes": 5
     },
     "人": {
       "radical": "人",
-      "meaning": "man, person",
+      "meaning": "người",
       "chars": [
         "人",
         "今",
@@ -194,11 +224,13 @@
         "伞",
         "余",
         "來"
-      ]
+      ],
+      "pinyin": "rén",
+      "strokes": 2
     },
     "亻": {
       "radical": "亻",
-      "meaning": "man, person",
+      "meaning": "người (bộ nhân đứng)",
       "chars": [
         "亻",
         "什",
@@ -212,11 +244,13 @@
         "任",
         "份",
         "伍"
-      ]
+      ],
+      "pinyin": "rén",
+      "strokes": 2
     },
     "儿": {
       "radical": "儿",
-      "meaning": "son, child",
+      "meaning": "trẻ nhỏ, con cái",
       "chars": [
         "儿",
         "允",
@@ -226,21 +260,25 @@
         "光",
         "克",
         "兔"
-      ]
+      ],
+      "pinyin": "ér",
+      "strokes": 2
     },
     "入": {
       "radical": "入",
-      "meaning": "to enter, to come in",
+      "meaning": "đi vào, nhập vào",
       "chars": [
         "入",
         "全",
         "兩",
         "内"
-      ]
+      ],
+      "pinyin": "rù",
+      "strokes": 2
     },
     "八": {
       "radical": "八",
-      "meaning": "eight",
+      "meaning": "số tám, chia tách",
       "chars": [
         "八",
         "公",
@@ -250,30 +288,36 @@
         "其",
         "具",
         "典"
-      ]
+      ],
+      "pinyin": "bā",
+      "strokes": 2
     },
     "冂": {
       "radical": "冂",
-      "meaning": "wide",
+      "meaning": "vùng biên, khung vây",
       "chars": [
         "冂",
         "册",
         "再",
         "冒"
-      ]
+      ],
+      "pinyin": "jiōng",
+      "strokes": 2
     },
     "冖": {
       "radical": "冖",
-      "meaning": "cover",
+      "meaning": "trùm lên, khăn phủ",
       "chars": [
         "冖",
         "写",
         "农"
-      ]
+      ],
+      "pinyin": "mì",
+      "strokes": 2
     },
     "车": {
       "radical": "车",
-      "meaning": "cart, vehicle",
+      "meaning": "xe cộ",
       "chars": [
         "军",
         "斩",
@@ -284,44 +328,54 @@
         "较",
         "辆",
         "输"
-      ]
+      ],
+      "pinyin": "chē",
+      "strokes": 4
     },
     "⺀": {
       "radical": "⺀",
-      "meaning": "",
+      "meaning": "hai chấm băng (biến thể 冫)",
       "chars": [
         "冬"
-      ]
+      ],
+      "pinyin": "bīng",
+      "strokes": 2
     },
     "几": {
       "radical": "几",
-      "meaning": "small table",
+      "meaning": "cái bàn nhỏ, ghế đẩu",
       "chars": [
         "几",
         "凭"
-      ]
+      ],
+      "pinyin": "jǐ",
+      "strokes": 2
     },
     "凵": {
       "radical": "凵",
-      "meaning": "container",
+      "meaning": "hố sâu, đồ đựng hở miệng",
       "chars": [
         "凵",
         "出"
-      ]
+      ],
+      "pinyin": "kǎn",
+      "strokes": 2
     },
     "刀": {
       "radical": "刀",
-      "meaning": "knife",
+      "meaning": "con dao",
       "chars": [
         "刀",
         "分",
         "切",
         "初"
-      ]
+      ],
+      "pinyin": "dāo",
+      "strokes": 2
     },
     "刂": {
       "radical": "刂",
-      "meaning": "knife",
+      "meaning": "con dao (bộ đao đứng)",
       "chars": [
         "刂",
         "划",
@@ -335,11 +389,13 @@
         "制",
         "刷",
         "刻"
-      ]
+      ],
+      "pinyin": "dāo",
+      "strokes": 2
     },
     "力": {
       "radical": "力",
-      "meaning": "strength, power",
+      "meaning": "sức lực, sức mạnh",
       "chars": [
         "力",
         "办",
@@ -350,50 +406,60 @@
         "努",
         "劫",
         "劳"
-      ]
+      ],
+      "pinyin": "lì",
+      "strokes": 2
     },
     "夂": {
       "radical": "夂",
-      "meaning": "",
+      "meaning": "bước đi chậm từ phía sau",
       "chars": [
         "务",
         "处",
         "备"
-      ]
+      ],
+      "pinyin": "zhǐ",
+      "strokes": 3
     },
     "勹": {
       "radical": "勹",
-      "meaning": "wrap",
+      "meaning": "bao bọc, gói lại",
       "chars": [
         "勹",
         "勺",
         "勾",
         "包"
-      ]
+      ],
+      "pinyin": "bāo",
+      "strokes": 2
     },
     "匕": {
       "radical": "匕",
-      "meaning": "spoon, ladle",
+      "meaning": "cái thìa, muỗng",
       "chars": [
         "匕",
         "化",
         "北",
         "匙"
-      ]
+      ],
+      "pinyin": "bǐ",
+      "strokes": 2
     },
     "匸": {
       "radical": "匸",
-      "meaning": "box",
+      "meaning": "che giấu, cái hộp đựng",
       "chars": [
         "匸",
         "区",
         "医",
         "區"
-      ]
+      ],
+      "pinyin": "xǐ",
+      "strokes": 2
     },
     "十": {
       "radical": "十",
-      "meaning": "ten, tenth",
+      "meaning": "số mười, đầy đủ",
       "chars": [
         "十",
         "千",
@@ -404,41 +470,51 @@
         "卖",
         "南",
         "干"
-      ]
+      ],
+      "pinyin": "shí",
+      "strokes": 2
     },
     "卜": {
       "radical": "卜",
-      "meaning": "divination, fortune-telling",
+      "meaning": "bói toán, xem quẻ",
       "chars": [
         "卜",
         "卡"
-      ]
+      ],
+      "pinyin": "bǔ",
+      "strokes": 2
     },
     "臣": {
       "radical": "臣",
-      "meaning": "",
+      "meaning": "bề tôi, quan thần",
       "chars": [
         "卧"
-      ]
+      ],
+      "pinyin": "chén",
+      "strokes": 6
     },
     "卩": {
       "radical": "卩",
-      "meaning": "",
+      "meaning": "đốt tre, ấn tín (bộ tiết)",
       "chars": [
         "印",
         "即"
-      ]
+      ],
+      "pinyin": "jié",
+      "strokes": 2
     },
     "㔾": {
       "radical": "㔾",
-      "meaning": "",
+      "meaning": "đốt tre, ấn tín (biến thể 卩)",
       "chars": [
         "危"
-      ]
+      ],
+      "pinyin": "jié",
+      "strokes": 2
     },
     "厂": {
       "radical": "厂",
-      "meaning": "cliff",
+      "meaning": "vách đá, mái hiên",
       "chars": [
         "厂",
         "厃",
@@ -447,22 +523,26 @@
         "历",
         "厉",
         "原"
-      ]
+      ],
+      "pinyin": "hǎn",
+      "strokes": 2
     },
     "厶": {
       "radical": "厶",
-      "meaning": "private, secret",
+      "meaning": "riêng tư, cá nhân",
       "chars": [
         "厶",
         "厷",
         "厹",
         "去",
         "参"
-      ]
+      ],
+      "pinyin": "sī",
+      "strokes": 2
     },
     "又": {
       "radical": "又",
-      "meaning": "and, also, again, in addition",
+      "meaning": "lại nữa, bàn tay phải",
       "chars": [
         "又",
         "叉",
@@ -476,11 +556,13 @@
         "受",
         "变",
         "难"
-      ]
+      ],
+      "pinyin": "yòu",
+      "strokes": 2
     },
     "口": {
       "radical": "口",
-      "meaning": "mouth",
+      "meaning": "cái miệng, cửa vào",
       "chars": [
         "口",
         "古",
@@ -494,11 +576,13 @@
         "右",
         "叶",
         "号"
-      ]
+      ],
+      "pinyin": "kǒu",
+      "strokes": 3
     },
     "囗": {
       "radical": "囗",
-      "meaning": "enclosure",
+      "meaning": "vây quanh, ranh giới",
       "chars": [
         "囗",
         "四",
@@ -510,11 +594,13 @@
         "国",
         "图",
         "圈"
-      ]
+      ],
+      "pinyin": "wéi",
+      "strokes": 3
     },
     "土": {
       "radical": "土",
-      "meaning": "soil, earth",
+      "meaning": "đất đai, thổ nhưỡng",
       "chars": [
         "土",
         "圣",
@@ -528,30 +614,36 @@
         "块",
         "坚",
         "坠"
-      ]
+      ],
+      "pinyin": "tǔ",
+      "strokes": 3
     },
     "士": {
       "radical": "士",
-      "meaning": "scholar, gentleman",
+      "meaning": "kẻ sĩ, học giả",
       "chars": [
         "士",
         "声",
         "壶"
-      ]
+      ],
+      "pinyin": "shì",
+      "strokes": 3
     },
     "夊": {
       "radical": "夊",
-      "meaning": "to go slowly",
+      "meaning": "đi chậm rãi",
       "chars": [
         "夊",
         "夌",
         "复",
         "夏"
-      ]
+      ],
+      "pinyin": "suī",
+      "strokes": 3
     },
     "夕": {
       "radical": "夕",
-      "meaning": "evening, night, dusk",
+      "meaning": "buổi chiều tối, hoàng hôn",
       "chars": [
         "夕",
         "外",
@@ -559,11 +651,13 @@
         "夜",
         "够",
         "夢"
-      ]
+      ],
+      "pinyin": "xī",
+      "strokes": 3
     },
     "女": {
       "radical": "女",
-      "meaning": "woman, girl",
+      "meaning": "phụ nữ, con gái",
       "chars": [
         "女",
         "奶",
@@ -577,11 +671,13 @@
         "妻",
         "姆",
         "始"
-      ]
+      ],
+      "pinyin": "nǚ",
+      "strokes": 3
     },
     "子": {
       "radical": "子",
-      "meaning": "son, child",
+      "meaning": "con cái, đứa trẻ",
       "chars": [
         "子",
         "字",
@@ -590,11 +686,13 @@
         "学",
         "孩",
         "學"
-      ]
+      ],
+      "pinyin": "zǐ",
+      "strokes": 3
     },
     "宀": {
       "radical": "宀",
-      "meaning": "roof",
+      "meaning": "mái nhà",
       "chars": [
         "宀",
         "它",
@@ -608,11 +706,13 @@
         "宝",
         "实",
         "客"
-      ]
+      ],
+      "pinyin": "mián",
+      "strokes": 3
     },
     "寸": {
       "radical": "寸",
-      "meaning": "inch",
+      "meaning": "tấc, đơn vị đo ngắn",
       "chars": [
         "寸",
         "对",
@@ -621,44 +721,54 @@
         "射",
         "尊",
         "對"
-      ]
+      ],
+      "pinyin": "cùn",
+      "strokes": 3
     },
     "丬": {
       "radical": "丬",
-      "meaning": "",
+      "meaning": "mảnh gỗ, giường (biến thể 爿)",
       "chars": [
         "将"
-      ]
+      ],
+      "pinyin": "qiáng",
+      "strokes": 3
     },
     "小": {
       "radical": "小",
-      "meaning": "small, tiny, insignificant",
+      "meaning": "nhỏ bé, ít ỏi",
       "chars": [
         "小",
         "少",
         "尔"
-      ]
+      ],
+      "pinyin": "xiǎo",
+      "strokes": 3
     },
     "⺌": {
       "radical": "⺌",
-      "meaning": "",
+      "meaning": "nhỏ bé (biến thể 小)",
       "chars": [
         "尝",
         "当"
-      ]
+      ],
+      "pinyin": "xiǎo",
+      "strokes": 3
     },
     "尢": {
       "radical": "尢",
-      "meaning": "weak, lame",
+      "meaning": "chân yếu, khập khiễng",
       "chars": [
         "尢",
         "尤",
         "就"
-      ]
+      ],
+      "pinyin": "wāng",
+      "strokes": 3
     },
     "尸": {
       "radical": "尸",
-      "meaning": "body, corpse",
+      "meaning": "thân thể, xác chết",
       "chars": [
         "尸",
         "尼",
@@ -670,22 +780,26 @@
         "展",
         "属",
         "屠"
-      ]
+      ],
+      "pinyin": "shī",
+      "strokes": 3
     },
     "户": {
       "radical": "户",
-      "meaning": "door",
+      "meaning": "cánh cửa, hộ gia đình",
       "chars": [
         "居",
         "户",
         "房",
         "所",
         "扇"
-      ]
+      ],
+      "pinyin": "hù",
+      "strokes": 4
     },
     "山": {
       "radical": "山",
-      "meaning": "mountain, hill, peak",
+      "meaning": "ngọn núi, đồi núi",
       "chars": [
         "山",
         "屹",
@@ -693,36 +807,44 @@
         "岁",
         "岩",
         "崖"
-      ]
+      ],
+      "pinyin": "shān",
+      "strokes": 3
     },
     "工": {
       "radical": "工",
-      "meaning": "labor, work",
+      "meaning": "công việc, người thợ",
       "chars": [
         "工",
         "左",
         "巧",
         "差"
-      ]
+      ],
+      "pinyin": "gōng",
+      "strokes": 3
     },
     "己": {
       "radical": "己",
-      "meaning": "self, oneself",
+      "meaning": "bản thân, chính mình",
       "chars": [
         "己",
         "已"
-      ]
+      ],
+      "pinyin": "jǐ",
+      "strokes": 3
     },
     "巳": {
       "radical": "巳",
-      "meaning": "",
+      "meaning": "chi Tỵ, con rắn",
       "chars": [
         "巴"
-      ]
+      ],
+      "pinyin": "sì",
+      "strokes": 3
     },
     "巾": {
       "radical": "巾",
-      "meaning": "cloth, curtain, handkerchief, towel",
+      "meaning": "cái khăn, mảnh vải",
       "chars": [
         "巾",
         "市",
@@ -736,11 +858,13 @@
         "带",
         "席",
         "帮"
-      ]
+      ],
+      "pinyin": "jīn",
+      "strokes": 3
     },
     "广": {
       "radical": "广",
-      "meaning": "broad, vast, wide",
+      "meaning": "mái nhà rộng lớn",
       "chars": [
         "平",
         "广",
@@ -754,68 +878,82 @@
         "座",
         "庭",
         "康"
-      ]
+      ],
+      "pinyin": "guǎng",
+      "strokes": 3
     },
     "干": {
       "radical": "干",
-      "meaning": "",
+      "meaning": "can thiệp, cái khiên, khô",
       "chars": [
         "年",
         "并",
         "幸",
         "幹"
-      ]
+      ],
+      "pinyin": "gān",
+      "strokes": 3
     },
     "廴": {
       "radical": "廴",
-      "meaning": "to walk, to go",
+      "meaning": "bước dài, tiến bước",
       "chars": [
         "廴",
         "延",
         "建"
-      ]
+      ],
+      "pinyin": "yǐn",
+      "strokes": 3
     },
     "廾": {
       "radical": "廾",
-      "meaning": "two hands",
+      "meaning": "chắp hai tay dâng lên",
       "chars": [
         "廾",
         "开",
         "异",
         "弃",
         "弄"
-      ]
+      ],
+      "pinyin": "gǒng",
+      "strokes": 3
     },
     "弋": {
       "radical": "弋",
-      "meaning": "",
+      "meaning": "cái cọc, mũi tên có dây",
       "chars": [
         "式"
-      ]
+      ],
+      "pinyin": "yì",
+      "strokes": 3
     },
     "弓": {
       "radical": "弓",
-      "meaning": "bow",
+      "meaning": "cây cung bắn tên",
       "chars": [
         "弓",
         "弟",
         "张"
-      ]
+      ],
+      "pinyin": "gōng",
+      "strokes": 3
     },
     "彡": {
       "radical": "彡",
-      "meaning": "hair",
+      "meaning": "lông dài, nét hoa văn",
       "chars": [
         "彡",
         "形",
         "彩",
         "影",
         "须"
-      ]
+      ],
+      "pinyin": "shān",
+      "strokes": 3
     },
     "彳": {
       "radical": "彳",
-      "meaning": "to step with the left foot",
+      "meaning": "bước chân nhỏ (bộ xích)",
       "chars": [
         "彳",
         "往",
@@ -827,11 +965,13 @@
         "從",
         "微",
         "德"
-      ]
+      ],
+      "pinyin": "chì",
+      "strokes": 3
     },
     "心": {
       "radical": "心",
-      "meaning": "heart",
+      "meaning": "trái tim, tấm lòng",
       "chars": [
         "心",
         "必",
@@ -845,11 +985,13 @@
         "息",
         "恶",
         "您"
-      ]
+      ],
+      "pinyin": "xīn",
+      "strokes": 4
     },
     "忄": {
       "radical": "忄",
-      "meaning": "heart",
+      "meaning": "trái tim, tình cảm (bộ tâm đứng)",
       "chars": [
         "忄",
         "忆",
@@ -863,11 +1005,13 @@
         "惊",
         "惜",
         "惯"
-      ]
+      ],
+      "pinyin": "xīn",
+      "strokes": 3
     },
     "戈": {
       "radical": "戈",
-      "meaning": "spear, lance, halberd",
+      "meaning": "cây qua, vũ khí cổ",
       "chars": [
         "戈",
         "戏",
@@ -875,22 +1019,26 @@
         "我",
         "或",
         "戴"
-      ]
+      ],
+      "pinyin": "gē",
+      "strokes": 4
     },
     "手": {
       "radical": "手",
-      "meaning": "hand",
+      "meaning": "bàn tay",
       "chars": [
         "手",
         "拜",
         "拿",
         "掌",
         "摩"
-      ]
+      ],
+      "pinyin": "shǒu",
+      "strokes": 4
     },
     "扌": {
       "radical": "扌",
-      "meaning": "hand",
+      "meaning": "bàn tay, động tác tay (bộ thủ gảy)",
       "chars": [
         "扌",
         "才",
@@ -904,18 +1052,22 @@
         "批",
         "找",
         "技"
-      ]
+      ],
+      "pinyin": "shǒu",
+      "strokes": 3
     },
     "支": {
       "radical": "支",
-      "meaning": "to support, to sustain",
+      "meaning": "cành nhánh, chống đỡ",
       "chars": [
         "支"
-      ]
+      ],
+      "pinyin": "zhī",
+      "strokes": 4
     },
     "攵": {
       "radical": "攵",
-      "meaning": "to rap, to tap",
+      "meaning": "đánh khẽ, gõ nhẹ (bộ phộc)",
       "chars": [
         "攵",
         "收",
@@ -929,34 +1081,42 @@
         "散",
         "敬",
         "数"
-      ]
+      ],
+      "pinyin": "pū",
+      "strokes": 4
     },
     "文": {
       "radical": "文",
-      "meaning": "culture, literature, writing",
+      "meaning": "văn tự, văn hóa",
       "chars": [
         "文"
-      ]
+      ],
+      "pinyin": "wén",
+      "strokes": 4
     },
     "斗": {
       "radical": "斗",
-      "meaning": "",
+      "meaning": "cái đấu đong thóc",
       "chars": [
         "料"
-      ]
+      ],
+      "pinyin": "dǒu",
+      "strokes": 4
     },
     "斤": {
       "radical": "斤",
-      "meaning": "a catty (about 500 grams)",
+      "meaning": "cái rìu, cân (nửa ký)",
       "chars": [
         "斤",
         "斯",
         "新"
-      ]
+      ],
+      "pinyin": "jīn",
+      "strokes": 4
     },
     "方": {
       "radical": "方",
-      "meaning": "square, rectangle",
+      "meaning": "hình vuông, phương hướng",
       "chars": [
         "方",
         "於",
@@ -964,25 +1124,31 @@
         "旅",
         "族",
         "旗"
-      ]
+      ],
+      "pinyin": "fāng",
+      "strokes": 4
     },
     "无": {
       "radical": "无",
-      "meaning": "no, not",
+      "meaning": "không có",
       "chars": [
         "无"
-      ]
+      ],
+      "pinyin": "wú",
+      "strokes": 4
     },
     "旡": {
       "radical": "旡",
-      "meaning": "",
+      "meaning": "nghẹn thở, không (biến thể 无)",
       "chars": [
         "既"
-      ]
+      ],
+      "pinyin": "jì",
+      "strokes": 4
     },
     "日": {
       "radical": "日",
-      "meaning": "sun",
+      "meaning": "mặt trời, ngày",
       "chars": [
         "日",
         "旧",
@@ -996,11 +1162,13 @@
         "是",
         "显",
         "時"
-      ]
+      ],
+      "pinyin": "rì",
+      "strokes": 4
     },
     "曰": {
       "radical": "曰",
-      "meaning": "to speak",
+      "meaning": "nói rằng, bảo rằng",
       "chars": [
         "曰",
         "更",
@@ -1008,11 +1176,13 @@
         "最",
         "會",
         "电"
-      ]
+      ],
+      "pinyin": "yuē",
+      "strokes": 4
     },
     "月": {
       "radical": "月",
-      "meaning": "moon",
+      "meaning": "mặt trăng, tháng",
       "chars": [
         "月",
         "有",
@@ -1021,11 +1191,13 @@
         "朗",
         "望",
         "期"
-      ]
+      ],
+      "pinyin": "yuè",
+      "strokes": 4
     },
     "木": {
       "radical": "木",
-      "meaning": "tree",
+      "meaning": "cây cối, gỗ",
       "chars": [
         "木",
         "末",
@@ -1039,11 +1211,13 @@
         "村",
         "束",
         "条"
-      ]
+      ],
+      "pinyin": "mù",
+      "strokes": 4
     },
     "欠": {
       "radical": "欠",
-      "meaning": "to lack, to owe",
+      "meaning": "thiếu thốn, ngáp, nợ",
       "chars": [
         "欠",
         "次",
@@ -1052,11 +1226,13 @@
         "欲",
         "歌",
         "歡"
-      ]
+      ],
+      "pinyin": "qiàn",
+      "strokes": 4
     },
     "止": {
       "radical": "止",
-      "meaning": "to stop, to halt",
+      "meaning": "dừng lại, bàn chân",
       "chars": [
         "止",
         "正",
@@ -1064,43 +1240,53 @@
         "步",
         "歪",
         "歷"
-      ]
+      ],
+      "pinyin": "zhǐ",
+      "strokes": 4
     },
     "歹": {
       "radical": "歹",
-      "meaning": "",
+      "meaning": "xấu xa, xương khô, chết chóc",
       "chars": [
         "死"
-      ]
+      ],
+      "pinyin": "dǎi",
+      "strokes": 4
     },
     "殳": {
       "radical": "殳",
-      "meaning": "tool, weapon",
+      "meaning": "gậy dài, binh khí cổ",
       "chars": [
         "殳",
         "段"
-      ]
+      ],
+      "pinyin": "shū",
+      "strokes": 4
     },
     "母": {
       "radical": "母",
-      "meaning": "mother",
+      "meaning": "người mẹ",
       "chars": [
         "母",
         "每"
-      ]
+      ],
+      "pinyin": "mǔ",
+      "strokes": 5
     },
     "比": {
       "radical": "比",
-      "meaning": "to compare, liken",
+      "meaning": "so sánh, ngang bằng",
       "chars": [
         "比",
         "毕",
         "毖"
-      ]
+      ],
+      "pinyin": "bǐ",
+      "strokes": 4
     },
     "田": {
       "radical": "田",
-      "meaning": "field, farm, arable land",
+      "meaning": "ruộng đồng, đất canh tác",
       "chars": [
         "毗",
         "田",
@@ -1110,44 +1296,54 @@
         "画",
         "界",
         "留"
-      ]
+      ],
+      "pinyin": "tián",
+      "strokes": 5
     },
     "毛": {
       "radical": "毛",
-      "meaning": "hair, fur, feathers",
+      "meaning": "lông, tóc, lông vũ",
       "chars": [
         "毛",
         "毫",
         "毯"
-      ]
+      ],
+      "pinyin": "máo",
+      "strokes": 4
     },
     "民": {
       "radical": "民",
-      "meaning": "citizens, subjects",
+      "meaning": "nhân dân, người dân",
       "chars": [
         "民"
-      ]
+      ],
+      "pinyin": "mín",
+      "strokes": 5
     },
     "气": {
       "radical": "气",
-      "meaning": "air, gas",
+      "meaning": "không khí, hơi thở",
       "chars": [
         "气",
         "氣"
-      ]
+      ],
+      "pinyin": "qì",
+      "strokes": 4
     },
     "水": {
       "radical": "水",
-      "meaning": "water, liquid, lotion, juice",
+      "meaning": "nước, chất lỏng",
       "chars": [
         "水",
         "永",
         "泉"
-      ]
+      ],
+      "pinyin": "shuǐ",
+      "strokes": 4
     },
     "氵": {
       "radical": "氵",
-      "meaning": "water",
+      "meaning": "nước (bộ ba chấm thủy)",
       "chars": [
         "氵",
         "汁",
@@ -1161,18 +1357,22 @@
         "没",
         "河",
         "沸"
-      ]
+      ],
+      "pinyin": "shuǐ",
+      "strokes": 3
     },
     "氺": {
       "radical": "氺",
-      "meaning": "",
+      "meaning": "nước (biến thể 水 đặt dưới)",
       "chars": [
         "求"
-      ]
+      ],
+      "pinyin": "shuǐ",
+      "strokes": 5
     },
     "火": {
       "radical": "火",
-      "meaning": "fire, flame",
+      "meaning": "ngọn lửa",
       "chars": [
         "火",
         "灯",
@@ -1183,11 +1383,13 @@
         "烦",
         "烧",
         "燥"
-      ]
+      ],
+      "pinyin": "huǒ",
+      "strokes": 4
     },
     "灬": {
       "radical": "灬",
-      "meaning": "fire",
+      "meaning": "ngọn lửa (bộ bốn chấm hỏa)",
       "chars": [
         "灬",
         "点",
@@ -1199,93 +1401,115 @@
         "熊",
         "熟",
         "燕"
-      ]
+      ],
+      "pinyin": "huǒ",
+      "strokes": 4
     },
     "彐": {
       "radical": "彐",
-      "meaning": "",
+      "meaning": "đầu con nhím, đầu heo",
       "chars": [
         "灵"
-      ]
+      ],
+      "pinyin": "jì",
+      "strokes": 3
     },
     "爪": {
       "radical": "爪",
-      "meaning": "claws, nails, talons",
+      "meaning": "móng vuốt",
       "chars": [
         "爪",
         "爬"
-      ]
+      ],
+      "pinyin": "zhǎo",
+      "strokes": 4
     },
     "爫": {
       "radical": "爫",
-      "meaning": "claws, nails, talons",
+      "meaning": "móng vuốt (bộ trảo đặt trên)",
       "chars": [
         "爫",
         "爱"
-      ]
+      ],
+      "pinyin": "zhǎo",
+      "strokes": 4
     },
     "父": {
       "radical": "父",
-      "meaning": "father, dad",
+      "meaning": "người cha",
       "chars": [
         "父",
         "爷",
         "爸",
         "爹"
-      ]
+      ],
+      "pinyin": "fù",
+      "strokes": 4
     },
     "爻": {
       "radical": "爻",
-      "meaning": "",
+      "meaning": "hào quẻ Kinh Dịch, giao nhau",
       "chars": [
         "爽"
-      ]
+      ],
+      "pinyin": "yáo",
+      "strokes": 4
     },
     "片": {
       "radical": "片",
-      "meaning": "slice, splinter",
+      "meaning": "mảnh, tấm mỏng",
       "chars": [
         "片",
         "版"
-      ]
+      ],
+      "pinyin": "piàn",
+      "strokes": 4
     },
     "牙": {
       "radical": "牙",
-      "meaning": "tooth, molar",
+      "meaning": "cái răng nanh",
       "chars": [
         "牙"
-      ]
+      ],
+      "pinyin": "yá",
+      "strokes": 4
     },
     "牛": {
       "radical": "牛",
-      "meaning": "ox, cow, bull",
+      "meaning": "con trâu, con bò",
       "chars": [
         "牛",
         "牢",
         "物",
         "特"
-      ]
+      ],
+      "pinyin": "niú",
+      "strokes": 4
     },
     "犭": {
       "radical": "犭",
-      "meaning": "dog",
+      "meaning": "con chó, loài thú (bộ khuyển)",
       "chars": [
         "犭",
         "犯",
         "狗",
         "猫"
-      ]
+      ],
+      "pinyin": "quǎn",
+      "strokes": 3
     },
     "犬": {
       "radical": "犬",
-      "meaning": "",
+      "meaning": "con chó",
       "chars": [
         "状"
-      ]
+      ],
+      "pinyin": "quǎn",
+      "strokes": 4
     },
     "王": {
       "radical": "王",
-      "meaning": "king, ruler",
+      "meaning": "vua, ngọc (khi làm bộ thủ)",
       "chars": [
         "王",
         "玛",
@@ -1299,93 +1523,115 @@
         "球",
         "理",
         "琴"
-      ]
+      ],
+      "pinyin": "wáng",
+      "strokes": 4
     },
     "瓜": {
       "radical": "瓜",
-      "meaning": "melon, gourd, squash, cucumber",
+      "meaning": "quả dưa, bầu bí",
       "chars": [
         "瓜"
-      ]
+      ],
+      "pinyin": "guā",
+      "strokes": 5
     },
     "瓦": {
       "radical": "瓦",
-      "meaning": "tile",
+      "meaning": "viên ngói, đồ gốm",
       "chars": [
         "瓦",
         "瓶"
-      ]
+      ],
+      "pinyin": "wǎ",
+      "strokes": 5
     },
     "甘": {
       "radical": "甘",
-      "meaning": "sweet, tasty",
+      "meaning": "ngọt ngào",
       "chars": [
         "甘",
         "甚",
         "甜"
-      ]
+      ],
+      "pinyin": "gān",
+      "strokes": 5
     },
     "生": {
       "radical": "生",
-      "meaning": "life, lifetime",
+      "meaning": "sinh ra, sự sống",
       "chars": [
         "生"
-      ]
+      ],
+      "pinyin": "shēng",
+      "strokes": 5
     },
     "用": {
       "radical": "用",
-      "meaning": "to use, to employ, to apply",
+      "meaning": "sử dụng, dùng đến",
       "chars": [
         "用"
-      ]
+      ],
+      "pinyin": "yòng",
+      "strokes": 5
     },
     "疋": {
       "radical": "疋",
-      "meaning": "",
+      "meaning": "tấm vải, bàn chân",
       "chars": [
         "疑"
-      ]
+      ],
+      "pinyin": "pǐ",
+      "strokes": 5
     },
     "疒": {
       "radical": "疒",
-      "meaning": "sickness, disease",
+      "meaning": "bệnh tật, ốm đau",
       "chars": [
         "疒",
         "疫",
         "疼",
         "病",
         "瘦"
-      ]
+      ],
+      "pinyin": "nè",
+      "strokes": 5
     },
     "白": {
       "radical": "白",
-      "meaning": "white",
+      "meaning": "màu trắng, rõ ràng",
       "chars": [
         "白",
         "百",
         "的"
-      ]
+      ],
+      "pinyin": "bái",
+      "strokes": 5
     },
     "皮": {
       "radical": "皮",
-      "meaning": "skin, hide, fur, feathers",
+      "meaning": "da, vỏ ngoài",
       "chars": [
         "皮"
-      ]
+      ],
+      "pinyin": "pí",
+      "strokes": 5
     },
     "皿": {
       "radical": "皿",
-      "meaning": "dish, vessel",
+      "meaning": "bát đĩa, đồ đựng",
       "chars": [
         "皿",
         "盖",
         "盗",
         "盘"
-      ]
+      ],
+      "pinyin": "mǐn",
+      "strokes": 5
     },
     "目": {
       "radical": "目",
-      "meaning": "eye",
+      "meaning": "con mắt, nhìn ngắm",
       "chars": [
         "目",
         "直",
@@ -1399,21 +1645,25 @@
         "睛",
         "睡",
         "瞎"
-      ]
+      ],
+      "pinyin": "mù",
+      "strokes": 5
     },
     "矢": {
       "radical": "矢",
-      "meaning": "arrow, dart",
+      "meaning": "mũi tên",
       "chars": [
         "矢",
         "知",
         "短",
         "矮"
-      ]
+      ],
+      "pinyin": "shǐ",
+      "strokes": 5
     },
     "石": {
       "radical": "石",
-      "meaning": "stone, rock, mineral",
+      "meaning": "hòn đá, khoáng vật",
       "chars": [
         "石",
         "矿",
@@ -1425,19 +1675,23 @@
         "碗",
         "碰",
         "磨"
-      ]
+      ],
+      "pinyin": "shí",
+      "strokes": 5
     },
     "示": {
       "radical": "示",
-      "meaning": "altar",
+      "meaning": "bàn thờ, chỉ bảo, thần linh",
       "chars": [
         "示",
         "票"
-      ]
+      ],
+      "pinyin": "shì",
+      "strokes": 5
     },
     "礻": {
       "radical": "礻",
-      "meaning": "spirit",
+      "meaning": "thần linh, tế lễ (bộ thị đứng)",
       "chars": [
         "礻",
         "礼",
@@ -1446,19 +1700,23 @@
         "祝",
         "福",
         "禮"
-      ]
+      ],
+      "pinyin": "shì",
+      "strokes": 4
     },
     "禸": {
       "radical": "禸",
-      "meaning": "rump",
+      "meaning": "dấu chân thú",
       "chars": [
         "禸",
         "离"
-      ]
+      ],
+      "pinyin": "róu",
+      "strokes": 5
     },
     "禾": {
       "radical": "禾",
-      "meaning": "cereal, grain, rice",
+      "meaning": "cây lúa, ngũ cốc",
       "chars": [
         "禾",
         "秀",
@@ -1471,11 +1729,13 @@
         "移",
         "程",
         "種"
-      ]
+      ],
+      "pinyin": "hé",
+      "strokes": 5
     },
     "穴": {
       "radical": "穴",
-      "meaning": "cave, den, hole",
+      "meaning": "hang động, cái lỗ",
       "chars": [
         "穴",
         "穵",
@@ -1486,11 +1746,13 @@
         "窃",
         "窗",
         "窝"
-      ]
+      ],
+      "pinyin": "xué",
+      "strokes": 5
     },
     "⺮": {
       "radical": "⺮",
-      "meaning": "",
+      "meaning": "cây tre, trúc (bộ trúc đầu)",
       "chars": [
         "笑",
         "笔",
@@ -1504,11 +1766,13 @@
         "签",
         "简",
         "算"
-      ]
+      ],
+      "pinyin": "zhú",
+      "strokes": 6
     },
     "米": {
       "radical": "米",
-      "meaning": "rice, millet, grain",
+      "meaning": "hạt gạo, ngũ cốc",
       "chars": [
         "米",
         "精",
@@ -1516,11 +1780,13 @@
         "糕",
         "糖",
         "糟"
-      ]
+      ],
+      "pinyin": "mǐ",
+      "strokes": 6
     },
     "糸": {
       "radical": "糸",
-      "meaning": "silk",
+      "meaning": "sợi tơ, dây nhỏ",
       "chars": [
         "糸",
         "系",
@@ -1530,11 +1796,13 @@
         "紧",
         "累",
         "繫"
-      ]
+      ],
+      "pinyin": "mì",
+      "strokes": 6
     },
     "糹": {
       "radical": "糹",
-      "meaning": "",
+      "meaning": "sợi tơ (biến thể phồn thể của 糸)",
       "chars": [
         "約",
         "紐",
@@ -1542,11 +1810,13 @@
         "經",
         "績",
         "續"
-      ]
+      ],
+      "pinyin": "mì",
+      "strokes": 6
     },
     "纟": {
       "radical": "纟",
-      "meaning": "silk",
+      "meaning": "sợi tơ, dệt may (bộ mịch giản thể)",
       "chars": [
         "纟",
         "红",
@@ -1560,76 +1830,94 @@
         "组",
         "绅",
         "细"
-      ]
+      ],
+      "pinyin": "mì",
+      "strokes": 3
     },
     "缶": {
       "radical": "缶",
-      "meaning": "",
+      "meaning": "cái vò, đồ sành",
       "chars": [
         "缺"
-      ]
+      ],
+      "pinyin": "fǒu",
+      "strokes": 6
     },
     "网": {
       "radical": "网",
-      "meaning": "net",
+      "meaning": "tấm lưới",
       "chars": [
         "网"
-      ]
+      ],
+      "pinyin": "wǎng",
+      "strokes": 6
     },
     "罒": {
       "radical": "罒",
-      "meaning": "",
+      "meaning": "tấm lưới (bộ võng đặt trên)",
       "chars": [
         "罗",
         "罪",
         "置",
         "羅"
-      ]
+      ],
+      "pinyin": "wǎng",
+      "strokes": 5
     },
     "羊": {
       "radical": "羊",
-      "meaning": "sheep, goat",
+      "meaning": "con cừu, con dê",
       "chars": [
         "羊",
         "美"
-      ]
+      ],
+      "pinyin": "yáng",
+      "strokes": 6
     },
     "羽": {
       "radical": "羽",
-      "meaning": "feather, plume",
+      "meaning": "lông chim, đôi cánh",
       "chars": [
         "羽",
         "習",
         "翻"
-      ]
+      ],
+      "pinyin": "yǔ",
+      "strokes": 6
     },
     "老": {
       "radical": "老",
-      "meaning": "old, aged",
+      "meaning": "già cả, lâu năm",
       "chars": [
         "老"
-      ]
+      ],
+      "pinyin": "lǎo",
+      "strokes": 6
     },
     "耂": {
       "radical": "耂",
-      "meaning": "old, aged",
+      "meaning": "già cả (biến thể 老)",
       "chars": [
         "耂",
         "考",
         "者"
-      ]
+      ],
+      "pinyin": "lǎo",
+      "strokes": 4
     },
     "而": {
       "radical": "而",
-      "meaning": "and, and then, and yet",
+      "meaning": "mà, râu cằm",
       "chars": [
         "而",
         "耐"
-      ]
+      ],
+      "pinyin": "ér",
+      "strokes": 6
     },
     "耳": {
       "radical": "耳",
-      "meaning": "ear",
+      "meaning": "cái tai",
       "chars": [
         "耳",
         "耴",
@@ -1640,18 +1928,22 @@
         "聪",
         "職",
         "聽"
-      ]
+      ],
+      "pinyin": "ěr",
+      "strokes": 6
     },
     "肉": {
       "radical": "肉",
-      "meaning": "meat",
+      "meaning": "thịt, cơ thể",
       "chars": [
         "肉"
-      ]
+      ],
+      "pinyin": "ròu",
+      "strokes": 6
     },
     "⺼": {
       "radical": "⺼",
-      "meaning": "",
+      "meaning": "thịt, bộ phận cơ thể (biến thể 肉)",
       "chars": [
         "股",
         "育",
@@ -1665,66 +1957,82 @@
         "脚",
         "脫",
         "脸"
-      ]
+      ],
+      "pinyin": "ròu",
+      "strokes": 4
     },
     "自": {
       "radical": "自",
-      "meaning": "self",
+      "meaning": "tự mình, cái mũi",
       "chars": [
         "自",
         "臭"
-      ]
+      ],
+      "pinyin": "zì",
+      "strokes": 6
     },
     "至": {
       "radical": "至",
-      "meaning": "",
+      "meaning": "đi đến, đạt tới",
       "chars": [
         "致"
-      ]
+      ],
+      "pinyin": "zhì",
+      "strokes": 6
     },
     "臼": {
       "radical": "臼",
-      "meaning": "",
+      "meaning": "cái cối giã gạo",
       "chars": [
         "興"
-      ]
+      ],
+      "pinyin": "jiù",
+      "strokes": 6
     },
     "舌": {
       "radical": "舌",
-      "meaning": "tongue",
+      "meaning": "cái lưỡi",
       "chars": [
         "舌",
         "舒"
-      ]
+      ],
+      "pinyin": "shé",
+      "strokes": 6
     },
     "舛": {
       "radical": "舛",
-      "meaning": "mistaken",
+      "meaning": "sai lệch, trái ngược",
       "chars": [
         "舛",
         "舜",
         "舞"
-      ]
+      ],
+      "pinyin": "chuǎn",
+      "strokes": 6
     },
     "舟": {
       "radical": "舟",
-      "meaning": "boat, ship",
+      "meaning": "chiếc thuyền, con tàu",
       "chars": [
         "舟",
         "般",
         "船"
-      ]
+      ],
+      "pinyin": "zhōu",
+      "strokes": 6
     },
     "色": {
       "radical": "色",
-      "meaning": "color, tint, hue, shade",
+      "meaning": "màu sắc, sắc thái",
       "chars": [
         "色"
-      ]
+      ],
+      "pinyin": "sè",
+      "strokes": 6
     },
     "艹": {
       "radical": "艹",
-      "meaning": "grass, weed, plant, herb",
+      "meaning": "cỏ cây, thực vật (bộ thảo đầu)",
       "chars": [
         "艹",
         "艺",
@@ -1738,18 +2046,22 @@
         "茶",
         "草",
         "药"
-      ]
+      ],
+      "pinyin": "cǎo",
+      "strokes": 3
     },
     "虍": {
       "radical": "虍",
-      "meaning": "",
+      "meaning": "vằn hổ, con hổ",
       "chars": [
         "虐"
-      ]
+      ],
+      "pinyin": "hū",
+      "strokes": 6
     },
     "虫": {
       "radical": "虫",
-      "meaning": "insect, worm",
+      "meaning": "côn trùng, sâu bọ",
       "chars": [
         "虫",
         "虽",
@@ -1757,46 +2069,56 @@
         "蛋",
         "蝴",
         "蝶"
-      ]
+      ],
+      "pinyin": "chóng",
+      "strokes": 6
     },
     "鬲": {
       "radical": "鬲",
-      "meaning": "",
+      "meaning": "cái đỉnh ba chân cổ",
       "chars": [
         "融"
-      ]
+      ],
+      "pinyin": "lì",
+      "strokes": 10
     },
     "血": {
       "radical": "血",
-      "meaning": "blood",
+      "meaning": "máu, huyết",
       "chars": [
         "血"
-      ]
+      ],
+      "pinyin": "xuè",
+      "strokes": 6
     },
     "行": {
       "radical": "行",
-      "meaning": "to go, to walk, to move",
+      "meaning": "đi lại, hàng lối",
       "chars": [
         "行",
         "衍",
         "術",
         "街"
-      ]
+      ],
+      "pinyin": "xíng",
+      "strokes": 6
     },
     "衣": {
       "radical": "衣",
-      "meaning": "cloth",
+      "meaning": "quần áo, y phục",
       "chars": [
         "衣",
         "表",
         "裂",
         "装",
         "裝"
-      ]
+      ],
+      "pinyin": "yī",
+      "strokes": 6
     },
     "衤": {
       "radical": "衤",
-      "meaning": "cloth",
+      "meaning": "quần áo (bộ y đứng)",
       "chars": [
         "衤",
         "补",
@@ -1807,59 +2129,71 @@
         "裙",
         "裡",
         "裤"
-      ]
+      ],
+      "pinyin": "yī",
+      "strokes": 5
     },
     "西": {
       "radical": "西",
-      "meaning": "west, western, westward",
+      "meaning": "hướng tây",
       "chars": [
         "西"
-      ]
+      ],
+      "pinyin": "xī",
+      "strokes": 6
     },
     "覀": {
       "radical": "覀",
-      "meaning": "west, western, westward",
+      "meaning": "che phủ, hướng tây (biến thể 西)",
       "chars": [
         "覀",
         "要",
         "覆"
-      ]
+      ],
+      "pinyin": "xī",
+      "strokes": 6
     },
     "見": {
       "radical": "見",
-      "meaning": "to see, to observe, to meet, to appear",
+      "meaning": "nhìn thấy, gặp gỡ (phồn thể)",
       "chars": [
         "見",
         "規",
         "親",
         "覺"
-      ]
+      ],
+      "pinyin": "jiàn",
+      "strokes": 7
     },
     "见": {
       "radical": "见",
-      "meaning": "to see, to observe, to meet, to appear",
+      "meaning": "nhìn thấy, gặp gỡ",
       "chars": [
         "见",
         "观",
         "规",
         "视",
         "觉"
-      ]
+      ],
+      "pinyin": "jiàn",
+      "strokes": 4
     },
     "角": {
       "radical": "角",
-      "meaning": "angle, corner",
+      "meaning": "cái sừng, góc cạnh",
       "chars": [
         "角",
         "觖",
         "觚",
         "觜",
         "解"
-      ]
+      ],
+      "pinyin": "jiǎo",
+      "strokes": 7
     },
     "言": {
       "radical": "言",
-      "meaning": "words, speech",
+      "meaning": "lời nói, ngôn từ",
       "chars": [
         "言",
         "設",
@@ -1873,11 +2207,13 @@
         "警",
         "讀",
         "變"
-      ]
+      ],
+      "pinyin": "yán",
+      "strokes": 7
     },
     "讠": {
       "radical": "讠",
-      "meaning": "words, speech",
+      "meaning": "lời nói, ngôn ngữ (bộ ngôn giản thể)",
       "chars": [
         "讠",
         "计",
@@ -1891,42 +2227,52 @@
         "许",
         "论",
         "访"
-      ]
+      ],
+      "pinyin": "yán",
+      "strokes": 2
     },
     "谷": {
       "radical": "谷",
-      "meaning": "valley, gorge, ravine",
+      "meaning": "thung lũng, khe núi",
       "chars": [
         "谷"
-      ]
+      ],
+      "pinyin": "gǔ",
+      "strokes": 7
     },
     "豆": {
       "radical": "豆",
-      "meaning": "beans, peas",
+      "meaning": "hạt đậu, đồ tế cổ",
       "chars": [
         "豆"
-      ]
+      ],
+      "pinyin": "dòu",
+      "strokes": 7
     },
     "豕": {
       "radical": "豕",
-      "meaning": "pig, boar",
+      "meaning": "con lợn, con heo",
       "chars": [
         "豕",
         "象"
-      ]
+      ],
+      "pinyin": "shǐ",
+      "strokes": 7
     },
     "貝": {
       "radical": "貝",
-      "meaning": "",
+      "meaning": "vỏ sò, tiền bạc (phồn thể)",
       "chars": [
         "買",
         "賞",
         "贏"
-      ]
+      ],
+      "pinyin": "bèi",
+      "strokes": 7
     },
     "贝": {
       "radical": "贝",
-      "meaning": "sea shell",
+      "meaning": "vỏ sò, tiền bạc, bảo vật",
       "chars": [
         "贝",
         "负",
@@ -1940,11 +2286,13 @@
         "费",
         "资",
         "赛"
-      ]
+      ],
+      "pinyin": "bèi",
+      "strokes": 4
     },
     "走": {
       "radical": "走",
-      "meaning": "to walk, to run, to flee",
+      "meaning": "đi bộ, chạy",
       "chars": [
         "走",
         "赶",
@@ -1952,11 +2300,13 @@
         "超",
         "越",
         "趣"
-      ]
+      ],
+      "pinyin": "zǒu",
+      "strokes": 7
     },
     "足": {
       "radical": "足",
-      "meaning": "foot",
+      "meaning": "bàn chân, đầy đủ",
       "chars": [
         "足",
         "跌",
@@ -1965,37 +2315,45 @@
         "路",
         "跳",
         "踢"
-      ]
+      ],
+      "pinyin": "zú",
+      "strokes": 7
     },
     "身": {
       "radical": "身",
-      "meaning": "body, torso",
+      "meaning": "thân thể, mình mẩy",
       "chars": [
         "身",
         "躬",
         "躯",
         "躲",
         "躺"
-      ]
+      ],
+      "pinyin": "shēn",
+      "strokes": 7
     },
     "車": {
       "radical": "車",
-      "meaning": "cart, vehicle",
+      "meaning": "xe cộ (phồn thể)",
       "chars": [
         "車",
         "輛"
-      ]
+      ],
+      "pinyin": "chē",
+      "strokes": 7
     },
     "辛": {
       "radical": "辛",
-      "meaning": "",
+      "meaning": "cay đắng, vất vả",
       "chars": [
         "辨"
-      ]
+      ],
+      "pinyin": "xīn",
+      "strokes": 7
     },
     "辶": {
       "radical": "辶",
-      "meaning": "to walk",
+      "meaning": "bước đi, đường đi (bộ quay xước)",
       "chars": [
         "辶",
         "边",
@@ -2009,11 +2367,13 @@
         "这",
         "进",
         "远"
-      ]
+      ],
+      "pinyin": "chuò",
+      "strokes": 3
     },
     "阝": {
       "radical": "阝",
-      "meaning": "place, town, city",
+      "meaning": "gò đất (trái) hoặc ấp, vùng đất (phải)",
       "chars": [
         "那",
         "邮",
@@ -2027,54 +2387,66 @@
         "阴",
         "阵",
         "阿"
-      ]
+      ],
+      "pinyin": "fù",
+      "strokes": 2
     },
     "酉": {
       "radical": "酉",
-      "meaning": "wine",
+      "meaning": "bình rượu, chi Dậu",
       "chars": [
         "酉",
         "配",
         "酒",
         "醒",
         "醫"
-      ]
+      ],
+      "pinyin": "yǒu",
+      "strokes": 7
     },
     "釆": {
       "radical": "釆",
-      "meaning": "",
+      "meaning": "phân biệt dấu chân thú",
       "chars": [
         "采",
         "釋"
-      ]
+      ],
+      "pinyin": "biàn",
+      "strokes": 7
     },
     "里": {
       "radical": "里",
-      "meaning": "unit of distance equal to 0.5km",
+      "meaning": "làng xóm, đơn vị dặm (0,5 km)",
       "chars": [
         "里",
         "重",
         "野",
         "量"
-      ]
+      ],
+      "pinyin": "lǐ",
+      "strokes": 7
     },
     "金": {
       "radical": "金",
-      "meaning": "gold, metal",
+      "meaning": "vàng, kim loại",
       "chars": [
         "金"
-      ]
+      ],
+      "pinyin": "jīn",
+      "strokes": 8
     },
     "釒": {
       "radical": "釒",
-      "meaning": "",
+      "meaning": "vàng, kim loại (bộ kim phồn thể)",
       "chars": [
         "錢"
-      ]
+      ],
+      "pinyin": "jīn",
+      "strokes": 8
     },
     "钅": {
       "radical": "钅",
-      "meaning": "gold, metal",
+      "meaning": "vàng, kim loại (bộ kim giản thể)",
       "chars": [
         "钅",
         "针",
@@ -2088,26 +2460,32 @@
         "铺",
         "销",
         "锁"
-      ]
+      ],
+      "pinyin": "jīn",
+      "strokes": 5
     },
     "长": {
       "radical": "长",
-      "meaning": "long, lasting",
+      "meaning": "dài, lâu dài, trưởng thành",
       "chars": [
         "长"
-      ]
+      ],
+      "pinyin": "cháng",
+      "strokes": 4
     },
     "門": {
       "radical": "門",
-      "meaning": "",
+      "meaning": "cánh cổng, cửa (phồn thể)",
       "chars": [
         "開",
         "間"
-      ]
+      ],
+      "pinyin": "mén",
+      "strokes": 8
     },
     "门": {
       "radical": "门",
-      "meaning": "gate, door, entrance, opening",
+      "meaning": "cánh cổng, cửa ra vào",
       "chars": [
         "门",
         "闩",
@@ -2118,21 +2496,25 @@
         "闻",
         "阁",
         "阅"
-      ]
+      ],
+      "pinyin": "mén",
+      "strokes": 3
     },
     "隹": {
       "radical": "隹",
-      "meaning": "",
+      "meaning": "chim đuôi ngắn",
       "chars": [
         "隻",
         "集",
         "雇",
         "難"
-      ]
+      ],
+      "pinyin": "zhuī",
+      "strokes": 8
     },
     "雨": {
       "radical": "雨",
-      "meaning": "rain",
+      "meaning": "cơn mưa",
       "chars": [
         "雨",
         "雪",
@@ -2140,60 +2522,74 @@
         "零",
         "需",
         "露"
-      ]
+      ],
+      "pinyin": "yǔ",
+      "strokes": 8
     },
     "青": {
       "radical": "青",
-      "meaning": "nature's color",
+      "meaning": "màu xanh biếc, thanh xuân",
       "chars": [
         "青",
         "静"
-      ]
+      ],
+      "pinyin": "qīng",
+      "strokes": 8
     },
     "非": {
       "radical": "非",
-      "meaning": "not, negative, non-",
+      "meaning": "không phải, trái với",
       "chars": [
         "非",
         "靠"
-      ]
+      ],
+      "pinyin": "fēi",
+      "strokes": 8
     },
     "面": {
       "radical": "面",
-      "meaning": "face",
+      "meaning": "khuôn mặt, bề mặt",
       "chars": [
         "面"
-      ]
+      ],
+      "pinyin": "miàn",
+      "strokes": 9
     },
     "革": {
       "radical": "革",
-      "meaning": "leather, animal hide",
+      "meaning": "da thuộc, cải cách",
       "chars": [
         "革",
         "鞋"
-      ]
+      ],
+      "pinyin": "gé",
+      "strokes": 9
     },
     "音": {
       "radical": "音",
-      "meaning": "sound, tone, pitch, pronunciation",
+      "meaning": "âm thanh, tiếng vang",
       "chars": [
         "音",
         "韵",
         "韶",
         "韻"
-      ]
+      ],
+      "pinyin": "yīn",
+      "strokes": 9
     },
     "頁": {
       "radical": "頁",
-      "meaning": "",
+      "meaning": "đầu, trang giấy (phồn thể)",
       "chars": [
         "頭",
         "題"
-      ]
+      ],
+      "pinyin": "yè",
+      "strokes": 9
     },
     "页": {
       "radical": "页",
-      "meaning": "page, sheet, leaf",
+      "meaning": "đầu, trang giấy",
       "chars": [
         "页",
         "顶",
@@ -2205,43 +2601,53 @@
         "领",
         "题",
         "颜"
-      ]
+      ],
+      "pinyin": "yè",
+      "strokes": 6
     },
     "风": {
       "radical": "风",
-      "meaning": "wind",
+      "meaning": "ngọn gió",
       "chars": [
         "风",
         "飐",
         "飑",
         "飒"
-      ]
+      ],
+      "pinyin": "fēng",
+      "strokes": 4
     },
     "飛": {
       "radical": "飛",
-      "meaning": "to fly, to dart",
+      "meaning": "bay lượn (phồn thể)",
       "chars": [
         "飛"
-      ]
+      ],
+      "pinyin": "fēi",
+      "strokes": 9
     },
     "飞": {
       "radical": "飞",
-      "meaning": "to fly, to dart",
+      "meaning": "bay lượn",
       "chars": [
         "飞"
-      ]
+      ],
+      "pinyin": "fēi",
+      "strokes": 3
     },
     "食": {
       "radical": "食",
-      "meaning": "food",
+      "meaning": "thức ăn, ăn uống",
       "chars": [
         "食",
         "餐"
-      ]
+      ],
+      "pinyin": "shí",
+      "strokes": 9
     },
     "饣": {
       "radical": "饣",
-      "meaning": "food",
+      "meaning": "thức ăn, ẩm thực (bộ thực giản thể)",
       "chars": [
         "饣",
         "饭",
@@ -2251,149 +2657,189 @@
         "饿",
         "馅",
         "馆"
-      ]
+      ],
+      "pinyin": "shí",
+      "strokes": 3
     },
     "首": {
       "radical": "首",
-      "meaning": "chief, head, leader",
+      "meaning": "cái đầu, đứng đầu",
       "chars": [
         "首"
-      ]
+      ],
+      "pinyin": "shǒu",
+      "strokes": 9
     },
     "香": {
       "radical": "香",
-      "meaning": "incense",
+      "meaning": "hương thơm",
       "chars": [
         "香"
-      ]
+      ],
+      "pinyin": "xiāng",
+      "strokes": 9
     },
     "马": {
       "radical": "马",
-      "meaning": "horse",
+      "meaning": "con ngựa",
       "chars": [
         "马",
         "驶",
         "验",
         "骑",
         "骗"
-      ]
+      ],
+      "pinyin": "mǎ",
+      "strokes": 3
     },
     "骨": {
       "radical": "骨",
-      "meaning": "bone",
+      "meaning": "xương cốt",
       "chars": [
         "骨"
-      ]
+      ],
+      "pinyin": "gǔ",
+      "strokes": 9
     },
     "高": {
       "radical": "高",
-      "meaning": "tall, lofty",
+      "meaning": "cao lớn",
       "chars": [
         "高"
-      ]
+      ],
+      "pinyin": "gāo",
+      "strokes": 10
     },
     "髟": {
       "radical": "髟",
-      "meaning": "",
+      "meaning": "mái tóc dài",
       "chars": [
         "髮"
-      ]
+      ],
+      "pinyin": "biāo",
+      "strokes": 10
     },
     "鱼": {
       "radical": "鱼",
-      "meaning": "fish",
+      "meaning": "con cá",
       "chars": [
         "鱼",
         "鱿",
         "鲜"
-      ]
+      ],
+      "pinyin": "yú",
+      "strokes": 8
     },
     "鳥": {
       "radical": "鳥",
-      "meaning": "",
+      "meaning": "loài chim (phồn thể)",
       "chars": [
         "鴿"
-      ]
+      ],
+      "pinyin": "niǎo",
+      "strokes": 11
     },
     "鸟": {
       "radical": "鸟",
-      "meaning": "bird",
+      "meaning": "loài chim",
       "chars": [
         "鸟",
         "鸡"
-      ]
+      ],
+      "pinyin": "niǎo",
+      "strokes": 5
     },
     "麻": {
       "radical": "麻",
-      "meaning": "hemp, flax, sesame",
+      "meaning": "cây gai dầu, cây vừng",
       "chars": [
         "麻",
         "麼"
-      ]
+      ],
+      "pinyin": "má",
+      "strokes": 11
     },
     "黃": {
       "radical": "黃",
-      "meaning": "yellow",
+      "meaning": "màu vàng (phồn thể)",
       "chars": [
         "黃"
-      ]
+      ],
+      "pinyin": "huáng",
+      "strokes": 12
     },
     "黄": {
       "radical": "黄",
-      "meaning": "yellow",
+      "meaning": "màu vàng",
       "chars": [
         "黄"
-      ]
+      ],
+      "pinyin": "huáng",
+      "strokes": 11
     },
     "黍": {
       "radical": "黍",
-      "meaning": "",
+      "meaning": "cây kê, nếp",
       "chars": [
         "黎"
-      ]
+      ],
+      "pinyin": "shǔ",
+      "strokes": 12
     },
     "黑": {
       "radical": "黑",
-      "meaning": "black",
+      "meaning": "màu đen",
       "chars": [
         "黑",
         "點"
-      ]
+      ],
+      "pinyin": "hēi",
+      "strokes": 12
     },
     "鼓": {
       "radical": "鼓",
-      "meaning": "drum",
+      "meaning": "cái trống",
       "chars": [
         "鼓"
-      ]
+      ],
+      "pinyin": "gǔ",
+      "strokes": 13
     },
     "鼠": {
       "radical": "鼠",
-      "meaning": "rat, mouse",
+      "meaning": "con chuột",
       "chars": [
         "鼠"
-      ]
+      ],
+      "pinyin": "shǔ",
+      "strokes": 13
     },
     "鼻": {
       "radical": "鼻",
-      "meaning": "nose",
+      "meaning": "cái mũi",
       "chars": [
         "鼻"
-      ]
+      ],
+      "pinyin": "bí",
+      "strokes": 14
     },
     "齿": {
       "radical": "齿",
-      "meaning": "teeth",
+      "meaning": "hàm răng",
       "chars": [
         "齿"
-      ]
+      ],
+      "pinyin": "chǐ",
+      "strokes": 8
     },
     "龙": {
       "radical": "龙",
-      "meaning": "dragon",
+      "meaning": "con rồng",
       "chars": [
         "龙"
-      ]
+      ],
+      "pinyin": "lóng",
+      "strokes": 5
     }
   },
   "characters": {

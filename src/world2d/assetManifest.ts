@@ -2,6 +2,9 @@
 export const WORLD2D_PUBLIC_ASSETS: readonly string[] = [
   "characters/nhan-vat_hanfu_blue.png",
   "characters/nhan-vat_nam-modern.png",
+  "icons/icon-192.png",
+  "icons/icon-512.png",
+  "icons/og-yubao-world.png",
   "items/art-bamboo-cape.webp",
   "items/art-bamboo-grove.webp",
   "items/art-bamboo-hat.webp",

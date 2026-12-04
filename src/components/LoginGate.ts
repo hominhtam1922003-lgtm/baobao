@@ -263,11 +263,11 @@ function openGate(): void {
   backdrop.style.backdropFilter = 'blur(6px)';
 
   backdrop.innerHTML = `
-    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Đăng nhập Yubao World 2D" style="width:min(440px, calc(100vw - 28px));max-width:calc(100vw - 28px);padding:0;overflow:hidden;border-radius:24px;border:2px solid #E5D7C3;background:#FFFDF8;text-align:center;">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Đăng nhập Yubao World" style="width:min(440px, calc(100vw - 28px));max-width:calc(100vw - 28px);padding:0;overflow:hidden;border-radius:24px;border:2px solid #E5D7C3;background:#FFFDF8;text-align:center;">
       <div style="position:relative;">
         <canvas data-gate-banner width="440" height="126" style="width:100%;height:126px;display:block;"></canvas>
         <div style="position:absolute;left:14px;top:10px;padding:3px 10px;border-radius:999px;background:rgba(15,23,42,0.72);color:#FFE08A;font-size:11px;font-weight:800;border:1px solid rgba(255,224,138,0.4);">
-          YUBAO WORLD 2D
+          YUBAO WORLD
         </div>
       </div>
 
