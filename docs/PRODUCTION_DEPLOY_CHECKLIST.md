@@ -62,3 +62,12 @@ npx cap sync android
 npx cap open android
 ```
 *(Chú ý: trên Android/iOS chỉ cần thêm plugin Google Play Billing / Apple IAP và gọi về Worker xác thực hóa đơn để cấp Ngọc Tre / Study Pass.)*
+
+
+---
+
+## Hồ sơ hạ tầng triển khai (Ghi nhận Làn 0 — 04/12/2026)
+
+- **Web tĩnh (GitHub Pages):** Tự động qua `.github/workflows/deploy-pages.yml` — chạy `npm test` → `npm run build` → Playwright QA (`qa/world.spec.ts` + `qa/onboarding.spec.ts`) → Deploy Pages → Hậu kiểm live xác nhận `sw.js` chứa đúng `CACHE_NAME` của bản vừa phát hành.
+- **Cloudflare Worker (`otp-worker/`):** Hiện đang deploy **thủ công ngoài CI** (`otp-worker/wrangler.toml` trong repo là file mẫu placeholder không chứa KV namespace ID / secrets thật). Mọi thay đổi ở `otp-worker/src/worker.js` cần deploy thủ công bằng Wrangler có cấu hình KV/secret thật.
+- **Firestore Security Rules (`firestore.rules`):** Hiện cũng deploy **thủ công qua Firebase Console / CLI ngoài CI**. Mỗi khi sửa `firestore.rules` (đặc biệt Làn 1.2 khóa `passXp`), phải đối chiếu xác nhận bản rules live khớp với commit trong repo trước khi mở nạp thật.

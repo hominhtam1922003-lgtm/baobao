@@ -31,6 +31,12 @@ jobs:
         run: npm test
       - name: Build static bundle
         run: npm run build
+      - name: Install Playwright Chromium for browser QA
+        run: npx playwright install --with-deps chromium
+      - name: Run World & Entry-Gate browser QA (Làn 0)
+        env:
+          QA_OUT_DIR: ${{ runner.temp }}/yubao-qa
+        run: npx playwright test qa/world.spec.ts qa/onboarding.spec.ts
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -43,6 +49,25 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
     steps:
+      - name: Checkout for expected CACHE_NAME check
+        uses: actions/checkout@v4
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Post-deploy live verification (sw.js CACHE_NAME match)
+        env:
+          LIVE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          EXPECTED=$(grep -oE "yubao-world-cache-v[0-9]+" public/sw.js | head -n 1)
+          echo "Expected CACHE_NAME: $EXPECTED"
+          for i in 1 2 3 4 5 6; do
+            BODY=$(curl -fsSL "${LIVE_URL%/}/sw.js?t=$(date +%s)" || true)
+            if echo "$BODY" | grep -q "$EXPECTED"; then
+              echo "Verified live sw.js matches $EXPECTED"
+              exit 0
+            fi
+            echo "Attempt $i: live sw.js not yet updated, waiting 10s..."
+            sleep 10
+          done
+          echo "ERROR: Live sw.js did not match expected CACHE_NAME ($EXPECTED)"
+          exit 1

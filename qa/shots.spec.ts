@@ -58,10 +58,16 @@ async function openScreen(
   if (!browser) throw new Error('browser chưa khởi tạo');
   const context = await browser.newContext({ viewport });
   if (screen.guest) {
-    // Vào thẳng app với tư cách khách — không hiện cổng chào.
+    // Vào thẳng app với tư cách khách — không hiện cổng chào / điều khoản.
     await context.addInitScript(() => {
       try {
         localStorage.setItem('baobao-visit-mode', 'guest');
+        localStorage.setItem('yubao-world-visit-mode', 'guest');
+        localStorage.setItem(
+          'yubao-world-terms-accepted-v1.1:guest',
+          JSON.stringify({ acceptedAt: Date.now(), version: '1.1' }),
+        );
+        localStorage.setItem('yubao-world2d-char-created-v1', '1');
       } catch {
         /* trình duyệt chặn localStorage thì thôi */
       }
