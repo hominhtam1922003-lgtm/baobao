@@ -30,6 +30,7 @@ import {
 import * as cloudSync from './cloudSync';
 import { isGuest } from './cloudSync';
 import {
+  getJadeBreakdown,
   getLimitedOpenCache,
   isLimitedItemOpen,
   redeemGiftWithServer,
@@ -41,6 +42,7 @@ import {
   claimPassRewardWithServer,
   claimVipRewardWithServer,
   spendJadeWithServer,
+  spendSalonGenderChangeWithServer,
   type ServerBillingWallet,
 } from './billingApi';
 import {
@@ -1111,7 +1113,7 @@ export async function recordStudyActivity(opts: {
           ? 40
           : 20
         : Math.max(5, Math.round(xpEarned * 0.8));
-  const vipBonusPct = !guest && rawBaseCoins > 0 ? getVipXuBonusPct(cur.vipExp ?? 0, cur.jadeCoins ?? 0) : 0;
+  const vipBonusPct = !guest && rawBaseCoins > 0 ? getVipXuBonusPct(cur.vipExp ?? 0, getJadeBreakdown(cur).paid) : 0;
   const baseCoins = vipBonusPct > 0 ? Math.round(rawBaseCoins * (1 + vipBonusPct / 100)) : rawBaseCoins;
 
   const goalXp = settings.dailyGoalMinutes * 4;
@@ -1248,11 +1250,27 @@ export async function recordStudyActivity(opts: {
   return applied.progress;
 }
 
+/**
+ * Làn 1.4 (N-004): Hàng đợi khóa tuần tự cho mọi thao tác đọc-sửa-ghi ví Xu/Ngọc cục bộ
+ * để chặn triệt để lỗi đua ghi (race spend/earn mất cập nhật hoặc chi vượt số dư).
+ */
+let walletMutexChain: Promise<unknown> = Promise.resolve();
+
+function withWalletLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = walletMutexChain.then(fn, fn);
+  walletMutexChain = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
 /** Đồng bộ số dư Ngọc & trạng thái Sổ Mùa chính chủ từ Cloudflare Worker vào IndexedDB. */
-export async function syncWalletIntoProgress(
+export function syncWalletIntoProgress(
   wallet: ServerBillingWallet,
   seasonId = getCurrentSeasonId(),
 ): Promise<ProgressRecord> {
+  return withWalletLock(async () => {
   const db = await getDb();
   const cur = await ensureProgress();
   const serverFree = Array.isArray(wallet.claimedFree?.[seasonId]) ? wallet.claimedFree[seasonId] : [];
@@ -1295,6 +1313,7 @@ export async function syncWalletIntoProgress(
   };
   await db.put('progress', next);
   return next;
+  });
 }
 
 /**
@@ -1600,11 +1619,11 @@ export async function claimVipTierReward(level: number): Promise<{
     return { ok: false, error: `Bạn đã nhận quà VIP ${level} rồi!`, progress: cur };
   }
 
-  const vipProg = computeVipProgress(cur.vipExp ?? 0, cur.jadeCoins ?? 0);
+  const vipProg = computeVipProgress(cur.vipExp ?? 0, getJadeBreakdown(cur).paid);
   if (vipProg.effectiveExp < tier.minExp) {
     return {
       ok: false,
-      error: `Cần đạt ${tier.minExp} EXP VIP (hoặc ${tier.minExp} Ngọc) để mở khóa VIP ${level}!`,
+      error: `Cần đạt ${tier.minExp} EXP VIP (hoặc ${tier.minExp} Ngọc nạp) để mở khóa VIP ${level}!`,
       progress: cur,
     };
   }
@@ -1632,7 +1651,11 @@ export async function claimVipTierReward(level: number): Promise<{
   const nextCoins = balance + rewardXu;
   const nextTotalEarned = (cur.totalCoinsEarned ?? balance) + rewardXu;
   const nextJade = serverRes.wallet ? serverRes.wallet.jadeCoins : (cur.jadeCoins ?? 0) + rewardJade;
-  const nextVipExp = Math.max(cur.vipExp ?? 0, serverRes.vipExp ?? 0, nextJade);
+  const nextJadePaid =
+    typeof serverRes.wallet?.jadePaid === 'number'
+      ? serverRes.wallet.jadePaid
+      : getJadeBreakdown(cur).paid;
+  const nextVipExp = Math.max(cur.vipExp ?? 0, serverRes.vipExp ?? 0, nextJadePaid);
 
   const prospective: ProgressRecord = {
     ...cur,
@@ -1658,58 +1681,121 @@ export async function claimVipTierReward(level: number): Promise<{
   return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
-/** Thưởng Xu thật từ các hoạt động trong Yubao World 2D (giao hàng, câu cá, bán cá, trà sữa, du hành 34 thành phố...). */
-export async function earnWorldCoins(amount: number): Promise<ProgressRecord> {
-  const safe = Math.max(0, Math.min(500_000, Math.round(amount)));
-  const db = await getDb();
-  const cur = await ensureProgress();
-  if (safe <= 0) return cur;
-  const balance = getCoins(cur);
-  const nextCoins = balance + safe;
-  const nextEarned = (cur.totalCoinsEarned ?? balance) + safe;
-  const next: ProgressRecord = {
-    ...cur,
-    coins: nextCoins,
-    totalCoinsEarned: nextEarned,
-    xuEarnedTotal: Math.max(cur.xuEarnedTotal ?? 0, nextEarned),
-    peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
-    updatedAt: new Date().toISOString(),
-  };
-  await db.put('progress', next);
-  return next;
+/** Thưởng Xu thật từ các hoạt động trong Yubao World 2D — đã khóa tuần tự chống race (Làn 1.4). */
+export function earnWorldCoins(amount: number): Promise<ProgressRecord> {
+  return withWalletLock(async () => {
+    const safe = Math.max(0, Math.min(500_000, Math.round(amount)));
+    const db = await getDb();
+    const cur = await ensureProgress();
+    if (safe <= 0) return cur;
+    const balance = getCoins(cur);
+    const nextCoins = balance + safe;
+    const nextEarned = (cur.totalCoinsEarned ?? balance) + safe;
+    const next: ProgressRecord = {
+      ...cur,
+      coins: nextCoins,
+      totalCoinsEarned: nextEarned,
+      xuEarnedTotal: Math.max(cur.xuEarnedTotal ?? 0, nextEarned),
+      peakCoins: Math.max(cur.peakCoins ?? 0, nextCoins),
+      updatedAt: new Date().toISOString(),
+    };
+    await db.put('progress', next);
+    return next;
+  });
 }
 
-/** Chi Xu thật khi mua thời trang, phụ kiện, thú cưng, đồ câu hoặc phương tiện trong Yubao World 2D. */
-export async function spendWorldCoins(amount: number): Promise<{
+/** Chi Xu thật trong Yubao World 2D — đã khóa tuần tự chống race spend đồng thời (Làn 1.4). */
+export function spendWorldCoins(amount: number): Promise<{
   ok: boolean;
   coins: number;
   error?: string;
 }> {
-  const safe = Math.max(0, Math.round(amount));
-  const db = await getDb();
-  const cur = await ensureProgress();
-  const balance = getCoins(cur);
-  if (safe <= 0) return { ok: true, coins: balance };
-  if (balance < safe) {
-    return {
-      ok: false,
-      coins: balance,
-      error: `Chưa đủ Xu! Cần ${safe} Xu, bạn đang có ${balance} Xu. Hãy học bài, giao hàng hoặc câu cá kiếm thêm nhé!`,
+  return withWalletLock(async () => {
+    const safe = Math.max(0, Math.round(amount));
+    const db = await getDb();
+    const cur = await ensureProgress();
+    const balance = getCoins(cur);
+    if (safe <= 0) return { ok: true, coins: balance };
+    if (balance < safe) {
+      return {
+        ok: false,
+        coins: balance,
+        error: `Chưa đủ Xu! Cần ${safe} Xu, bạn đang có ${balance} Xu. Hãy học bài, giao hàng hoặc câu cá kiếm thêm nhé!`,
+      };
+    }
+    const nextCoins = balance - safe;
+    const next: ProgressRecord = {
+      ...cur,
+      coins: nextCoins,
+      xuSpentTotal: (cur.xuSpentTotal ?? 0) + safe,
+      updatedAt: new Date().toISOString(),
     };
-  }
-  const nextCoins = balance - safe;
-  const next: ProgressRecord = {
-    ...cur,
-    coins: nextCoins,
-    xuSpentTotal: (cur.xuSpentTotal ?? 0) + safe,
-    updatedAt: new Date().toISOString(),
-  };
-  await db.put('progress', next);
-  return { ok: true, coins: nextCoins };
+    await db.put('progress', next);
+    return { ok: true, coins: nextCoins };
+  });
 }
 
-/** Chi Ngọc khi sử dụng dịch vụ đặc biệt trong Yubao World 2D (VD: đổi giới tính tại Salon 99 Ngọc). */
-export async function spendWorldJade(
+/**
+ * Làn 1.1 (N-001): Đổi giới tính tại Salon (99 Ngọc NẠP) bắt buộc trừ trực tiếp trên Worker KV.
+ * - Không cho khách hoặc trừ cục bộ không qua server → mở Sổ Mùa đồng bộ không bao giờ hoàn Ngọc!
+ */
+export async function purchaseSalonGenderChange(
+  targetGender: 'male' | 'female',
+): Promise<{
+  ok: boolean;
+  jade: number;
+  jadePaid: number;
+  jadeLocked: number;
+  error?: string;
+}> {
+  const cur = await ensureProgress();
+  const bd = getJadeBreakdown(cur);
+  if (isGuest()) {
+    return {
+      ok: false,
+      jade: bd.total,
+      jadePaid: bd.paid,
+      jadeLocked: bd.locked,
+      error: 'Vui lòng đăng nhập tài khoản để đổi giới tính bằng Ngọc nạp tại Salon!',
+    };
+  }
+  const idToken = await getSignedInIdToken();
+  if (!idToken) {
+    return {
+      ok: false,
+      jade: bd.total,
+      jadePaid: bd.paid,
+      jadeLocked: bd.locked,
+      error: 'Phiên đăng nhập chưa sẵn sàng — hãy đăng nhập lại trước khi đổi giới tính!',
+    };
+  }
+  const srv = await spendSalonGenderChangeWithServer(idToken, targetGender);
+  if (!srv.ok || !srv.wallet) {
+    const errMsg =
+      srv.error === 'paid-jade-required'
+        ? `Đổi giới tính tại Salon chỉ dùng 99 Ngọc nạp (không dùng Ngọc Khóa). Bạn đang có ${srv.jadePaid ?? bd.paid} Ngọc nạp.`
+        : 'Không thể kết nối máy chủ thanh toán lúc này — giao dịch chưa bị trừ Ngọc.';
+    if (srv.wallet) await syncWalletIntoProgress(srv.wallet);
+    return {
+      ok: false,
+      jade: srv.jadeCoins ?? bd.total,
+      jadePaid: srv.jadePaid ?? bd.paid,
+      jadeLocked: srv.jadeLocked ?? bd.locked,
+      error: errMsg,
+    };
+  }
+  const synced = await syncWalletIntoProgress(srv.wallet);
+  const nextBd = getJadeBreakdown(synced);
+  return {
+    ok: true,
+    jade: nextBd.total,
+    jadePaid: nextBd.paid,
+    jadeLocked: nextBd.locked,
+  };
+}
+
+/** Chi Ngọc khi sử dụng dịch vụ trong Yubao World 2D (đã bọc khóa tuần tự chống race). */
+export function spendWorldJade(
   amount: number,
   opts: { allowLocked?: boolean } = { allowLocked: true },
 ): Promise<{
@@ -1719,49 +1805,51 @@ export async function spendWorldJade(
   jadeLocked: number;
   error?: string;
 }> {
-  const safe = Math.max(0, Math.round(amount));
-  const db = await getDb();
-  const cur = await ensureProgress();
-  const hasSplit = typeof cur.jadePaid === 'number' || typeof cur.jadeLocked === 'number';
-  const curLocked = hasSplit ? Math.max(0, Math.floor(cur.jadeLocked ?? 0)) : 0;
-  const curPaid = hasSplit
-    ? Math.max(0, Math.floor(cur.jadePaid ?? 0))
-    : Math.max(0, Math.floor(cur.jadeCoins ?? 0));
-  const total = curPaid + curLocked;
-  if (safe <= 0) return { ok: true, jade: total, jadePaid: curPaid, jadeLocked: curLocked };
-  const allowLocked = opts.allowLocked !== false;
-  if (total < safe) {
-    return {
-      ok: false,
-      jade: total,
-      jadePaid: curPaid,
-      jadeLocked: curLocked,
-      error: `Chưa đủ Ngọc! Cần 💎 ${safe} Ngọc, bạn đang có 💎 ${curPaid} Ngọc + 🔒 ${curLocked} Ngọc Khóa.`,
+  return withWalletLock(async () => {
+    const safe = Math.max(0, Math.round(amount));
+    const db = await getDb();
+    const cur = await ensureProgress();
+    const hasSplit = typeof cur.jadePaid === 'number' || typeof cur.jadeLocked === 'number';
+    const curLocked = hasSplit ? Math.max(0, Math.floor(cur.jadeLocked ?? 0)) : 0;
+    const curPaid = hasSplit
+      ? Math.max(0, Math.floor(cur.jadePaid ?? 0))
+      : Math.max(0, Math.floor(cur.jadeCoins ?? 0));
+    const total = curPaid + curLocked;
+    if (safe <= 0) return { ok: true, jade: total, jadePaid: curPaid, jadeLocked: curLocked };
+    const allowLocked = opts.allowLocked !== false;
+    if (total < safe) {
+      return {
+        ok: false,
+        jade: total,
+        jadePaid: curPaid,
+        jadeLocked: curLocked,
+        error: `Chưa đủ Ngọc! Cần 💎 ${safe} Ngọc, bạn đang có 💎 ${curPaid} Ngọc + 🔒 ${curLocked} Ngọc Khóa.`,
+      };
+    }
+    if (!allowLocked && curPaid < safe) {
+      return {
+        ok: false,
+        jade: total,
+        jadePaid: curPaid,
+        jadeLocked: curLocked,
+        error: `Món này chỉ dùng Ngọc nạp! Cần 💎 ${safe} Ngọc nạp, bạn đang có 💎 ${curPaid} Ngọc nạp.`,
+      };
+    }
+    const lockedUsed = allowLocked ? Math.min(curLocked, safe) : 0;
+    const paidUsed = safe - lockedUsed;
+    const nextLocked = curLocked - lockedUsed;
+    const nextPaid = curPaid - paidUsed;
+    const nextTotal = nextPaid + nextLocked;
+    const next: ProgressRecord = {
+      ...cur,
+      jadeCoins: nextTotal,
+      jadePaid: nextPaid,
+      jadeLocked: nextLocked,
+      updatedAt: new Date().toISOString(),
     };
-  }
-  if (!allowLocked && curPaid < safe) {
-    return {
-      ok: false,
-      jade: total,
-      jadePaid: curPaid,
-      jadeLocked: curLocked,
-      error: `Món này chỉ dùng Ngọc nạp! Cần 💎 ${safe} Ngọc nạp, bạn đang có 💎 ${curPaid} Ngọc nạp.`,
-    };
-  }
-  const lockedUsed = allowLocked ? Math.min(curLocked, safe) : 0;
-  const paidUsed = safe - lockedUsed;
-  const nextLocked = curLocked - lockedUsed;
-  const nextPaid = curPaid - paidUsed;
-  const nextTotal = nextPaid + nextLocked;
-  const next: ProgressRecord = {
-    ...cur,
-    jadeCoins: nextTotal,
-    jadePaid: nextPaid,
-    jadeLocked: nextLocked,
-    updatedAt: new Date().toISOString(),
-  };
-  await db.put('progress', next);
-  return { ok: true, jade: nextTotal, jadePaid: nextPaid, jadeLocked: nextLocked };
+    await db.put('progress', next);
+    return { ok: true, jade: nextTotal, jadePaid: nextPaid, jadeLocked: nextLocked };
+  });
 }
 
 /** Đồng bộ Sổ Cá vào ProgressRecord và tự động đánh giá 2 huy hiệu sưu tầm 30 Sông / 51 Biển. */

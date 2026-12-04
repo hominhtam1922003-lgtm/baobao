@@ -1028,7 +1028,6 @@ export async function handleShopValidatePurchase(
   const uid = caller.uid;
   const body = await readJson(request);
   const itemId = String(body?.itemId ?? '').trim();
-  const balance = Number(body?.balance);
 
   const spec = hasOwn(SHOP_ITEM_CATALOG, itemId) ? SHOP_ITEM_CATALOG[itemId] : null;
   if (!spec) {
@@ -1040,20 +1039,9 @@ export async function handleShopValidatePurchase(
   if (isLimitedClosed(env, itemId)) {
     return jsonResponse(request, env, 403, { ok: false, error: 'limited-closed', itemId });
   }
-  if (!Number.isFinite(balance) || balance < 0 || !Number.isInteger(balance)) {
-    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-balance' });
-  }
-  if (balance < spec.price) {
-    return jsonResponse(request, env, 400, {
-      ok: false,
-      error: 'insufficient-funds',
-      required: spec.price,
-      currency: spec.currency,
-    });
-  }
 
   const lockKey = `shop:own:${uid}:${itemId}`;
-  return withKeyLock(`shop:${uid}`, async () => {
+  return withKeyLock(`wallet:${uid}`, async () => {
     const ymdh = utcYmdh(nowMs);
     const rateKey = `shop:buyrate:${uid}:${ymdh}`;
     const buyCount = Number((await env.OTP_KV.get(rateKey)) || 0);
@@ -1064,7 +1052,20 @@ export async function handleShopValidatePurchase(
       return jsonResponse(request, env, 409, { ok: false, error: 'already-owned' });
     }
 
-    const nextBalance = balance - spec.price;
+    // Làn 1.3 (N-003): Sổ cái Xu phía server — TUYỆT ĐỐI không tin `body.balance` từ client khai.
+    const wallet = await loadBillingWallet(env.OTP_KV, uid, nowMs);
+    if (wallet.xuCoins < spec.price) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'insufficient-funds',
+        required: spec.price,
+        balance: wallet.xuCoins,
+        currency: spec.currency,
+      });
+    }
+
+    wallet.xuCoins -= spec.price;
+    const nextBalance = wallet.xuCoins;
     const issuedAt = Math.floor(nowMs / 1000);
     const receipt = await signShopReceipt(env.HMAC_SECRET, {
       kind: 'purchase',
@@ -1076,6 +1077,7 @@ export async function handleShopValidatePurchase(
       iat: issuedAt,
     });
 
+    await saveBillingWallet(env.OTP_KV, uid, wallet, nowMs);
     await env.OTP_KV.put(lockKey, JSON.stringify({ itemId, cost: spec.price, iat: issuedAt, receipt }));
     await env.OTP_KV.put(rateKey, String(buyCount + 1), { expirationTtl: 3700 });
     await appendShopReceiptKv(env.OTP_KV, uid, {
@@ -1092,6 +1094,7 @@ export async function handleShopValidatePurchase(
       cost: spec.price,
       currency: spec.currency,
       nextBalance,
+      wallet,
       receipt,
     });
   });
@@ -1284,6 +1287,7 @@ export function getYmdVn(nowMs = Date.now()) {
 
 function defaultWallet(nowMs = Date.now()) {
   return {
+    xuCoins: 0,
     jadePaid: 0,
     jadeLocked: 0,
     jadeCoins: 0,
@@ -1296,6 +1300,8 @@ function defaultWallet(nowMs = Date.now()) {
     claimedPaid: {},
     checkinDates: [],
     passBonusXp: {},
+    passEarnedXp: {},
+    passDailyXp: {},
     orders: [],
     updatedAt: Math.floor(nowMs / 1000),
   };
@@ -1333,6 +1339,7 @@ async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
           ...defaultWallet(nowMs),
           ...parsed,
           ...jadeFields,
+          xuCoins: Math.max(0, Math.floor(Number(parsed.xuCoins) || 0)),
           vipExp: Math.max(0, Math.floor(Number(parsed.vipExp) || 0)),
           claimedVipLevels: Array.isArray(parsed.claimedVipLevels)
             ? parsed.claimedVipLevels.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
@@ -1342,6 +1349,8 @@ async function loadBillingWallet(kv, uid, nowMs = Date.now()) {
           claimedPaid: parsed.claimedPaid && typeof parsed.claimedPaid === 'object' ? parsed.claimedPaid : {},
           checkinDates: Array.isArray(parsed.checkinDates) ? parsed.checkinDates : [],
           passBonusXp: parsed.passBonusXp && typeof parsed.passBonusXp === 'object' ? parsed.passBonusXp : {},
+          passEarnedXp: parsed.passEarnedXp && typeof parsed.passEarnedXp === 'object' ? parsed.passEarnedXp : {},
+          passDailyXp: parsed.passDailyXp && typeof parsed.passDailyXp === 'object' ? parsed.passDailyXp : {},
           orders: Array.isArray(parsed.orders) ? parsed.orders : [],
         };
       }
@@ -1365,6 +1374,7 @@ async function saveBillingWallet(kv, uid, wallet, nowMs = Date.now()) {
   const next = {
     ...wallet,
     ...jadeFields,
+    xuCoins: Math.max(0, Math.floor(Number(wallet.xuCoins) || 0)),
     vipExp: Math.max(0, Math.floor(Number(wallet.vipExp) || 0)),
     claimedVipLevels: Array.from(new Set((wallet.claimedVipLevels || []).map((n) => Number(n))))
       .filter((n) => Number.isInteger(n) && n >= 1)
@@ -2202,6 +2212,157 @@ export async function handleBillingSpendJade(
   });
 }
 
+export const SALON_GENDER_CHANGE_JADE_COST = 99;
+
+/**
+ * Làn 1.1 (N-001 / F-01): Đổi giới tính tại Salon — trừ 99 Ngọc NẠP trực tiếp trên sổ cái server KV.
+ * - KHÔNG cho phép trừ Ngọc Khóa (không nằm trong danh mục được dùng Ngọc Khóa).
+ * - Ghi thẳng xuống `w2:billing:wallet:{uid}` nên mở Sổ Mùa đồng bộ lại KHÔNG BAO GIỜ hoàn Ngọc!
+ */
+export async function handleSalonGenderChange(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const targetGender = body?.targetGender === 'male' ? 'male' : body?.targetGender === 'female' ? 'female' : '';
+  if (!targetGender) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-gender' });
+  }
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    if (wallet.jadePaid < SALON_GENDER_CHANGE_JADE_COST) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'paid-jade-required',
+        required: SALON_GENDER_CHANGE_JADE_COST,
+        jadeCoins: wallet.jadeCoins,
+        jadePaid: wallet.jadePaid,
+        jadeLocked: wallet.jadeLocked,
+        wallet,
+      });
+    }
+
+    wallet.jadePaid -= SALON_GENDER_CHANGE_JADE_COST;
+    wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+    wallet.freeJadeCoins = wallet.jadeLocked;
+    const issuedAt = Math.floor(nowMs / 1000);
+    const receipt = await signShopReceipt(env.HMAC_SECRET, {
+      kind: 'salon-gender-change',
+      uid: caller.uid,
+      targetGender,
+      costJade: SALON_GENDER_CHANGE_JADE_COST,
+      paidUsed: SALON_GENDER_CHANGE_JADE_COST,
+      lockedUsed: 0,
+      remainingJadePaid: wallet.jadePaid,
+      iat: issuedAt,
+    });
+
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    await appendShopReceiptKv(env.OTP_KV, caller.uid, {
+      kind: 'salon-gender-change',
+      targetGender,
+      costJade: SALON_GENDER_CHANGE_JADE_COST,
+      paidUsed: SALON_GENDER_CHANGE_JADE_COST,
+      lockedUsed: 0,
+      iat: issuedAt,
+      receipt,
+    });
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      targetGender,
+      costJade: SALON_GENDER_CHANGE_JADE_COST,
+      paidUsed: SALON_GENDER_CHANGE_JADE_COST,
+      lockedUsed: 0,
+      jadeCoins: wallet.jadeCoins,
+      jadePaid: wallet.jadePaid,
+      jadeLocked: wallet.jadeLocked,
+      wallet,
+      receipt,
+    });
+  });
+}
+
+export const MAX_SERVER_PASS_XP_PER_DAY = 240;
+
+/**
+ * Làn 1.2 (N-002): Ghi nhận XP Sổ Mùa & Xu thưởng hoạt động trực tiếp trên sổ KV phía server.
+ * - Khử trùng theo `activityId` và khóa trần tối đa 240 XP/ngày theo giờ VN để không thể tự ghi 3.200 XP.
+ */
+export async function handlePassRecordActivity(
+  request,
+  env,
+  nowMs = Date.now(),
+  fetchImpl = fetch,
+) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const activityId = String(body?.activityId ?? '').trim().slice(0, 80);
+  const kind = ['lesson', 'review', 'fishing', 'quest'].includes(body?.kind) ? body.kind : 'lesson';
+  const reqXp = Math.max(0, Math.min(60, Math.floor(Number(body?.xp ?? 0))));
+  const reqXu = Math.max(0, Math.min(120, Math.floor(Number(body?.xu ?? 0))));
+  if (!activityId || (reqXp <= 0 && reqXu <= 0)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-activity' });
+  }
+
+  const seasonId = getSeasonIdVn(nowMs);
+  const ymd = getYmdVn(nowMs);
+  const dedupKey = `billing:act:${caller.uid}:${activityId}`;
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    if (await env.OTP_KV.get(dedupKey)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'activity-already-recorded' });
+    }
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    const usedToday = Math.max(0, Math.floor(Number(wallet.passDailyXp[ymd]) || 0));
+    const grantXp = Math.max(0, Math.min(reqXp, MAX_SERVER_PASS_XP_PER_DAY - usedToday));
+    const maxSeasonXp = SEASON_PASS_TIERS.length * PASS_XP_PER_LEVEL;
+
+    if (grantXp > 0) {
+      wallet.passDailyXp[ymd] = usedToday + grantXp;
+      wallet.passEarnedXp[seasonId] = Math.min(
+        maxSeasonXp,
+        Math.max(0, Math.floor(Number(wallet.passEarnedXp[seasonId]) || 0)) + grantXp,
+      );
+    }
+    if (reqXu > 0) {
+      wallet.xuCoins += reqXu;
+    }
+
+    await env.OTP_KV.put(dedupKey, JSON.stringify({ kind, grantXp, reqXu, ymd }), {
+      expirationTtl: 86400 * 45,
+    });
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      seasonId,
+      ymd,
+      grantXp,
+      grantXu: reqXu,
+      serverPassXp:
+        Math.max(0, Math.floor(Number(wallet.passBonusXp[seasonId]) || 0)) +
+        Math.max(0, Math.floor(Number(wallet.passEarnedXp[seasonId]) || 0)),
+      wallet,
+    });
+  });
+}
+
 function readFirestoreNumericField(field) {
   if (!field || typeof field !== 'object') return NaN;
   if (field.integerValue !== undefined) return Number(field.integerValue);
@@ -2333,34 +2494,12 @@ export async function handlePassClaim(
       return jsonResponse(request, env, 403, { ok: false, error: 'pass-required' });
     }
 
+    // Làn 1.2 (N-002): Neo tin cậy XP Sổ Mùa 100% nằm trên sổ KV phía server (`passBonusXp + passEarnedXp`).
+    // TUYỆT ĐỐI KHÔNG đọc trường `passXp`/`xp` trong Firestore `users/{uid}` mà client có thể tự ghi tới 3.200!
     const bonusXp = Math.max(0, Math.floor(Number(wallet.passBonusXp[seasonId]) || 0));
+    const earnedXp = Math.max(0, Math.floor(Number(wallet.passEarnedXp[seasonId]) || 0));
     const requiredXp = level * PASS_XP_PER_LEVEL;
-    let effectiveXp = bonusXp;
-
-    if (effectiveXp < requiredXp) {
-      const xpLookup = await fetchServerPassXpFromFirestore(
-        caller.uid,
-        caller.idToken,
-        seasonId,
-        env,
-        fetchImpl,
-      );
-      if (!xpLookup.ok) {
-        return jsonResponse(request, env, 503, {
-          ok: false,
-          error: xpLookup.error || 'server-xp-unavailable',
-        });
-      }
-      if (!xpLookup.found && bonusXp === 0) {
-        return jsonResponse(request, env, 400, {
-          ok: false,
-          error: 'server-xp-not-found',
-          requiredXp,
-          effectiveXp: 0,
-        });
-      }
-      effectiveXp = Math.min(maxSeasonXp, xpLookup.passXp + bonusXp);
-    }
+    const effectiveXp = Math.min(maxSeasonXp, bonusXp + earnedXp);
 
     if (effectiveXp < requiredXp) {
       return jsonResponse(request, env, 400, {
@@ -2382,6 +2521,9 @@ export async function handlePassClaim(
     const rewardFreezes = Number(reward.freezes || 0);
     const rewardItemId = reward.itemId || null;
 
+    if (rewardXu > 0) {
+      wallet.xuCoins += rewardXu;
+    }
     if (rewardJade > 0) {
       // Hàng Free Sổ Mùa cộng Ngọc Khóa (không tính VIP); hàng Pass Tháng cộng Ngọc nạp.
       if (track === 'free') {
@@ -2467,6 +2609,9 @@ export async function handlePassCheckin(
     const rewardJade = passActive ? 5 : 0;
     const rewardPassXp = 30;
 
+    if (rewardXu > 0) {
+      wallet.xuCoins += rewardXu;
+    }
     if (rewardJade > 0) {
       wallet.jadeLocked += rewardJade;
       wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
@@ -3592,15 +3737,19 @@ export async function handleHousingBuyHouse(request, env, nowMs = Date.now(), fe
       wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
       await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
     } else {
-      const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
-      if (!Number.isFinite(clientXu) || clientXu < house.price) {
+      // Làn 1.3 (N-003): Trừ Xu trực tiếp từ sổ cái KV phía server, KHÔNG tin `body.xuBalance` từ client!
+      if (wallet.xuCoins < house.price) {
         return jsonResponse(request, env, 400, {
           ok: false,
           error: 'insufficient-xu',
           required: house.price,
+          xuCoins: wallet.xuCoins,
+          wallet,
         });
       }
-      nextXuBalance = clientXu - house.price;
+      wallet.xuCoins -= house.price;
+      nextXuBalance = wallet.xuCoins;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
     }
 
     housing.ownedHouses.push(houseId);
@@ -3683,11 +3832,19 @@ export async function handleHousingBuyFurniture(request, env, nowMs = Date.now()
       wallet.freeJadeCoins = wallet.jadeLocked;
       await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
     } else {
-      const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
-      if (!Number.isFinite(clientXu) || clientXu < item.price) {
-        return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-xu', required: item.price });
+      // Làn 1.3 (N-003): Trừ Xu trực tiếp từ sổ cái KV phía server, KHÔNG tin `body.xuBalance` từ client!
+      if (wallet.xuCoins < item.price) {
+        return jsonResponse(request, env, 400, {
+          ok: false,
+          error: 'insufficient-xu',
+          required: item.price,
+          xuCoins: wallet.xuCoins,
+          wallet,
+        });
       }
-      nextXuBalance = clientXu - item.price;
+      wallet.xuCoins -= item.price;
+      nextXuBalance = wallet.xuCoins;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
     }
 
     const entryUid = `srv_${nowMs.toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
@@ -3735,12 +3892,21 @@ export async function handleHousingBuySurface(request, env, nowMs = Date.now(), 
   if (!pack) {
     return jsonResponse(request, env, 404, { ok: false, error: 'unknown-surface-pack' });
   }
-  const clientXu = Math.floor(Number(body?.xuBalance ?? 0));
-  if (!Number.isFinite(clientXu) || clientXu < pack.priceXu) {
-    return jsonResponse(request, env, 400, { ok: false, error: 'insufficient-xu', required: pack.priceXu });
-  }
-
   return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    // Làn 1.3 (N-003): Trừ Xu trực tiếp từ sổ cái KV phía server, KHÔNG tin `body.xuBalance` từ client!
+    if (wallet.xuCoins < pack.priceXu) {
+      return jsonResponse(request, env, 400, {
+        ok: false,
+        error: 'insufficient-xu',
+        required: pack.priceXu,
+        xuCoins: wallet.xuCoins,
+        wallet,
+      });
+    }
+    wallet.xuCoins -= pack.priceXu;
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+
     const housing = await loadHousingRecord(env.OTP_KV, caller.uid);
     housing.ownedSurfacePacks[packId] = (housing.ownedSurfacePacks[packId] || 0) + 1;
     const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
@@ -3755,7 +3921,8 @@ export async function handleHousingBuySurface(request, env, nowMs = Date.now(), 
       ok: true,
       packId,
       priceXu: pack.priceXu,
-      nextXuBalance: clientXu - pack.priceXu,
+      nextXuBalance: wallet.xuCoins,
+      wallet,
       housing: savedHousing,
       receipt,
     });
@@ -3795,12 +3962,17 @@ export async function handleHousingSellFurniture(request, env, nowMs = Date.now(
     }
     const refundXu = Math.floor(item.price * 0.5);
     housing.inventory.splice(idx, 1);
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    wallet.xuCoins += refundXu;
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
     const savedHousing = await saveHousingRecord(env.OTP_KV, caller.uid, housing, nowMs);
     return jsonResponse(request, env, 200, {
       ok: true,
       entryUid,
       itemId: entry.itemId,
       refundXu,
+      nextXuBalance: wallet.xuCoins,
+      wallet,
       housing: savedHousing,
     });
   });
@@ -4068,6 +4240,12 @@ export default {
     }
     if (url.pathname === '/billing/spend-jade' && request.method === 'POST') {
       return handleBillingSpendJade(request, env);
+    }
+    if (url.pathname === '/billing/salon-gender-change' && request.method === 'POST') {
+      return handleSalonGenderChange(request, env);
+    }
+    if (url.pathname === '/billing/pass/record-activity' && request.method === 'POST') {
+      return handlePassRecordActivity(request, env);
     }
     if (url.pathname === '/billing/pass/claim' && request.method === 'POST') {
       return handlePassClaim(request, env);

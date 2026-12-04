@@ -32,7 +32,7 @@ import {
   type BillingPackSpec,
   type PassRewardSpec,
 } from '../services/seasonPass';
-import { getJadeCoins, isStudyPassActive } from '../services/shopApi';
+import { getJadeBreakdown, getJadeCoins, isStudyPassActive } from '../services/shopApi';
 import { getOwnedItemIds, getShopItem, resolveWardrobe } from '../services/shopCatalog';
 import {
   checkinSeasonPassDaily,
@@ -236,8 +236,12 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     const guest = isGuest();
     const coins = getCoins(progress);
     const jade = wallet ? wallet.jadeCoins : getJadeCoins(progress);
+    // Làn 1.5 (N-022): VIP chỉ tính từ Ngọc nạp (`jadePaid`), không cộng Ngọc Khóa!
+    const jadePaid = wallet
+      ? Math.max(0, Math.floor(wallet.jadePaid ?? 0))
+      : getJadeBreakdown(progress).paid;
     const vipExp = Math.max(progress.vipExp ?? 0, wallet?.vipExp ?? 0);
-    const vipProg = computeVipProgress(vipExp, jade);
+    const vipProg = computeVipProgress(vipExp, jadePaid);
     const claimedVip = new Set<number>([
       ...(progress.vipClaimedLevels ?? []),
       ...(wallet?.claimedVipLevels ?? []),
@@ -245,8 +249,9 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
     const passActive =
       !!wallet?.passSeasons?.[season.seasonId] || isStudyPassActive(progress);
     const serverBonusXp = Number(wallet?.passBonusXp?.[season.seasonId] ?? 0);
+    const serverEarnedXp = Number(wallet?.passEarnedXp?.[season.seasonId] ?? 0);
     const localPassXp = progress.passSeasonId === season.seasonId ? (progress.passXp ?? 0) : 0;
-    const totalPassXp = localPassXp + serverBonusXp;
+    const totalPassXp = wallet ? serverEarnedXp + serverBonusXp : localPassXp + serverBonusXp;
     const passProg = computePassProgress(totalPassXp);
 
     const claimedFree = new Set<number>([

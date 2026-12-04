@@ -28,10 +28,12 @@ import {
   handleHousingState,
   handleLegalAccept,
   handleLegalStatus,
-  handleSafetyAdminListReports,
-  handleSafetySubmitReport,
   handlePassCheckin,
   handlePassClaim,
+  handlePassRecordActivity,
+  handleSafetyAdminListReports,
+  handleSafetySubmitReport,
+  handleSalonGenderChange,
   handlePayOsWebhook,
   handleSePayWebhook,
   handleSendCode,
@@ -532,14 +534,17 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(rTampered.status).toBe(401);
   });
 
-  it('mua món hợp lệ -> bỏ qua uid tự khai, lấy uid từ JWT RS256, lưu biên lai KV và chặn mua trùng', async () => {
+  it('mua món hợp lệ -> bỏ qua uid & balance tự khai, trừ từ sổ cái Xu KV theo JWT RS256, lưu biên lai KV và chặn mua trùng', async () => {
     const kv = makeKv();
     const env = makeEnv(kv);
     const jwksFetch = makeJwksFetch();
     const tok = await signTestFirebaseJwt({ sub: 'real_uid_123' });
 
+    // Seed số dư Xu thật trong sổ cái server KV (950 Xu)
+    await kv.put('w2:billing:wallet:real_uid_123', JSON.stringify({ xuCoins: 950, jadePaid: 0, jadeLocked: 0, orders: [] }));
+
     const res = await handleShopValidatePurchase(
-      makeAuthReq({ uid: 'spoofed_victim_uid', itemId: 'boba-tea', balance: 950 }, tok),
+      makeAuthReq({ uid: 'spoofed_victim_uid', itemId: 'boba-tea', balance: 999999 }, tok),
       env,
       2_000_000,
       jwksFetch,
@@ -548,9 +553,10 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.cost).toBe(800);
+    // Phải tính theo sổ cái server (950 - 800 = 150), TUYỆT ĐỐI không theo 999999 client khai!
     expect(body.nextBalance).toBe(150);
     const verified = await verifyShopReceipt(SECRET, body.receipt);
-    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 800 });
+    expect(verified).toMatchObject({ kind: 'purchase', uid: 'real_uid_123', itemId: 'boba-tea', cost: 800, nextBalance: 150 });
     expect(await kv.get('shop:own:spoofed_victim_uid:boba-tea')).toBeNull();
 
     // Không cho mua lặp cùng món
@@ -572,13 +578,13 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(recBody.receipts[0].receipt).toBe(body.receipt);
   });
 
-  it('chặn gian lận số dư âm, không đủ xu hoặc món không tồn tại', async () => {
+  it('chặn gian lận khai khống balance client, không đủ xu trên sổ server hoặc món không tồn tại', async () => {
     const env = makeEnv(makeKv());
     const jwksFetch = makeJwksFetch();
     const tok = await signTestFirebaseJwt({ sub: 'u1' });
 
     const rLow = await handleShopValidatePurchase(
-      makeAuthReq({ itemId: 'crown', balance: 100 }, tok),
+      makeAuthReq({ itemId: 'crown', balance: 999999 }, tok),
       env,
       2_000_000,
       jwksFetch,
@@ -593,7 +599,7 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
       jwksFetch,
     );
     expect(rNeg.status).toBe(400);
-    expect((await rNeg.json()).error).toBe('invalid-balance');
+    expect((await rNeg.json()).error).toBe('insufficient-funds');
 
     const rBad = await handleShopValidatePurchase(
       makeAuthReq({ itemId: 'hacked-free-item', balance: 9999 }, tok),
@@ -770,7 +776,11 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const ck2 = await handlePassCheckin(makeAuthReq({}, tok), env, nowMs + 6000, fetchCombo);
     expect(ck2.status).toBe(409);
 
-    // 8. Nhận mốc 5 hàng Pass Tháng -> lấy XP từ Firestore (400 XP), nhận moon-boots + 20 Ngọc Tre (tổng 85 Ngọc)
+    // 8. Seed server KV passEarnedXp = 400 (do server ghi nhận, KHÔNG đọc Firestore client-writable!) → nhận mốc 5 hàng Pass Tháng
+    const curW = JSON.parse((await kv.get('w2:billing:wallet:buyer_01')) || '{}');
+    curW.passEarnedXp = { ...(curW.passEarnedXp || {}), '2026-12': 400 };
+    await kv.put('w2:billing:wallet:buyer_01', JSON.stringify(curW));
+
     const claim5 = await handlePassClaim(
       makeAuthReq({ seasonId: '2026-12', level: 5, track: 'paid' }, tok),
       env,
@@ -1189,91 +1199,85 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
         throw new Error(`Unexpected URL: ${s}`);
       });
 
-    // 1. Tài khoản chưa đồng bộ Firestore (404) dù client giả passXp = 3200 -> 400 server-xp-not-found
-    const noProfileRes = await handlePassClaim(
+    // Làn 1.2 (N-002): Neo passXp 100% nằm trên sổ KV phía server — kể cả kẻ tấn công ghi passXp=3200 & xp=10000000 vào Firestore cũng BỊ CHẶN!
+    const jwksFetch = makeJwksFetch();
+    const forgedFirestoreFetch = makeFetchWithFirestore({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        fields: {
+          passSeasonId: { stringValue: '2026-12' },
+          passXp: { integerValue: '3200' },
+          xp: { integerValue: '10000000' },
+        },
+      }),
+    });
+
+    // 1. Firestore bị client tự ghi passXp=3200 + body.passXp=3200, nhưng sổ KV server có 0 XP → 400 level-not-reached (effectiveXp = 0)
+    const forgedClaim = await handlePassClaim(
       makeAuthReq({ seasonId: '2026-12', level: 40, track: 'free', passXp: 3200 }, tok),
       env,
       nowMs,
-      makeFetchWithFirestore({ ok: false, status: 404, json: async () => ({}) }),
+      forgedFirestoreFetch,
     );
-    expect(noProfileRes.status).toBe(400);
-    expect((await noProfileRes.json()).error).toBe('server-xp-not-found');
+    expect(forgedClaim.status).toBe(400);
+    const forgedBody = await forgedClaim.json();
+    expect(forgedBody.error).toBe('level-not-reached');
+    expect(forgedBody.effectiveXp).toBe(0);
 
-    // 2. Firestore lỗi 500 hoặc mất mạng -> 503 server-xp-unavailable (KHÔNG tin body.passXp)
-    const downRes = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
+    // 2. Ghi nhận hoạt động hợp lệ qua /billing/pass/record-activity bị giới hạn trần ngày 240 XP & chống trùng activityId
+    for (let i = 1; i <= 5; i++) {
+      const rec = await handlePassRecordActivity(
+        makeAuthReq({ activityId: `les_day1_${i}`, kind: 'lesson', xp: 60, xu: 20 }, tok),
+        env,
+        nowMs + i * 1000,
+        jwksFetch,
+      );
+      expect(rec.status).toBe(200);
+      const rj = await rec.json();
+      // 4 lần đầu × 60 = 240 XP (chạm trần ngày); lần 5 grantXp = 0
+      expect(rj.grantXp).toBe(i <= 4 ? 60 : 0);
+    }
+    const dupAct = await handlePassRecordActivity(
+      makeAuthReq({ activityId: 'les_day1_1', kind: 'lesson', xp: 60 }, tok),
       env,
-      nowMs + 1000,
-      makeFetchWithFirestore({ ok: false, status: 500, json: async () => ({}) }),
+      nowMs + 9000,
+      jwksFetch,
     );
-    expect(downRes.status).toBe(503);
-    expect((await downRes.json()).error).toBe('server-xp-unavailable');
+    expect(dupAct.status).toBe(409);
 
-    const netErrRes = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
-      env,
-      nowMs + 1500,
-      makeFetchWithFirestore(() => Promise.reject(new Error('network down'))),
-    );
-    expect(netErrRes.status).toBe(503);
-    expect((await netErrRes.json()).error).toBe('server-xp-unavailable');
-
-    // 3. Firestore có passXp thật = 40, client giả passXp = 3200 -> 400 level-not-reached (effectiveXp = 40)
+    // 3. Mới có 240 XP trên sổ server (cấp 3) → claim cấp 5 vẫn bị chặn 400 level-not-reached
     const lowXpRes = await handlePassClaim(
       makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free', passXp: 3200 }, tok),
       env,
-      nowMs + 2000,
-      makeFetchWithFirestore({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          fields: {
-            passSeasonId: { stringValue: '2026-12' },
-            passXp: { integerValue: '40' },
-            xp: { integerValue: '5000' },
-          },
-        }),
-      }),
+      nowMs + 10_000,
+      forgedFirestoreFetch,
     );
     expect(lowXpRes.status).toBe(400);
     const lowBody = await lowXpRes.json();
     expect(lowBody.error).toBe('level-not-reached');
-    expect(lowBody.effectiveXp).toBe(40);
+    expect(lowBody.effectiveXp).toBe(240);
 
-    // 4. Firestore mang passSeasonId mùa cũ (2026-11) -> 0 XP cho mùa 2026-12
-    const staleSeasonRes = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 1, track: 'free', passXp: 3200 }, tok),
-      env,
-      nowMs + 2500,
-      makeFetchWithFirestore({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          fields: {
-            passSeasonId: { stringValue: '2026-11' },
-            passXp: { integerValue: '3200' },
-          },
-        }),
-      }),
-    );
-    expect(staleSeasonRes.status).toBe(400);
-    expect((await staleSeasonRes.json()).effectiveXp).toBe(0);
-
-    // 5. Firestore có passSeasonId = 2026-12 và passXp = 400 (đủ cấp 5) -> 200 OK ngay cả khi client không gửi passXp
+    // 4. Qua ngày hôm sau ghi nhận thêm 160 XP (tổng 400 XP thật trên KV) → claim cấp 5 thành công 200 OK
+    const nextDayMs = nowMs + 86_400_000;
+    const tokDay2 = await signTestFirebaseJwt({
+      sub: 'pass_attacker_01',
+      iat: Math.floor(nextDayMs / 1000) - 60,
+      exp: Math.floor(nextDayMs / 1000) + 3600,
+    });
+    for (let i = 1; i <= 3; i++) {
+      await handlePassRecordActivity(
+        makeAuthReq({ activityId: `les_day2_${i}`, kind: 'lesson', xp: 60 }, tokDay2),
+        env,
+        nextDayMs + i * 1000,
+        jwksFetch,
+      );
+    }
     const legitRes = await handlePassClaim(
-      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free' }, tok),
+      makeAuthReq({ seasonId: '2026-12', level: 5, track: 'free' }, tokDay2),
       env,
-      nowMs + 3000,
-      makeFetchWithFirestore({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          fields: {
-            passSeasonId: { stringValue: '2026-12' },
-            passXp: { integerValue: '400' },
-          },
-        }),
-      }),
+      nextDayMs + 5000,
+      jwksFetch,
     );
     expect(legitRes.status).toBe(200);
     const legitBody = await legitRes.json();
@@ -1691,10 +1695,24 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(lockedBlocked.status).toBe(400);
     expect((await lockedBlocked.json()).error).toBe('paid-jade-required');
 
-    // 5. Mua Nhà Phố 2 Tầng bằng Xu (45.000 Xu) → thành công, có điểm nước & bồn tắm → mua được Máy Giặt & bán lại 50% Xu (2.400 Xu)
+    // 5. Làn 1.3: Mua Nhà Phố 2 Tầng khi KV có 0 Xu (dù client khai khống xuBalance = 999999) → BỊ CHẶN 400 insufficient-xu!
+    const fakeXuHouse = await handleHousingBuyHouse(
+      makeAuthReq({ houseId: 'nha_pho_2_tang', xuBalance: 999999 }, tok),
+      env,
+      nowMs + 3500,
+      jwksFetch,
+    );
+    expect(fakeXuHouse.status).toBe(400);
+    expect((await fakeXuHouse.json()).error).toBe('insufficient-xu');
+
+    // Seed 60.000 Xu thật vào sổ cái server KV rồi mua Nhà Phố (45.000 Xu) → còn đúng 15.000 Xu
+    const curHouseW = JSON.parse((await kv.get('w2:billing:wallet:house_u1')) || '{}');
+    curHouseW.xuCoins = 60000;
+    await kv.put('w2:billing:wallet:house_u1', JSON.stringify(curHouseW));
+
     const buyPho = await (
       await handleHousingBuyHouse(
-        makeAuthReq({ houseId: 'nha_pho_2_tang', xuBalance: 60000 }, tok),
+        makeAuthReq({ houseId: 'nha_pho_2_tang', xuBalance: 0 }, tok),
         env,
         nowMs + 4000,
         jwksFetch,
@@ -1706,7 +1724,7 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
 
     const buyWasher = await (
       await handleHousingBuyFurniture(
-        makeAuthReq({ itemId: 'washer_front_load', xuBalance: 15000, currentAcCount: 0 }, tok),
+        makeAuthReq({ itemId: 'washer_front_load', xuBalance: 0, currentAcCount: 0 }, tok),
         env,
         nowMs + 5000,
         jwksFetch,
@@ -1725,11 +1743,12 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     ).json();
     expect(sellWasher.ok).toBe(true);
     expect(sellWasher.refundXu).toBe(2400);
+    expect(sellWasher.nextXuBalance).toBe(12600);
 
     // 6. Mua Biệt Thự Biển (650 Ngọc nạp) → mở không gian Piano → mua Piano Cơ (85 Ngọc, dùng Ngọc Khóa OK!) → chặn bán lại Piano Ngọc!
     await kv.put(
       'w2:billing:wallet:house_u1',
-      JSON.stringify({ jadePaid: 700, jadeLocked: 100, jadeCoins: 800, freeJadeCoins: 100, orders: [] }),
+      JSON.stringify({ xuCoins: 10000, jadePaid: 700, jadeLocked: 100, jadeCoins: 800, freeJadeCoins: 100, orders: [] }),
     );
     const buyVilla = await (
       await handleHousingBuyHouse(makeAuthReq({ houseId: 'biet_thu_bien', xuBalance: 0 }, tok), env, nowMs + 7000, jwksFetch)
@@ -1868,5 +1887,52 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     expect(authJson.count).toBe(1);
     expect(authJson.reports[0].id).toBe('AUTO-RPT-TEST1');
     expect(authJson.reports[0].chatContext).toEqual(['cho anh zalo đi em', 'gặp riêng nha em']);
+  });
+
+  it('Làn 1.1 PoC (N-001): Salon đổi giới tính trừ 99 Ngọc NẠP trực tiếp trên KV (3 vòng từ 200 Ngọc nạp + 150 Ngọc Khóa → vòng 3 bị chặn, Ngọc Khóa giữ nguyên 150)', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const nowMs = Date.UTC(2026, 11, 4, 8, 30, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'salon_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    await kv.put(
+      'w2:billing:wallet:salon_u1',
+      JSON.stringify({ xuCoins: 0, jadePaid: 200, jadeLocked: 150, jadeCoins: 350, freeJadeCoins: 150, orders: [] }),
+    );
+
+    // Vòng 1: 200 -> 101 Ngọc nạp, Ngọc Khóa nguyên 150
+    const r1 = await handleSalonGenderChange(makeAuthReq({ targetGender: 'male' }, tok), env, nowMs, jwksFetch);
+    expect(r1.status).toBe(200);
+    const b1 = await r1.json();
+    expect(b1.paidUsed).toBe(99);
+    expect(b1.lockedUsed).toBe(0);
+    expect(b1.jadePaid).toBe(101);
+    expect(b1.jadeLocked).toBe(150);
+
+    // Vòng 2: 101 -> 2 Ngọc nạp, Ngọc Khóa nguyên 150
+    const r2 = await handleSalonGenderChange(makeAuthReq({ targetGender: 'female' }, tok), env, nowMs + 1000, jwksFetch);
+    expect(r2.status).toBe(200);
+    const b2 = await r2.json();
+    expect(b2.jadePaid).toBe(2);
+    expect(b2.jadeLocked).toBe(150);
+
+    // Vòng 3: chỉ còn 2 Ngọc nạp (dù có 150 Ngọc Khóa) → BỊ CHẶN 400 paid-jade-required!
+    const r3 = await handleSalonGenderChange(makeAuthReq({ targetGender: 'male' }, tok), env, nowMs + 2000, jwksFetch);
+    expect(r3.status).toBe(400);
+    const b3 = await r3.json();
+    expect(b3.error).toBe('paid-jade-required');
+    expect(b3.jadePaid).toBe(2);
+    expect(b3.jadeLocked).toBe(150);
+
+    // Mở Sổ Mùa đọc lại ví server GET /billing/wallet → số dư vẫn là 2 Ngọc nạp (KHÔNG BAO GIỜ hoàn về 200!)
+    const wRes = await handleBillingGetWallet(makeAuthReq(null, tok, 'GET'), env, nowMs + 3000, jwksFetch);
+    const wJson = await wRes.json();
+    expect(wJson.wallet.jadePaid).toBe(2);
+    expect(wJson.wallet.jadeLocked).toBe(150);
   });
 });

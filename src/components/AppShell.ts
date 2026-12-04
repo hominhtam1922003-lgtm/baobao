@@ -1,5 +1,5 @@
 import type { ProgressRecord, SettingsRecord } from '../services/db';
-import { getJadeCoins } from '../services/shopApi';
+import { getJadeBreakdown, getJadeCoins } from '../services/shopApi';
 import { getCoins, saveSettings } from '../services/srsEngine';
 import { computeVipProgress, renderVipBadgeHtml } from '../services/vip';
 import { escapeHtml } from '../utils/html';
@@ -19,7 +19,9 @@ export function renderAppShell(opts: {
 }): HTMLElement {
   const coins = getCoins(opts.progress);
   const jade = getJadeCoins(opts.progress);
-  const vip = computeVipProgress(opts.progress.vipExp ?? 0, jade);
+  // Làn 1.5 (N-022): VIP chỉ tính trên Ngọc nạp (paid), KHÔNG cộng Ngọc Khóa!
+  const jadePaid = getJadeBreakdown(opts.progress).paid;
+  const vip = computeVipProgress(opts.progress.vipExp ?? 0, jadePaid);
   const currentTheme = opts.settings.theme ?? getSavedTheme();
 
   // Khung Học Tập toàn màn hình kiểu Game — KHÔNG còn sidebar hay footer web cũ!

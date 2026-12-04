@@ -14,6 +14,7 @@ import {
   getSignedInIdToken,
   NAME_CHANGE_COST,
   planNameChange,
+  purchaseSalonGenderChange,
   renameLearner,
   saveSettings,
   spendWorldCoins,
@@ -1325,6 +1326,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     let pendingBuy: CosmeticCatalogItem | null = null;
     let pendingSet: OutfitBundleSet | null = null;
     let pendingGender: AvatarGender | null = null;
+    let boutiqueBusy = false;
     let shopNotice = '';
 
     openModal(
@@ -1427,99 +1429,129 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             const gLabel = pendingGender === 'male' ? 'Nhân vật Nam' : 'Nhân vật Nữ';
             buyBox.innerHTML = `
               <button type="button" class="btn btn-sm btn-comm" data-confirm-gender style="width:100%;justify-content:center;">
-                💎 Đổi sang ${gLabel} (${GENDER_CHANGE_JADE_COST} Ngọc)
+                Đổi sang ${gLabel} (${GENDER_CHANGE_JADE_COST} Ngọc nạp)
               </button>
             `;
-            buyBox.querySelector('[data-confirm-gender]')?.addEventListener('click', async () => {
-              if (!pendingGender) return;
-              const res = await spendWorldJade(GENDER_CHANGE_JADE_COST);
-              if (!res.ok) {
-                audioService.playSfx('err');
-                shopNotice = res.error ?? `Cần 💎 ${GENDER_CHANGE_JADE_COST} Ngọc để đổi giới tính tại Salon!`;
-                renderTabsAndGrid();
-                return;
-              }
-              updateJadeDisplay(res.jade, res.jadePaid, res.jadeLocked);
-              const preset = presetAvatarForGender(pendingGender);
-              avatar = {
-                ...avatar,
-                gender: pendingGender,
-                hairStyle: preset.hairStyle,
-              };
-              previewAvatar = { ...avatar };
-              saveChibiAvatar(avatar);
-              engine.setAvatar(avatar);
-              refreshMiniPortrait();
-              audioService.playSfx('ok');
-              confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
-              showWorldToast(`💎 Đã đổi sang ${gLabel} thành công (-${GENDER_CHANGE_JADE_COST} Ngọc)!`);
+            buyBox.querySelector<HTMLButtonElement>('[data-confirm-gender]')?.addEventListener('click', async (ev) => {
+              if (boutiqueBusy || !pendingGender) return;
+              // Làn 1.1 + 1.4: khóa pending TRƯỚC await chống bấm đúp + trừ 99 Ngọc nạp trực tiếp trên Worker server
+              const chosenGender = pendingGender;
               pendingGender = null;
-              shopNotice = '';
-              renderTabsAndGrid();
+              boutiqueBusy = true;
+              const btnEl = ev.currentTarget as HTMLButtonElement | null;
+              if (btnEl) btnEl.disabled = true;
+              try {
+                const res = await purchaseSalonGenderChange(chosenGender);
+                if (!res.ok) {
+                  pendingGender = chosenGender;
+                  audioService.playSfx('err');
+                  shopNotice = res.error ?? `Cần ${GENDER_CHANGE_JADE_COST} Ngọc nạp để đổi giới tính tại Salon!`;
+                  renderTabsAndGrid();
+                  return;
+                }
+                updateJadeDisplay(res.jade, res.jadePaid, res.jadeLocked);
+                const preset = presetAvatarForGender(chosenGender);
+                avatar = {
+                  ...avatar,
+                  gender: chosenGender,
+                  hairStyle: preset.hairStyle,
+                };
+                previewAvatar = { ...avatar };
+                saveChibiAvatar(avatar);
+                engine.setAvatar(avatar);
+                refreshMiniPortrait();
+                audioService.playSfx('ok');
+                confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+                showWorldToast(`Đã đổi sang ${gLabel} thành công (-${GENDER_CHANGE_JADE_COST} Ngọc nạp)!`);
+                shopNotice = '';
+                renderTabsAndGrid();
+              } finally {
+                boutiqueBusy = false;
+              }
             });
           } else if (pendingSet) {
             buyBox.innerHTML = `
               <button type="button" class="btn btn-sm btn-comm" data-confirm-buy-set style="width:100%;justify-content:center;">
-                🛒 Mua trọn ${escapeHtml(pendingSet.nameVi)} (${pendingSet.priceXu} Xu)
+                Mua trọn ${escapeHtml(pendingSet.nameVi)} (${pendingSet.priceXu} Xu)
               </button>
             `;
-            buyBox.querySelector('[data-confirm-buy-set]')?.addEventListener('click', async () => {
-              if (!pendingSet) return;
-              const res = await spendWorldCoins(pendingSet.priceXu);
-              if (!res.ok) {
-                audioService.playSfx('err');
-                shopNotice = res.error ?? 'Chưa đủ Xu!';
-                renderTabsAndGrid();
-                return;
-              }
-              updateCoinsDisplay(res.coins);
-              ownedCosmetics.add(`set:${pendingSet.id}`);
-              for (const [k, v] of Object.entries(pendingSet.patch)) {
-                if (typeof v === 'string') ownedCosmetics.add(`${k}:${v}`);
-              }
-              saveOwnedCosmetics(ownedCosmetics);
-              avatar = { ...avatar, ...pendingSet.patch };
-              previewAvatar = { ...avatar };
-              saveChibiAvatar(avatar);
-              engine.setAvatar(avatar);
-              refreshMiniPortrait();
-              audioService.playSfx('ok');
-              confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
-              showWorldToast(`🎉 Đã sở hữu & mặc trọn ${pendingSet.nameVi}!`);
+            buyBox.querySelector<HTMLButtonElement>('[data-confirm-buy-set]')?.addEventListener('click', async (ev) => {
+              if (boutiqueBusy || !pendingSet) return;
+              // Làn 1.4 (F-05): khóa pending TRƯỚC await chống bấm đúp trừ tiền 2 lần
+              const chosenSet = pendingSet;
               pendingSet = null;
-              shopNotice = '';
-              renderTabsAndGrid();
+              boutiqueBusy = true;
+              const btnEl = ev.currentTarget as HTMLButtonElement | null;
+              if (btnEl) btnEl.disabled = true;
+              try {
+                const res = await spendWorldCoins(chosenSet.priceXu);
+                if (!res.ok) {
+                  pendingSet = chosenSet;
+                  audioService.playSfx('err');
+                  shopNotice = res.error ?? 'Chưa đủ Xu!';
+                  renderTabsAndGrid();
+                  return;
+                }
+                updateCoinsDisplay(res.coins);
+                ownedCosmetics.add(`set:${chosenSet.id}`);
+                for (const [k, v] of Object.entries(chosenSet.patch)) {
+                  if (typeof v === 'string') ownedCosmetics.add(`${k}:${v}`);
+                }
+                saveOwnedCosmetics(ownedCosmetics);
+                avatar = { ...avatar, ...chosenSet.patch };
+                previewAvatar = { ...avatar };
+                saveChibiAvatar(avatar);
+                engine.setAvatar(avatar);
+                refreshMiniPortrait();
+                audioService.playSfx('ok');
+                confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+                showWorldToast(`Đã sở hữu & mặc trọn ${chosenSet.nameVi}!`);
+                shopNotice = '';
+                renderTabsAndGrid();
+              } finally {
+                boutiqueBusy = false;
+              }
             });
           } else if (pendingBuy) {
             buyBox.innerHTML = `
               <button type="button" class="btn btn-sm btn-comm" data-confirm-buy style="width:100%;justify-content:center;">
-                🛒 Mua ${escapeHtml(pendingBuy.nameVi)} (${pendingBuy.priceXu} Xu)
+                Mua ${escapeHtml(pendingBuy.nameVi)} (${pendingBuy.priceXu} Xu)
               </button>
             `;
-            buyBox.querySelector('[data-confirm-buy]')?.addEventListener('click', async () => {
-              if (!pendingBuy) return;
-              const res = await spendWorldCoins(pendingBuy.priceXu);
-              if (!res.ok) {
-                audioService.playSfx('err');
-                shopNotice = res.error ?? 'Chưa đủ Xu!';
-                renderTabsAndGrid();
-                return;
-              }
-              updateCoinsDisplay(res.coins);
-              const key = `${pendingBuy.category}:${pendingBuy.id}`;
-              ownedCosmetics.add(key);
-              saveOwnedCosmetics(ownedCosmetics);
-              avatar = applySlotChange(avatar, pendingBuy.category, pendingBuy.id);
-              previewAvatar = { ...avatar };
-              saveChibiAvatar(avatar);
-              engine.setAvatar(avatar);
-              refreshMiniPortrait();
-              audioService.playSfx('ok');
-              confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
-              showWorldToast(`🎉 Đã mua & mặc ${pendingBuy.nameVi}!`);
+            buyBox.querySelector<HTMLButtonElement>('[data-confirm-buy]')?.addEventListener('click', async (ev) => {
+              if (boutiqueBusy || !pendingBuy) return;
+              // Làn 1.4 (F-05): khóa pending TRƯỚC await chống bấm đúp trừ tiền 2 lần
+              const chosenItem = pendingBuy;
               pendingBuy = null;
-              shopNotice = '';
-              renderTabsAndGrid();
+              boutiqueBusy = true;
+              const btnEl = ev.currentTarget as HTMLButtonElement | null;
+              if (btnEl) btnEl.disabled = true;
+              try {
+                const res = await spendWorldCoins(chosenItem.priceXu);
+                if (!res.ok) {
+                  pendingBuy = chosenItem;
+                  audioService.playSfx('err');
+                  shopNotice = res.error ?? 'Chưa đủ Xu!';
+                  renderTabsAndGrid();
+                  return;
+                }
+                updateCoinsDisplay(res.coins);
+                const key = `${chosenItem.category}:${chosenItem.id}`;
+                ownedCosmetics.add(key);
+                saveOwnedCosmetics(ownedCosmetics);
+                avatar = applySlotChange(avatar, chosenItem.category, chosenItem.id);
+                previewAvatar = { ...avatar };
+                saveChibiAvatar(avatar);
+                engine.setAvatar(avatar);
+                refreshMiniPortrait();
+                audioService.playSfx('ok');
+                confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+                showWorldToast(`Đã mua & mặc ${chosenItem.nameVi}!`);
+                shopNotice = '';
+                renderTabsAndGrid();
+              } finally {
+                boutiqueBusy = false;
+              }
             });
           } else {
             buyBox.innerHTML = `<div style="font-size:11px;color:#0E7A64;font-weight:800;text-align:center;">✓ Đang hiển thị trang bị hiện tại</div>`;

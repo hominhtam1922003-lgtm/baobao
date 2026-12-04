@@ -32,6 +32,7 @@ export function isOrderExpired(
 }
 
 export interface ServerBillingWallet {
+  xuCoins?: number;
   jadeCoins: number;
   jadePaid?: number;
   jadeLocked?: number;
@@ -42,6 +43,7 @@ export interface ServerBillingWallet {
   claimedPaid: Record<string, number[]>;
   checkinDates: string[];
   passBonusXp: Record<string, number>;
+  passEarnedXp?: Record<string, number>;
   /** EXP VIP tích luỹ phía server (nạp 1.000đ = 1 EXP, cộng dồn qua các đơn đã trả). */
   vipExp: number;
   /** Các mốc VIP (1..8) đã nhận quà phía server — chống nhận trùng xuyên thiết bị. */
@@ -376,5 +378,69 @@ export async function checkinPassWithServer(idToken: string): Promise<PassChecki
     return { mode: 'server', ...data, ok: !!data.ok };
   } catch {
     return { mode: 'local-fallback', ok: true };
+  }
+}
+
+export interface SalonGenderChangeResult {
+  ok: boolean;
+  costJade?: number;
+  paidUsed?: number;
+  lockedUsed?: number;
+  jadeCoins?: number;
+  jadePaid?: number;
+  jadeLocked?: number;
+  wallet?: ServerBillingWallet;
+  receipt?: string;
+  error?: string;
+}
+
+/** Làn 1.1 (N-001): Trừ 99 Ngọc NẠP trực tiếp trên Worker KV khi đổi giới tính ở Salon. */
+export async function spendSalonGenderChangeWithServer(
+  idToken: string,
+  targetGender: 'male' | 'female',
+): Promise<SalonGenderChangeResult> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { ok: false, error: 'unauthorized' };
+  }
+  try {
+    const res = await callBilling('/billing/salon-gender-change', {
+      method: 'POST',
+      idToken,
+      body: { targetGender },
+    });
+    const data = (await res.json()) as SalonGenderChangeResult;
+    return { ...data, ok: !!data.ok };
+  } catch {
+    return { ok: false, error: 'network-error' };
+  }
+}
+
+export interface RecordPassActivityResult {
+  ok: boolean;
+  grantXp?: number;
+  grantXu?: number;
+  serverPassXp?: number;
+  wallet?: ServerBillingWallet;
+  error?: string;
+}
+
+/** Làn 1.2 (N-002): Ghi nhận XP Sổ Mùa & Xu hoạt động vào sổ KV phía server (khử trùng + trần ngày). */
+export async function recordPassActivityWithServer(
+  idToken: string,
+  payload: { activityId: string; kind: 'lesson' | 'review' | 'fishing' | 'quest'; xp: number; xu?: number },
+): Promise<RecordPassActivityResult> {
+  if (typeof fetch === 'undefined' || !idToken) {
+    return { ok: false, error: 'unauthorized' };
+  }
+  try {
+    const res = await callBilling('/billing/pass/record-activity', {
+      method: 'POST',
+      idToken,
+      body: payload,
+    });
+    const data = (await res.json()) as RecordPassActivityResult;
+    return { ...data, ok: !!data.ok };
+  } catch {
+    return { ok: false, error: 'network-error' };
   }
 }

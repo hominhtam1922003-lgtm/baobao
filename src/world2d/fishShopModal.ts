@@ -24,6 +24,7 @@ import {
   sellRareFishWithServer,
 } from '../services/fishingApi';
 import {
+  computeFishSellPrice,
   FISH_BY_ID,
   FISH_RARITY_META,
   FISH_SIZE_META,
@@ -73,6 +74,7 @@ export function openFishShopModal(
 
   let activeTab: ShopTab = 'sell';
   let notice = '';
+  let shopBusy = false;
   let coins = 0;
   let jadePaid = 0;
   let jadeLocked = 0;
@@ -359,35 +361,50 @@ export function openFishShopModal(
     });
 
     const performSell = async (uids: Set<string>) => {
+      // Làn 1.4 (F-06): khóa bấm đúp TRƯỚC await + tính giá bán từ catalog (TUYỆT ĐỐI không tin f.xuPrice sửa tay ở localStorage!)
+      if (shopBusy) return;
       const cur = cb.getState();
       const toSell = cur.bagFish.filter((f) => uids.has(f.uid));
       if (!toSell.length) return;
-      const tokens = toSell.map((f) => f.catchToken).filter((t): t is string => typeof t === 'string' && t.length > 0);
-      let addedLocked = 0;
-      if (tokens.length > 0) {
-        const idToken = await getSignedInIdToken();
-        const srv = await sellRareFishWithServer(idToken, tokens);
-        if (!srv.ok) {
-          audioService.playSfx('err');
-          notice = 'Cá Siêu hiếm / Thần Thoại cần đăng nhập & kết nối máy chủ để cộng Ngọc Khóa an toàn!';
-          void render();
-          return;
+      shopBusy = true;
+      try {
+        const tokens = toSell
+          .map((f) => f.catchToken)
+          .filter((t): t is string => typeof t === 'string' && t.length > 0);
+        let addedLocked = 0;
+        if (tokens.length > 0) {
+          const idToken = await getSignedInIdToken();
+          const srv = await sellRareFishWithServer(idToken, tokens);
+          if (!srv.ok) {
+            audioService.playSfx('err');
+            notice = 'Cá Siêu hiếm / Thần Thoại cần đăng nhập & kết nối máy chủ để cộng Ngọc Khóa an toàn!';
+            void render();
+            return;
+          }
+          addedLocked = srv.addedLockedJade ?? 0;
+          if (srv.wallet) await syncWalletIntoProgress(srv.wallet);
         }
-        addedLocked = srv.addedLockedJade ?? 0;
-        if (srv.wallet) await syncWalletIntoProgress(srv.wallet);
+        // Tính lại giá bán từ bảng chuẩn `FISH_BY_ID` + `computeFishSellPrice` thay vì tin `f.xuPrice` trong localStorage
+        const totalXu = toSell.reduce((s, f) => {
+          const sp = FISH_BY_ID.get(f.fishId);
+          if (!sp) return s;
+          return s + computeFishSellPrice(sp, f.size).xu;
+        }, 0);
+        // Xóa cá khỏi túi TRƯỚC khi cộng Xu để không thể bán trùng 1 con cá 2 lần
+        const next: FishingSaveState = { ...cb.getState(), bagFish: cb.getState().bagFish.filter((f) => !uids.has(f.uid)) };
+        saveFishingState(next);
+        cb.setState(next);
+        if (totalXu > 0) await earnWorldCoins(totalXu);
+        audioService.playSfx('coin');
+        const msg = `Đã bán ${toSell.length} con cá: +${totalXu.toLocaleString('vi-VN')} Xu${
+          addedLocked > 0 ? ` + 🔒 ${addedLocked} Ngọc Khóa` : ''
+        }!`;
+        notice = msg;
+        cb.onToast(msg);
+        void render();
+      } finally {
+        shopBusy = false;
       }
-      const totalXu = toSell.reduce((s, f) => s + f.xuPrice, 0);
-      if (totalXu > 0) await earnWorldCoins(totalXu);
-      const next: FishingSaveState = { ...cur, bagFish: cur.bagFish.filter((f) => !uids.has(f.uid)) };
-      saveFishingState(next);
-      cb.setState(next);
-      audioService.playSfx('coin');
-      const msg = `Đã bán ${toSell.length} con cá: +${totalXu.toLocaleString('vi-VN')} Xu${
-        addedLocked > 0 ? ` + 🔒 ${addedLocked} Ngọc Khóa` : ''
-      }!`;
-      notice = msg;
-      cb.onToast(msg);
-      void render();
     };
 
     card.querySelector('[data-sell-all]')?.addEventListener('click', () => {

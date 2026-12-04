@@ -238,10 +238,14 @@ export interface VipProgressInfo {
   remainingToNext: number;
 }
 
-export function computeVipProgress(vipExpRaw = 0, jadeCoinsRaw = 0): VipProgressInfo {
+/**
+ * Làn 1.5 (N-022): Tính tiến độ VIP chỉ từ `vipExp` (tích lũy nạp tiền) và `jadePaid` (Ngọc nạp thật).
+ * TUYỆT ĐỐI KHÔNG truyền Ngọc Khóa / tổng `jadeCoins` vào tham số thứ 2!
+ */
+export function computeVipProgress(vipExpRaw = 0, jadePaidRaw = 0): VipProgressInfo {
   const vipExp = Math.max(0, Math.floor(Number(vipExpRaw) || 0));
-  const jade = Math.max(0, Math.floor(Number(jadeCoinsRaw) || 0));
-  const effectiveExp = Math.max(vipExp, jade);
+  const jadePaid = Math.max(0, Math.floor(Number(jadePaidRaw) || 0));
+  const effectiveExp = Math.max(vipExp, jadePaid);
 
   let currentTier: VipTierSpec | null = null;
   for (const tier of VIP_TIERS) {

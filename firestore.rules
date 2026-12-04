@@ -62,13 +62,12 @@ service cloud.firestore {
         && (s.size() < 2 || (s[1] is string && s[1].size() <= 50))
         && (s.size() < 3 || (s[2] is string && s[2].size() <= 50));
     }
+    // rules-version: 2026-12-04-lane1 (Làn 1.2: bỏ quyền client ghi `passXp`/`passSeasonId` vào users/{uid})
     function validUserMeta(d) {
-      return d.keys().hasOnly(['chunks', 'xp', 'passSeasonId', 'passXp', 'updatedAt'])
+      return d.keys().hasOnly(['chunks', 'xp', 'updatedAt'])
         && d.chunks is int && d.chunks >= 0 && d.chunks <= 50
         && d.xp is int && d.xp >= 0 && d.xp <= 10000000
-        && validIsoDate(d.updatedAt)
-        && (!('passSeasonId' in d) || (d.passSeasonId is string && d.passSeasonId.matches('^[0-9]{4}-[0-9]{2}$')))
-        && (!('passXp' in d) || (d.passXp is int && d.passXp >= 0 && d.passXp <= 3200));
+        && validIsoDate(d.updatedAt);
     }
     function validFriendEntry(d, expectedUid) {
       return d.uid == expectedUid

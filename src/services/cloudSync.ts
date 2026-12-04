@@ -451,10 +451,7 @@ async function uploadBackup(
     xp: meta.xp,
     updatedAt: new Date().toISOString(),
   };
-  if (meta.passSeasonId) {
-    docData.passSeasonId = meta.passSeasonId;
-    docData.passXp = Math.max(0, Math.floor(meta.passXp ?? 0));
-  }
+  // Làn 1.2 (N-002): KHÔNG ghi `passXp`/`passSeasonId` lên users/{uid} nữa — XP Sổ Mùa do Worker KV quản lý.
   batch.set(fs.doc(db, 'users', uid), docData);
   chunks.forEach((text, i) => {
     batch.set(fs.doc(db, 'users', uid, 'chunks', String(i)), { text });
