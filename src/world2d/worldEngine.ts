@@ -150,6 +150,27 @@ function realClockDayPeriod(now: Date): DayPeriod {
   return 'night';
 }
 
+export type WorldQualityTier = 'high' | 'medium' | 'low';
+const WORLD_QUALITY_KEY = 'yubao-world2d-quality-v1';
+
+export function getWorldQualityTier(): WorldQualityTier {
+  try {
+    const raw = localStorage.getItem(WORLD_QUALITY_KEY);
+    if (raw === 'low' || raw === 'medium' || raw === 'high') return raw;
+  } catch {
+    // ignore
+  }
+  return 'high';
+}
+
+export function setWorldQualityTier(tier: WorldQualityTier): void {
+  try {
+    localStorage.setItem(WORLD_QUALITY_KEY, tier);
+  } catch {
+    // ignore
+  }
+}
+
 const DAY_CYCLE: ('auto' | DayPeriod)[] = ['auto', 'dawn', 'day', 'sunset', 'night'];
 const WEATHER_CYCLE: WeatherKind[] = ['petals', 'rain', 'snow', 'lanterns', 'clear'];
 
@@ -165,6 +186,11 @@ export class WorldEngine {
   private viewH = 720;
   private dpr = 1;
   private camX = 0;
+
+  // Làn 6 (N-035): Offscreen cache lớp nền tĩnh (cắt >60% lệnh vẽ/frame & ~100% gradient tạo mới mỗi frame)
+  private staticLayerCanvas: HTMLCanvasElement | null = null;
+  private staticLayerKey = '';
+  private resizeObserver: ResizeObserver | null = null;
 
   // Scene, real-time clock & weather
   private scene: WorldSceneDef = WORLD_SCENES.street_plaza;
@@ -289,6 +315,10 @@ export class WorldEngine {
     this.canvas.addEventListener('pointerdown', this.boundPointerDown);
 
     this.resize();
+    if (typeof ResizeObserver !== 'undefined' && this.canvas.parentElement) {
+      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver.observe(this.canvas.parentElement);
+    }
     this.loadSceneImmediate(opts.initialScene ?? 'street_plaza', 640, false);
 
     queueMicrotask(() => {
@@ -305,7 +335,9 @@ export class WorldEngine {
     const rect = this.canvas.getBoundingClientRect();
     const w = Math.max(320, Math.round(rect.width || window.innerWidth));
     const h = Math.max(240, Math.round(rect.height || window.innerHeight));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const q = getWorldQualityTier();
+    const maxDpr = q === 'low' ? 1 : q === 'medium' ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const targetW = Math.round(w * dpr);
     const targetH = Math.round(h * dpr);
     if (
@@ -322,6 +354,7 @@ export class WorldEngine {
     this.dpr = dpr;
     this.canvas.width = targetW;
     this.canvas.height = targetH;
+    this.staticLayerKey = '';
   }
 
   public getDayPeriod(): DayPeriod {
@@ -709,6 +742,9 @@ export class WorldEngine {
   public dispose() {
     this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.staticLayerCanvas = null;
     window.removeEventListener('keydown', this.boundKeyDown);
     window.removeEventListener('keyup', this.boundKeyUp);
     window.removeEventListener('resize', this.boundResize);
@@ -966,7 +1002,7 @@ export class WorldEngine {
 
   private loop = (ts: number) => {
     if (this.disposed) return;
-    this.resize();
+    // Làn 6 (N-035): Đã bỏ `this.resize()` + `getBoundingClientRect()` khỏi vòng lặp 60fps — chỉ chạy khi resize thật!
     const dt = Math.min(0.05, Math.max(0.001, (ts - this.lastTs) / 1000));
     this.lastTs = ts;
     this.time += dt;
@@ -1390,13 +1426,50 @@ export class WorldEngine {
       houseStyle: this.avatar.houseStyle,
     };
 
-    if (this.scene.kind === 'street') {
-      drawRichStreetBackdrop(artCtx);
-      drawRichStreetFloor(artCtx);
-      drawRichStreetLandmarks(artCtx);
-      drawRichStreetPortals(artCtx);
+    // Làn 6 (N-035): Cache lớp nền tĩnh (bầu trời, kiến trúc phố / nội thất) ra offscreen canvas
+    // chỉ vẽ lại khi đổi cảnh, buổi, khung hình, camX hoặc vật thể tương tác gần.
+    const camSnap = Math.round(this.camX);
+    const cacheKey = `${this.scene.id}|${period}|${this.viewW}x${this.viewH}@${this.dpr}|${camSnap}|${this.nearby?.id ?? ''}|${this.avatar.houseStyle}|${this.scene.id === 'int_garage' ? JSON.stringify(this.vehicleColors) : ''}`;
+    if (typeof document !== 'undefined') {
+      if (!this.staticLayerCanvas) {
+        this.staticLayerCanvas = document.createElement('canvas');
+      }
+      const needW = Math.round(this.viewW * this.dpr);
+      const needH = Math.round(this.viewH * this.dpr);
+      if (this.staticLayerCanvas.width !== needW || this.staticLayerCanvas.height !== needH) {
+        this.staticLayerCanvas.width = needW;
+        this.staticLayerCanvas.height = needH;
+        this.staticLayerKey = '';
+      }
+      if (this.staticLayerKey !== cacheKey) {
+        const sctx = this.staticLayerCanvas.getContext('2d');
+        if (sctx) {
+          sctx.save();
+          sctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+          sctx.clearRect(0, 0, this.viewW, this.viewH);
+          const staticArtCtx = { ...artCtx, ctx: sctx, camX: camSnap };
+          if (this.scene.kind === 'street') {
+            drawRichStreetBackdrop(staticArtCtx);
+            drawRichStreetFloor(staticArtCtx);
+            drawRichStreetLandmarks(staticArtCtx);
+            drawRichStreetPortals(staticArtCtx);
+          } else {
+            drawRichInteriorRoom(staticArtCtx);
+          }
+          sctx.restore();
+          this.staticLayerKey = cacheKey;
+        }
+      }
+      ctx.drawImage(this.staticLayerCanvas, 0, 0, this.viewW, this.viewH);
     } else {
-      drawRichInteriorRoom(artCtx);
+      if (this.scene.kind === 'street') {
+        drawRichStreetBackdrop(artCtx);
+        drawRichStreetFloor(artCtx);
+        drawRichStreetLandmarks(artCtx);
+        drawRichStreetPortals(artCtx);
+      } else {
+        drawRichInteriorRoom(artCtx);
+      }
     }
 
     // Y-Sorting chuẩn cho nhân vật, Pet Bao & NPC
@@ -1694,15 +1767,16 @@ export class WorldEngine {
         ctx.fill();
       }
     } else if (weather === 'lanterns') {
-      // Đèn trời Khổng Minh phát sáng bay lên bầu trời cực lung linh!
+      // Đèn trời Khổng Minh phát sáng bay lên bầu trời cực lung linh (không tạo radialGradient mỗi frame!)
       for (let i = 0; i < 14; i++) {
         const d = this.weatherDrops[i];
-        const glow = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, 24);
-        glow.addColorStop(0, 'rgba(255, 210, 105, 0.78)');
-        glow.addColorStop(1, 'rgba(255, 160, 75, 0)');
-        ctx.fillStyle = glow;
+        ctx.fillStyle = 'rgba(255, 190, 90, 0.16)';
         ctx.beginPath();
-        ctx.arc(d.x, d.y, 24, 0, Math.PI * 2);
+        ctx.arc(d.x, d.y, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 220, 125, 0.34)';
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 12, 0, Math.PI * 2);
         ctx.fill();
 
         ctx.fillStyle = '#FF9F43';
@@ -1725,13 +1799,13 @@ export class WorldEngine {
           const fx = (d.x + Math.sin(this.time * 0.9 + d.phase) * 28 + this.viewW) % this.viewW;
           const fy = this.floorTopY() - 120 + ((d.y * 0.45 + Math.cos(this.time * 1.2 + d.phase) * 18) % 210);
           const pulse = 0.35 + 0.65 * Math.abs(Math.sin(this.time * 2.6 + d.phase));
-          const fg = ctx.createRadialGradient(fx, fy, 1, fx, fy, 11);
-          fg.addColorStop(0, `rgba(255, 245, 165, ${(0.88 * pulse).toFixed(2)})`);
-          fg.addColorStop(0.45, `rgba(195, 255, 140, ${(0.32 * pulse).toFixed(2)})`);
-          fg.addColorStop(1, 'rgba(195, 255, 140, 0)');
-          ctx.fillStyle = fg;
+          ctx.fillStyle = `rgba(195, 255, 140, ${(0.22 * pulse).toFixed(2)})`;
           ctx.beginPath();
-          ctx.arc(fx, fy, 11, 0, Math.PI * 2);
+          ctx.arc(fx, fy, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = `rgba(255, 245, 165, ${(0.52 * pulse).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(fx, fy, 4.8, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = `rgba(255, 255, 224, ${(0.95 * pulse).toFixed(2)})`;
           ctx.beginPath();

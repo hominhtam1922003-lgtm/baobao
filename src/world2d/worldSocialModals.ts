@@ -5,6 +5,7 @@
 
 import { audioService } from '../services/audioPlayer';
 import { worldBgmManager } from '../services/bgmManager';
+import { getWorldQualityTier, setWorldQualityTier, type WorldQualityTier } from './worldEngine';
 import {
   deleteCurrentAccount,
   getCurrentCloudUser,
@@ -176,6 +177,17 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
                   <span>Âm lượng nhạc nền:</span>
                   <input type="range" min="0" max="100" value="${Math.round(worldBgmManager.getSettings().volume * 100)}" data-bgm-vol style="flex:1;" />
                 </label>
+              </div>
+              <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;">
+                <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">Chất lượng đồ họa (Làn 6 · 3 mức thích ứng):</div>
+                <div style="display:flex;gap:6px;">
+                  ${(['high', 'medium', 'low'] as const)
+                    .map((q) => {
+                      const lbl = q === 'high' ? 'Cao (HD)' : q === 'medium' ? 'Vừa' : 'Thấp (Tiết kiệm pin)';
+                      return `<button type="button" class="yw-pill yw-btn ${getWorldQualityTier() === q ? 'yw-btn-primary' : ''}" data-world-quality="${q}">${lbl}</button>`;
+                    })
+                    .join('')}
+                </div>
               </div>
               <div style="padding:12px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;font-size:12.5px;color:#5C4033;">
                 <strong>Phân loại độ tuổi (NĐ 147/2024):</strong> ${escapeHtml(
@@ -376,6 +388,14 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
     card.querySelector<HTMLInputElement>('[data-bgm-vol]')?.addEventListener('input', (ev) => {
       const val = Number((ev.currentTarget as HTMLInputElement).value) / 100;
       worldBgmManager.setVolume(val);
+    });
+    card.querySelectorAll<HTMLElement>('[data-world-quality]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const q = (b.dataset.worldQuality as WorldQualityTier) ?? 'high';
+        setWorldQualityTier(q);
+        window.dispatchEvent(new Event('resize'));
+        void render(card);
+      });
     });
     card.querySelector('[data-open-legal-doc]')?.addEventListener('click', () => {
       openLegalModal('terms');

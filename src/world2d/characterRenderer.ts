@@ -24,6 +24,28 @@ import {
 const INK = '#3B2A2E';
 const INK_SOFT = 'rgba(59, 42, 46, 0.34)';
 
+/** Làn 6: Cache CanvasGradient theo ctx để loại bỏ tạo gradient lặp 60 lần/giây trên mỗi nhân vật */
+const GRADIENT_CACHE = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
+
+function cachedGradient(
+  ctx: CanvasRenderingContext2D,
+  key: string,
+  factory: () => CanvasGradient,
+): CanvasGradient {
+  let map = GRADIENT_CACHE.get(ctx);
+  if (!map) {
+    map = new Map<string, CanvasGradient>();
+    GRADIENT_CACHE.set(ctx, map);
+  }
+  let g = map.get(key);
+  if (!g) {
+    if (map.size > 400) map.clear();
+    g = factory();
+    map.set(key, g);
+  }
+  return g;
+}
+
 export interface CharacterRenderOpts {
   dir: FacingDir;
   pose: RiderPose;
@@ -345,7 +367,6 @@ function drawAura(ctx: CanvasRenderingContext2D, aura: ChibiAvatarConfig['aura']
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    const grad = ctx.createRadialGradient(0, -30, 5, 0, -30, 44);
     const glowColor =
       aura === 'golden_stars' || aura === 'phoenix_rings'
         ? '255, 214, 96'
@@ -358,8 +379,12 @@ function drawAura(ctx: CanvasRenderingContext2D, aura: ChibiAvatarConfig['aura']
               : aura === 'music_notes' || aura === 'galaxy_orbit'
                 ? '165, 138, 255'
                 : '46, 213, 167';
-    grad.addColorStop(0, `rgba(${glowColor}, 0.40)`);
-    grad.addColorStop(1, `rgba(${glowColor}, 0)`);
+    const grad = cachedGradient(ctx, `aura:${glowColor}`, () => {
+      const g = ctx.createRadialGradient(0, -30, 5, 0, -30, 44);
+      g.addColorStop(0, `rgba(${glowColor}, 0.40)`);
+      g.addColorStop(1, `rgba(${glowColor}, 0)`);
+      return g;
+    });
     ctx.fillStyle = grad;
     ctx.beginPath();
     ctx.ellipse(0, -30, 44, 34, 0, 0, Math.PI * 2);
@@ -631,9 +656,12 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
     ctx.save();
     ctx.scale(side * scaleX, 1);
     ctx.rotate(flap);
-    const grad = ctx.createLinearGradient(0, -18, 36, 12);
-    grad.addColorStop(0, fillB);
-    grad.addColorStop(1, fillA);
+    const grad = cachedGradient(ctx, `wing:${fillB}:${fillA}`, () => {
+      const g = ctx.createLinearGradient(0, -18, 36, 12);
+      g.addColorStop(0, fillB);
+      g.addColorStop(1, fillA);
+      return g;
+    });
     ctx.fillStyle = grad;
     ctx.strokeStyle = strokeC;
     ctx.lineWidth = 1.45;
@@ -690,12 +718,14 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
 }
 
 function makeHairGradient(ctx: CanvasRenderingContext2D, base: string, yTop = -82, yBot = -18) {
-  const g = ctx.createLinearGradient(0, yTop, 0, yBot);
-  g.addColorStop(0, shadeHex(base, 1.16));
-  g.addColorStop(0.45, base);
-  g.addColorStop(0.82, shadeHex(base, 0.88));
-  g.addColorStop(1, shadeHex(base, 0.78));
-  return g;
+  return cachedGradient(ctx, `hair:${base}:${yTop}:${yBot}`, () => {
+    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+    g.addColorStop(0, shadeHex(base, 1.16));
+    g.addColorStop(0.45, base);
+    g.addColorStop(0.82, shadeHex(base, 0.88));
+    g.addColorStop(1, shadeHex(base, 0.78));
+    return g;
+  });
 }
 
 function drawAnimeHairShine(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, startA: number, endA: number) {
@@ -1479,24 +1509,31 @@ function drawFace(
     ctx.ellipse(ex, ey, rx + 0.55, ry + 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const irisGrad = ctx.createLinearGradient(ex, ey - ry, ex, ey + ry);
-    if (cfg.eyeStyle === 'ruby_sparkle') {
-      irisGrad.addColorStop(0, '#4A0F24');
-      irisGrad.addColorStop(0.55, '#C92A56');
-      irisGrad.addColorStop(1, '#FF8FAB');
-    } else if (cfg.eyeStyle === 'cat_eye') {
-      irisGrad.addColorStop(0, '#3D260A');
-      irisGrad.addColorStop(0.55, '#C98A1A');
-      irisGrad.addColorStop(1, '#FFE066');
-    } else if (isMale) {
-      irisGrad.addColorStop(0, '#1D2238');
-      irisGrad.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
-      irisGrad.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
-    } else {
-      irisGrad.addColorStop(0, '#2B1B2E');
-      irisGrad.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
-      irisGrad.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
-    }
+    const irisGrad = cachedGradient(
+      ctx,
+      `irisF:${ex.toFixed(1)}:${ey.toFixed(1)}:${ry.toFixed(2)}:${cfg.eyeStyle}:${isMale ? 1 : 0}`,
+      () => {
+        const g = ctx.createLinearGradient(ex, ey - ry, ex, ey + ry);
+        if (cfg.eyeStyle === 'ruby_sparkle') {
+          g.addColorStop(0, '#4A0F24');
+          g.addColorStop(0.55, '#C92A56');
+          g.addColorStop(1, '#FF8FAB');
+        } else if (cfg.eyeStyle === 'cat_eye') {
+          g.addColorStop(0, '#3D260A');
+          g.addColorStop(0.55, '#C98A1A');
+          g.addColorStop(1, '#FFE066');
+        } else if (isMale) {
+          g.addColorStop(0, '#1D2238');
+          g.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
+          g.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
+        } else {
+          g.addColorStop(0, '#2B1B2E');
+          g.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
+          g.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
+        }
+        return g;
+      },
+    );
     ctx.fillStyle = irisGrad;
     ctx.beginPath();
     ctx.ellipse(ex, ey + 0.2, rx, ry * 0.94, 0, 0, Math.PI * 2);
@@ -1669,24 +1706,31 @@ function drawFace(
       ctx.fill();
 
       // Mống mắt lệch nhẹ về phía trước (+0.45) tạo ánh nhìn hướng về phía đường đi!
-      const irisGrad = ctx.createLinearGradient(ex, ey - eyeRy, ex, ey + eyeRy);
-      if (cfg.eyeStyle === 'ruby_sparkle') {
-        irisGrad.addColorStop(0, '#4A0F24');
-        irisGrad.addColorStop(0.55, '#C92A56');
-        irisGrad.addColorStop(1, '#FF8FAB');
-      } else if (cfg.eyeStyle === 'cat_eye') {
-        irisGrad.addColorStop(0, '#3D260A');
-        irisGrad.addColorStop(0.55, '#C98A1A');
-        irisGrad.addColorStop(1, '#FFE066');
-      } else if (isMale) {
-        irisGrad.addColorStop(0, '#1D2238');
-        irisGrad.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
-        irisGrad.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
-      } else {
-        irisGrad.addColorStop(0, '#2B1B2E');
-        irisGrad.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
-        irisGrad.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
-      }
+      const irisGrad = cachedGradient(
+        ctx,
+        `irisS:${ex.toFixed(1)}:${ey.toFixed(1)}:${eyeRy.toFixed(2)}:${cfg.eyeStyle}:${isMale ? 1 : 0}`,
+        () => {
+          const g = ctx.createLinearGradient(ex, ey - eyeRy, ex, ey + eyeRy);
+          if (cfg.eyeStyle === 'ruby_sparkle') {
+            g.addColorStop(0, '#4A0F24');
+            g.addColorStop(0.55, '#C92A56');
+            g.addColorStop(1, '#FF8FAB');
+          } else if (cfg.eyeStyle === 'cat_eye') {
+            g.addColorStop(0, '#3D260A');
+            g.addColorStop(0.55, '#C98A1A');
+            g.addColorStop(1, '#FFE066');
+          } else if (isMale) {
+            g.addColorStop(0, '#1D2238');
+            g.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
+            g.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
+          } else {
+            g.addColorStop(0, '#2B1B2E');
+            g.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
+            g.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
+          }
+          return g;
+        },
+      );
       ctx.fillStyle = irisGrad;
       ctx.beginPath();
       ctx.ellipse(ex + 0.45, ey + 0.2, eyeRx * 0.88, eyeRy * 0.92, -0.04, 0, Math.PI * 2);
@@ -2133,9 +2177,12 @@ function drawLeftProp(ctx: CanvasRenderingContext2D, prop: LeftPropId, x: number
   ctx.lineJoin = 'round';
 
   if (prop === 'boba_tea') {
-    const cupGrad = ctx.createLinearGradient(-5, -7, 5, 7);
-    cupGrad.addColorStop(0, '#F3CFA4');
-    cupGrad.addColorStop(1, '#D89E68');
+    const cupGrad = cachedGradient(ctx, 'prop:boba_tea', () => {
+      const g = ctx.createLinearGradient(-5, -7, 5, 7);
+      g.addColorStop(0, '#F3CFA4');
+      g.addColorStop(1, '#D89E68');
+      return g;
+    });
     ctx.fillStyle = cupGrad;
     ctx.beginPath();
     ctx.moveTo(-5.5, -7);
@@ -2817,9 +2864,12 @@ export function drawChibiCharacter(
   // --- Thân / Áo & Váy/Quần rời (HƯỚNG NGANG THU GỌN THON ĐÚNG PHỐI CẢNH 3/4-SIDE!) ---
   const isSide = spriteDir === 'side';
   const bodyCx = isSide ? -0.8 : 0;
-  const bodyGrad = ctx.createLinearGradient(0, -36, 0, -9);
-  bodyGrad.addColorStop(0, pal.topMain);
-  bodyGrad.addColorStop(1, pal.topShade);
+  const bodyGrad = cachedGradient(ctx, `body:${pal.topMain}:${pal.topShade}`, () => {
+    const g = ctx.createLinearGradient(0, -36, 0, -9);
+    g.addColorStop(0, pal.topMain);
+    g.addColorStop(1, pal.topShade);
+    return g;
+  });
   ctx.fillStyle = bodyGrad;
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.55;
@@ -3138,10 +3188,13 @@ export function drawChibiCharacter(
     ctx.strokeStyle = INK;
     ctx.lineWidth = 1.55;
   } else {
-    const headGrad = ctx.createRadialGradient(-5, -63, 4, 0, -54, 24);
-    headGrad.addColorStop(0, cfg.skinColor);
-    headGrad.addColorStop(0.82, cfg.skinColor);
-    headGrad.addColorStop(1, shadeHex(cfg.skinColor, 0.94));
+    const headGrad = cachedGradient(ctx, `head:${cfg.skinColor}`, () => {
+      const g = ctx.createRadialGradient(-5, -63, 4, 0, -54, 24);
+      g.addColorStop(0, cfg.skinColor);
+      g.addColorStop(0.82, cfg.skinColor);
+      g.addColorStop(1, shadeHex(cfg.skinColor, 0.94));
+      return g;
+    });
     ctx.fillStyle = headGrad;
     ctx.beginPath();
     ctx.moveTo(0, -76.2);

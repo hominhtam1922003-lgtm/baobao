@@ -320,6 +320,55 @@ test('Đợt 1 (A1 + A2 + A5): kiểm chứng sở hữu xe, chat mọi kênh/ch
     expect(dist(edgeColors!.rightWall, edgeColors!.midWall)).toBeLessThan(45);
     await page.screenshot({ path: path.join(RUN_DIR, 'verify-a5-petshop-1280.png'), animations: 'disabled' });
 
+    // Làn 6 (N-035): Đo số lệnh vẽ & gradient tạo mới/frame đứng yên ở Quảng Trường sau offscreen cache
+    await page.evaluate(() => {
+      (window as unknown as { __yubaoWorldQa: WorldQaBridge }).__yubaoWorldQa.goScene('street_plaza');
+    });
+    await page.waitForTimeout(350);
+    const perfMetrics = await page.evaluate(async () => {
+      const proto = CanvasRenderingContext2D.prototype;
+      const drawMethods = ['fillRect', 'strokeRect', 'fill', 'stroke', 'fillText', 'strokeText', 'drawImage'] as const;
+      const gradMethods = ['createLinearGradient', 'createRadialGradient'] as const;
+      let drawCalls = 0;
+      let gradCalls = 0;
+      let frames = 0;
+      const origs: Record<string, Function> = {};
+      for (const m of drawMethods) {
+        origs[m] = proto[m] as unknown as Function;
+        (proto as unknown as Record<string, Function>)[m] = function (...args: unknown[]) {
+          drawCalls++;
+          return origs[m].apply(this, args);
+        };
+      }
+      for (const m of gradMethods) {
+        origs[m] = proto[m] as unknown as Function;
+        (proto as unknown as Record<string, Function>)[m] = function (...args: unknown[]) {
+          gradCalls++;
+          return origs[m].apply(this, args);
+        };
+      }
+      await new Promise<void>((resolve) => {
+        const tick = () => {
+          frames++;
+          if (frames >= 25) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      for (const [m, fn] of Object.entries(origs)) {
+        (proto as unknown as Record<string, Function>)[m] = fn;
+      }
+      return {
+        frames,
+        drawCallsPerFrame: Math.round(drawCalls / Math.max(1, frames)),
+        gradCallsPerFrame: Number((gradCalls / Math.max(1, frames)).toFixed(2)),
+      };
+    });
+    console.log('[Lane 6 Perf Benchmark]', JSON.stringify(perfMetrics));
+    // Mốc trước tối ưu: ~1.554 lệnh vẽ/frame, ~17 gradient/frame → yêu cầu giảm >= 50% (< 770) và gradient ~0 (<= 2)
+    expect(perfMetrics.drawCallsPerFrame).toBeLessThan(770);
+    expect(perfMetrics.gradCallsPerFrame).toBeLessThanOrEqual(2);
+
     expect(errors, 'Phát hiện lỗi console/runtime ở bài kiểm Đợt 1').toEqual([]);
   } finally {
     await context.close();

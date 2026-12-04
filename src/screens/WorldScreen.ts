@@ -4214,7 +4214,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         // B1.6: Tooltip ngoài 2 khu phép CHỈ hiện tiếng Việt thuần
         scenePill.title = isChineseEnvScene(scene.id) && scene.nameZh ? `${scene.nameVi} (${scene.nameZh})` : scene.nameVi;
         syncDeliveryBar();
-        worldBgmManager.playTrack(resolveBgmTrackForScene(scene.id, engine.getDayPeriod() === 'night', false));
+        const hrNow = new Date().getHours();
+        const isNightNow = hrNow >= 19 || hrNow < 5;
+        worldBgmManager.playTrack(resolveBgmTrackForScene(scene.id, isNightNow, false));
         if (scene.id === 'int_home') {
           launchHouseInterior(null);
         }
