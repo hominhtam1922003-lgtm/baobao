@@ -169,9 +169,9 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '120 Ngọc · 2 ghế · 50 km/h',
     actionLabel: 'Bốc ga',
     actionBubble: { zh: '出发啦！好快呀！', py: 'Chū fā la! Hǎo kuài ya!', vi: 'Xuất phát nào! Nhanh quá đi!' },
-    driverSeat: { x: -2, y: -26, scale: 0.94 },
-    passengerSeat: { x: -26, y: -29, scale: 0.9 },
-    petSeat: { x: -30, y: -37, scale: 0.78 },
+    driverSeat: { x: -4, y: -35, scale: 0.96 },
+    passengerSeat: { x: -29, y: -42, scale: 0.9 },
+    petSeat: { x: -31, y: -53, scale: 0.78 },
     baseHoverY: 0,
   },
   {
@@ -640,20 +640,53 @@ function drawWheel(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
 /** Vẽ lớp SAU của xe (nằm sau lưng người lái & Pet Bao). */
 export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
   const spec = WORLD_VEHICLE_BY_ID.get(id);
+  const spriteTargetW = id === 'xe-may' ? 124 : 132;
   // Nếu đã có sprite `.webp` chuẩn ngang 90° trong `public/vehicles/`, ưu tiên vẽ sprite (hỗ trợ Chroma 2 lớp & hue-rotate)
-  if (spec && drawVehicleSpriteIfAvailable(ctx, id, st.paintColor, spec.defaultColor, 132)) {
-    if (st.night) {
-      // Luồng đèn pha vàng ấm `#FFB84D` vào ban đêm
+  if (spec && drawVehicleSpriteIfAvailable(ctx, id, st.paintColor, spec.defaultColor, spriteTargetW)) {
+    // Khói ống xả nhẹ khi xe có động cơ đang chạy hoặc tăng tốc
+    if (id === 'xe-may' && (Math.abs(st.speedRatio) > 0.08 || st.boostTimer > 0)) {
       ctx.save();
-      const beam = ctx.createLinearGradient(42, -26, 155, -26);
-      beam.addColorStop(0, 'rgba(255, 184, 77, 0.45)');
+      for (let i = 0; i < 3; i++) {
+        const phase = (st.time * 4.6 + i * 0.33) % 1;
+        const px = -46 - phase * 26;
+        const py = -17 - phase * 9 + Math.sin(st.time * 8 + i) * 2;
+        ctx.fillStyle = `rgba(232, 238, 248, ${(1 - phase) * 0.56})`;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.2 + phase * 5.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    // Hiệu ứng tia nan bánh xe quay mượt khi đang lăn bánh
+    if (id === 'xe-may' && Math.abs(st.speedRatio) > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+      ctx.lineWidth = 1.6;
+      for (const wx of [-38, 39]) {
+        const wy = -19;
+        for (let s = 0; s < 3; s++) {
+          const a = st.wheelAngle + (s * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.arc(wx, wy, 10.5, a, a + 0.55);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    if (st.night) {
+      // Luồng đèn pha vàng ấm `#FFB84D` đúng vị trí đèn pha vào ban đêm
+      ctx.save();
+      const hlX = id === 'xe-may' ? 35 : 42;
+      const hlY = id === 'xe-may' ? -72 : -26;
+      const beam = ctx.createLinearGradient(hlX, hlY, hlX + 125, hlY + 38);
+      beam.addColorStop(0, 'rgba(255, 210, 110, 0.52)');
       beam.addColorStop(1, 'rgba(255, 184, 77, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
-      ctx.moveTo(42, -32);
-      ctx.lineTo(155, -52);
-      ctx.lineTo(155, 0);
-      ctx.lineTo(42, -18);
+      ctx.moveTo(hlX, hlY - 6);
+      ctx.lineTo(hlX + 135, hlY - 14);
+      ctx.lineTo(hlX + 135, hlY + 62);
+      ctx.lineTo(hlX, hlY + 6);
       ctx.closePath();
       ctx.fill();
       ctx.restore();

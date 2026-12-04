@@ -2833,7 +2833,7 @@ export function drawChibiCharacter(
   const waveAngle = emote === 'wave' || emote === 'cheer' ? -2.25 + Math.sin(t * 14) * 0.3 : 0;
 
   if (spriteDir === 'side') {
-    const backArmAngle = isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
+    const backArmAngle = isMoto ? -1.44 : isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
     drawSlenderArm(3.0, -33.2, backArmAngle, true);
   } else {
     const leftScreenAngle = hasTwoHand
@@ -3114,10 +3114,12 @@ export function drawChibiCharacter(
 
   if (spriteDir === 'side') {
     const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
-    const frontArmAngle = isRiding
-      ? -1.06
-      : isSeated
-        ? -1.02
+    const frontArmAngle = isMoto
+      ? -1.36
+      : isRiding
+        ? -1.06
+        : isSeated
+          ? -1.02
         : hasTwoHand
           ? -0.45
           : emote === 'wave'
