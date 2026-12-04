@@ -2598,7 +2598,7 @@ export function drawChibiCharacter(
   const stride = isFloat ? 0 : opts.walking ? Math.sin(t * 11) : 0;
   const pedalPhase = opts.pedalAngle ?? (opts.walking ? t * 10 : 0);
   let bobY = isBike
-    ? Math.sin(pedalPhase * 2) * -1.1
+    ? 0 // Đồng bộ hoàn toàn theo trục nhún Y của xe đạp, không trượt khỏi yên
     : isMoto
       ? 0 // Đồng bộ hoàn toàn theo trục nhún Y của thân xe, không nhún riêng lệch pha
       : isFloat
@@ -2606,8 +2606,8 @@ export function drawChibiCharacter(
         : opts.walking
           ? -Math.abs(Math.sin(t * 11)) * 4.2
           : Math.sin(t * 3) * 1.0;
-  // Tư thế có trọng lượng khi lái xe tay ga: nghiêng nhẹ thân về trước ~10° (0.175 rad) hướng theo tay lái
-  let bodyTilt = isMoto ? 0.175 : isFloat ? 0.08 : isBike ? 0.03 : 0;
+  // Tư thế có trọng lượng khi lái xe máy/xe đạp: nghiêng nhẹ thân về trước hướng theo tay lái
+  let bodyTilt = isMoto ? 0.175 : isBike ? 0.14 : isFloat ? 0.08 : 0;
   const renderLayer = opts.renderLayer ?? 'all';
   const onlyFarLimbs = renderLayer === 'farLimbs';
   const skipFarLimbs = renderLayer === 'main';
@@ -2674,7 +2674,7 @@ export function drawChibiCharacter(
     ctx.restore();
   };
 
-  if (onlyFarLimbs && isMoto && spriteDir === 'side') {
+  if (onlyFarLimbs && isRiding && spriteDir === 'side') {
     const sh = cfg.shoes;
     const shoeColor =
       sh === 'embroidered_red'
@@ -2692,40 +2692,77 @@ export function drawChibiCharacter(
                   : sh === 'cloud_sandals'
                     ? '#8CE8D2'
                     : '#16B597';
-    // Chân bên xa (khuất sau thân xe)
-    const kneeX = 13.6;
-    const kneeY = -6.2;
-    const footX = 13.4;
-    const footY = 4.2;
-    ctx.save();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 8.2;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(1.2, -13.5);
-    ctx.lineTo(kneeX, kneeY);
-    ctx.lineTo(footX, footY);
-    ctx.stroke();
-    const legCol = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
-    ctx.strokeStyle = shadeHex(legCol, 0.84);
-    ctx.lineWidth = 5.0;
-    ctx.beginPath();
-    ctx.moveTo(1.2, -13.5);
-    ctx.lineTo(kneeX, kneeY);
-    ctx.lineTo(footX, footY);
-    ctx.stroke();
-    if (!opts.hideShoes) {
-      ctx.fillStyle = shadeHex(shoeColor, 0.82);
+    if (isBike) {
+      // Chân đạp bên xa (khuất sau khung xe đạp)
+      const px = 11.0 + Math.cos(pedalPhase + Math.PI) * 5.8;
+      const py = 10.0 + Math.sin(pedalPhase + Math.PI) * 4.8;
+      const kneeX = (px + 2) * 0.56 + 4.5;
+      const kneeY = (-13 + py) * 0.48;
+      ctx.save();
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.5;
-      roundRectPath(ctx, footX - 2.6, footY - 2.0, 10.2, 4.9, 2.4);
-      ctx.fill();
+      ctx.lineWidth = 8.0;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(1.2, -13.5);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(px, py);
       ctx.stroke();
+      const legCol = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
+      ctx.strokeStyle = shadeHex(legCol, 0.84);
+      ctx.lineWidth = 4.9;
+      ctx.beginPath();
+      ctx.moveTo(1.2, -13.5);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      if (!opts.hideShoes) {
+        ctx.fillStyle = shadeHex(shoeColor, 0.82);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        roundRectPath(ctx, px - 3.2, py - 2.2, 9.8, 4.8, 2.4);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Tay bên xa bám phía xa tay lái xe đạp
+      drawBentMotoArm(3.8, -32.2, 11.8, -29.0, 18.4, -33.2, true);
+    } else {
+      // Chân bên xa (khuất sau thân xe máy)
+      const kneeX = 13.6;
+      const kneeY = -6.2;
+      const footX = 13.4;
+      const footY = 4.2;
+      ctx.save();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 8.2;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(1.2, -13.5);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+      const legCol = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
+      ctx.strokeStyle = shadeHex(legCol, 0.84);
+      ctx.lineWidth = 5.0;
+      ctx.beginPath();
+      ctx.moveTo(1.2, -13.5);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+      if (!opts.hideShoes) {
+        ctx.fillStyle = shadeHex(shoeColor, 0.82);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        roundRectPath(ctx, footX - 2.6, footY - 2.0, 10.2, 4.9, 2.4);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+      // Tay bên xa (gập khuỷu tự nhiên, bám phía xa ghi đông)
+      drawBentMotoArm(3.8, -32.2, 11.4, -29.2, 17.6, -34.2, true);
     }
-    ctx.restore();
-    // Tay bên xa (gập khuỷu tự nhiên, bám phía xa ghi đông)
-    drawBentMotoArm(3.8, -32.2, 11.4, -29.2, 17.6, -34.2, true);
     ctx.restore();
     return;
   }
@@ -2858,40 +2895,41 @@ export function drawChibiCharacter(
       if (!skipFarLimbs) drawMotoLeg(2.2, -0.8, true);
       drawMotoLeg(-0.4, 0.2, false);
     } else if (isBike && spriteDir === 'side') {
-      const drawPedalLeg = (phaseOff: number) => {
-        const px = 8 + Math.cos(pedalPhase + phaseOff) * 7.5;
-        const py = 2 + Math.sin(pedalPhase + phaseOff) * 6.5;
-        const kneeX = (px + 2) * 0.55 + 4;
-        const kneeY = (-14 + py) * 0.52;
+      const drawPedalLeg = (phaseOff: number, isFar = false) => {
+        const px = 11.0 + Math.cos(pedalPhase + phaseOff) * 5.8;
+        const py = 10.0 + Math.sin(pedalPhase + phaseOff) * 4.8;
+        const kneeX = (px + 2) * 0.56 + 4.5;
+        const kneeY = (-13 + py) * 0.48;
         ctx.save();
         ctx.strokeStyle = INK;
-        ctx.lineWidth = 8.4;
+        ctx.lineWidth = 8.2;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(0, -14);
+        ctx.moveTo(0, -13.5);
         ctx.lineTo(kneeX, kneeY);
         ctx.lineTo(px, py);
         ctx.stroke();
-        ctx.strokeStyle = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
-        ctx.lineWidth = 5.2;
+        const legCol = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
+        ctx.strokeStyle = isFar ? shadeHex(legCol, 0.84) : legCol;
+        ctx.lineWidth = 5.0;
         ctx.beginPath();
-        ctx.moveTo(0, -14);
+        ctx.moveTo(0, -13.5);
         ctx.lineTo(kneeX, kneeY);
         ctx.lineTo(px, py);
         ctx.stroke();
         if (!opts.hideShoes) {
-          ctx.fillStyle = shoeColor;
+          ctx.fillStyle = isFar ? shadeHex(shoeColor, 0.82) : shoeColor;
           ctx.strokeStyle = INK;
           ctx.lineWidth = 1.5;
-          roundRectPath(ctx, px - 3.8, py - 2.3, 10, 5, 2.5);
+          roundRectPath(ctx, px - 3.4, py - 2.2, 9.8, 4.9, 2.4);
           ctx.fill();
           ctx.stroke();
         }
         ctx.restore();
       };
-      drawPedalLeg(Math.PI);
-      drawPedalLeg(0);
+      if (!skipFarLimbs) drawPedalLeg(Math.PI, true);
+      drawPedalLeg(0, false);
     } else if (spriteDir === 'side') {
       drawLeg(1.2, 0, -stride * 5.8, true);
       drawLeg(-1.4, 0, stride * 5.8, false);
@@ -2936,11 +2974,13 @@ export function drawChibiCharacter(
   const waveAngle = emote === 'wave' || emote === 'cheer' ? -2.25 + Math.sin(t * 14) * 0.3 : 0;
 
   if (spriteDir === 'side') {
-    if (isMoto) {
+    if (isRiding) {
       // Khi chạy kẹp lớp `main`, tay bên xa đã vẽ ở lớp `farLimbs` sau thân xe
-      if (!skipFarLimbs) drawBentMotoArm(3.8, -32.2, 11.4, -29.2, 17.6, -34.2, true);
+      if (!skipFarLimbs) {
+        drawBentMotoArm(3.8, -32.2, 11.4, -29.2, isBike ? 18.4 : 17.6, isBike ? -33.2 : -34.2, true);
+      }
     } else {
-      const backArmAngle = isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
+      const backArmAngle = isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
       drawSlenderArm(3.0, -33.0, backArmAngle, true, 11.2);
     }
   } else {
@@ -3221,22 +3261,20 @@ export function drawChibiCharacter(
   }
 
   if (spriteDir === 'side') {
-    if (isMoto) {
-      // Tay bên gần: hơi gập khuỷu tự nhiên (chếch lên hướng ghi đông), bàn tay bám chuẩn tay nắm đen
-      drawBentMotoArm(-0.8, -32.2, 8.2, -27.8, 16.4, -33.8, false);
+    if (isRiding) {
+      // Tay bên gần: hơi gập khuỷu tự nhiên (chếch lên hướng ghi đông), bàn tay bám chuẩn tay nắm
+      drawBentMotoArm(-0.8, -32.2, 8.6, -27.8, isBike ? 17.6 : 16.4, isBike ? -32.8 : -33.8, false);
     } else {
       const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
-      const frontArmAngle = isRiding
-        ? -1.06
-        : isSeated
-          ? -1.02
-          : hasTwoHand
-            ? -0.45
-            : emote === 'wave'
-              ? waveAngle
-              : holdingProp
-                ? -0.46 + stride * 0.1
-                : stride * 0.36;
+      const frontArmAngle = isSeated
+        ? -1.02
+        : hasTwoHand
+          ? -0.45
+          : emote === 'wave'
+            ? waveAngle
+            : holdingProp
+              ? -0.46 + stride * 0.1
+              : stride * 0.36;
       drawSlenderArm(-2.0, -33.0, frontArmAngle, false, 11.2);
     }
   }

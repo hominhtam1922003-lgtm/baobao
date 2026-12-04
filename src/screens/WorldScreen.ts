@@ -1924,7 +1924,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         const sc = veh.id === 'limousine' ? 0.8 : veh.id === 'truc-thang' ? 0.82 : 1.02;
         vCtx.scale(sc, sc);
         const sepWheels = hasSeparateVehicleWheels(veh.id);
-        const useSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
+        const useSandwich =
+          (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+          (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
         const bob = sepWheels ? Math.sin(t * 14) * 1.35 : 0;
         if (sepWheels) drawWorldVehicleWheels(vCtx, veh.id, vst);
         vCtx.save();
@@ -1933,7 +1935,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
             dir: 'right',
             pose: veh.riderPose,
-            walking: false,
+            walking: veh.riderPose === 'ride_bike',
+            pedalAngle: t * 3.5,
             time: t,
             scale: veh.driverSeat.scale,
             hideShadow: true,
@@ -1954,7 +1957,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           scale: veh.petSeat.scale,
           hideShadow: true,
           syncToVehicle: true,
-          tiltRad: useSandwich ? 0.11 : 0,
+          tiltRad: veh.id === 'xe-may' ? 0.11 : 0,
         });
         drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
           dir: 'right',

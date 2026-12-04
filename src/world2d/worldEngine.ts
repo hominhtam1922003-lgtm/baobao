@@ -1278,7 +1278,7 @@ export class WorldEngine {
           color: tSpec.color,
           kind: tSpec.kind,
         });
-      } else if (!veh.exhaustTip && Math.abs(this.playerVx) > 130 && Math.random() < 0.35) {
+      } else if (!veh.exhaustTip && veh.id !== 'xe-dap' && veh.id !== 'xe-dap-dien' && Math.abs(this.playerVx) > 130 && Math.random() < 0.35) {
         const sign = this.playerDir === 'left' ? -1 : 1;
         this.particles.push({
           x: this.playerX - sign * 38,
@@ -1741,7 +1741,9 @@ export class WorldEngine {
       ctx.scale(faceSign * eScale, eScale);
       if (localTilt !== 0) ctx.rotate(localTilt);
 
-      const useScooterSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
+      const useRiderSandwich =
+        (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+        (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
 
       // Lớp 2 (bám cứng mặt đất — KHÔNG nhún): 2 bánh xe vector chuẩn hình học xoay quanh tâm theo deltaX / radius
       if (separateWheels) {
@@ -1752,12 +1754,13 @@ export class WorldEngine {
       ctx.save();
       if (chassisBobY !== 0) ctx.translate(0, chassisBobY);
 
-      if (useScooterSandwich) {
+      if (useRiderSandwich) {
         // Lớp 2b: Tay bên xa (farArm) & Chân bên xa (farLeg) khuất phía sau thân xe
         drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
           dir: 'right',
           pose: veh.riderPose,
-          walking: false,
+          walking: veh.riderPose === 'ride_bike' && Math.abs(this.playerVx) > 8,
+          pedalAngle: this.wheelAngle * faceSign * 1.15,
           time: this.time,
           emote: this.playerEmote,
           scale: veh.driverSeat.scale,
@@ -1771,12 +1774,12 @@ export class WorldEngine {
       // Lớp 3: Thân xe
       drawWorldVehicleBack(ctx, veh.id, vst);
 
-      // Lớp 4: 3 Contact Shadow (bóng tiếp xúc dưới mông trên yên, dưới giày trên sàn, dưới gấu trúc yên sau)
-      if (useScooterSandwich) {
+      // Lớp 4: Contact Shadow (bóng tiếp xúc dưới mông trên yên, dưới giày/bàn đạp, dưới gấu trúc)
+      if (useRiderSandwich) {
         drawVehicleContactShadows(ctx, veh.id);
       }
 
-      // Lớp 5: Gấu trúc / Khách ngồi yên sau (hạ sát yên, nghiêng nhẹ áp lưng người lái)
+      // Lớp 5: Gấu trúc / Khách ngồi yên sau hoặc giỏ mây trước
       if (this.passengerNpc && veh.passengerSeat) {
         drawChibiCharacter(ctx, this.passengerNpc.avatar, veh.passengerSeat.x, veh.passengerSeat.y, {
           dir: 'right',
@@ -1800,11 +1803,11 @@ export class WorldEngine {
           scale: veh.petSeat.scale,
           hideShadow: true,
           syncToVehicle: true,
-          tiltRad: useScooterSandwich ? 0.11 : 0,
+          tiltRad: veh.id === 'xe-may' ? 0.11 : 0,
         });
       }
 
-      // Lớp 6: Nhân vật chính (Thân nghiêng ~10° + Đầu + Chân bên gần + Tay bên gần gập khuỷu bám tay lái)
+      // Lớp 6: Nhân vật chính (Thân nghiêng tự nhiên + Đầu + Chân bên gần + Tay bên gần gập khuỷu bám tay lái)
       drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
@@ -1817,7 +1820,7 @@ export class WorldEngine {
         hideShadow: true,
         hideShoes: veh.hideShoes,
         hideProp: true,
-        renderLayer: useScooterSandwich ? 'main' : 'all',
+        renderLayer: useRiderSandwich ? 'main' : 'all',
       });
 
       drawWorldVehicleFront(ctx, veh.id, vst);
@@ -1883,17 +1886,20 @@ export class WorldEngine {
       ctx.save();
       const eScale = this.entityScale();
       const npcSepWheels = hasSeparateVehicleWheels(veh.id);
-      const npcScooterSandwich = veh.id === 'xe-may' && veh.riderPose === 'ride_moto';
+      const npcRiderSandwich =
+        (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+        (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
       ctx.translate(sx, npcSepWheels ? gy - veh.baseHoverY : gy - veh.baseHoverY + bob);
       ctx.scale(sign * eScale, eScale);
       if (npcSepWheels) drawWorldVehicleWheels(ctx, veh.id, vst);
       ctx.save();
       if (npcSepWheels) ctx.translate(0, bob);
-      if (npcScooterSandwich) {
+      if (npcRiderSandwich) {
         drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
           dir: 'right',
           pose: veh.riderPose,
-          walking: false,
+          walking: veh.riderPose === 'ride_bike' && Math.abs(npc.vx) > 4,
+          pedalAngle: this.time * 6.5,
           time: this.time,
           emote: npc.emote,
           scale: veh.driverSeat.scale,
@@ -1904,7 +1910,7 @@ export class WorldEngine {
         });
       }
       drawWorldVehicleBack(ctx, veh.id, vst);
-      if (npcScooterSandwich) drawVehicleContactShadows(ctx, veh.id);
+      if (npcRiderSandwich) drawVehicleContactShadows(ctx, veh.id);
       drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
@@ -1916,7 +1922,7 @@ export class WorldEngine {
         hideShadow: true,
         hideShoes: veh.hideShoes,
         hideProp: true,
-        renderLayer: npcScooterSandwich ? 'main' : 'all',
+        renderLayer: npcRiderSandwich ? 'main' : 'all',
       });
       drawWorldVehicleFront(ctx, veh.id, vst);
       ctx.restore();
