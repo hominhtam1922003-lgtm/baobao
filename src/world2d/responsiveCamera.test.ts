@@ -1,14 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { clampCameraX, computeResponsiveCamera, VIRTUAL_HEIGHT } from './worldEngine';
+import { clampCameraX, computeResponsiveCamera, STREET_Y_BANDS, VIRTUAL_HEIGHT } from './worldEngine';
+import { getSidewalkCurbY } from './worldArt';
 import { WORLD_VEHICLE_BY_ID } from './vehicles2d';
 
-describe('Camera Responsive (Bottom-Anchored VIRTUAL_HEIGHT=720) & Scooter 0° Grounding', () => {
+describe('Camera Responsive (Bottom-Anchored VIRTUAL_HEIGHT=720) & Street Vertical Bands', () => {
   it('PC 16:9 (1920x1080) dùng zoom = baseScale * 1.0, chiều cao ảo đúng 720', () => {
     const cam = computeResponsiveCamera(1920, 1080, false);
     expect(cam.deviceKind).toBe('pc');
     expect(cam.zoom).toBeCloseTo(1080 / VIRTUAL_HEIGHT, 4);
     expect(cam.worldViewH).toBe(720);
     expect(cam.worldViewW).toBe(1280);
+  });
+
+  it('Tỉ lệ dọc 720p chia chuẩn Bầu trời (0→160) · Dãy nhà (160→400) · Vỉa hè (400→545) · Lòng đường (545→720)', () => {
+    expect(STREET_Y_BANDS.skyEnd).toBe(160);
+    expect(STREET_Y_BANDS.buildingEnd).toBe(400);
+    expect(STREET_Y_BANDS.sidewalkEnd).toBe(545);
+    expect(STREET_Y_BANDS.roadEnd).toBe(720);
+    expect(getSidewalkCurbY(400, 720)).toBe(545);
   });
 
   it('iPad / Tablet (1024x768, aspect < 1.5) dùng zoom = baseScale * 0.9', () => {
@@ -31,10 +40,23 @@ describe('Camera Responsive (Bottom-Anchored VIRTUAL_HEIGHT=720) & Scooter 0° G
     expect(clampCameraX(3200, 3400, cam21x9.worldViewW)).toBe(3400 - 1707);
   });
 
-  it('xe tay ga xe-may có góc nghiêng mặc định 0° để 2 bánh luôn nằm ngang bằng bám mặt đường', () => {
-    const scooter = WORLD_VEHICLE_BY_ID.get('xe-may');
-    expect(scooter).toBeDefined();
-    expect(scooter?.tiltAmount).toBe(0);
-    expect(scooter?.wheelSpec?.rear.r).toBe(scooter?.wheelSpec?.front.r);
+  it('10 mẫu xe V4 đã tích hợp có góc nghiêng mặc định 0° và bánh xoay hình học đối xứng', () => {
+    for (const id of [
+      'xe-dap',
+      'xe-dap-dien',
+      'xe-may',
+      'xe-hoi-nho',
+      'xe-hoi',
+      'o-to-mui-tran',
+      'xe-ban-tai',
+      'xe-co-vintage',
+      'xe-the-thao',
+      'sieu-xe',
+    ]) {
+      const veh = WORLD_VEHICLE_BY_ID.get(id);
+      expect(veh, id).toBeDefined();
+      expect(veh?.tiltAmount, id).toBe(0);
+      expect(veh?.wheelSpec?.rear.r, id).toBe(veh?.wheelSpec?.front.r);
+    }
   });
 });

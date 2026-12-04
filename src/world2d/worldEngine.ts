@@ -182,6 +182,15 @@ const WEATHER_CYCLE: WeatherKind[] = ['petals', 'rain', 'snow', 'lanterns', 'cle
 /** Chiều cao ảo khóa cứng (Bottom-Anchored, Fixed Virtual Height) cho hệ Camera Responsive đa thiết bị */
 export const VIRTUAL_HEIGHT = 720;
 
+/** Phân tầng dọc chuẩn trên khung ảo 720px (Bottom-Anchored): Bầu trời ~22% · Nhà ~33% · Vỉa hè ~20% · Lòng đường ~25% */
+export const STREET_Y_BANDS = {
+  skyStart: 0,
+  skyEnd: 160,
+  buildingEnd: 400,
+  sidewalkEnd: 545,
+  roadEnd: 720,
+} as const;
+
 export interface ResponsiveCameraMetrics {
   zoom: number;
   worldViewW: number;
@@ -563,6 +572,9 @@ export class WorldEngine {
       this.playerEmote = 'none';
       this.playerAlt = veh.baseHoverY;
       this.playerAltVel = 0;
+      if (this.scene.kind === 'street' && veh.controller !== 'fly' && this.playerLane < 0.5) {
+        this.playerLane = 0.68;
+      }
       this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 24, '#15B89A', 'star', 12);
     }
     this.pushHud(true);
@@ -599,11 +611,16 @@ export class WorldEngine {
       if (veh.controller === 'fly') {
         this.playerAlt = Math.max(this.playerAlt, veh.baseHoverY);
         this.playerAltVel = 0;
+      } else if (this.scene.kind === 'street' && this.playerLane < 0.5) {
+        this.playerLane = 0.68;
       }
       this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - this.playerAlt - 24, '#15B89A', 'star', 12);
     } else {
       this.dropPassenger();
       this.playerAltVel = -40;
+      if (this.scene.kind === 'street' && this.playerLane > 0.43) {
+        this.playerLane = 0.34;
+      }
       this.spawnBurst(this.playerX, this.laneToY(this.playerLane) - 12, '#FFFFFF', 'dot', 8);
     }
     this.pushHud(true);
@@ -846,7 +863,12 @@ export class WorldEngine {
     this.sceneBounds = getSceneWalkableBounds(def);
     this.sceneColliders = buildSceneColliders(def);
     this.playerX = Math.max(this.sceneBounds.minX + 20, Math.min(this.sceneBounds.maxX - 20, spawnX));
-    this.playerLane = def.kind === 'interior' ? Math.max(this.sceneBounds.minLane + 0.28, 0.56) : 0.58;
+    this.playerLane =
+      def.kind === 'interior'
+        ? Math.max(this.sceneBounds.minLane + 0.28, 0.56)
+        : keepMount && this.mounted
+          ? 0.68
+          : 0.30;
     this.playerVx = 0;
     this.playerVy = 0;
     this.playerAlt = 0;
@@ -894,9 +916,10 @@ export class WorldEngine {
     if (this.scene.kind === 'interior') {
       return Math.round(this.viewH * 0.52);
     }
-    // Khóa neo đáy theo VIRTUAL_HEIGHT = 720:
-    // Bầu trời ~22% (158px) · Nhà cửa ~33% (238px) · Vỉa hè ~20% (144px) · Lòng đường ~25% (180px)
-    return Math.max(220, this.viewH - Math.round(VIRTUAL_HEIGHT * 0.45));
+    // Khóa neo đáy theo VIRTUAL_HEIGHT = 720 (STREET_Y_BANDS):
+    // Bầu trời ~22% (Y: 0→160) · Dãy nhà ~33% (Y: 160→400) · Vỉa hè ~20% (Y: 400→545) · Lòng đường ~25% (Y: 545→720)
+    const groundSpan = STREET_Y_BANDS.roadEnd - STREET_Y_BANDS.buildingEnd; // 320px
+    return Math.max(220, this.viewH - groundSpan);
   }
 
   private floorBotY(): number {
@@ -1742,7 +1765,7 @@ export class WorldEngine {
       if (localTilt !== 0) ctx.rotate(localTilt);
 
       const useRiderSandwich =
-        (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+        ((veh.id === 'xe-may' || veh.id === 'xe-dap-dien') && veh.riderPose === 'ride_moto') ||
         (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
 
       // Lớp 2 (bám cứng mặt đất — KHÔNG nhún): 2 bánh xe vector chuẩn hình học xoay quanh tâm theo deltaX / radius
@@ -1887,7 +1910,7 @@ export class WorldEngine {
       const eScale = this.entityScale();
       const npcSepWheels = hasSeparateVehicleWheels(veh.id);
       const npcRiderSandwich =
-        (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+        ((veh.id === 'xe-may' || veh.id === 'xe-dap-dien') && veh.riderPose === 'ride_moto') ||
         (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
       ctx.translate(sx, npcSepWheels ? gy - veh.baseHoverY : gy - veh.baseHoverY + bob);
       ctx.scale(sign * eScale, eScale);

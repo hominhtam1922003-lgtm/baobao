@@ -47,15 +47,15 @@ export function getSceneWalkableBounds(scene: WorldSceneDef, mountedVehicle = fa
     return {
       minX: 48,
       maxX: Math.max(120, scene.width - 48),
-      minLane: 0.48,
-      maxLane: 0.93,
+      minLane: 0.5,
+      maxLane: 0.94,
     };
   }
   return {
     minX: 48,
     maxX: Math.max(120, scene.width - 48),
-    minLane: 0.1,
-    maxLane: 0.46,
+    minLane: 0.08,
+    maxLane: 0.43,
   };
 }
 

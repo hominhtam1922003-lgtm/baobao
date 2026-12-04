@@ -470,18 +470,18 @@ export function drawDetailedTree(
 // A6. 12 MẪU NHÀ PHỐ TRANG TRÍ XEN KẼ ĐA CHIỀU CAO (1.5–3 TẦNG)
 // ============================================================================
 const TOWNHOUSE_SPECS = [
-  { zh: '书店', vi: 'Nhà Sách', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', floors: 2, w: 136, h: 162, style: 'modern' },
-  { zh: '花店', vi: 'Tiệm Hoa', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', floors: 2, w: 132, h: 152, style: 'boutique' },
-  { zh: '猫咖', vi: 'Cà Phê Mèo', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', floors: 2, w: 140, h: 168, style: 'boutique' },
-  { zh: '甜品', vi: 'Tiệm Bánh', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', floors: 2, w: 134, h: 158, style: 'boutique' },
-  { zh: '茶室', vi: 'Tiệm Trà', wall: '#FBF5E9', roof: '#2D6B5E', awning: '#8F5B32', floors: 2, w: 144, h: 176, style: 'classic' },
-  { zh: '中药堂', vi: 'Tiệm Thuốc', wall: '#F8EFE2', roof: '#7A3E36', awning: '#A64B38', floors: 2, w: 142, h: 174, style: 'classic' },
-  { zh: '瓷器坊', vi: 'Tiệm Gốm', wall: '#F2F7FC', roof: '#2A5B8C', awning: '#3B7BB5', floors: 2, w: 136, h: 168, style: 'classic' },
-  { zh: '灯笼铺', vi: 'Tiệm Đèn', wall: '#FFF2EA', roof: '#C43448', awning: '#EE5270', floors: 2, w: 138, h: 170, style: 'classic' },
-  { zh: '月饼铺', vi: 'Bánh Ngọt', wall: '#FFF7E6', roof: '#C97A28', awning: '#E89B38', floors: 2, w: 132, h: 156, style: 'classic' },
-  { zh: '便利店', vi: 'Tạp Hóa', wall: '#F4FAFF', roof: '#1AA3E8', awning: '#15B89A', floors: 3, w: 148, h: 196, style: 'modern' },
-  { zh: '绣坊', vi: 'Tiệm May', wall: '#FFF4F7', roof: '#A63A6A', awning: '#D9628A', floors: 2, w: 140, h: 172, style: 'classic' },
-  { zh: '玉宝居', vi: 'Nhà Phố', wall: '#F9F4EC', roof: '#5C6E8A', awning: '#34688A', floors: 3, w: 146, h: 204, style: 'modern' },
+  { zh: '书店', vi: 'Nhà Sách', wall: '#FFF5E8', roof: '#34688A', awning: '#34688A', floors: 2, w: 192, h: 192, style: 'modern' },
+  { zh: '花店', vi: 'Tiệm Hoa', wall: '#FFF2F6', roof: '#D96488', awning: '#EE7B9E', floors: 2, w: 188, h: 186, style: 'boutique' },
+  { zh: '猫咖', vi: 'Cà Phê Mèo', wall: '#F4F9F5', roof: '#2A947A', awning: '#F59414', floors: 2, w: 198, h: 196, style: 'boutique' },
+  { zh: '甜品', vi: 'Tiệm Bánh', wall: '#F7F3FF', roof: '#6D5EC4', awning: '#FF8FAB', floors: 2, w: 190, h: 188, style: 'boutique' },
+  { zh: '茶室', vi: 'Tiệm Trà', wall: '#FBF5E9', roof: '#2D6B5E', awning: '#8F5B32', floors: 2, w: 202, h: 198, style: 'classic' },
+  { zh: '中药堂', vi: 'Tiệm Thuốc', wall: '#F8EFE2', roof: '#7A3E36', awning: '#A64B38', floors: 2, w: 200, h: 196, style: 'classic' },
+  { zh: '瓷器坊', vi: 'Tiệm Gốm', wall: '#F2F7FC', roof: '#2A5B8C', awning: '#3B7BB5', floors: 2, w: 194, h: 194, style: 'classic' },
+  { zh: '灯笼铺', vi: 'Tiệm Đèn', wall: '#FFF2EA', roof: '#C43448', awning: '#EE5270', floors: 2, w: 196, h: 194, style: 'classic' },
+  { zh: '月饼铺', vi: 'Bánh Ngọt', wall: '#FFF7E6', roof: '#C97A28', awning: '#E89B38', floors: 2, w: 190, h: 188, style: 'classic' },
+  { zh: '便利店', vi: 'Tạp Hóa', wall: '#F4FAFF', roof: '#1AA3E8', awning: '#15B89A', floors: 3, w: 208, h: 208, style: 'modern' },
+  { zh: '绣坊', vi: 'Tiệm May', wall: '#FFF4F7', roof: '#A63A6A', awning: '#D9628A', floors: 2, w: 198, h: 196, style: 'classic' },
+  { zh: '玉宝居', vi: 'Nhà Phố', wall: '#F9F4EC', roof: '#5C6E8A', awning: '#34688A', floors: 3, w: 206, h: 210, style: 'modern' },
 ] as const;
 
 export function drawDecorativeTownhouse(
@@ -547,31 +547,31 @@ export function drawDecorativeTownhouse(
   ctx.stroke();
 
   // Cửa sổ tầng 2 (và tầng 3 nếu là nhà 3 tầng) kèm rèm & chậu hoa ban công
-  const rowYs = sp.floors === 3 ? [-h + 24, -h + 72] : [-h + 28];
+  const rowYs = sp.floors === 3 ? [-h + 22, -h + 62] : [-h + 24];
   for (const ry of rowYs) {
-    for (const wx of [-w * 0.34, w * 0.08]) {
+    for (const wx of [-w * 0.36, -w * 0.08, w * 0.20]) {
       ctx.fillStyle = night ? '#FFE599' : '#CBEFFF';
       ctx.beginPath();
-      ctx.roundRect(wx, ry, 34, 34, 6);
+      ctx.roundRect(wx, ry, 32, 30, 6);
       ctx.fill();
       ctx.stroke();
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(wx + 17, ry);
-      ctx.lineTo(wx + 17, ry + 34);
-      ctx.moveTo(wx, ry + 17);
-      ctx.lineTo(wx + 34, ry + 17);
+      ctx.moveTo(wx + 16, ry);
+      ctx.lineTo(wx + 16, ry + 30);
+      ctx.moveTo(wx, ry + 15);
+      ctx.lineTo(wx + 32, ry + 15);
       ctx.stroke();
       ctx.strokeStyle = INK;
       ctx.lineWidth = 1.5;
       // Ban công hoa nhỏ
       ctx.fillStyle = sp.roof;
-      ctx.fillRect(wx - 3, ry + 32, 40, 5);
+      ctx.fillRect(wx - 3, ry + 28, 38, 5);
       ctx.fillStyle = '#47C985';
       ctx.beginPath();
-      ctx.arc(wx + 9, ry + 30, 4, 0, Math.PI * 2);
-      ctx.arc(wx + 24, ry + 30, 4, 0, Math.PI * 2);
+      ctx.arc(wx + 8, ry + 26, 3.8, 0, Math.PI * 2);
+      ctx.arc(wx + 23, ry + 26, 3.8, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -579,55 +579,59 @@ export function drawDecorativeTownhouse(
   // Biển hiệu + mái hiên sọc tầng 1 (CHỈ dùng chữ Hán ở Khu Người Hoa & Khu Học; phố thường 100% tiếng Việt!)
   const useZh = isChineseEnvScene(sceneId);
   const signLabel = useZh ? sp.zh : sp.vi;
-  ctx.font = useZh ? '700 11.5px "Noto Sans SC", sans-serif' : '800 10.5px "Be Vietnam Pro", sans-serif';
-  const signW = Math.min(w - 14, Math.max(76, ctx.measureText(signLabel).width + 18));
+  ctx.font = useZh ? '700 12.5px "Noto Sans SC", sans-serif' : '800 11.5px "Be Vietnam Pro", sans-serif';
+  const signW = Math.min(w - 18, Math.max(92, ctx.measureText(signLabel).width + 22));
   ctx.fillStyle = sp.roof;
   ctx.beginPath();
-  ctx.roundRect(-signW / 2, -98, signW, 20, 6);
+  ctx.roundRect(-signW / 2, -122, signW, 22, 6);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#FFFDF5';
   ctx.textAlign = 'center';
-  ctx.fillText(signLabel, 0, -84);
+  ctx.fillText(signLabel, 0, -106.5);
 
-  const stripes = 6;
-  const sw = (w + 8) / stripes;
+  const stripes = 8;
+  const sw = (w + 10) / stripes;
   for (let i = 0; i < stripes; i++) {
     ctx.fillStyle = i % 2 === 0 ? sp.awning : '#FFFDF8';
     ctx.beginPath();
-    ctx.roundRect(-w / 2 - 4 + i * sw, -76, sw, 14, [2, 2, 6, 6]);
+    ctx.roundRect(-w / 2 - 5 + i * sw, -98, sw, 15, [2, 2, 6, 6]);
     ctx.fill();
     ctx.stroke();
   }
 
-  // Cửa kính trưng bày + cửa gỗ tầng 1
+  // Cửa kính trưng bày + cửa gỗ tầng 1 phóng to chuẩn (cao 82 * 1.22 = 100px ≈ 1.30× chiều cao nhân vật!)
   ctx.fillStyle = night ? '#FFE8A6' : '#EBF8FF';
   ctx.beginPath();
-  ctx.roundRect(-w / 2 + 12, -56, 54, 42, 6);
+  ctx.roundRect(-w / 2 + 16, -78, Math.round(w * 0.44), 56, 7);
   ctx.fill();
   ctx.stroke();
   // Kệ hàng nhỏ bên trong kính
   ctx.fillStyle = sp.awning;
-  ctx.fillRect(-w / 2 + 20, -34, 14, 14);
+  ctx.fillRect(-w / 2 + 26, -46, 20, 18);
   ctx.fillStyle = '#FFD046';
-  ctx.fillRect(-w / 2 + 38, -38, 16, 18);
+  ctx.fillRect(-w / 2 + 52, -52, 22, 24);
 
   ctx.fillStyle = '#6E4C3E';
   ctx.beginPath();
-  ctx.roundRect(14, -56, 36, 56, [12, 12, 0, 0]);
+  ctx.roundRect(w * 0.10, -82, 54, 82, [16, 16, 0, 0]);
   ctx.fill();
   ctx.stroke();
+  ctx.fillStyle = night ? 'rgba(255, 224, 140, 0.34)' : 'rgba(220, 245, 255, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(w * 0.10 + 8, -72, 38, 34, [10, 10, 2, 2]);
+  ctx.fill();
   ctx.fillStyle = '#FFD046';
   ctx.beginPath();
-  ctx.arc(43, -28, 2.2, 0, Math.PI * 2);
+  ctx.arc(w * 0.10 + 44, -36, 2.8, 0, Math.PI * 2);
   ctx.fill();
 
   // Đèn lồng nhỏ treo hiên cho nhà cổ phong
   if (sp.style === 'classic') {
-    for (const lx of [-w / 2 + 8, w / 2 - 8]) {
+    for (const lx of [-w / 2 + 10, w / 2 - 10]) {
       ctx.fillStyle = '#EE4B6A';
       ctx.beginPath();
-      ctx.ellipse(lx, -62, 5, 6.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(lx, -80, 5.5, 7, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }

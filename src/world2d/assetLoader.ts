@@ -287,6 +287,37 @@ export function drawVehicleRotatingWheelIfAvailable(
   return true;
 }
 
+/**
+ * Vẽ lớp TRƯỚC cabin của xe (`vehicles/xe_<id>-front-mask.webp` nhuộm màu Chroma + `vehicles/xe_<id>-front.webp`)
+ * nằm TRÊN nhân vật & Pet đang ngồi trong khoang lái (cửa dưới, trụ kính, kính chắn gió),
+ * giúp nhân vật ngồi thật TRONG cabin ô tô / mui trần / trực thăng thay vì dán đè bên ngoài.
+ */
+export function drawVehicleFrontOverlayIfAvailable(
+  ctx: CanvasRenderingContext2D,
+  vehicleId: string,
+  paintColor: string,
+  targetW = 132,
+): boolean {
+  const frontMask = getLoadedSprite(`vehicles/xe_${vehicleId}-front-mask`);
+  const frontDetail = getLoadedSprite(`vehicles/xe_${vehicleId}-front`);
+  if (!frontMask && !frontDetail) return false;
+  const refImg = frontDetail ?? frontMask!;
+  const aspect = refImg.naturalWidth / Math.max(1, refImg.naturalHeight);
+  const drawH = targetW / Math.max(0.4, aspect);
+  if (frontMask) {
+    const tinted = getTintedMaskCanvas(frontMask, paintColor, `${vehicleId}:front:${paintColor}`);
+    if (tinted) {
+      ctx.drawImage(tinted, -targetW / 2, -drawH, targetW, drawH);
+    } else {
+      drawAnchoredSprite(ctx, frontMask, 0, 0, targetW, drawH, 0.5, 1.0);
+    }
+  }
+  if (frontDetail) {
+    drawAnchoredSprite(ctx, frontDetail, 0, 0, targetW, drawH, 0.5, 1.0);
+  }
+  return true;
+}
+
 /** Kiểm tra nhanh phương tiện đã có sprite `.webp`/`.png` tải xong chưa (để lớp Front không vẽ đè Canvas cũ). */
 export function hasVehicleSpriteLoaded(vehicleId: string): boolean {
   const mode = getVehicleChromaMode(vehicleId);

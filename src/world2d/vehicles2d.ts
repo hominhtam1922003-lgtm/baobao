@@ -6,6 +6,7 @@
 
 import type { RiderPose, VehicleControllerKind } from './types';
 import {
+  drawVehicleFrontOverlayIfAvailable,
   drawVehicleSpriteIfAvailable,
   hasVehicleSpriteLoaded,
 } from './assetLoader';
@@ -127,8 +128,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 310,
     accel: 940,
     friction: 5.8,
-    tiltAmount: 0.06,
-    bobAmp: 1.6,
+    tiltAmount: 0,
+    bobAmp: 1.3,
     riderPose: 'ride_moto',
     hideShoes: false,
     defaultColor: '#3AA6E8',
@@ -146,10 +147,14 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '15.000 Xu · 2 ghế · 28 km/h',
     actionLabel: 'Tăng ga êm',
     actionBubble: { zh: '电动车出发啦！', py: 'Diàn dòng chē chū fā la!', vi: 'Xe đạp điện lướt phố êm ru!' },
-    driverSeat: { x: -6, y: -24, scale: 0.96 },
-    passengerSeat: { x: -28, y: -27, scale: 0.9 },
-    petSeat: { x: 26, y: -34, scale: 0.78 },
+    driverSeat: { x: -11.5, y: -27.5, scale: 1.0 },
+    passengerSeat: { x: -33.5, y: -29.0, scale: 0.9 },
+    petSeat: { x: -34.0, y: -42.5, scale: 0.78 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -32.2, y: -14.8, r: 14.8 },
+      front: { x: 35.8, y: -14.8, r: 14.8 },
+    },
   },
   {
     id: 'xe-may',
@@ -206,8 +211,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 415,
     accel: 1050,
     friction: 4.6,
-    tiltAmount: 0.04,
-    bobAmp: 1.3,
+    tiltAmount: 0,
+    bobAmp: 1.15,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#8CE8D2',
@@ -225,10 +230,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '40.000 Xu · 4 ghế · 55 km/h',
     actionLabel: 'Bấm còi',
     actionBubble: { zh: '小汽车滴答走！', py: 'Xiǎo qì chē dī dā zǒu!', vi: 'Xe hơi nhỏ gọn vi vu dạo phố!' },
-    driverSeat: { x: 10, y: -15, scale: 0.88 },
-    passengerSeat: { x: -18, y: -15, scale: 0.86 },
-    petSeat: { x: -24, y: -26, scale: 0.76 },
+    driverSeat: { x: 2.0, y: -16.0, scale: 0.88 },
+    passengerSeat: { x: -30.0, y: -16.0, scale: 0.85 },
+    petSeat: { x: -30.0, y: -42.0, scale: 0.78 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -41.5, y: -15.8, r: 15.8 },
+      front: { x: 41.2, y: -15.8, r: 15.8 },
+    },
+    exhaustTip: { x: -64.0, y: -16.0 },
   },
   {
     id: 'xe-hoi',
@@ -242,8 +252,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 450,
     accel: 1150,
     friction: 4.3,
-    tiltAmount: 0.04,
-    bobAmp: 1.3,
+    tiltAmount: 0,
+    bobAmp: 1.15,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#3AB4F2',
@@ -261,10 +271,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '260 Ngọc · 4 ghế · 65 km/h',
     actionLabel: 'Bấm còi',
     actionBubble: { zh: '嘀嘀！上车一起兜风吧！', py: 'Dī dī! Shàng chē yì qǐ dōu fēng ba!', vi: 'Bíp bíp! Lên ô tô đi hóng gió nào!' },
-    driverSeat: { x: 2, y: -15, scale: 0.92 },
-    passengerSeat: { x: -24, y: -15, scale: 0.9 },
-    petSeat: { x: -25, y: -36, scale: 0.86 },
+    driverSeat: { x: 9.0, y: -17.0, scale: 0.88 },
+    passengerSeat: { x: -24.0, y: -17.0, scale: 0.85 },
+    petSeat: { x: -25.0, y: -44.0, scale: 0.78 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -45.2, y: -16.8, r: 16.8 },
+      front: { x: 46.2, y: -16.8, r: 16.8 },
+    },
+    exhaustTip: { x: -69.5, y: -13.5 },
   },
   {
     id: 'o-to-mui-tran',
@@ -278,8 +293,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 475,
     accel: 1380,
     friction: 4.1,
-    tiltAmount: 0.045,
-    bobAmp: 1.2,
+    tiltAmount: 0,
+    bobAmp: 1.1,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#FFD046',
@@ -297,10 +312,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '340 Ngọc · 4 ghế · 70 km/h',
     actionLabel: 'Hóng gió',
     actionBubble: { zh: '敞篷兜风真舒服！', py: 'Chǎng péng dōu fēng zhēn shū fu!', vi: 'Lái xe mui trần hóng gió quá đã!' },
-    driverSeat: { x: 12, y: -14, scale: 0.9 },
-    passengerSeat: { x: -20, y: -14, scale: 0.88 },
-    petSeat: { x: -24, y: -26, scale: 0.8 },
+    driverSeat: { x: -1.0, y: -15.0, scale: 0.90 },
+    passengerSeat: { x: -26.0, y: -15.0, scale: 0.86 },
+    petSeat: { x: -28.0, y: -43.0, scale: 0.80 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -42.5, y: -16.2, r: 16.2 },
+      front: { x: 43.2, y: -16.2, r: 16.2 },
+    },
+    exhaustTip: { x: -68.5, y: -13.5 },
   },
   {
     id: 'xe-ban-tai',
@@ -314,8 +334,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 425,
     accel: 820,
     friction: 4.8,
-    tiltAmount: 0.035,
-    bobAmp: 1.5,
+    tiltAmount: 0,
+    bobAmp: 1.35,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#D97706',
@@ -333,10 +353,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '380 Ngọc · 3 ghế · 58 km/h',
     actionLabel: 'Bấm còi lớn',
     actionBubble: { zh: '皮卡载满欢乐！', py: 'Pí kǎ zài mǎn huān lè!', vi: 'Xe bán tải chở đầy đồ và pet lớn!' },
-    driverSeat: { x: 14, y: -18, scale: 0.88 },
-    passengerSeat: { x: -6, y: -18, scale: 0.86 },
-    petSeat: { x: -34, y: -22, scale: 0.86 },
+    driverSeat: { x: 14.0, y: -25.0, scale: 0.88 },
+    passengerSeat: { x: -34.0, y: -22.0, scale: 0.86 },
+    petSeat: { x: -36.0, y: -51.0, scale: 0.86 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -43.0, y: -19.2, r: 19.2 },
+      front: { x: 44.5, y: -19.2, r: 19.2 },
+    },
+    exhaustTip: { x: -73.0, y: -15.5 },
   },
   {
     id: 'suv-gia-dinh',
@@ -386,8 +411,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 370,
     accel: 780,
     friction: 4.8,
-    tiltAmount: 0.03,
-    bobAmp: 1.5,
+    tiltAmount: 0,
+    bobAmp: 1.25,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#C93048',
@@ -405,10 +430,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '480 Ngọc · 4 ghế · 45 km/h',
     actionLabel: 'Còi kèn cổ',
     actionBubble: { zh: '复古风情最优雅！', py: 'Fù gǔ fēng qíng zuì yōu yǎ!', vi: 'Xe cổ Vintage dạo phố cực chất!' },
-    driverSeat: { x: 10, y: -18, scale: 0.88 },
-    passengerSeat: { x: -20, y: -18, scale: 0.86 },
-    petSeat: { x: -32, y: -26, scale: 0.78 },
+    driverSeat: { x: -3.0, y: -19.0, scale: 0.88 },
+    passengerSeat: { x: -35.0, y: -19.0, scale: 0.85 },
+    petSeat: { x: -36.0, y: -47.0, scale: 0.78 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -45.5, y: -16.8, r: 16.8 },
+      front: { x: 51.2, y: -16.8, r: 16.8 },
+    },
+    exhaustTip: { x: -73.0, y: -15.0 },
   },
   {
     id: 'xe-the-thao',
@@ -422,8 +452,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 540,
     accel: 1680,
     friction: 3.7,
-    tiltAmount: 0.055,
-    bobAmp: 1.0,
+    tiltAmount: 0,
+    bobAmp: 0.95,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#1AA3E8',
@@ -441,10 +471,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '550 Ngọc · 2 ghế · 95 km/h',
     actionLabel: 'Bật Turbo',
     actionBubble: { zh: '跑车加速冲刺啦！', py: 'Pǎo chē jiā sù chōng cì la!', vi: 'Xe thể thao bứt tốc 95 km/h!' },
-    driverSeat: { x: 8, y: -11, scale: 0.88 },
-    passengerSeat: { x: -16, y: -11, scale: 0.86 },
-    petSeat: { x: -22, y: -23, scale: 0.76 },
+    driverSeat: { x: -2.0, y: -11.0, scale: 0.84 },
+    passengerSeat: { x: -20.0, y: -11.0, scale: 0.82 },
+    petSeat: { x: -21.0, y: -38.0, scale: 0.72 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -45.8, y: -16.5, r: 16.5 },
+      front: { x: 45.2, y: -16.5, r: 16.5 },
+    },
+    exhaustTip: { x: -73.0, y: -13.0 },
   },
   {
     id: 'limousine',
@@ -496,8 +531,8 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     maxSpeed: 600,
     accel: 1850,
     friction: 3.4,
-    tiltAmount: 0.06,
-    bobAmp: 0.9,
+    tiltAmount: 0,
+    bobAmp: 0.85,
     riderPose: 'sit_car',
     hideShoes: true,
     defaultColor: '#EE3B58',
@@ -515,10 +550,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '1.200 Ngọc nạp · Huyền Thoại · 120 km/h',
     actionLabel: 'Bật Nitro',
     actionBubble: { zh: '涡轮加速！全速前进！', py: 'Wō lún jiā sù! Quán sù qián jìn!', vi: 'Siêu Xe Huyền Thoại bật Nitro 120 km/h!' },
-    driverSeat: { x: 3, y: -14, scale: 0.9 },
-    passengerSeat: { x: -23, y: -14, scale: 0.88 },
-    petSeat: { x: -24, y: -33, scale: 0.84 },
+    driverSeat: { x: -4.0, y: -5.5, scale: 0.76 },
+    passengerSeat: { x: -20.0, y: -5.5, scale: 0.74 },
+    petSeat: { x: -22.0, y: -30.5, scale: 0.66 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -49.5, y: -16.2, r: 16.2 },
+      front: { x: 42.2, y: -16.2, r: 16.2 },
+    },
+    exhaustTip: { x: -79.5, y: -12.5 },
   },
   {
     id: 'truc-thang',
@@ -890,6 +930,200 @@ export function drawBicycleGeometricWheel(
   ctx.restore();
 }
 
+/**
+ * Bánh xe cổ điển thành kem (Whitewall) + chụp mâm chrome sáng bóng (2 lớp đồng tâm tại `(0, 0)`):
+ * - Lớp tĩnh: lốp cao su + dải whitewall kem rộng cổ điển + highlight cong nửa trên cố định.
+ * - Lớp xoay (`wheelAngle`): vành trong chrome + 6 đinh tán/khía xoay nhẹ để cảm nhận chuyển động lăn thật!
+ */
+export function drawVintageWhitewallWheel(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  wheelAngle: number,
+): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Lớp 1 — Tĩnh: Lốp cao su + viền trắng kem cổ điển
+  ctx.fillStyle = '#423645';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.8, r * 0.12);
+  ctx.beginPath();
+  ctx.arc(0, 0, r - ctx.lineWidth * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dải whitewall kem ấm cổ điển
+  ctx.fillStyle = '#FFF5DC';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Highlight cong cố định trên lốp
+  ctx.strokeStyle = 'rgba(255, 250, 240, 0.28)';
+  ctx.lineWidth = Math.max(1.1, r * 0.08);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.86, -Math.PI * 0.78, -Math.PI * 0.24);
+  ctx.stroke();
+
+  // Lớp 2 — Xoay đồng tâm theo `wheelAngle`: Vành chrome + 6 ốc trang trí + nắp chụp chrome
+  ctx.save();
+  ctx.rotate(wheelAngle);
+  ctx.fillStyle = '#C6D2E2';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.25;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.48, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 6 đinh tán chrome quanh nắp chụp quay rõ nhịp lăn
+  ctx.fillStyle = '#6B768B';
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI * 2) / 6;
+    ctx.beginPath();
+    ctx.arc(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, Math.max(1.0, r * 0.06), 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Nắp chụp dome chrome trung tâm + khe chữ thập nhẹ
+  ctx.fillStyle = '#EEF4FC';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.26, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = '#9BA8BE';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.14, 0);
+  ctx.lineTo(r * 0.14, 0);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.restore();
+}
+
+/**
+ * Bánh xe thể thao / siêu xe 2 lớp đồng tâm tại `(0, 0)`:
+ * - Lớp tĩnh: lốp mỏng thể thao + heo dầu phanh cố định (đỏ cho `xe-the-thao`, vàng gold cho `sieu-xe`).
+ * - Lớp xoay (`wheelAngle`): đĩa phanh đục lỗ + mâm 5 chấu thể thao sắc nét + 5 ốc trục.
+ */
+export function drawSportCaliperWheel(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  wheelAngle: number,
+  caliperColor: string,
+): void {
+  const rimR = r * 0.74;
+  const innerRimR = r * 0.63;
+  const discR = r * 0.50;
+  const hubR = r * 0.20;
+
+  ctx.save();
+  ctx.translate(cx, cy);
+
+  // Lớp 1 — Tĩnh: Lốp thể thao viền mỏng + highlight trên
+  ctx.fillStyle = '#3B3242';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = Math.max(1.8, r * 0.11);
+  ctx.beginPath();
+  ctx.arc(0, 0, r - ctx.lineWidth * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 246, 240, 0.26)';
+  ctx.lineWidth = Math.max(1.1, r * 0.075);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.87, -Math.PI * 0.78, -Math.PI * 0.24);
+  ctx.stroke();
+
+  // Lòng mâm tối
+  ctx.fillStyle = '#343044';
+  ctx.beginPath();
+  ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Đĩa phanh kim loại tĩnh + heo dầu phanh (caliper) cố định phía sau mâm!
+  ctx.fillStyle = '#8F95A8';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.arc(0, 0, discR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Heo dầu phanh cố định nằm ở góc phải (không xoay theo mâm!)
+  ctx.fillStyle = caliperColor;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, 0, discR * 0.96, -0.58, 0.58);
+  ctx.arc(0, 0, discR * 0.56, 0.58, -0.58, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Lớp 2 — Xoay đồng tâm theo `wheelAngle`: Vành + 5 chấu thể thao + ốc trục
+  ctx.save();
+  ctx.rotate(wheelAngle);
+
+  ctx.strokeStyle = '#E6ECF7';
+  ctx.lineWidth = r * 0.11;
+  ctx.beginPath();
+  ctx.arc(0, 0, (rimR + innerRimR) * 0.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, rimR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, innerRimR, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const step = (Math.PI * 2) / 5;
+  for (let i = 0; i < 5; i++) {
+    ctx.save();
+    ctx.rotate(i * step);
+    ctx.fillStyle = '#DCE4F2';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.08, -hubR * 0.7);
+    ctx.lineTo(-r * 0.105, -innerRimR + 0.5);
+    ctx.lineTo(r * 0.105, -innerRimR + 0.5);
+    ctx.lineTo(r * 0.08, -hubR * 0.7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  ctx.fillStyle = '#F0F4FC';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.arc(0, 0, hubR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#4B465E';
+  ctx.beginPath();
+  ctx.arc(0, 0, Math.max(1.2, r * 0.075), 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
 /** Kiểm tra xe có lớp bánh xoay tách riêng để tách nhún thân xe (`chassisBob`) khỏi 2 bánh bám mặt đất. */
 export function hasSeparateVehicleWheels(id: string): boolean {
   const spec = WORLD_VEHICLE_BY_ID.get(id);
@@ -904,6 +1138,15 @@ export function drawWorldVehicleWheels(ctx: CanvasRenderingContext2D, id: string
   if (id === 'xe-dap') {
     drawBicycleGeometricWheel(ctx, rear.x, rear.y, rear.r, st.wheelAngle);
     drawBicycleGeometricWheel(ctx, front.x, front.y, front.r, st.wheelAngle);
+  } else if (id === 'xe-co-vintage') {
+    drawVintageWhitewallWheel(ctx, rear.x, rear.y, rear.r, st.wheelAngle);
+    drawVintageWhitewallWheel(ctx, front.x, front.y, front.r, st.wheelAngle);
+  } else if (id === 'xe-the-thao') {
+    drawSportCaliperWheel(ctx, rear.x, rear.y, rear.r, st.wheelAngle, '#E53955');
+    drawSportCaliperWheel(ctx, front.x, front.y, front.r, st.wheelAngle, '#E53955');
+  } else if (id === 'sieu-xe') {
+    drawSportCaliperWheel(ctx, rear.x, rear.y, rear.r, st.wheelAngle, '#F5B82E');
+    drawSportCaliperWheel(ctx, front.x, front.y, front.r, st.wheelAngle, '#F5B82E');
   } else {
     drawScooterGeometricWheel(ctx, rear.x, rear.y, rear.r, st.wheelAngle);
     drawScooterGeometricWheel(ctx, front.x, front.y, front.r, st.wheelAngle);
@@ -934,6 +1177,17 @@ export function drawVehicleContactShadows(ctx: CanvasRenderingContext2D, id: str
     ctx.ellipse(-25.0, -45.5, 9.2, 2.8, 0.04, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  } else if (id === 'xe-dap-dien') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(18, 12, 28, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(-11.5, -43.0, 10.5, 3.0, 0.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(18, 12, 28, 0.30)';
+    ctx.beginPath();
+    ctx.ellipse(-34.0, -42.5, 9.0, 2.6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   } else if (id === 'xe-dap') {
     ctx.save();
     // 1) Dưới mông/váy nhân vật trên yên da nâu
@@ -950,26 +1204,72 @@ export function drawVehicleContactShadows(ctx: CanvasRenderingContext2D, id: str
   }
 }
 
+/** Chiều rộng hiển thị chuẩn (đơn vị world-vehicle) đồng bộ giữa lớp Back và lớp Front cabin cho từng mẫu xe V4 */
+export function getVehicleSpriteTargetW(id: string): number {
+  switch (id) {
+    case 'xe-dap':
+      return 104;
+    case 'xe-dap-dien':
+      return 104;
+    case 'xe-may':
+      return 106;
+    case 'xe-hoi-nho':
+      return 136;
+    case 'xe-hoi':
+      return 152;
+    case 'o-to-mui-tran':
+      return 150;
+    case 'xe-ban-tai':
+      return 160;
+    case 'suv-gia-dinh':
+      return 156;
+    case 'xe-co-vintage':
+      return 156;
+    case 'xe-the-thao':
+      return 156;
+    case 'limousine':
+      return 192;
+    case 'sieu-xe':
+      return 162;
+    case 'truc-thang':
+      return 178;
+    case 'ngu-kiem':
+      return 142;
+    default:
+      return 132;
+  }
+}
+
 /** Vẽ lớp SAU của xe (nằm sau lưng người lái & Pet Bao — nằm trong nhóm nhún cùng thân xe). */
 export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
   const spec = WORLD_VEHICLE_BY_ID.get(id);
-  // Thu gọn xe tay ga & xe đạp đồng tỉ lệ với nhân vật Chibi (106px / 104px)
-  const spriteTargetW = id === 'xe-may' ? 106 : id === 'xe-dap' ? 104 : 132;
+  const spriteTargetW = getVehicleSpriteTargetW(id);
   // Nếu đã có sprite `.webp` chuẩn ngang 90° trong `public/vehicles/`, ưu tiên vẽ sprite (hỗ trợ Chroma 2 lớp & hue-rotate)
   if (spec && drawVehicleSpriteIfAvailable(ctx, id, st.paintColor, spec.defaultColor, spriteTargetW)) {
     if (st.night) {
       // Luồng đèn pha vàng ấm `#FFB84D` đúng vị trí đèn pha vào ban đêm
       ctx.save();
-      const hlX = id === 'xe-may' ? 30 : id === 'xe-dap' ? 30 : 42;
-      const hlY = id === 'xe-may' ? -61 : id === 'xe-dap' ? -43 : -26;
-      const beam = ctx.createLinearGradient(hlX, hlY, hlX + 125, hlY + 38);
+      const hlMap: Record<string, [number, number]> = {
+        'xe-may': [30, -61],
+        'xe-dap': [30, -43],
+        'xe-dap-dien': [28, -55],
+        'xe-hoi-nho': [64, -36],
+        'xe-hoi': [70, -34],
+        'o-to-mui-tran': [68, -32],
+        'xe-ban-tai': [74, -38],
+        'xe-co-vintage': [70, -36],
+        'xe-the-thao': [70, -28],
+        'sieu-xe': [70, -24],
+      };
+      const [hlX, hlY] = hlMap[id] ?? [42, -26];
+      const beam = ctx.createLinearGradient(hlX, hlY, hlX + 135, hlY + 38);
       beam.addColorStop(0, 'rgba(255, 210, 110, 0.52)');
       beam.addColorStop(1, 'rgba(255, 184, 77, 0)');
       ctx.fillStyle = beam;
       ctx.beginPath();
       ctx.moveTo(hlX, hlY - 6);
-      ctx.lineTo(hlX + 135, hlY - 14);
-      ctx.lineTo(hlX + 135, hlY + 62);
+      ctx.lineTo(hlX + 140, hlY - 14);
+      ctx.lineTo(hlX + 140, hlY + 62);
       ctx.lineTo(hlX, hlY + 6);
       ctx.closePath();
       ctx.fill();
@@ -1591,10 +1891,11 @@ export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, 
   ctx.restore();
 }
 
-/** Vẽ lớp TRƯỚC của xe (che gọn thân dưới người lái & Pet Bao). */
+/** Vẽ lớp TRƯỚC của xe (che gọn thân dưới người lái & Pet Bao bằng cửa xe/kính cabin). */
 export function drawWorldVehicleFront(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
-  // Khi sprite `.webp` nguyên chiếc đã được vẽ ở lớp Back (hoặc mode 2layer), không vẽ đè mảng Canvas cũ lên trên
+  // Nếu xe đã có sprite V4, vẽ lớp overlay cabin trước (`-front-mask` + `-front`) nếu có rồi return (không vẽ mảng Canvas cũ)
   if (hasVehicleSpriteLoaded(id)) {
+    drawVehicleFrontOverlayIfAvailable(ctx, id, st.paintColor, getVehicleSpriteTargetW(id));
     return;
   }
   ctx.save();

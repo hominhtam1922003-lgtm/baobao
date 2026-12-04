@@ -1925,7 +1925,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         vCtx.scale(sc, sc);
         const sepWheels = hasSeparateVehicleWheels(veh.id);
         const useSandwich =
-          (veh.id === 'xe-may' && veh.riderPose === 'ride_moto') ||
+          ((veh.id === 'xe-may' || veh.id === 'xe-dap-dien') && veh.riderPose === 'ride_moto') ||
           (veh.id === 'xe-dap' && veh.riderPose === 'ride_bike');
         const bob = sepWheels ? Math.sin(t * 14) * 1.35 : 0;
         if (sepWheels) drawWorldVehicleWheels(vCtx, veh.id, vst);
