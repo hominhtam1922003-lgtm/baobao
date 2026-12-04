@@ -48,6 +48,8 @@ import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
 import { openCharacterCreatorModal } from '../world2d/characterCreatorModal';
 import { ChatRateLimiter, validateDisplayName, type ChatChannelId } from '../world2d/chatModeration';
 import { openHospitalModal } from '../world2d/hospitalModal';
+import { openCinemaTheaterModal, openMusicCafeModal } from '../world2d/entertainmentModals';
+import { resolveBgmTrackForScene, worldBgmManager } from '../services/bgmManager';
 import { openFishingZoneView } from '../world2d/fishingZoneView';
 import { openFishShopModal } from '../world2d/fishShopModal';
 import { loadFishingState } from '../world2d/fishingState';
@@ -827,9 +829,10 @@ function ensureWorldStyles() {
     }
     .yw-hide-sm { display: inline-flex; }
     @media (max-width: 860px) {
-      .yw-hide-sm { display: none !important; }
-      .yw-scene-pill { max-width: 155px; }
-      .yw-pill { padding: 5px 9px; font-size: 11.5px; }
+      /* N-034: Giữ thanh Xu/Ngọc & nút Tài khoản hiển thị gọn trên mobile ≤860px, không ẩn hẳn! */
+      .yw-currency-bar { padding: 4px 8px; font-size: 11px; gap: 5px; }
+      .yw-scene-pill { max-width: 145px; }
+      .yw-pill { padding: 5px 8px; font-size: 11.5px; }
     }
     @media (max-width: 780px) {
       .yw-shop-layout { grid-template-columns: 1fr; }
@@ -988,7 +991,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div class="yw-health-notice" data-yw-health-notice>${VN_HEALTH_WARNING_TEXT}</div>
           </div>
           <span class="yw-pill yw-hide-sm" data-yw-speed-pill style="display:none;">Đi bộ</span>
-          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 5 Khu Phố">
+          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 10 Khu Phố & Minimap">
             <span class="yw-circle-ico is-gold">${HUD_SVG.map}</span>
             <span class="yw-circle-lbl">Bản đồ</span>
           </button>
@@ -3314,6 +3317,22 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       case 'open_fishing_lake':
         openFishingZone('west_lake');
         break;
+      case 'open_fishing_river':
+        openFishingZone('river');
+        break;
+      case 'open_fishing_sea':
+        openFishingZone('sea');
+        break;
+      case 'open_cinema':
+        openCinemaTheaterModal(openModal);
+        break;
+      case 'open_music_cafe':
+        openMusicCafeModal(openModal, {
+          playerName: learnerName,
+          onCoinsChange: (c) => updateCoinsDisplay(c),
+          onToast: showWorldToast,
+        });
+        break;
       case 'open_fish_shop': {
         let localFishState = loadFishingState();
         openFishShopModal(root, 'Tiệm Cá Hồ Tây', {
@@ -3896,10 +3915,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         </div>
         ${errMsg ? `<div style="padding:6px 10px;margin-bottom:8px;border-radius:9px;background:#FDECEF;color:#C5314E;font-size:12px;font-weight:700;">${escapeHtml(errMsg)}</div>` : ''}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
-          ${['你好！', '一起去夜市玩吗？', '你的汉服真漂亮！'].map((q) => `<button type="button" class="yw-pill yw-btn" data-dm-quick="${q}" style="padding:3px 9px;font-size:11.5px;">${q}</button>`).join('')}
+          ${['Xin chào bạn!', 'Cùng đi dạo Chợ Đêm chơi không?', 'Trang phục bạn đẹp quá!'].map((q) => `<button type="button" class="yw-pill yw-btn" data-dm-quick="${q}" style="padding:3px 9px;font-size:11.5px;">${q}</button>`).join('')}
         </div>
         <form data-dm-form style="display:flex;gap:8px;">
-          <input name="text" maxlength="120" required placeholder="Nhập tin nhắn riêng (Việt / Trung)..." style="flex:1;padding:8px 11px;border-radius:10px;border:1.5px solid #DDD3C5;font:inherit;" />
+          <input name="text" maxlength="120" required placeholder="Nhập tin nhắn riêng (tiếng Việt)..." style="flex:1;padding:8px 11px;border-radius:10px;border:1.5px solid #DDD3C5;font:inherit;" />
           <button type="submit" class="btn btn-sm btn-comm">Gửi</button>
         </form>
       `,
@@ -3907,7 +3926,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           const listEl = card.querySelector<HTMLElement>('[data-dm-list]');
           if (listEl) listEl.scrollTop = listEl.scrollHeight;
           const send = (txt: string) => {
-            const res = sendSafeDm(peerId, peerName, txt);
+            const res = sendSafeDm(peerId, peerName, txt, chatLimiter);
             if (!res.ok) {
               audioService.playSfx('err');
               errMsg = res.errorVi ?? 'Tin nhắn không hợp lệ!';
@@ -3950,14 +3969,18 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
         <div style="padding:12px;border-radius:14px;background:#F7F3EC;border:1.5px solid #E6DDD0;margin-bottom:12px;">
-          <div style="font-size:16px;font-weight:800;">${escapeHtml(quest.introZh)}</div>
-          <div style="font-size:12.5px;color:#5D5670;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;margin-top:2px;">${escapeHtml(generatePinyin(quest.introZh))}</div>
-          <div style="font-size:12.5px;color:#574E66;margin-top:5px;">${escapeHtml(quest.introVi)}</div>
+          ${
+            isChineseEnvScene(engine.getScene().id)
+              ? `<div style="font-size:16px;font-weight:800;">${escapeHtml(quest.introZh)}</div>
+                 <div style="font-size:12.5px;color:#5D5670;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;margin-top:2px;">${escapeHtml(generatePinyin(quest.introZh))}</div>`
+              : ''
+          }
+          <div style="font-size:13px;font-weight:700;color:#352832;margin-top:3px;">${escapeHtml(quest.introVi)}</div>
         </div>
         ${feedback ? `<div style="padding:7px 10px;margin-bottom:10px;border-radius:10px;background:#FFF7EB;border:1.5px solid #F59414;color:#B45309;font-size:12px;font-weight:800;">${escapeHtml(feedback)}</div>` : ''}
         ${
           curSt === 'completed'
-            ? `<div style="padding:10px;border-radius:12px;background:#E8FAF4;color:#0E7A64;font-weight:800;text-align:center;">✅ Bạn đã hoàn thành nhiệm vụ này rồi!</div>`
+            ? `<div style="padding:10px;border-radius:12px;background:#E8FAF4;color:#0E7A64;font-weight:800;text-align:center;">Bạn đã hoàn thành nhiệm vụ này rồi!</div>`
             : quest.kind === 'quiz_talk' && quest.quizChoices
               ? `
             <div style="font-weight:700;font-size:13px;margin-bottom:8px;">${escapeHtml(quest.quizQuestionVi ?? '')}</div>
@@ -3965,13 +3988,12 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               ${order.map((i) => `<button type="button" class="btn btn-soft" data-q-ans="${escapeHtml(quest.quizChoices![i])}" style="justify-content:flex-start;">${escapeHtml(quest.quizChoices![i])}</button>`).join('')}
             </div>`
               : curSt === 'ready'
-                ? `<button type="button" class="btn btn-comm" data-q-deliver style="width:100%;justify-content:center;">🎁 Giao đồ & Nhận +${quest.rewardXu} Xu!</button>`
+                ? `<button type="button" class="btn btn-comm" data-q-deliver style="width:100%;justify-content:center;">Giao đồ &amp; Nhận +${quest.rewardXu} Xu!</button>`
                 : curSt === 'active'
-                  ? `<div style="display:flex;gap:8px;flex-wrap:wrap;">
-                      <button type="button" class="btn btn-sm btn-comm" data-q-open-food>🍡 Mở Xe Hàng Rong mua món ngay</button>
-                      <span style="font-size:12px;color:#6A637B;align-self:center;">Mua xong quay lại gặp ${escapeHtml(npcName)} nhận thưởng!</span>
+                  ? `<div style="padding:10px 12px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F5C443;font-size:12.5px;color:#5C4033;">
+                      <strong>Chỉ đường (B6):</strong> Hãy đi tới đúng xe hàng rong ở <strong>Khu Người Hoa</strong> hoặc <strong>Chợ Đêm</strong> mua món mới sau khi nhận nhiệm vụ, rồi mang quay lại gặp <strong>${escapeHtml(npcName)}</strong> để trả thưởng!
                     </div>`
-                  : `<button type="button" class="btn btn-comm" data-q-accept style="width:100%;justify-content:center;">✨ Nhận Nhiệm Vụ (+${quest.rewardXu} Xu)</button>`
+                  : `<button type="button" class="btn btn-comm" data-q-accept style="width:100%;justify-content:center;">Nhận Nhiệm Vụ (+${quest.rewardXu} Xu)</button>`
         }
       `,
         (card) => {
@@ -4032,7 +4054,6 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     const npcAllowZh = isChineseEnvScene(engine.getScene().id) && /[\u4e00-\u9fff]/.test(ph.zh);
     const canRide = engine.getScene().allowVehicles && !npc.def.isPandaNpc;
     const questInfo = getNpcQuestStatus(npc.def.id);
-    const friendAdded = isLocalFriend(npc.def.id);
 
     pop.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -4069,17 +4090,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         }
         ${canRide ? `<button type="button" class="btn btn-sm btn-read" data-npc-ride style="gap:4px;">${HUD_SVG.garage}<span>Mời lên xe</span></button>` : ''}
         ${npc.def.actionOnTalk ? `<button type="button" class="btn btn-sm btn-comm" data-npc-act style="gap:4px;">${HUD_SVG.sparkle}<span>Tương tác</span></button>` : ''}
-        <button type="button" class="btn btn-sm ${friendAdded ? 'btn-soft' : 'btn-vocab'}" data-npc-friend>${friendAdded ? '✓ Đã kết bạn' : '+ Kết bạn'}</button>
-        <button type="button" class="btn btn-sm btn-read" data-npc-dm style="gap:4px;">${HUD_SVG.chat}<span>Nhắn riêng</span></button>
         <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>Vẫy tay</button>
         <button type="button" class="btn btn-sm btn-soft" data-npc-dance>Nhảy cùng</button>
-      </div>
-      <div style="margin-top:8px;padding-top:6px;border-top:1px dashed #D6C7B2;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#6A637B;gap:8px;">
-        <span style="display:inline-flex;align-items:center;gap:4px;">${HUD_SVG.shield}<span>An toàn Safe-Chat</span></span>
-        <div style="display:inline-flex;align-items:center;gap:10px;">
-          <button type="button" data-npc-block style="background:none;border:none;color:#6B7280;font-weight:700;cursor:pointer;padding:0;">${blockedUsers.has(npc.def.id) ? 'Bỏ chặn' : 'Chặn'}</button>
-          <button type="button" data-npc-report style="background:none;border:none;color:#C5314E;font-weight:700;cursor:pointer;padding:0;display:inline-flex;align-items:center;gap:3px;">${HUD_SVG.flag}<span>Báo cáo</span></button>
-        </div>
       </div>
     `;
 
@@ -4139,7 +4151,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     pop.querySelector('[data-npc-act]')?.addEventListener('click', () => {
       const act = npc.def.actionOnTalk;
       closeNpcPopup();
-      if (act) handleStationAction(act);
+      if (act) {
+        // B3: Tìm đúng station gần NPC nhất cùng action để truyền vendorKind (mở đúng thực đơn của xe đó!)
+        const matchedStation = engine
+          .getScene()
+          .stations.filter((st) => st.action === act)
+          .sort((a, b) => Math.abs(a.x - npc.x) - Math.abs(b.x - npc.x))[0];
+        handleStationAction(act, matchedStation);
+      }
     });
     pop.querySelector('[data-npc-wave]')?.addEventListener('click', () => {
       engine.reactNpc(npc.def.id, 'wave');
@@ -4192,8 +4211,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         closeNpcPopup();
         const shortName = scene.nameVi.replace(/^Nội thất · /, '');
         scenePill.textContent = shortName;
-        scenePill.title = `${scene.nameVi} (${scene.nameZh})`;
+        // B1.6: Tooltip ngoài 2 khu phép CHỈ hiện tiếng Việt thuần
+        scenePill.title = isChineseEnvScene(scene.id) && scene.nameZh ? `${scene.nameVi} (${scene.nameZh})` : scene.nameVi;
         syncDeliveryBar();
+        worldBgmManager.playTrack(resolveBgmTrackForScene(scene.id, engine.getDayPeriod() === 'night', false));
         if (scene.id === 'int_home') {
           launchHouseInterior(null);
         }
@@ -4789,7 +4810,23 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   };
   (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa = qaBridge;
 
+  // N-069: Phím Escape đóng ngay modal, popup NPC hoặc hộp chat đang mở
+  const onGlobalEscape = (ev: KeyboardEvent) => {
+    if (ev.key !== 'Escape') return;
+    if (activeModalEl) {
+      closeModal();
+    } else if (npcPopupEl) {
+      closeNpcPopup();
+    } else if (safeChatOpen) {
+      safeChatOpen = false;
+      chatDrawer.classList.remove('is-open');
+    }
+  };
+  window.addEventListener('keydown', onGlobalEscape);
+
   return () => {
+    window.removeEventListener('keydown', onGlobalEscape);
+    worldBgmManager.fadeOutAndStop();
     window.clearInterval(complianceHeartbeatId);
     under18CutoffEl?.remove();
     delete (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa;

@@ -4,6 +4,7 @@
  */
 
 import { audioService } from '../services/audioPlayer';
+import { worldBgmManager } from '../services/bgmManager';
 import {
   deleteCurrentAccount,
   getCurrentCloudUser,
@@ -163,8 +164,18 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
                 </div>
               </div>
               <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;justify-content:space-between;align-items:center;">
-                <span style="font-weight:800;font-size:13.5px;">🔊 Âm thanh hiệu ứng game & bài học</span>
+                <span style="font-weight:800;font-size:13.5px;">Âm thanh hiệu ứng game &amp; bài học</span>
                 <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>${settings.sfxEnabled ? 'Đang BẬT' : 'Đang TẮT'}</button>
+              </div>
+              <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;flex-direction:column;gap:8px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span style="font-weight:800;font-size:13.5px;">Nhạc nền theo khu (BGM — ACE Original)</span>
+                  <button type="button" class="btn btn-sm ${worldBgmManager.getSettings().enabled ? 'btn-read' : 'btn-soft'}" data-toggle-bgm>${worldBgmManager.getSettings().enabled ? 'Đang BẬT' : 'Đang TẮT'}</button>
+                </div>
+                <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:#574E66;">
+                  <span>Âm lượng nhạc nền:</span>
+                  <input type="range" min="0" max="100" value="${Math.round(worldBgmManager.getSettings().volume * 100)}" data-bgm-vol style="flex:1;" />
+                </label>
               </div>
               <div style="padding:12px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;font-size:12.5px;color:#5C4033;">
                 <strong>Phân loại độ tuổi (NĐ 147/2024):</strong> ${escapeHtml(
@@ -357,6 +368,14 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
       const updated = await saveSettings({ sfxEnabled: !settings.sfxEnabled });
       applySettingsToDocument(updated);
       void render(card);
+    });
+    card.querySelector('[data-toggle-bgm]')?.addEventListener('click', () => {
+      worldBgmManager.setEnabled(!worldBgmManager.getSettings().enabled);
+      void render(card);
+    });
+    card.querySelector<HTMLInputElement>('[data-bgm-vol]')?.addEventListener('input', (ev) => {
+      const val = Number((ev.currentTarget as HTMLInputElement).value) / 100;
+      worldBgmManager.setVolume(val);
     });
     card.querySelector('[data-open-legal-doc]')?.addEventListener('click', () => {
       openLegalModal('terms');

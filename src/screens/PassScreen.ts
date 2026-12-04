@@ -312,7 +312,7 @@ export async function renderPassScreen(root: HTMLElement): Promise<() => void> {
         <div class="pass-hero-left">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
             <span class="chip" style="background:linear-gradient(135deg,#262A56,#3F37C9);color:#FFD166;border-color:#FFD166;font-size:12px;">
-              🌙 ${escapeHtml(season.titleZh)} — Còn ${season.daysRemaining} ngày
+              ${escapeHtml(season.titleVi)} — Còn ${season.daysRemaining} ngày
             </span>
             <span class="chip" style="background:${passActive ? 'var(--read-soft)' : 'var(--review-soft)'};border-color:${passActive ? 'var(--read)' : 'var(--review)'};font-size:12px;">
               ${passActive ? '✅ Đã mở Pass Tháng' : '🎟️ Chưa mở Pass Tháng'}

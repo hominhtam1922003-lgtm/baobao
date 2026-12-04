@@ -1009,7 +1009,7 @@ export function drawFishShopStall(
   ctx.fill();
   ctx.stroke();
 
-  // Biển hiệu gỗ treo giữa mái: 渔具鱼市
+  // Biển hiệu gỗ treo giữa mái: TIỆM CÁ (B1: 100% tiếng Việt ngoài 2 khu phép)
   ctx.fillStyle = '#4A2E20';
   ctx.strokeStyle = '#F5C451';
   ctx.lineWidth = 2.4;
@@ -1019,10 +1019,10 @@ export function drawFishShopStall(
   ctx.stroke();
 
   ctx.fillStyle = '#FFE7A3';
-  ctx.font = '800 13px "Noto Sans SC", "Segoe UI", sans-serif';
+  ctx.font = '800 13px "Baloo 2", "Segoe UI", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('渔具鱼市', 0, -106);
+  ctx.fillText('TIỆM CÁ', 0, -106);
 
   // 2 đèn lồng đỏ treo 2 góc mái (phát sáng ấm vào ban đêm)
   for (const lx of [-88, 88]) {

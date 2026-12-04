@@ -163,7 +163,8 @@ export function drawDistrictSkyline(a: ArtDrawContext) {
     const span = 148;
     const start = Math.floor((camX * 0.34) / span) - 1;
     const cnt = Math.ceil(viewW / span) + 3;
-    const signs = ['美食', '火锅', '烧烤', '茶饮', '夜市', '小吃'];
+    // B1.2: Biển neon Chợ Đêm thuần tiếng Việt (ngoài Khu Người Hoa / Khu Học)
+  const signs = ['Ẩm Thực', 'Đồ Nướng', 'Trà Chanh', 'Chợ Đêm', 'Ăn Vặt', 'Bánh Kếp'];
     for (let i = start; i < start + cnt; i++) {
       const mx = i * span - camX * 0.34;
       const s = Math.abs((i * 29 + 5) % 6);

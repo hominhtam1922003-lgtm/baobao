@@ -27,21 +27,35 @@ export interface WalkableBounds {
 export const PLAYER_HALF_X = 18;
 export const PLAYER_HALF_LANE = 0.04;
 
-export function getSceneWalkableBounds(scene: WorldSceneDef): WalkableBounds {
+/**
+ * A4 (bổ sung mặt đường/vỉa hè):
+ * - Nội thất: trừ dải tường phía sau (`minLane = 0.22..0.92`).
+ * - Phố ngoài trời: tách riêng 2 vùng rõ rệt:
+ *   - Người đi bộ (`!mountedVehicle`): đi trên vỉa hè (`lane 0.10..0.46`), không lấn mặt đường nhựa.
+ *   - Xe cộ (`mountedVehicle`): chạy trên mặt đường nhựa 2 làn (`lane 0.48..0.93`, đổi làn & vượt tự do).
+ */
+export function getSceneWalkableBounds(scene: WorldSceneDef, mountedVehicle = false): WalkableBounds {
   if (scene.kind === 'interior') {
     return {
       minX: 60,
       maxX: Math.max(120, scene.width - 60),
-      // Không cho đi trèo lên dải tường & chân tường phía sau
       minLane: 0.22,
       maxLane: 0.92,
+    };
+  }
+  if (mountedVehicle) {
+    return {
+      minX: 48,
+      maxX: Math.max(120, scene.width - 48),
+      minLane: 0.48,
+      maxLane: 0.93,
     };
   }
   return {
     minX: 48,
     maxX: Math.max(120, scene.width - 48),
     minLane: 0.1,
-    maxLane: 0.93,
+    maxLane: 0.46,
   };
 }
 

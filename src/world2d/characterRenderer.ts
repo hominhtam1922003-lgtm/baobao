@@ -2541,18 +2541,23 @@ export function drawChibiCharacter(
   const isSeated = opts.pose === 'sit_car';
   const isBike = opts.pose === 'ride_bike';
   const isMoto = opts.pose === 'ride_moto';
+  const isFloat = opts.pose === 'float';
   const isRiding = isBike || isMoto;
+  const isVehiclePose = isSeated || isRiding || isFloat;
 
-  const stride = opts.walking ? Math.sin(t * 11) : 0;
+  // N-116: Khi ở tư thế bay `float` (Phi Kiếm) tuyệt đối KHÔNG bước đi trên không; đứng 1 chân trước 1 chân sau hơi nghiêng tới trước
+  const stride = isFloat ? 0 : opts.walking ? Math.sin(t * 11) : 0;
   const pedalPhase = opts.pedalAngle ?? (opts.walking ? t * 10 : 0);
   let bobY = isBike
     ? Math.sin(pedalPhase * 2) * -1.1
     : isMoto
       ? (opts.walking ? Math.sin(t * 24) * 0.45 : 0)
-      : opts.walking
-        ? -Math.abs(Math.sin(t * 11)) * 4.2
-        : Math.sin(t * 3) * 1.0;
-  let bodyTilt = isMoto ? 0.06 : isBike ? 0.03 : 0;
+      : isFloat
+        ? Math.sin(t * 3.8) * 1.3
+        : opts.walking
+          ? -Math.abs(Math.sin(t * 11)) * 4.2
+          : Math.sin(t * 3) * 1.0;
+  let bodyTilt = isMoto ? 0.06 : isFloat ? 0.08 : isBike ? 0.03 : 0;
 
   if (emote === 'dance') {
     bobY = -Math.abs(Math.sin(t * 9)) * 6.5;
@@ -2586,7 +2591,8 @@ export function drawChibiCharacter(
   // === CHUẨN LOGIC 180° KHI QUAY RA SAU ('up') ===
   // Tay trái (`prop`) đảo sang TRÁI (-16.2), Tay phải (`rightProp`) đảo sang PHẢI (+16.2),
   // Đồ 2 tay (`twoHandProp`) nằm trước ngực -> vẽ PHÍA SAU thân & phụ kiện lưng khi quay Sau!
-  if (spriteDir === 'up' && !opts.hideProp && !isSeated && !isRiding) {
+  // N-116: Ẩn toàn bộ vật cầm tay ở MỌI tư thế xe (kể cả `float`) ở tầng renderer, không phụ thuộc nơi gọi
+  if (spriteDir === 'up' && !opts.hideProp && !isVehiclePose) {
     if (hasTwoHand) {
       drawTwoHandProp(ctx, twoHandProp, 'up');
     } else {
@@ -3057,7 +3063,7 @@ export function drawChibiCharacter(
   }
 
   if (spriteDir === 'side') {
-    const holdingProp = !opts.hideProp && !isSeated && !isRiding && cfg.prop !== 'none';
+    const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
     const frontArmAngle = isRiding
       ? -1.06
       : isSeated
@@ -3165,7 +3171,7 @@ export function drawChibiCharacter(
   }
 
   // Đồ cầm tay cho hướng Trước & Ngang (hướng Ngang đặt khớp bàn tay vươn trước!)
-  if (spriteDir !== 'up' && !opts.hideProp && !isSeated && !isRiding) {
+  if (spriteDir !== 'up' && !opts.hideProp && !isVehiclePose) {
     if (hasTwoHand) {
       drawTwoHandProp(ctx, twoHandProp, spriteDir);
     } else {
@@ -3694,10 +3700,15 @@ export function drawSpecialPandaNpc(
       ctx.lineTo(side * 14, -25);
       ctx.stroke();
     }
-    ctx.fillStyle = INK;
-    ctx.font = '800 7px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('王', 0, -32.5);
+    // B1.6: Không vẽ chữ Hán '王' lên trán pet hổ — thay bằng 2 vệt vằn hổ tự nhiên
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -34.5);
+    ctx.lineTo(4, -34.5);
+    ctx.moveTo(-3, -31.5);
+    ctx.lineTo(3, -31.5);
+    ctx.stroke();
   }
 
   const blink = time % 4.1 > 3.95;

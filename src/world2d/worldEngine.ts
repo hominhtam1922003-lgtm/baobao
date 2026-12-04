@@ -187,6 +187,8 @@ export class WorldEngine {
   private playerAltVel = 0;
   private wheelAngle = 0;
   private boostTimer = 0;
+  private boostCooldownUntil = 0; // N-019: cooldown 2,5 giây chống spam Space boost vĩnh viễn
+  private npcLastGreetedAt = new Map<string, number>(); // B2: trigger tự chào khi tới gần
   private playerEmote: WorldEmote = 'none';
   private playerEmoteUntil = 0;
   private playerBubble: WorldSpeechBubble | null = null;
@@ -545,8 +547,11 @@ export class WorldEngine {
 
   public triggerPrimaryAction() {
     if (this.mounted) {
+      // N-019: Cooldown 2,5 giây cho boost (không còn spam Space tăng tốc vĩnh viễn)
+      if (this.time < this.boostCooldownUntil) return;
       const veh = this.getActiveVehicle();
       this.boostTimer = 0.75;
+      this.boostCooldownUntil = this.time + 2.5;
       if (veh.controller === 'fly') {
         this.playerAlt = Math.min(this.maxFlyAltitude(), this.playerAlt + 24);
       } else {
@@ -1038,12 +1043,14 @@ export class WorldEngine {
           ? this.playerLane
           : this.playerLane + iy * 0.72 * dt;
       const ignoreObs = veh.controller === 'fly' && this.playerAlt > 28;
+      // A4: Xe cộ di chuyển trên vùng mặt đường nhựa 2 làn (`getSceneWalkableBounds(scene, true)`)
+      const roadBounds = getSceneWalkableBounds(this.scene, true);
       const colRes = resolveMovementWithCollision(
         this.playerX,
         this.playerLane,
         nextX,
         nextLane,
-        this.sceneBounds,
+        roadBounds,
         this.sceneColliders,
         ignoreObs,
       );
@@ -1115,12 +1122,14 @@ export class WorldEngine {
       }
       const desiredX = this.playerX + this.playerVx * dt;
       const desiredLane = this.playerLane + this.playerVy * dt;
+      // A4: Người đi bộ đi trên vỉa hè (`getSceneWalkableBounds(scene, false)`)
+      const walkBounds = getSceneWalkableBounds(this.scene, false);
       const walkRes = resolveMovementWithCollision(
         this.playerX,
         this.playerLane,
         desiredX,
         desiredLane,
-        this.sceneBounds,
+        walkBounds,
         this.sceneColliders,
         false,
       );
@@ -1230,7 +1239,7 @@ export class WorldEngine {
       this.cb.onNearbyChange?.(nextNear);
     }
 
-    // NPCs
+    // NPCs (B2 trigger tự chào khi tới gần + B4 cư dân đi 2 trục 4 hướng)
     for (const npc of this.npcs) {
       if (npc.ridingPlayer) {
         npc.x = this.playerX;
@@ -1241,6 +1250,11 @@ export class WorldEngine {
       }
       if (npc.vx !== 0) {
         npc.x += npc.vx * dt;
+        // B4: Cư dân đi tự do 2 trục (nhẹ nhàng chuyển làn trên vỉa hè & quay hướng trước/sau khi dừng ngắm)
+        const targetLane = 0.18 + 0.16 * (0.5 + 0.5 * Math.sin(this.time * 0.45 + npc.homeX * 0.01));
+        if (!npc.def.vehicleId && this.scene.kind === 'street') {
+          npc.lane += (targetLane - npc.lane) * Math.min(1, 0.8 * dt);
+        }
         if (npc.x > npc.homeX + npc.def.walkRange) {
           npc.vx = -Math.abs(npc.vx);
           npc.dir = 'left';
@@ -1249,13 +1263,24 @@ export class WorldEngine {
           npc.dir = 'right';
         }
       }
-      if (npc.bubble && this.time > npc.bubble.until) {
+      // B2: Trigger khoảng cách — khi người chơi bước lại gần ≤115px, NPC quay mặt & chào bằng câu ngẫu nhiên
+      const distToPlayer = Math.abs(npc.x - this.playerX);
+      const lastGreet = this.npcLastGreetedAt.get(npc.def.id) ?? -99;
+      if (distToPlayer < 115 && this.time - lastGreet > 18 && npc.def.phrases.length > 0) {
+        this.npcLastGreetedAt.set(npc.def.id, this.time);
+        npc.dir = this.playerX >= npc.x ? 'right' : 'left';
+        const pickIdx = Math.floor(Math.random() * npc.def.phrases.length);
+        npc.bubble = { ...npc.def.phrases[pickIdx], until: this.time + 4.2 };
+      } else if (npc.bubble && this.time > npc.bubble.until) {
         npc.bubble = null;
         npc.nextTalkAt = this.time + 5 + Math.random() * 5;
       } else if (!npc.bubble && this.time > npc.nextTalkAt && npc.def.phrases.length > 0) {
-        const ph = npc.def.phrases[npc.phraseIdx % npc.def.phrases.length];
-        npc.phraseIdx++;
-        npc.bubble = { ...ph, until: this.time + 4.5 };
+        // B2: Luân phiên ngẫu nhiên câu thoại thay vì chỉ lặp cứng câu 1
+        const pickIdx = npc.def.phrases.length > 1
+          ? Math.floor(Math.random() * npc.def.phrases.length)
+          : 0;
+        npc.phraseIdx = pickIdx + 1;
+        npc.bubble = { ...npc.def.phrases[pickIdx], until: this.time + 4.5 };
       }
       if (npc.emote !== 'none' && this.time > npc.emoteUntil) npc.emote = 'none';
     }
@@ -1512,7 +1537,8 @@ export class WorldEngine {
       drawChibiCharacter(ctx, this.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
-        walking: Math.abs(this.playerVx) > 8,
+        // N-116: Chỉ đạp chân khi đi Xe Đạp (`ride_bike`), KHÔNG bước đi trên không khi cưỡi/bay!
+        walking: veh.riderPose === 'ride_bike' && Math.abs(this.playerVx) > 8,
         pedalAngle: this.wheelAngle * faceSign * 1.15,
         time: this.time,
         emote: this.playerEmote,

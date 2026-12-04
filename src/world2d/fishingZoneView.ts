@@ -27,7 +27,6 @@ import {
   type FishingServerState,
 } from '../services/fishingApi';
 import { drawChibiCharacter } from './characterRenderer';
-import { resolveDisplayPinyin } from './pinyinEngine';
 import {
   DEFAULT_FEMALE_AVATAR,
   DEFAULT_MALE_AVATAR,
@@ -43,6 +42,7 @@ import {
   FISHING_LINES,
   FISHING_ROD_BY_ID,
   FISHING_RODS,
+  rollFishingJunk,
   type BaitId,
   type FishRarity,
   type FishZone,
@@ -170,7 +170,8 @@ interface AnglerNpc {
   phase: number;
 }
 
-function buildAnglerNpcs(): AnglerNpc[] {
+/** D3.2: Bộ NPC bạn câu RIÊNG BIỆT cho từng khu (Hồ Tây · Bến Sông · Vịnh Biển) — đổi khu không "bay theo"! */
+function buildAnglerNpcsForZone(activeZone: FishZone): AnglerNpc[] {
   const m = (patch: Partial<ChibiAvatarConfig>): ChibiAvatarConfig => ({
     ...DEFAULT_MALE_AVATAR,
     prop: 'none',
@@ -184,24 +185,33 @@ function buildAnglerNpcs(): AnglerNpc[] {
     ...patch,
   });
 
+  if (activeZone === 'river') {
+    return [
+      { id: 'rv_an_1', name: 'Chú Sáu Sông', x: 190, y: 310, dir: 'right', rodDirX: 1, rodId: 'rod_2', bobberDx: 122, bobberDy: 8, avatar: m({ outfit: 'kungfu_jade', hat: 'bamboo_hat' }), phraseIdx: 1, phase: 0.4 },
+      { id: 'rv_an_2', name: 'Hà Mi', x: 478, y: 465, dir: 'right', rodDirX: 1, rodId: 'rod_3', bobberDx: 112, bobberDy: 6, avatar: f({ outfit: 'street_pink', hairStyle: 'ponytail' }), phraseIdx: 2, phase: 1.7 },
+      { id: 'rv_an_3', name: 'Quang Huy', x: 800, y: 420, dir: 'left', rodDirX: -1, rodId: 'rod_4', bobberDx: -108, bobberDy: -10, avatar: m({ outfit: 'school_navy', hairStyle: 'boy_short' }), phraseIdx: 5, phase: 2.3 },
+      { id: 'rv_an_4', name: 'Thảo Vy', x: 1122, y: 490, dir: 'left', rodDirX: -1, rodId: 'rod_5', bobberDx: -105, bobberDy: 10, avatar: f({ outfit: 'hanfu_sakura', hat: 'sakura_bow' }), phraseIdx: 6, phase: 3.2 },
+      { id: 'rv_an_5', name: 'Đức Anh', x: 950, y: 706, dir: 'up', rodDirX: -1, rodId: 'rod_3', bobberDx: -46, bobberDy: -94, avatar: m({ outfit: 'hoodie_panda' }), phraseIdx: 3, phase: 0.9 },
+    ];
+  }
+
+  if (activeZone === 'sea') {
+    return [
+      { id: 'se_an_1', name: 'Thuyền Trưởng Hải', x: 188, y: 370, dir: 'right', rodDirX: 1, rodId: 'rod_7', bobberDx: 132, bobberDy: 4, avatar: m({ outfit: 'detective_trench', hat: 'crown' }), phraseIdx: 4, phase: 0.5 },
+      { id: 'se_an_2', name: 'San Hô', x: 478, y: 390, dir: 'left', rodDirX: -1, rodId: 'rod_6', bobberDx: -104, bobberDy: -14, avatar: f({ outfit: 'hanfu_midnight', hat: 'cat_ears_bell' }), phraseIdx: 7, phase: 1.9 },
+      { id: 'se_an_3', name: 'Nam Phong', x: 800, y: 520, dir: 'right', rodDirX: 1, rodId: 'rod_8', bobberDx: 118, bobberDy: 8, avatar: m({ outfit: 'street_cyber', hairStyle: 'wolf_cut' }), phraseIdx: 0, phase: 2.8 },
+      { id: 'se_an_4', name: 'Khánh Linh', x: 1122, y: 410, dir: 'right', rodDirX: 1, rodId: 'rod_5', bobberDx: 116, bobberDy: -8, avatar: f({ outfit: 'dunhuang_silk', hairStyle: 'wavy_princess' }), phraseIdx: 2, phase: 3.6 },
+      { id: 'se_an_5', name: 'Tuấn Biển', x: 1250, y: 706, dir: 'up', rodDirX: 1, rodId: 'rod_7', bobberDx: 36, bobberDy: -92, avatar: m({ outfit: 'tang_gold', hat: 'dragon_band' }), phraseIdx: 1, phase: 1.2 },
+    ];
+  }
+
   return [
-    // Bờ trái (3 người câu quay sang phải)
-    { id: 'an_1', name: 'Thiên Khánh', x: 188, y: 270, dir: 'right', rodDirX: 1, rodId: 'rod_2', bobberDx: 120, bobberDy: 8, avatar: m({ outfit: 'kungfu_jade', hat: 'bamboo_hat' }), phraseIdx: 0, phase: 0.2 },
-    { id: 'an_2', name: 'Ly Xinh', x: 186, y: 410, dir: 'right', rodDirX: 1, rodId: 'rod_4', bobberDx: 132, bobberDy: 10, avatar: f({ outfit: 'hanfu_sakura', hairStyle: 'long_hanfu', hat: 'sakura_bow' }), phraseIdx: 3, phase: 1.5 },
-    { id: 'an_3', name: 'Minh Khôi', x: 192, y: 560, dir: 'right', rodDirX: 1, rodId: 'rod_5', bobberDx: 125, bobberDy: -6, avatar: m({ outfit: 'street_cyber', hairStyle: 'wolf_cut' }), phraseIdx: 2, phase: 2.8 },
-    // Cầu gỗ 1 (2 người)
-    { id: 'an_4', name: 'Bình An', x: 478, y: 398, dir: 'left', rodDirX: -1, rodId: 'rod_7', bobberDx: -102, bobberDy: -16, avatar: m({ outfit: 'royal_scholar', hat: 'crown' }), phraseIdx: 1, phase: 0.9 },
-    { id: 'an_5', name: 'Tiểu Vy', x: 478, y: 530, dir: 'right', rodDirX: 1, rodId: 'rod_3', bobberDx: 112, bobberDy: 4, avatar: f({ outfit: 'street_pink', hairStyle: 'twin_tails' }), phraseIdx: 7, phase: 3.1 },
-    // Cầu gỗ 2 (2 người)
-    { id: 'an_6', name: 'Hoàng Long', x: 800, y: 378, dir: 'right', rodDirX: 1, rodId: 'rod_8', bobberDx: 118, bobberDy: -22, avatar: m({ outfit: 'tang_gold', hat: 'dragon_band' }), phraseIdx: 4, phase: 2.1 },
-    { id: 'an_7', name: 'An Nhiên', x: 800, y: 500, dir: 'left', rodDirX: -1, rodId: 'rod_4', bobberDx: -108, bobberDy: 8, avatar: f({ outfit: 'qipao_red', hairStyle: 'ponytail' }), phraseIdx: 0, phase: 4.0 },
-    // Cầu gỗ 3 (2 người)
-    { id: 'an_8', name: 'Mỹ Hạnh', x: 1122, y: 404, dir: 'left', rodDirX: -1, rodId: 'rod_6', bobberDx: -104, bobberDy: -8, avatar: f({ outfit: 'hanfu_midnight', hat: 'cat_ears_bell' }), phraseIdx: 2, phase: 1.1 },
-    { id: 'an_9', name: 'Tuấn Kiệt', x: 1122, y: 545, dir: 'right', rodDirX: 1, rodId: 'rod_5', bobberDx: 116, bobberDy: 10, avatar: m({ outfit: 'detective_trench', hairStyle: 'side_part' }), phraseIdx: 7, phase: 3.7 },
-    // Bờ trên & bờ dưới (3 người — tránh góc trên trái để không bị HUD che)
-    { id: 'an_10', name: 'Gia Bảo', x: 930, y: 120, dir: 'down', rodDirX: 1, rodId: 'rod_3', bobberDx: 55, bobberDy: 95, avatar: m({ outfit: 'school_navy', hairStyle: 'boy_short' }), phraseIdx: 3, phase: 2.5 },
-    { id: 'an_11', name: 'Ngọc Lan', x: 960, y: 706, dir: 'up', rodDirX: -1, rodId: 'rod_6', bobberDx: -48, bobberDy: -92, avatar: f({ outfit: 'dunhuang_silk', hairStyle: 'wavy_princess' }), phraseIdx: 1, phase: 0.4 },
-    { id: 'an_12', name: 'Đô Đô', x: 1265, y: 706, dir: 'up', rodDirX: 1, rodId: 'rod_7', bobberDx: 36, bobberDy: -94, avatar: m({ outfit: 'hoodie_panda', hat: 'crown' }), phraseIdx: 4, phase: 1.9 },
+    { id: 'wl_an_1', name: 'Thiên Khánh', x: 188, y: 270, dir: 'right', rodDirX: 1, rodId: 'rod_2', bobberDx: 120, bobberDy: 8, avatar: m({ outfit: 'kungfu_jade', hat: 'bamboo_hat' }), phraseIdx: 0, phase: 0.2 },
+    { id: 'wl_an_2', name: 'Ly Xinh', x: 186, y: 455, dir: 'right', rodDirX: 1, rodId: 'rod_4', bobberDx: 132, bobberDy: 10, avatar: f({ outfit: 'hanfu_sakura', hairStyle: 'long_hanfu', hat: 'sakura_bow' }), phraseIdx: 3, phase: 1.5 },
+    { id: 'wl_an_3', name: 'Bình An', x: 478, y: 408, dir: 'left', rodDirX: -1, rodId: 'rod_7', bobberDx: -102, bobberDy: -16, avatar: m({ outfit: 'royal_scholar', hat: 'crown' }), phraseIdx: 1, phase: 0.9 },
+    { id: 'wl_an_4', name: 'An Nhiên', x: 800, y: 495, dir: 'left', rodDirX: -1, rodId: 'rod_4', bobberDx: -108, bobberDy: 8, avatar: f({ outfit: 'qipao_red', hairStyle: 'ponytail' }), phraseIdx: 0, phase: 4.0 },
+    { id: 'wl_an_5', name: 'Gia Bảo', x: 930, y: 120, dir: 'down', rodDirX: 1, rodId: 'rod_3', bobberDx: 55, bobberDy: 95, avatar: m({ outfit: 'school_navy', hairStyle: 'boy_short' }), phraseIdx: 3, phase: 2.5 },
+    { id: 'wl_an_6', name: 'Ngọc Lan', x: 960, y: 706, dir: 'up', rodDirX: -1, rodId: 'rod_6', bobberDx: -48, bobberDy: -92, avatar: f({ outfit: 'dunhuang_silk', hairStyle: 'wavy_princess' }), phraseIdx: 1, phase: 0.4 },
   ];
 }
 
@@ -357,7 +367,7 @@ export function openFishingZoneView(
   // Hitbox nút loa trên bong bóng thoại NPC đang hiện (để bấm nghe phát âm tiếng Trung!)
   let activeNpcSpeakerHitbox: { x: number; y: number; r: number; zh: string } | null = null;
   let guestTooltipOpen = false;
-  const npcs = buildAnglerNpcs();
+  let npcs = buildAnglerNpcsForZone(zone);
   const keys = new Set<string>();
   let activeSubModalCleanup: (() => void) | null = null;
   let closed = false;
@@ -657,12 +667,11 @@ export function openFishingZoneView(
               : ''
         }
         <div style="display:inline-block;padding:3px 10px;border-radius:99px;background:${rm.bg};color:${rm.color};font-weight:800;font-size:12px;margin-bottom:8px;">
-          ${rm.labelVi} (${rm.labelZh}) · Cỡ ${sm.labelVi} · ${caught.weightKg} kg
+          ${rm.labelVi} · Cỡ ${sm.labelVi} · ${caught.weightKg} kg
         </div>
         <canvas data-caught-canvas width="280" height="146" style="width:240px;height:125px;margin:0 auto 8px;display:block;background:#EAF6FC;border-radius:16px;border:2px solid #3B2A2E;"></canvas>
-        <div style="font-size:28px;font-weight:900;font-family:'Noto Sans SC',sans-serif;color:#1F1B2E;line-height:1.15;">${escapeHtml(sp.hanzi)}</div>
-        <div style="font-size:16px;font-weight:800;color:#0D826C;margin:2px 0;">${escapeHtml(sp.pinyin)}</div>
-        <div style="font-size:17px;font-weight:800;color:#3B2A2E;margin-bottom:10px;">${escapeHtml(sp.nameVi)}</div>
+        <!-- B1.8: Thẻ kết quả bắt được cá CHỈ hiện tên tiếng Việt; chữ Hán & Pinyin sống trong Sổ Cá (lớp học) -->
+        <div style="font-size:22px;font-weight:900;color:#352832;margin-bottom:10px;">${escapeHtml(sp.nameVi)}</div>
         <div style="background:#F7F2E8;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;color:#44403C;margin-bottom:10px;">
           Giá tham khảo tại Tiệm Cá: <b>${caught.xuPrice.toLocaleString('vi-VN')} Xu</b>${
             caught.lockedJade > 0 ? ` + <b style="color:#0D826C;">🔒 ${caught.lockedJade} Ngọc Khóa</b>` : ''
@@ -757,6 +766,17 @@ export function openFishingZoneView(
 
     const sp = FISH_BY_ID.get(res.fishId);
     const rarity: FishRarity = sp?.rarity ?? 'common';
+    if (rarity === 'common') {
+      const junk = rollFishingJunk();
+      if (junk) {
+        await earnWorldCoins(junk.scrapXu);
+        await syncWalletHud();
+        refreshGearAndHud();
+        showToast(`Ôi! Câu trúng "${junk.nameVi}" — bán phế liệu tại Tiệm Cá được +${junk.scrapXu} Xu!`);
+        void refreshServerState();
+        return;
+      }
+    }
     fishingAudio.playCatchFanfare(rarity, res.size === 'giant');
     if (rarity === 'super_rare' || rarity === 'mythic' || res.size === 'giant') {
       confetti({ particleCount: rarity === 'mythic' ? 140 : 75, spread: 80, origin: { y: 0.55 } });
@@ -971,6 +991,7 @@ export function openFishingZoneView(
       }
       const target = btn.dataset.fzZone as FishZone;
       zone = target;
+      npcs = buildAnglerNpcsForZone(zone);
       refreshGearAndHud();
       showToast(`Đã chuyển tới ${FISHING_ZONE_META[zone].nameVi} (${FISHING_ZONE_META[zone].poolHint})!`);
     });
@@ -1298,6 +1319,71 @@ export function openFishingZoneView(
         ctx.fill();
       }
     }
+    // D3.1: 3 môi trường tách biệt hoàn toàn (Ao sen Hồ Tây · Dòng sông chảy & liễu · Sóng biển & bờ cát vàng)
+    if (zone === 'west_lake') {
+      for (const [lx, ly, r] of [
+        [360, 290, 26], [620, 240, 22], [930, 260, 28], [1190, 320, 24],
+        [340, 560, 25], [660, 590, 27], [1020, 565, 24], [1230, 540, 22],
+      ]) {
+        const sway = Math.sin(time * 1.4 + lx) * 2.5;
+        ctx.fillStyle = '#3B9E5C';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(lx + sway, ly, r, 0.25, Math.PI * 2 - 0.25);
+        ctx.lineTo(lx + sway, ly);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (r >= 25) {
+          ctx.fillStyle = '#FF99B8';
+          for (let p = 0; p < 5; p++) {
+            const ang = (p * Math.PI * 2) / 5;
+            ctx.beginPath();
+            ctx.ellipse(lx + sway + Math.cos(ang) * 6, ly - 3 + Math.sin(ang) * 4, 6, 3.5, ang, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#FFE066';
+          ctx.beginPath();
+          ctx.arc(lx + sway, ly - 3, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (zone === 'river') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 14; i++) {
+        const rx = WATER_RECT.x + 60 + (((time * 68 + i * 190) % (WATER_RECT.w - 120)));
+        const ry = WATER_RECT.y + 45 + (i % 7) * 66;
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.quadraticCurveTo(rx + 28, ry - 4, rx + 56, ry);
+        ctx.stroke();
+      }
+      for (const wx of [340, 580, 920, 1180]) {
+        ctx.strokeStyle = '#3B8F56';
+        ctx.lineWidth = 2.6;
+        for (let k = -2; k <= 2; k++) {
+          const swing = Math.sin(time * 2 + wx + k) * 4;
+          ctx.beginPath();
+          ctx.moveTo(wx + k * 7, WATER_RECT.y - 6);
+          ctx.quadraticCurveTo(wx + k * 8 + swing, WATER_RECT.y + 22, wx + k * 9 + swing * 1.4, WATER_RECT.y + 44);
+          ctx.stroke();
+        }
+      }
+    } else if (zone === 'sea') {
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.lineWidth = 3;
+      for (let w = 0; w < 6; w++) {
+        const wy = WATER_RECT.y + 50 + w * 78 + Math.sin(time * 2.2 + w) * 6;
+        ctx.beginPath();
+        for (let x = WATER_RECT.x + 36; x < WATER_RECT.x + WATER_RECT.w - 36; x += 48) {
+          ctx.moveTo(x, wy);
+          ctx.quadraticCurveTo(x + 16, wy - 7, x + 32, wy);
+        }
+        ctx.stroke();
+      }
+    }
     ctx.restore();
 
     // 3. Cầu gỗ 3 tầng 2.5D chuẩn Art Bible (Cọc cắm nước có bọt sóng trắng + Thành đứng #8A5830 + Mặt ván #C48752 có vân & đinh)
@@ -1506,21 +1592,18 @@ export function openFishingZoneView(
           ctx.fillText(npc.name, npc.x, npc.y - 75);
           ctx.restore();
 
-          // Bong bóng thoại Hán tự + Pinyin chuẩn Art Bible (#FFFDF7, viền #5C4033, đuôi nhọn + nút loa TTS bấm được!)
+          // B1.3: Bong bóng thoại NPC bạn câu thuần tiếng Việt (#FFFDF7, viền #5C4033, đuôi nhọn)
           const cycle = Math.floor((time + npc.phase * 3) / 7) % npcs.length;
           if (cycle === npcs.indexOf(npc)) {
             const p = FISHING_ZONE_NPC_PHRASES[npc.phraseIdx % FISHING_ZONE_NPC_PHRASES.length];
-            const py = resolveDisplayPinyin(p.zh, p.py);
+            const viText = p.vi;
             ctx.save();
-            ctx.font = '700 11.5px "Noto Sans SC", "Segoe UI", sans-serif';
-            const w1 = ctx.measureText(p.zh).width;
-            ctx.font = '600 10px "Segoe UI", Arial, sans-serif';
-            const w2 = ctx.measureText(py).width;
-            const speakerSlot = 26;
-            const bw = Math.min(260, Math.max(w1, w2) + 22 + speakerSlot);
+            ctx.font = '700 11.5px "Baloo 2", "Segoe UI", sans-serif';
+            const w1 = ctx.measureText(viText).width;
+            const bw = Math.min(255, Math.max(110, w1 + 22));
             const bx = npc.x - bw / 2;
-            const by = npc.y - 130;
-            const bh = 38;
+            const by = npc.y - 122;
+            const bh = 30;
             ctx.fillStyle = '#FFFDF7';
             ctx.strokeStyle = '#5C4033';
             ctx.lineWidth = 2;
@@ -1528,7 +1611,6 @@ export function openFishingZoneView(
             ctx.roundRect(bx, by, bw, bh, 11);
             ctx.fill();
             ctx.stroke();
-            // Đuôi nhọn chỉ đúng NPC
             ctx.fillStyle = '#FFFDF7';
             ctx.beginPath();
             ctx.moveTo(npc.x - 6, by + bh - 1);
@@ -1541,42 +1623,10 @@ export function openFishingZoneView(
             ctx.lineTo(npc.x, by + bh + 7);
             ctx.lineTo(npc.x + 6, by + bh);
             ctx.stroke();
-
-            const textCx = bx + (bw - speakerSlot) / 2;
             ctx.fillStyle = '#352832';
             ctx.textAlign = 'center';
-            ctx.font = '700 11.5px "Noto Sans SC", sans-serif';
-            ctx.fillText(p.zh, textCx, by + 14, bw - speakerSlot - 10);
-            ctx.fillStyle = '#0D826C';
-            ctx.font = '600 9.5px "Segoe UI", Arial, sans-serif';
-            ctx.fillText(py, textCx, by + 29, bw - speakerSlot - 10);
-
-            // Nút icon loa nhỏ nghe phát âm tiếng Trung (TTS)
-            const spX = bx + bw - 16;
-            const spY = by + bh / 2;
-            ctx.fillStyle = '#10B981';
-            ctx.strokeStyle = '#352832';
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.arc(spX, spY, 10, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = '#FFFFFF';
-            ctx.beginPath();
-            ctx.moveTo(spX - 4.5, spY - 2.2);
-            ctx.lineTo(spX - 1.8, spY - 2.2);
-            ctx.lineTo(spX + 1.4, spY - 4.8);
-            ctx.lineTo(spX + 1.4, spY + 4.8);
-            ctx.lineTo(spX - 1.8, spY + 2.2);
-            ctx.lineTo(spX - 4.5, spY + 2.2);
-            ctx.closePath();
-            ctx.fill();
-            ctx.strokeStyle = '#FFFFFF';
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.arc(spX + 1.8, spY, 3.2, -0.7, 0.7);
-            ctx.stroke();
-            activeNpcSpeakerHitbox = { x: spX, y: spY, r: 12, zh: p.zh };
+            ctx.textBaseline = 'middle';
+            ctx.fillText(viText, npc.x, by + bh / 2, bw - 16);
             ctx.restore();
           }
         },

@@ -2222,9 +2222,7 @@ export function drawRichStreetPortals(a: ArtDrawContext) {
               ? ['四', '川', '火', '锅']
               : isTheater
                 ? ['古', '风', '戏', '院']
-                : isStation
-                  ? ['玉', '宝', '高', '铁']
-                  : ['温', '馨', '家', '园'];
+                : [];
         if (isHotpot) {
           // Nồi lẩu uyên ương bốc khói trên nóc Nhà Hàng Lẩu Tứ Xuyên!
           ctx.fillStyle = '#D9344E';
@@ -2717,7 +2715,7 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
       ctx.fillStyle = '#FFD046';
       ctx.font = '800 11px "Noto Sans SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('幸运大转盘', 0, -24);
+      ctx.fillText('VÒNG QUAY', 0, -24);
 
       // Trụ & VÒNG QUAY 6 MÀU + viền đèn LED lễ hội
       ctx.fillStyle = '#3B3447';
@@ -2883,7 +2881,7 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
       ctx.fillStyle = '#126E50';
       ctx.font = '800 12px "Noto Sans SC", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('邮', 0, -ph - 8);
+      ctx.fillText('BĐ', 0, -ph - 8);
       drawUpperFloorWindows(ctx, pw, -ph + 36, night, '#F59414', 2);
       const sw = (pw + 10) / 6;
       for (let i = 0; i < 6; i++) {
@@ -4081,7 +4079,7 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     ctx.fillStyle = '#FFE89E';
     ctx.font = '700 16px "Noto Sans SC", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('★ 珍珠奶茶 · 抹茶拿铁 · 黑糖波霸 ★', mx, wallTop + 50);
+    ctx.fillText('★ Trà Sữa Trân Châu · Matcha · Đường Đen ★', mx, wallTop + 50);
     ctx.fillStyle = '#FFACC4';
     ctx.font = '700 12px "Baloo 2", sans-serif';
     ctx.fillText('Trà Sữa Trân Châu · Matcha Latte · Đường Đen', mx, wallTop + 74);
@@ -4120,8 +4118,8 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     drawCozySeatingSet(ctx, 390 - camX, midFloorY + 24, '#FF9EBB', '#15B89A');
     drawCozySeatingSet(ctx, 940 - camX, midFloorY + 24, '#9FE3C8', '#FF7FA0');
 
-    // Biển đèn Neon "美发沙龙 · Salon Tóc" trên tường
-    drawAutoPlaque(ctx, 640 - camX, wallTop + 14, '美发沙龙', 'Salon Tóc & Đổi Diện Mạo', '#FF6B93', '#FFE08A', '#FFFFFF');
+    // Biển đèn Neon "SALON TÓC NGỌC BẢO" (B1.6: thuần tiếng Việt)
+    drawAutoPlaque(ctx, 640 - camX, wallTop + 14, 'SALON TÓC NGỌC BẢO', 'Cắt tóc & Đổi diện mạo', '#FF6B93', '#FFE08A', '#FFFFFF');
 
     drawInteriorPlant(ctx, 200 - camX, floorTop + 2, 1.15);
     drawInteriorPlant(ctx, 1160 - camX, floorTop + 2, 1.15);
@@ -4347,11 +4345,11 @@ export function drawRichInteriorRoom(a: ArtDrawContext) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#3DF2D0';
     ctx.font = '800 14px "Baloo 2", sans-serif';
-    ctx.fillText('🚄 BẢNG CHUYẾN TÀU CAO TỐC LIÊN THÀNH · 城际高铁', sx, wallTop + 38);
+    ctx.fillText('BẢNG CHUYẾN TÀU CAO TỐC LIÊN THÀNH', sx, wallTop + 38);
     ctx.fillStyle = '#FFE89E';
-    ctx.font = '700 12.5px "Noto Sans SC", sans-serif';
-    ctx.fillText('G101 上海 Thượng Hải  ·  G208 长安 Trường An', sx, wallTop + 66);
-    ctx.fillText('G315 成都 Thành Đô  ·  G520 北京 Bắc Kinh', sx, wallTop + 92);
+    ctx.font = '700 12.5px "Baloo 2", sans-serif';
+    ctx.fillText('G101 Thượng Hải  ·  G208 Trường An', sx, wallTop + 66);
+    ctx.fillText('G315 Thành Đô  ·  G520 Bắc Kinh', sx, wallTop + 92);
 
     drawFullCabinet(ctx, 340 - camX, floorTop, 116, 104, '#1A7FD4', ['#E6F6FF', '#FFD046', '#3DF2D0', '#FFFFFF']);
     drawFullCabinet(ctx, 1140 - camX, floorTop, 116, 104, '#1A7FD4', ['#FFD046', '#E6F6FF', '#FFFFFF', '#3DF2D0']);

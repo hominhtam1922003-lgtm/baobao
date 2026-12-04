@@ -135,6 +135,20 @@ export function addSnackToBag(foodId: string, delta = 1): Record<string, number>
   } catch {
     // ignore
   }
+  // B6: Ghi nhận món nhiệm vụ CHỈ KHI mua/thu SAU lúc đã nhận nhiệm vụ!
+  if (delta > 0) {
+    const qStore = loadQuestStore();
+    let changed = false;
+    for (const q of NPC_QUESTS) {
+      if (q.kind === 'bring_food' && q.requireFoodId === foodId && qStore.active.includes(q.id)) {
+        const curMap = qStore.acquiredForQuest ?? {};
+        curMap[q.id] = (curMap[q.id] ?? 0) + delta;
+        qStore.acquiredForQuest = curMap;
+        changed = true;
+      }
+    }
+    if (changed) saveQuestStore(qStore);
+  }
   return bag;
 }
 
@@ -364,19 +378,21 @@ const QUEST_STATE_KEY = 'yubao-world2d-quests-v1';
 export interface QuestProgressStore {
   active: string[];
   completed: string[];
+  acquiredForQuest?: Record<string, number>;
 }
 
 export function loadQuestStore(): QuestProgressStore {
   try {
     const raw = localStorage.getItem(scopedWorldKey(QUEST_STATE_KEY));
-    if (!raw) return { active: [], completed: [] };
+    if (!raw) return { active: [], completed: [], acquiredForQuest: {} };
     const p = JSON.parse(raw) as Partial<QuestProgressStore>;
     return {
       active: Array.isArray(p.active) ? p.active : [],
       completed: Array.isArray(p.completed) ? p.completed : [],
+      acquiredForQuest: p.acquiredForQuest && typeof p.acquiredForQuest === 'object' ? p.acquiredForQuest : {},
     };
   } catch {
-    return { active: [], completed: [] };
+    return { active: [], completed: [], acquiredForQuest: {} };
   }
 }
 
@@ -396,7 +412,8 @@ export function getNpcQuestStatus(npcId: string): { quest: NpcQuestDef; status: 
   if (store.active.includes(q.id)) {
     if (q.kind === 'bring_food' && q.requireFoodId) {
       const bag = loadSnackBag();
-      if ((bag[q.requireFoodId] ?? 0) > 0) return { quest: q, status: 'ready' };
+      const acquiredAfterAccept = store.acquiredForQuest?.[q.id] ?? 0;
+      if ((bag[q.requireFoodId] ?? 0) > 0 && acquiredAfterAccept > 0) return { quest: q, status: 'ready' };
     }
     return { quest: q, status: 'active' };
   }

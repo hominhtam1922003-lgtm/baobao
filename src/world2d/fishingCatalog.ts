@@ -125,7 +125,8 @@ export const FISH_RARITY_META: Record<
     baseRatePct: 64,
     basePower: 1,
     baseGreenPct: 30,
-    baseSteps: 1,
+    // D3 Đính chính: cá thường tối thiểu 2 nấc để có cảm giác kéo thật
+    baseSteps: 2,
     shadowScale: 0.72,
     color: '#4B5563',
     bg: '#F3F4F6',
@@ -606,6 +607,45 @@ export function computeFishSellPrice(
  * - Số nấc kéo theo cấp: 1..6; Cá Khủng thêm 1 nấc.
  * - Nguy cơ đứt dây: khi `lineTier < fishPower - 1` (dây yếu hơn cá từ 2 cấp trở lên).
  */
+export interface FishingJunkItem {
+  id: string;
+  nameVi: string;
+  scrapXu: number;
+}
+
+/** D3.4: Tỉ lệ câu phải rác 12% (trừ từ phần cá Thường), bán phế liệu được vài Xu tại Tiệm Cá */
+export const FISHING_JUNK_RATE = 0.12;
+export const FISHING_JUNK_ITEMS: FishingJunkItem[] = [
+  { id: 'junk_old_boot', nameVi: 'Chiếc giày cũ rách', scrapXu: 4 },
+  { id: 'junk_rusty_can', nameVi: 'Lon thiếc rỉ sét', scrapXu: 3 },
+  { id: 'junk_seaweed', nameVi: 'Bó rong rêu rối', scrapXu: 5 },
+  { id: 'junk_glass_bottle', nameVi: 'Chai thủy tinh cũ', scrapXu: 6 },
+];
+
+export function rollFishingJunk(rng: () => number = Math.random): FishingJunkItem | null {
+  if (rng() >= FISHING_JUNK_RATE) return null;
+  const idx = Math.min(FISHING_JUNK_ITEMS.length - 1, Math.floor(rng() * FISHING_JUNK_ITEMS.length));
+  return FISHING_JUNK_ITEMS[idx];
+}
+
+/** D3 Đính chính: Cửa sổ giật cần thu hẹp dần theo độ hiếm cá */
+export function getBiteWindowMsByRarity(rarity: FishRarity): number {
+  switch (rarity) {
+    case 'common':
+      return 2000;
+    case 'uncommon':
+      return 1800;
+    case 'rare':
+      return 1550;
+    case 'epic':
+      return 1350;
+    case 'super_rare':
+      return 1200;
+    case 'mythic':
+      return 1050;
+  }
+}
+
 export function computeReelParams(
   rarity: FishRarity,
   size: FishSize,
@@ -617,7 +657,6 @@ export function computeReelParams(
   stepsRequired: number;
   canBreakLine: boolean;
   powerDiff: number;
-  holdHintPct: number;
 } {
   const meta = FISH_RARITY_META[rarity];
   const fishPower = getFishPower(rarity, size);
@@ -626,8 +665,7 @@ export function computeReelParams(
   const greenZonePct = Math.max(FISHING_CONSTANTS.MIN_GREEN_ZONE_PCT, Math.min(60, rawGreen));
   const stepsRequired = meta.baseSteps + (size === 'giant' ? 1 : 0);
   const canBreakLine = lineTier < fishPower - 1;
-  const holdHintPct = powerDiff >= 0 ? 90 : powerDiff === -1 ? 45 : 12;
-  return { fishPower, greenZonePct, stepsRequired, canBreakLine, powerDiff, holdHintPct };
+  return { fishPower, greenZonePct, stepsRequired, canBreakLine, powerDiff };
 }
 
 /** Phí sửa cần = 40% giá mua (cần Xu trả Xu; cần Ngọc trả bằng Ngọc Khóa — SPEC mục 3). */

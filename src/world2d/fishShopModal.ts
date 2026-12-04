@@ -325,7 +325,7 @@ export function openFishShopModal(
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
-          <div style="font-size:19px;font-weight:900;color:#186E8C;">🐟 ${escapeHtml(zoneLabelVi)} · 渔具鱼市</div>
+          <div style="font-size:19px;font-weight:900;color:#186E8C;">${escapeHtml(zoneLabelVi)}</div>
           <div style="font-size:12.5px;color:#57534E;">Ví của bạn: <b>${coins.toLocaleString('vi-VN')} Xu</b> · <b>💎 ${jadePaid} Ngọc nạp</b> · <b style="color:#0D826C;">🔒 ${jadeLocked} Ngọc Khóa</b></div>
         </div>
         <button type="button" data-close-fshop style="width:36px;height:36px;border-radius:99px;border:2px solid #3B2A2E;background:#FFF3E4;font:900 16px inherit;cursor:pointer;">✕</button>

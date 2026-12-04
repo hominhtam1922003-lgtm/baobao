@@ -16,6 +16,7 @@ export type SceneId =
   | 'street_nightmarket'
   | 'street_culture'
   | 'street_station'
+  | 'street_entertainment'
   | 'int_school'
   | 'int_arena'
   | 'int_shop_hair'
@@ -41,6 +42,10 @@ export type StationActionId =
   | 'open_tour_bus'
   | 'open_delivery_post'
   | 'open_fishing_lake'
+  | 'open_fishing_river'
+  | 'open_fishing_sea'
+  | 'open_cinema'
+  | 'open_music_cafe'
   | 'open_fish_shop'
   | 'open_food_stall'
   | 'open_lucky_wheel'
@@ -171,15 +176,16 @@ export function isChineseEnvScene(sceneId: SceneId): boolean {
 }
 
 export const OUTDOOR_DISTRICTS: { id: SceneId; nameVi: string; nameZh: string; emoji: string; desc: string }[] = [
-  { id: 'street_plaza', nameVi: 'Quảng Trường Ngọc Bảo', nameZh: '', emoji: '⛲', desc: 'Trung tâm thành phố, Đài phun nước, Quán Trà Sữa, Đồn Cảnh Sát & Bưu Điện' },
-  { id: 'street_school', nameVi: 'Khu Học Viện Tiếng Trung', nameZh: '中文学院区', emoji: '🏫', desc: 'Trường Học Tiếng Trung 34 Ngày, Thư Viện, Lôi Đài Hán Tự & Trà Quán' },
-  { id: 'street_chinatown', nameVi: 'Khu Người Hoa', nameZh: '唐人街', emoji: '🏮', desc: 'Phố Hoa đèn lồng đỏ: Bánh Bao Mì Kéo, Kẹo Hồ Lô, Lẩu Tứ Xuyên & Cổ Nhạc' },
-  { id: 'street_shopping', nameVi: 'Phố Mua Sắm & Nội Thất', nameZh: '', emoji: '🛍️', desc: 'Salon Tóc, Thời trang, Phụ kiện, Pet, Tiệm Địa Ốc & Tiệm Nội Thất' },
-  { id: 'street_garage', nameVi: 'Khu Gara & Trường Đua', nameZh: '', emoji: '🏎️', desc: 'Showroom Gara Xe & Trường Đua Tốc Độ' },
-  { id: 'street_nightmarket', nameVi: 'Phố Ẩm Thực & Chợ Đêm', nameZh: '', emoji: '🍢', desc: 'Chợ đêm nhộn nhịp, sạp thời trang mặc cả & ẩm thực đường phố' },
-  { id: 'street_culture', nameVi: 'Phố Cổ & Bảo Tàng', nameZh: '', emoji: '🏛️', desc: 'Thư Pháp Đường, Bảo Tàng & điểm giao lưu nghệ thuật' },
-  { id: 'street_station', nameVi: 'Nhà Ga Cao Tốc Liên Thành', nameZh: '', emoji: '🚄', desc: 'Sảnh Ga Cao Tốc 2D & Ngân Hàng Ngọc Bảo' },
-  { id: 'street_lakeside', nameVi: 'Khu Nhà & Hồ Tây Hồ', nameZh: '', emoji: '🏠', desc: '10 mẫu Nhà Riêng 2D (1–3 tầng), Bệnh Viện, Vườn Tre & Câu Cá Hồ Tây' },
+  { id: 'street_plaza', nameVi: 'Quảng Trường Ngọc Bảo', nameZh: '', emoji: '⛲', desc: 'Trung tâm thành phố · Trà sữa, đồn cảnh sát, bưu điện' },
+  { id: 'street_school', nameVi: 'Khu Học Viện Tiếng Trung', nameZh: '中文学院区', emoji: '🏫', desc: 'Trường học, thư viện, lôi đài Hán tự, trà quán' },
+  { id: 'street_chinatown', nameVi: 'Khu Người Hoa', nameZh: '唐人街', emoji: '🏮', desc: 'Phố đèn lồng · Ẩm thực Hoa, kẹo hồ lô, cổ nhạc' },
+  { id: 'street_shopping', nameVi: 'Phố Mua Sắm & Nội Thất', nameZh: '', emoji: '🛍️', desc: 'Thời trang, tóc, phụ kiện, pet, nhà & nội thất' },
+  { id: 'street_garage', nameVi: 'Khu Gara & Trường Đua', nameZh: '', emoji: '🏎️', desc: 'Showroom xe và đường đua' },
+  { id: 'street_nightmarket', nameVi: 'Phố Ẩm Thực & Chợ Đêm', nameZh: '', emoji: '🍢', desc: 'Chợ đêm, sạp hàng và món ăn đường phố' },
+  { id: 'street_culture', nameVi: 'Phố Cổ & Bảo Tàng', nameZh: '', emoji: '🏛️', desc: 'Thư pháp, bảo tàng, giao lưu nghệ thuật' },
+  { id: 'street_station', nameVi: 'Nhà Ga Cao Tốc Liên Thành', nameZh: '', emoji: '🚄', desc: 'Sảnh ga và Ngân Hàng Ngọc Bảo' },
+  { id: 'street_lakeside', nameVi: 'Khu Nhà & Hồ Tây', nameZh: '', emoji: '🏠', desc: 'Nhà riêng, bệnh viện và câu cá Hồ Tây' },
+  { id: 'street_entertainment', nameVi: 'Khu Giải Trí', nameZh: '', emoji: '🎬', desc: 'Rạp phim, café nhạc và vòng quay' },
 ];
 
 export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
@@ -243,11 +249,25 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
         wallColor: '#F4F8FF',
       },
       {
+        id: 'gate-to-entertainment',
+        x: 1860,
+        width: 180,
+        labelVi: 'Khu Giải Trí (Rạp Phim · Café)',
+        labelZh: '',
+        emoji: '🎬',
+        targetScene: 'street_entertainment',
+        targetX: 240,
+        style: 'door',
+        accent: '#E11D48',
+        roofColor: '#BE123C',
+        wallColor: '#FFF5F7',
+      },
+      {
         id: 'gate-to-school',
         x: 3300,
         width: 110,
         labelVi: 'Sang Khu Học Viện',
-        labelZh: '中文学院',
+        labelZh: '',
         emoji: '🏫',
         targetScene: 'street_school',
         targetX: 240,
@@ -267,6 +287,16 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
         action: 'open_tour_bus',
       },
       {
+        id: 'fishing-sign-plaza',
+        x: 1520,
+        yLane: 0.14,
+        labelVi: 'Chỉ đường: Câu Cá (Hồ Tây · Sông · Biển)',
+        labelZh: '',
+        emoji: '🎣',
+        accent: '#0284C7',
+        action: 'open_fishing_lake',
+      },
+      {
         id: 'post-office-plaza',
         x: 2920,
         yLane: 0.14,
@@ -278,6 +308,24 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
       },
     ],
     npcs: [
+      {
+        id: 'plaza-roaming-vendor',
+        name: 'Chú Năm Hàng Rong',
+        roleVi: 'Xe Hàng Rong Di Động',
+        streak: 42,
+        x: 1260,
+        lane: 0.24,
+        walkSpeed: 42,
+        walkRange: 380,
+        avatar: { gender: 'male', hairStyle: 'boy_short', hairColor: '#3B2A2E', outfit: 'modern_mint', hat: 'bamboo_hat' },
+        phrases: [
+          { zh: '', py: '', vi: 'Ai bánh bao nóng, kẹo hồ lô giòn rụm đây!' },
+          { zh: '', py: '', vi: 'Xe hàng rong dạo quanh Quảng Trường, chặn lại mua món nóng nha!' },
+          { zh: '', py: '', vi: 'Trà chanh mát lạnh giải nhiệt đây các bạn ơi!' },
+          { zh: '', py: '', vi: 'Mỗi ngày bán mấy chục xiên, hôm nay bạn muốn ăn gì nào?' },
+        ],
+        actionOnTalk: 'open_street_vendor',
+      },
       {
         id: 'plaza-driver-bao',
         name: 'Bác Tài Cáo A Ly',
@@ -972,23 +1020,43 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
       },
       {
         id: 'fish-shop-lake',
-        x: 2260,
+        x: 2220,
         yLane: 0.16,
         labelVi: 'Tiệm Cá Hồ Tây',
-        labelZh: '渔具鱼市',
+        labelZh: '',
         emoji: '🐟',
         accent: '#186E8C',
         action: 'open_fish_shop',
       },
       {
         id: 'fishing-pier-lake',
-        x: 2660,
+        x: 2560,
         yLane: 0.34,
-        labelVi: 'Câu Cá Hán Tự Tây Hồ',
-        labelZh: '西湖钓鱼',
+        labelVi: 'Câu Cá Hồ Tây',
+        labelZh: '',
         emoji: '🎣',
         accent: '#1AA3E8',
         action: 'open_fishing_lake',
+      },
+      {
+        id: 'fishing-pier-river',
+        x: 2820,
+        yLane: 0.34,
+        labelVi: 'Bến Sông Ngọc Bảo (Câu Cá Sông)',
+        labelZh: '',
+        emoji: '🏞️',
+        accent: '#0D9488',
+        action: 'open_fishing_river',
+      },
+      {
+        id: 'fishing-pier-sea',
+        x: 3080,
+        yLane: 0.34,
+        labelVi: 'Vịnh Biển (Cần Biển cấp 4+)',
+        labelZh: '',
+        emoji: '🌊',
+        accent: '#2563EB',
+        action: 'open_fishing_sea',
       },
     ],
     npcs: [
@@ -1599,7 +1667,30 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
         walkSpeed: 0,
         walkRange: 0,
         avatar: { gender: 'male', hairStyle: 'spiky', hairColor: '#2B2433', outfit: 'sporty_panda' },
-        phrases: [{ zh: '热腾腾的羊肉串和臭豆腐来啦！', py: 'Rè téng téng de yáng ròu chuàn hé chòu dòu fu lái la!', vi: 'Xiên nướng cừu và đậu hũ thối nóng hổi vừa thổi vừa ăn đây!' }],
+        phrases: [
+          { zh: '', py: '', vi: 'Xiên nướng cừu và đậu hũ thối nóng hổi vừa thổi vừa ăn đây!' },
+          { zh: '', py: '', vi: 'Mùi xiên nướng thơm lừng cả góc Chợ Đêm luôn nhé!' },
+          { zh: '', py: '', vi: 'Ghé sạp anh làm vài xiên nướng nóng cho ấm bụng nào!' },
+          { zh: '', py: '', vi: 'Sạp mở suốt đêm, món nào cũng nướng tươi tại chỗ nha!' },
+        ],
+        actionOnTalk: 'open_street_vendor',
+      },
+      {
+        id: 'night-jianbing-vendor',
+        name: 'Cô Mai Bánh Kếp',
+        roleVi: 'Chủ Xe Bánh Kếp Trứng Chợ Đêm',
+        streak: 67,
+        x: 2920,
+        lane: 0.16,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { hairStyle: 'twin_tails', hairColor: '#4A3128', outfit: 'street_pink', hat: 'beret_cream' },
+        phrases: [
+          { zh: '', py: '', vi: 'Bánh kếp trứng giòn rụm mới tráng ra lò đây!' },
+          { zh: '', py: '', vi: 'Thêm chút hành lá và sốt tương đậm đà là hết sảy nha!' },
+          { zh: '', py: '', vi: 'Ghé xe cô mua bánh kếp nóng mang đi dạo Chợ Đêm nhé!' },
+          { zh: '', py: '', vi: 'Cô tráng bánh nhanh lắm, chờ xíu là có ngay!' },
+        ],
         actionOnTalk: 'open_street_vendor',
       },
     ],
@@ -1622,7 +1713,6 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
     specialDeco: 'campus_statue',
     portals: [
       { id: 'gate-culture-to-night', x: 96, width: 110, labelVi: 'Về Phố Ẩm Thực Đêm', labelZh: '', emoji: '🍲', targetScene: 'street_nightmarket', targetX: 3120, style: 'gate', accent: '#E05A3F' },
-      { id: 'door-theater', x: 760, width: 270, labelVi: 'Nhà Hát Cổ Nhạc', labelZh: '', emoji: '🎭', targetScene: 'int_theater', targetX: 220, style: 'door', accent: '#9B4D96', roofColor: '#7A3275', wallColor: '#FFF5F9' },
       { id: 'door-cathedral', x: 1520, width: 380, labelVi: 'Thánh Đường Ngọc Bảo', labelZh: '', emoji: '⛪', targetScene: 'int_cathedral', targetX: 220, style: 'door', accent: '#4F6D9A', roofColor: '#4A5E82', wallColor: '#FAF6F0' },
       { id: 'door-temple', x: 2420, width: 380, labelVi: 'Chùa Đại Bảo Tự', labelZh: '', emoji: '🛕', targetScene: 'int_temple', targetX: 220, style: 'door', accent: '#D97706', roofColor: '#C87A18', wallColor: '#FFF7E8' },
       { id: 'gate-culture-to-station', x: 3900, width: 110, labelVi: 'Sang Nhà Ga Liên Thành', labelZh: '', emoji: '🚄', targetScene: 'street_station', targetX: 240, style: 'gate', accent: '#1AA3E8' },
@@ -2011,6 +2101,70 @@ export const WORLD_SCENES: Record<SceneId, WorldSceneDef> = {
           { zh: '', py: '', vi: 'Chúc bạn một ngày thật an lành! Hãy thắp một ngọn nến nhỏ và gửi điều ước tốt đẹp nhé.' },
         ],
         actionOnTalk: 'open_cathedral_bless',
+      },
+    ],
+  },
+
+  street_entertainment: {
+    id: 'street_entertainment',
+    kind: 'street',
+    nameVi: 'Khu Giải Trí Ngọc Bảo',
+    nameZh: '',
+    subtitleVi: 'Rạp Chiếu Phim YouTube · Quán Café Nhạc 3 Tầng · Vòng Quay Tiếng Trung',
+    width: 3600,
+    allowVehicles: true,
+    skyDayTop: '#A8D8FF',
+    skyDayBot: '#FFEAF4',
+    skyNightTop: '#161C38',
+    skyNightBot: '#3B285C',
+    floorTop: '#EAE4DA',
+    floorBot: '#D6CEC0',
+    specialDeco: 'plaza_fountain',
+    portals: [
+      { id: 'gate-ent-to-plaza', x: 96, width: 110, labelVi: 'Về Quảng Trường Ngọc Bảo', labelZh: '', emoji: '⛲', targetScene: 'street_plaza', targetX: 1860, style: 'gate', accent: '#EE5270' },
+      { id: 'gate-ent-to-shopping', x: 3500, width: 110, labelVi: 'Sang Phố Mua Sắm', labelZh: '', emoji: '🛍️', targetScene: 'street_shopping', targetX: 240, style: 'gate', accent: '#F59414' },
+    ],
+    stations: [
+      { id: 'ent-cinema', x: 960, yLane: 0.14, labelVi: 'Rạp Chiếu Phim YouTube', labelZh: '', emoji: '🎬', accent: '#E11D48', action: 'open_cinema' },
+      { id: 'ent-music-cafe', x: 1860, yLane: 0.14, labelVi: 'Quán Café Nhạc 3 Tầng (Jukebox)', labelZh: '', emoji: '☕', accent: '#0D9488', action: 'open_music_cafe' },
+      { id: 'ent-lucky-wheel', x: 2760, yLane: 0.14, labelVi: 'Vòng Quay Tiếng Trung', labelZh: '', emoji: '🎡', accent: '#F59E0B', action: 'open_lucky_wheel' },
+    ],
+    npcs: [
+      {
+        id: 'ent-cinema-host',
+        name: 'Chị Thảo Soát Vé',
+        roleVi: 'Quản lý Rạp Chiếu Phim',
+        streak: 92,
+        x: 1120,
+        lane: 0.18,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { hairStyle: 'ponytail', hairColor: '#2F2438', outfit: 'qipao_red' },
+        phrases: [
+          { zh: '', py: '', vi: 'Chào mừng tới Rạp Chiếu Phim! Phòng Công Cộng luôn phát đúng lịch đồng bộ.' },
+          { zh: '', py: '', vi: 'Bạn cũng có thể mở Phòng Riêng để cùng bạn bè chọn video YouTube yêu thích!' },
+          { zh: '', py: '', vi: 'Nhớ bấm nút Xem để bật âm thanh trình phát nhé!' },
+          { zh: '', py: '', vi: 'Chúc bạn có những phút giây thư giãn thật vui tại Khu Giải Trí!' },
+        ],
+        actionOnTalk: 'open_cinema',
+      },
+      {
+        id: 'ent-cafe-barista',
+        name: 'Anh Minh Pha Chế',
+        roleVi: 'Chủ Quán Café Nhạc 3 Tầng',
+        streak: 140,
+        x: 2020,
+        lane: 0.18,
+        walkSpeed: 0,
+        walkRange: 0,
+        avatar: { gender: 'male', hairStyle: 'side_part', hairColor: '#4A3128', outfit: 'detective_trench' },
+        phrases: [
+          { zh: '', py: '', vi: 'Quán Café có 3 tầng ngồi ngắm phố, tầng thượng buổi tối cực chill luôn!' },
+          { zh: '', py: '', vi: 'Bỏ 20 Xu vào máy hát Jukebox để chọn bản nhạc yêu thích cho cả quán nghe nha!' },
+          { zh: '', py: '', vi: 'Nhạc nền do tác giả Chenliu tự sáng tác dành riêng cho Yubao World đó!' },
+          { zh: '', py: '', vi: 'Mời bạn chọn bàn ngồi trò chuyện cùng bạn bè nhé!' },
+        ],
+        actionOnTalk: 'open_music_cafe',
       },
     ],
   },
