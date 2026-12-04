@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yubao-world-cache-v90';
+const CACHE_NAME = 'yubao-world-cache-v91';
 const STAGE_FALLBACK_CACHE = 'baobao-stage-cache-v2';
 
 // Cache riêng cho audio nghe thụ động (ngoài CACHE_STAGE): trần 400 mục,

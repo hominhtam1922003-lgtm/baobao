@@ -23,6 +23,12 @@ import {
 import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
 import { getCurrentCloudUser, isGuest } from '../services/cloudSync';
+import {
+  ageTierLabelVi,
+  loadLocalComplianceProfile,
+  sendWorldPlaytimeHeartbeat,
+} from '../services/complianceApi';
+import { openAboutAndLicensesModal } from '../components/LegalModal';
 import { scopedWorldKey } from '../services/accountSlots';
 import {
   fetchServerChatStatus,
@@ -2919,6 +2925,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           void renderWorldScreen(root);
         }),
       );
+      card.querySelector('[data-inv-about-lic]')?.addEventListener('click', () => openAboutAndLicensesModal());
     };
 
     openModal('', drawInv);
@@ -4684,6 +4691,52 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   maybeOpenCreator();
   window.addEventListener('yubao-entry-gate-passed', maybeOpenCreator);
 
+  // Làn 4 (N-007 — NĐ 147/2024): Đếm giờ chơi Yubao World phía server theo ngày VN; dưới 18 tuổi dừng World đúng 60 phút/ngày (Học viện không giới hạn!)
+  let under18CutoffEl: HTMLElement | null = null;
+  const showUnder18CutoffModal = () => {
+    if (under18CutoffEl) return;
+    engine.clearInputs();
+    const wrap = document.createElement('div');
+    wrap.className = 'yw-modal-backdrop';
+    wrap.style.zIndex = '98';
+    wrap.innerHTML = `
+      <div class="yw-modal-card" role="dialog" aria-modal="true" style="max-width:460px;text-align:center;">
+        <h3 style="margin:0 0 8px;font-size:20px;color:#B91C1C;">Đã hết 60 phút chơi Yubao World hôm nay</h3>
+        <p style="margin:0 0 10px;font-size:13.5px;line-height:1.55;color:#352832;">
+          Theo quy định <strong>Nghị định 147/2024/NĐ-CP</strong> dành cho người chơi dưới 18 tuổi, thời gian chơi trong Yubao World tối đa <strong>60 phút/ngày</strong> (giờ Việt Nam) và sẽ mở lại vào ngày mai.
+        </p>
+        <p style="margin:0 0 14px;font-size:13px;color:#0E7A64;font-weight:700;">
+          Phần Học Tiếng Trung (Học Viện 34 Ngày, Ôn tập, Nghe, Viết) vẫn mở không giới hạn!
+        </p>
+        <button type="button" class="btn btn-read" data-u18-go-learn style="width:100%;justify-content:center;">Chuyển sang Học Viện Tiếng Trung ngay</button>
+      </div>
+    `;
+    wrap.querySelector('[data-u18-go-learn]')?.addEventListener('click', () => {
+      wrap.remove();
+      under18CutoffEl = null;
+      window.location.hash = '#/day/1';
+    });
+    document.body.appendChild(wrap);
+    under18CutoffEl = wrap;
+  };
+
+  const runComplianceHeartbeat = async (deltaSec: number) => {
+    const token = await getSignedInIdToken().catch(() => null);
+    const hb = await sendWorldPlaytimeHeartbeat(token, deltaSec, currentAccountUid);
+    if (hb.blocked) showUnder18CutoffModal();
+  };
+  void runComplianceHeartbeat(1);
+  const complianceHeartbeatId = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void runComplianceHeartbeat(60);
+    }
+  }, 60_000);
+  const localCompProfile = loadLocalComplianceProfile(currentAccountUid);
+  if (localCompProfile) {
+    root.dataset.ageTier = localCompProfile.ageTier;
+    root.dataset.ageLabel = ageTierLabelVi(localCompProfile.ageTier);
+  }
+
   // Theo dõi thời gian chơi trong ngày: đạt 3 tiếng (180 phút) hiện thông báo nhắc nghỉ ngơi đúng quy định Việt Nam
   const stopPlaytimeGuard = startWorldPlaytimeGuard((reminderMessage) => {
     openModal(
@@ -4737,6 +4790,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa = qaBridge;
 
   return () => {
+    window.clearInterval(complianceHeartbeatId);
+    under18CutoffEl?.remove();
     delete (window as unknown as { __yubaoWorldQa?: typeof qaBridge }).__yubaoWorldQa;
     stopPlaytimeGuard();
     window.removeEventListener('yubao-entry-gate-passed', maybeOpenCreator);

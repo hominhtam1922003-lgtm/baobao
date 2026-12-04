@@ -5,12 +5,14 @@
 
 import { audioService } from '../services/audioPlayer';
 import {
+  deleteCurrentAccount,
   getCurrentCloudUser,
   signInWithEmail,
   signInWithGoogle,
   signOutUser,
   syncNow,
 } from '../services/cloudSync';
+import { ageTierLabelVi, loadLocalComplianceProfile } from '../services/complianceApi';
 import {
   acceptFriendRequest,
   declineFriendRequest,
@@ -29,7 +31,7 @@ import { exportBackupJson, importBackupJson } from '../services/progressBackup';
 import { ensureSettings, noteFriendCount, saveSettings } from '../services/srsEngine';
 import { applySettingsToDocument } from '../utils/settingsDom';
 import { escapeHtml } from '../utils/html';
-import { openLegalModal, TERMS_VERSION } from '../components/LegalModal';
+import { openAboutAndLicensesModal, openLegalModal, TERMS_VERSION } from '../components/LegalModal';
 import { openAuthGate } from '../components/LoginGate';
 
 export type SocialModalOpener = (html: string, wire?: (card: HTMLElement) => void) => void;
@@ -164,10 +166,32 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
                 <span style="font-weight:800;font-size:13.5px;">🔊 Âm thanh hiệu ứng game & bài học</span>
                 <button type="button" class="btn btn-sm ${settings.sfxEnabled ? 'btn-read' : 'btn-soft'}" data-toggle-sfx>${settings.sfxEnabled ? 'Đang BẬT' : 'Đang TẮT'}</button>
               </div>
-              <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
-                <span style="font-weight:800;font-size:13.5px;">📜 Điều khoản & Quy định Yubao (Bản ${TERMS_VERSION})</span>
-                <button type="button" class="btn btn-sm btn-read" data-open-legal-doc>Đọc toàn văn</button>
+              <div style="padding:12px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;font-size:12.5px;color:#5C4033;">
+                <strong>Phân loại độ tuổi (NĐ 147/2024):</strong> ${escapeHtml(
+                  (() => {
+                    const cp = loadLocalComplianceProfile(user?.uid ?? null);
+                    return cp ? ageTierLabelVi(cp.ageTier) : 'Chưa khai báo ngày sinh · Học tập mọi lứa tuổi';
+                  })(),
+                )}
               </div>
+              <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                <span style="font-weight:800;font-size:13.5px;">Điều khoản &amp; Quy định Yubao (Bản ${TERMS_VERSION})</span>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-read" data-open-legal-doc>Đọc toàn văn</button>
+                  <button type="button" class="btn btn-sm btn-soft" data-open-about-lic>Giới thiệu &amp; Giấy phép</button>
+                </div>
+              </div>
+              ${
+                user
+                  ? `<div style="padding:12px;border-radius:14px;background:#FEF2F2;border:1.5px solid #FECACA;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                      <div>
+                        <div style="font-weight:800;font-size:13px;color:#991B1B;">Quyền xóa tài khoản &amp; dữ liệu cá nhân</div>
+                        <div style="font-size:11.5px;color:#7F1D1D;">Liên hệ phụ huynh/trẻ em: nihao@yubao.online (xử lý tối đa 30 ngày).</div>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-comm" data-delete-account>Xóa tài khoản</button>
+                    </div>`
+                  : ''
+              }
               <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
                 <span style="font-weight:800;font-size:13.5px;">💾 Sao lưu dữ liệu JSON:</span>
                 <div style="display:flex;gap:6px;">
@@ -336,6 +360,21 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
     });
     card.querySelector('[data-open-legal-doc]')?.addEventListener('click', () => {
       openLegalModal('terms');
+    });
+    card.querySelector('[data-open-about-lic]')?.addEventListener('click', () => {
+      openAboutAndLicensesModal();
+    });
+    card.querySelector('[data-delete-account]')?.addEventListener('click', async () => {
+      const okConfirm = window.confirm(
+        'Bạn chắc chắn muốn xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân? Hành động này không thể hoàn tác.',
+      );
+      if (!okConfirm) return;
+      const res = await deleteCurrentAccount();
+      statusMsg = res.ok
+        ? 'Đã xóa tài khoản & dữ liệu cá nhân thành công!'
+        : (res.error ?? 'Không thể xóa tài khoản lúc này — vui lòng đăng nhập lại hoặc liên hệ nihao@yubao.online.');
+      void render(card);
+      if (res.ok) onReloadWorld?.();
     });
     card.querySelector('[data-exp-json]')?.addEventListener('click', async () => {
       const json = await exportBackupJson();

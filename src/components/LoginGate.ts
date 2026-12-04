@@ -24,7 +24,21 @@ import { mountTurnstile, verifyTurnstileToken, type TurnstileHandle } from '../s
 import { escapeHtml } from '../utils/html';
 import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
 import { DEFAULT_FEMALE_AVATAR, DEFAULT_MALE_AVATAR } from '../world2d/types';
-import { hasAcceptedTerms, openMandatoryTermsGate } from './LegalModal';
+import {
+  checkTermsStatusOnServer,
+  hasAcceptedTerms,
+  markTermsAccepted,
+  openLegalModal,
+  openMandatoryTermsGate,
+  recordTermsAcceptanceOnServer,
+} from './LegalModal';
+import {
+  classifyAgeTier,
+  saveComplianceProfileToServer,
+  saveLocalComplianceProfile,
+  validateComplianceRegistration,
+  type ComplianceProfileRecord,
+} from '../services/complianceApi';
 import { openOtpGate } from './OtpGate';
 
 export const VISIT_MODE_KEY = 'yubao-world-visit-mode';
@@ -138,12 +152,27 @@ function notifyEntryReady(): void {
  * Bước bắt buộc ngay sau khi đăng nhập / đăng ký xác minh OTP (hoặc chọn chơi thử):
  * Nếu tài khoản chưa bấm Đồng ý Điều khoản & Quy định bản 1.1 → mở ngay bảng Điều khoản bắt buộc!
  */
+let pendingComplianceRecord: ComplianceProfileRecord | null = null;
+
 async function ensureTermsAcceptedThenEnter(uid?: string | null): Promise<void> {
+  const idToken = uid ? await getFirebaseIdToken().catch(() => null) : null;
+  if (uid && pendingComplianceRecord) {
+    saveLocalComplianceProfile(pendingComplianceRecord, uid);
+    if (idToken) {
+      await saveComplianceProfileToServer(idToken, pendingComplianceRecord).catch(() => {});
+      await recordTermsAcceptanceOnServer(idToken).catch(() => {});
+    }
+    markTermsAccepted(uid);
+    pendingComplianceRecord = null;
+  }
+  if (uid && idToken && !hasAcceptedTerms(uid)) {
+    const srv = await checkTermsStatusOnServer(idToken).catch(() => ({ ok: false, accepted: false, version: null }));
+    if (srv.ok && srv.accepted) markTermsAccepted(uid);
+  }
   if (hasAcceptedTerms(uid)) {
     notifyEntryReady();
     return;
   }
-  const idToken = uid ? await getFirebaseIdToken().catch(() => null) : null;
   openMandatoryTermsGate({
     uid,
     idToken,
@@ -245,9 +274,12 @@ function openGate(): void {
       <div style="padding:18px 20px 20px;">
         <div data-gate-main>
           <h2 style="margin:0 0 4px;font-size:21px;color:#1F1B2E;">Chào mừng đến Thành Phố Ngọc Bảo!</h2>
-          <p style="margin:0 0 14px;font-size:13px;color:#64748B;line-height:1.45;">
+          <p style="margin:0 0 10px;font-size:13px;color:#64748B;line-height:1.45;">
             Đăng nhập để lưu nhân vật, Nhà Riêng, Bộ sưu tập Cá &amp; Ví Xu/Ngọc trên đám mây.
           </p>
+          <div style="margin:0 0 12px;padding:7px 10px;border-radius:10px;background:#FFF7EB;border:1px solid #F5C443;font-size:11.5px;color:#5C4033;line-height:1.45;text-align:left;">
+            <strong>Phân loại độ tuổi (NĐ 147/2024):</strong> Học tiếng Trung không giới hạn · Yubao World dưới 18 tuổi tối đa <strong>60 phút/ngày</strong> · Dưới 16 tuổi cần cha mẹ/người giám hộ đăng ký.
+          </div>
           <button type="button" class="btn btn-comm" data-gate-google style="width:100%;margin-bottom:10px;font-size:14.5px;">
             🔐 Đăng nhập nhanh bằng Google
           </button>
@@ -266,16 +298,38 @@ function openGate(): void {
 
         <div data-gate-regview hidden>
           <h2 style="margin:0 0 4px;font-size:20px;color:#1F1B2E;">Tạo Tài Khoản Yubao World</h2>
-          <p style="margin:0 0 12px;font-size:12.8px;color:#64748B;line-height:1.45;">
-            Đăng ký xong, hệ thống gửi <strong>mã OTP 6 số</strong> về email. Xác minh xong sẽ hiện <strong>Điều khoản &amp; Quy định</strong> để bạn xác nhận trước khi vào game.
+          <p style="margin:0 0 10px;font-size:12.2px;color:#64748B;line-height:1.45;">
+            Vui lòng khai Họ tên, Ngày sinh, SĐT di động Việt Nam và chấp nhận <strong>Điều khoản v1.1</strong> trước khi tạo tài khoản (NĐ 147/2024 &amp; NĐ 13/2023).
           </p>
-          <div style="display:flex;flex-direction:column;gap:8px;text-align:left;">
-            <input type="email" data-reg-email placeholder="Địa chỉ Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
-            <input type="password" data-reg-pass placeholder="Mật khẩu (tối thiểu 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
-            <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:14.5px;border:1.5px solid #D8CFC2;border-radius:12px;padding:9px 12px;background:#FFFFFF;" />
+          <div style="display:flex;flex-direction:column;gap:7px;text-align:left;">
+            <input type="text" data-reg-fullname placeholder="Họ và tên đầy đủ" aria-label="Họ và tên" maxlength="80" style="width:100%;font-size:14px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 11px;background:#FFFFFF;" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;">
+              <input type="date" data-reg-dob aria-label="Ngày sinh" style="width:100%;font-size:13.5px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 10px;background:#FFFFFF;" />
+              <input type="tel" data-reg-phone placeholder="SĐT di động VN (09...)" aria-label="Số điện thoại Việt Nam" maxlength="15" style="width:100%;font-size:13.5px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 10px;background:#FFFFFF;" />
+            </div>
+            <div data-reg-guardian-box hidden style="padding:9px 10px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F5C443;display:flex;flex-direction:column;gap:6px;">
+              <div style="font-size:11.8px;font-weight:800;color:#92400E;">Người chơi dưới 16 tuổi: Cha mẹ / Người giám hộ đăng ký</div>
+              <input type="text" data-reg-gname placeholder="Họ tên cha mẹ / người giám hộ" aria-label="Họ tên người giám hộ" maxlength="80" style="width:100%;font-size:13.5px;border:1.5px solid #D8CFC2;border-radius:10px;padding:7px 10px;background:#FFFFFF;" />
+              <input type="tel" data-reg-gphone placeholder="SĐT di động VN của người giám hộ" aria-label="SĐT người giám hộ" maxlength="15" style="width:100%;font-size:13.5px;border:1.5px solid #D8CFC2;border-radius:10px;padding:7px 10px;background:#FFFFFF;" />
+              <label style="display:flex;align-items:flex-start;gap:7px;font-size:11.8px;color:#352832;cursor:pointer;">
+                <input type="checkbox" data-reg-gconsent style="margin-top:2px;" />
+                <span>Tôi là cha mẹ / người giám hộ hợp pháp và đồng ý cho con em tham gia Yubao World (tối đa 60 phút/ngày).</span>
+              </label>
+              <label data-reg-cconsent-wrap style="display:flex;align-items:flex-start;gap:7px;font-size:11.8px;color:#352832;cursor:pointer;">
+                <input type="checkbox" data-reg-cconsent style="margin-top:2px;" />
+                <span>Trẻ (từ đủ 7 tuổi trở lên) cùng xác nhận đồng ý tạo tài khoản &amp; xử lý dữ liệu học tập (NĐ 13 Điều 20).</span>
+              </label>
+            </div>
+            <input type="email" data-reg-email placeholder="Địa chỉ Email" aria-label="Email" autocomplete="email" style="width:100%;font-size:14px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 11px;background:#FFFFFF;" />
+            <input type="password" data-reg-pass placeholder="Mật khẩu (tối thiểu 6 ký tự)" aria-label="Mật khẩu" autocomplete="new-password" style="width:100%;font-size:14px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 11px;background:#FFFFFF;" />
+            <input type="password" data-reg-pass2 placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autocomplete="new-password" style="width:100%;font-size:14px;border:1.5px solid #D8CFC2;border-radius:11px;padding:8px 11px;background:#FFFFFF;" />
+            <label style="display:flex;align-items:flex-start;gap:7px;font-size:12px;color:#352832;margin-top:2px;cursor:pointer;">
+              <input type="checkbox" data-reg-terms style="margin-top:2px;" />
+              <span>Tôi đã đọc và đồng ý toàn văn <button type="button" data-reg-open-terms style="background:none;border:none;padding:0;color:#0E7A64;font-weight:800;text-decoration:underline;cursor:pointer;">Điều khoản &amp; Quy định v1.1</button> trước khi tạo tài khoản.</span>
+            </label>
           </div>
-          <div data-reg-turnstile style="margin-top:10px;display:flex;justify-content:center;"></div>
-          <div style="display:flex;flex-direction:column;gap:8px;margin-top:10px;">
+          <div data-reg-turnstile style="margin-top:8px;display:flex;justify-content:center;"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
             <button type="button" class="btn btn-review" data-reg-submit style="width:100%;">Tạo tài khoản &amp; Gửi mã OTP</button>
             <button type="button" class="btn btn-soft" data-reg-back style="width:100%;">← Quay lại đăng nhập</button>
           </div>
@@ -410,10 +464,42 @@ function openGate(): void {
     note('');
   });
 
+  const dobEl = backdrop.querySelector('[data-reg-dob]') as HTMLInputElement | null;
+  const guardianBox = backdrop.querySelector('[data-reg-guardian-box]') as HTMLElement | null;
+  const childConsentWrap = backdrop.querySelector('[data-reg-cconsent-wrap]') as HTMLElement | null;
+  dobEl?.addEventListener('change', () => {
+    const cls = classifyAgeTier(dobEl.value);
+    const isUnder16 = cls?.ageTier === 'under16';
+    if (guardianBox) guardianBox.hidden = !isUnder16;
+    if (childConsentWrap) childConsentWrap.style.display = cls && cls.ageYears >= 7 && cls.ageYears < 16 ? 'flex' : 'none';
+  });
+  backdrop.querySelector('[data-reg-open-terms]')?.addEventListener('click', (ev) => {
+    ev.preventDefault();
+    openLegalModal('terms');
+  });
+
   backdrop.querySelector('[data-reg-submit]')?.addEventListener('click', async () => {
     const email = (backdrop.querySelector('[data-reg-email]') as HTMLInputElement | null)?.value.trim() ?? '';
     const pass = (backdrop.querySelector('[data-reg-pass]') as HTMLInputElement | null)?.value ?? '';
     const pass2 = (backdrop.querySelector('[data-reg-pass2]') as HTMLInputElement | null)?.value ?? '';
+    const termsChecked = Boolean((backdrop.querySelector('[data-reg-terms]') as HTMLInputElement | null)?.checked);
+    if (!termsChecked) {
+      note('Bạn cần đọc và tick đồng ý Điều khoản & Quy định v1.1 trước khi tạo tài khoản.');
+      return;
+    }
+    const compCheck = validateComplianceRegistration({
+      fullName: (backdrop.querySelector('[data-reg-fullname]') as HTMLInputElement | null)?.value ?? '',
+      dobYmd: dobEl?.value ?? '',
+      phoneVn: (backdrop.querySelector('[data-reg-phone]') as HTMLInputElement | null)?.value ?? '',
+      guardianName: (backdrop.querySelector('[data-reg-gname]') as HTMLInputElement | null)?.value ?? '',
+      guardianPhone: (backdrop.querySelector('[data-reg-gphone]') as HTMLInputElement | null)?.value ?? '',
+      guardianConsent: Boolean((backdrop.querySelector('[data-reg-gconsent]') as HTMLInputElement | null)?.checked),
+      childConsent: Boolean((backdrop.querySelector('[data-reg-cconsent]') as HTMLInputElement | null)?.checked),
+    });
+    if (!compCheck.ok) {
+      note(compCheck.errorVi);
+      return;
+    }
     if (!email || !email.includes('@')) {
       fail(new Error('auth/invalid-email'));
       return;
@@ -441,10 +527,12 @@ function openGate(): void {
           return;
         }
       }
+      pendingComplianceRecord = compCheck.record;
       pendingOtpEmail = email;
       await withGateTimeout(registerWithEmail(email, pass));
-      note('📧 Đã tạo tài khoản! Đang mở màn hình nhập mã xác minh OTP…');
+      note('Đã tạo tài khoản! Đang mở màn hình nhập mã xác minh OTP…');
     } catch (e) {
+      pendingComplianceRecord = null;
       pendingOtpEmail = null;
       fail(e);
     } finally {

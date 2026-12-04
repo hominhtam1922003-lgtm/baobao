@@ -4053,6 +4053,150 @@ export async function handleLegalStatus(request, env, nowMs = Date.now(), fetchI
   }
 }
 
+// ---------- Age Compliance & Under-18 60m/day World Playtime (Làn 4 — NĐ 147/2024) ----------
+
+const SERVER_UNDER18_LIMIT_SECONDS = 3600; // 60 phút/ngày trong World cho dưới 18 tuổi
+
+function computeServerAgeFromDobVn(dobYmd, nowMs = Date.now()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dobYmd || '').trim());
+  if (!m) return null;
+  const by = Number(m[1]);
+  const bm = Number(m[2]);
+  const bd = Number(m[3]);
+  if (bm < 1 || bm > 12 || bd < 1 || bd > 31 || by < 1900) return null;
+  const vn = new Date(nowMs + 7 * 3600_000);
+  const ny = vn.getUTCFullYear();
+  const nm = vn.getUTCMonth() + 1;
+  const nd = vn.getUTCDate();
+  let age = ny - by;
+  if (nm < bm || (nm === bm && nd < bd)) age -= 1;
+  return age >= 0 && age <= 125 ? age : null;
+}
+
+function isValidServerVnPhone(raw) {
+  const clean = String(raw || '').replace(/[\s.-]/g, '').replace(/^\+84/, '0').replace(/^84/, '0');
+  return /^0(3|5|7|8|9)\d{8}$/.test(clean);
+}
+
+export async function handleComplianceSaveProfile(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const fullName = String(body?.fullName ?? '').trim().slice(0, 80);
+  const dobYmd = String(body?.dobYmd ?? '').trim();
+  const phoneVn = String(body?.phoneVn ?? '').replace(/[\s.-]/g, '').replace(/^\+84/, '0').replace(/^84/, '0');
+  const ageYears = computeServerAgeFromDobVn(dobYmd, nowMs);
+  if (fullName.length < 2 || ageYears === null || !isValidServerVnPhone(phoneVn)) {
+    return jsonResponse(request, env, 400, { ok: false, error: 'invalid-compliance-fields' });
+  }
+  const ageTier = ageYears < 16 ? 'under16' : ageYears < 18 ? 'age16to17' : 'adult18';
+  const guardianName = String(body?.guardianName ?? '').trim().slice(0, 80);
+  const guardianPhone = String(body?.guardianPhone ?? '').replace(/[\s.-]/g, '').replace(/^\+84/, '0').replace(/^84/, '0');
+  const guardianConsent = Boolean(body?.guardianConsent);
+  const childConsent = Boolean(body?.childConsent);
+
+  if (ageTier === 'under16') {
+    if (guardianName.length < 2 || !isValidServerVnPhone(guardianPhone) || !guardianConsent) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'guardian-consent-required' });
+    }
+    if (ageYears >= 7 && !childConsent) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'child-consent-required' });
+    }
+  }
+
+  const profile = {
+    uid: caller.uid,
+    fullName,
+    dobYmd,
+    ageYears,
+    ageTier,
+    phoneVn,
+    guardianName: guardianName || null,
+    guardianPhone: guardianPhone || null,
+    guardianConsent,
+    childConsent,
+    updatedAt: new Date(nowMs).toISOString(),
+  };
+  await env.OTP_KV.put(`compliance:profile:${caller.uid}`, JSON.stringify(profile));
+  return jsonResponse(request, env, 200, { ok: true, profile });
+}
+
+export async function handleComplianceGetProfile(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  let profile = null;
+  try {
+    const raw = await env.OTP_KV.get(`compliance:profile:${caller.uid}`);
+    if (raw) profile = JSON.parse(raw);
+  } catch {
+    profile = null;
+  }
+  const ymd = getYmdVn(nowMs);
+  const usedSeconds = Math.max(0, Math.floor(Number((await env.OTP_KV.get(`compliance:play:${caller.uid}:${ymd}`)) || 0)));
+  const isUnder18 = profile && (profile.ageTier === 'under16' || profile.ageTier === 'age16to17');
+  const limitSeconds = isUnder18 ? SERVER_UNDER18_LIMIT_SECONDS : null;
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    profile,
+    ymd,
+    usedSeconds,
+    limitSeconds,
+    remainingSeconds: limitSeconds !== null ? Math.max(0, limitSeconds - usedSeconds) : null,
+    blocked: limitSeconds !== null && usedSeconds >= limitSeconds,
+  });
+}
+
+export async function handleComplianceHeartbeat(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const deltaSeconds = Math.max(1, Math.min(120, Math.floor(Number(body?.deltaSeconds ?? 60))));
+  const ymd = getYmdVn(nowMs);
+
+  return withKeyLock(`compliance:${caller.uid}`, async () => {
+    let profile = null;
+    try {
+      const raw = await env.OTP_KV.get(`compliance:profile:${caller.uid}`);
+      if (raw) profile = JSON.parse(raw);
+    } catch {
+      profile = null;
+    }
+    const ageTier = profile?.ageTier || 'adult18';
+    const isUnder18 = ageTier === 'under16' || ageTier === 'age16to17';
+    const playKey = `compliance:play:${caller.uid}:${ymd}`;
+    const curSec = Math.max(0, Math.floor(Number((await env.OTP_KV.get(playKey)) || 0)));
+    const nextSec = curSec + deltaSeconds;
+    await env.OTP_KV.put(playKey, String(nextSec), { expirationTtl: 86400 * 3 });
+    const limitSeconds = isUnder18 ? SERVER_UNDER18_LIMIT_SECONDS : null;
+    const remainingSeconds = limitSeconds !== null ? Math.max(0, limitSeconds - nextSec) : null;
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      uid: caller.uid,
+      ageTier,
+      ymd,
+      usedSeconds: nextSec,
+      limitSeconds,
+      remainingSeconds,
+      blocked: limitSeconds !== null && nextSec >= limitSeconds,
+    });
+  });
+}
+
 // ---------- Daily World Activity Caps (Làn 2 — N-006 / F-03) ----------
 
 const SERVER_DAILY_ACTIVITY_CAPS = Object.freeze({
@@ -4485,6 +4629,15 @@ export default {
     }
     if (url.pathname === '/legal/status' && request.method === 'GET') {
       return handleLegalStatus(request, env);
+    }
+    if (url.pathname === '/compliance/profile' && request.method === 'POST') {
+      return handleComplianceSaveProfile(request, env);
+    }
+    if (url.pathname === '/compliance/profile' && request.method === 'GET') {
+      return handleComplianceGetProfile(request, env);
+    }
+    if (url.pathname === '/compliance/heartbeat' && request.method === 'POST') {
+      return handleComplianceHeartbeat(request, env);
     }
     if (url.pathname === '/economy/claim-daily-activity' && request.method === 'POST') {
       return handleClaimDailyActivity(request, env);

@@ -15,6 +15,9 @@ import {
   handleBillingOrderStatus,
   handleBillingSpendJade,
   handleClaimDailyActivity,
+  handleComplianceGetProfile,
+  handleComplianceHeartbeat,
+  handleComplianceSaveProfile,
   handleFishingBuyGear,
   handleFishingCast,
   handleFishingRepairRod,
@@ -2022,5 +2025,56 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const adminJson = await adminRes.json();
     expect(adminJson.count).toBe(1);
     expect(adminJson.reports[0].chatContext.length).toBe(3);
+  });
+
+  it('Làn 4 PoC (N-007 — NĐ 147/2024): khai ngày sinh <18t trên Worker KV → đếm giờ chơi dừng đúng 60 phút/ngày giờ VN, qua ngày mới mở lại', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const nowMs = Date.UTC(2026, 11, 4, 10, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'teen_nd147',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    // Lưu hồ sơ tuổi 16 (sinh 2010-01-15) + SĐT VN
+    const saveRes = await handleComplianceSaveProfile(
+      makeAuthReq({ fullName: 'Trần Minh Khôi', dobYmd: '2010-01-15', phoneVn: '0912345678' }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(saveRes.status).toBe(200);
+    expect((await saveRes.json()).profile.ageTier).toBe('age16to17');
+
+    // Gửi 30 heartbeat × 120s = 3600s (60 phút) → đúng phút 60 trả blocked = true!
+    let lastHb;
+    for (let i = 0; i < 30; i++) {
+      const r = await handleComplianceHeartbeat(
+        makeAuthReq({ deltaSeconds: 120 }, tok),
+        env,
+        nowMs + i * 1000,
+        jwksFetch,
+      );
+      lastHb = await r.json();
+    }
+    expect(lastHb.usedSeconds).toBe(3600);
+    expect(lastHb.blocked).toBe(true);
+    expect(lastHb.remainingSeconds).toBe(0);
+
+    // Kiểm GET /compliance/profile trả về blocked = true
+    const getRes = await handleComplianceGetProfile(makeAuthReq(null, tok, 'GET'), env, nowMs + 40_000, jwksFetch);
+    expect((await getRes.json()).blocked).toBe(true);
+
+    // Qua ngày VN mới → blocked = false
+    const nextDayMs = nowMs + 86_400_000;
+    const tokNext = await signTestFirebaseJwt({
+      sub: 'teen_nd147',
+      iat: Math.floor(nextDayMs / 1000) - 60,
+      exp: Math.floor(nextDayMs / 1000) + 3600,
+    });
+    const nextRes = await handleComplianceGetProfile(makeAuthReq(null, tokNext, 'GET'), env, nextDayMs, jwksFetch);
+    expect((await nextRes.json()).blocked).toBe(false);
   });
 });

@@ -156,10 +156,12 @@ export function markTermsAccepted(uid?: string | null): void {
   }
 }
 
-async function recordTermsAcceptanceOnServer(idToken: string | null | undefined): Promise<void> {
-  if (!idToken || typeof fetch === 'undefined') return;
+export async function recordTermsAcceptanceOnServer(
+  idToken: string | null | undefined,
+): Promise<{ ok: boolean; acceptedAt?: string; error?: string }> {
+  if (!idToken || typeof fetch === 'undefined') return { ok: false, error: 'no-token' };
   try {
-    await fetch(`${WORKER_BASE}/legal/accept`, {
+    const res = await fetch(`${WORKER_BASE}/legal/accept`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${idToken}`,
@@ -167,9 +169,57 @@ async function recordTermsAcceptanceOnServer(idToken: string | null | undefined)
       },
       body: JSON.stringify({ version: TERMS_VERSION }),
     });
+    if (!res.ok) return { ok: false, error: `http-${res.status}` };
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; acceptedAt?: string };
+    return { ok: Boolean(data.ok), acceptedAt: data.acceptedAt };
   } catch {
-    // Lưu cục bộ làm dự phòng nếu mạng chập chờn
+    return { ok: false, error: 'network-error' };
   }
+}
+
+/** Làn 4 (N-043): Đối chiếu trạng thái chấp nhận Điều khoản v1.1 trên server khi đăng nhập lại. */
+export async function checkTermsStatusOnServer(
+  idToken: string | null | undefined,
+): Promise<{ ok: boolean; accepted: boolean; version: string | null }> {
+  if (!idToken || typeof fetch === 'undefined') return { ok: false, accepted: false, version: null };
+  try {
+    const res = await fetch(`${WORKER_BASE}/legal/status`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!res.ok) return { ok: false, accepted: false, version: null };
+    const data = (await res.json().catch(() => ({}))) as { accepted?: boolean; version?: string | null };
+    return { ok: true, accepted: Boolean(data.accepted), version: data.version ?? null };
+  } catch {
+    return { ok: false, accepted: false, version: null };
+  }
+}
+
+/** N-068: Mục Giới thiệu Yubao & Giấy phép dữ liệu (CC-CEDICT · Make Me A Hanzi · NĐ 147/2024). */
+export function openAboutAndLicensesModal(): void {
+  document.querySelector('.legal-modal-backdrop')?.remove();
+  const backdrop = document.createElement('div');
+  backdrop.className = 'modal-backdrop legal-modal-backdrop';
+  backdrop.style.zIndex = '96';
+  backdrop.innerHTML = `
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Giới thiệu Yubao & Giấy phép dữ liệu" style="width:min(560px,calc(100vw - 24px));max-height:85vh;overflow-y:auto;padding:20px;border-radius:22px;background:#FAF6F0;border:2px solid #5C4033;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="margin:0;font-size:19px;color:#352832;">Giới thiệu Yubao &amp; Giấy phép dữ liệu</h3>
+        <button type="button" class="btn btn-sm btn-soft" data-about-close>✕</button>
+      </div>
+      <div style="font-size:13px;line-height:1.6;color:#475569;display:flex;flex-direction:column;gap:8px;">
+        <p style="margin:0;"><strong>Yubao World</strong> là nền tảng học tiếng Trung kết hợp thế giới 2D an toàn cho học viên Việt Nam.</p>
+        <p style="margin:0;"><strong>Nguồn dữ liệu từ điển &amp; nét viết:</strong> sử dụng bộ dữ liệu mở <strong>CC-CEDICT</strong> (giấy phép CC BY-SA 4.0) và <strong>Make Me A Hanzi</strong> (giấy phép LGPL / Arphic Public License) phục vụ hiển thị nghĩa, pinyin và thứ tự nét viết tay.</p>
+        <p style="margin:0;"><strong>Tuân thủ bảo vệ trẻ em &amp; dữ liệu cá nhân:</strong> Áp dụng phân loại độ tuổi theo NĐ 147/2024/NĐ-CP (dưới 18 tuổi tối đa 60 phút/ngày trong Yubao World; phần Học không giới hạn) và NĐ 13/2023/NĐ-CP Điều 20. Kênh liên hệ quyền dữ liệu trẻ em: <strong>nihao@yubao.online</strong> (xử lý yêu cầu xóa hợp lệ trong 30 ngày).</p>
+      </div>
+    </div>
+  `;
+  const close = () => backdrop.remove();
+  backdrop.addEventListener('click', (e) => {
+    if (e.target === backdrop) close();
+  });
+  backdrop.querySelector('[data-about-close]')?.addEventListener('click', close);
+  document.body.appendChild(backdrop);
 }
 
 function renderTermsBodyHtml(): string {
