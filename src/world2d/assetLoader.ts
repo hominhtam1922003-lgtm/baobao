@@ -167,8 +167,39 @@ export function mapPortalSceneToCityAsset(targetScene: string): string | null {
     int_station: 'city_nha_ga_cao_toc',
     int_bank: 'city_ngan_hang',
     int_hospital: 'city_benh_vien',
+    street_entertainment: 'city_khu_giai_tri',
   };
   return map[targetScene] ?? null;
+}
+
+/** Ánh xạ toàn bộ 17 quán / gian hàng / sạp / xe đẩy ngoài phố sang file V4 `public/world/buildings/*.webp`. */
+export function mapStationToBuildingAsset(action: string, vendorKind?: string): { name: string; targetH: number } | null {
+  if (vendorKind) {
+    const vMap: Record<string, string> = {
+      tanghulu: 'stall_xe_keo_ho_lo',
+      lemon_tea: 'stall_xe_tra_chanh',
+      cheap_fashion: 'stall_sap_quan_ao_dem',
+      bbq: 'stall_sap_xien_nuong',
+      jianbing: 'stall_xe_banh_kep',
+    };
+    const name = vMap[vendorKind];
+    return name ? { name, targetH: 158 } : null;
+  }
+  const sMap: Record<string, { name: string; targetH: number }> = {
+    open_food_stall: { name: 'city_quan_banh_bao', targetH: 234 },
+    open_idiom_tea: { name: 'city_tra_quan_thanh_ngu', targetH: 238 },
+    open_delivery_post: { name: 'city_buu_dien', targetH: 232 },
+    open_fish_shop: { name: 'city_tiem_ca_ho_tay', targetH: 224 },
+    open_tour_bus: { name: 'stall_tram_xe_buyt', targetH: 186 },
+    open_lucky_wheel: { name: 'stall_vong_quay', targetH: 204 },
+    open_lantern_riddle: { name: 'stall_den_long_do_chu', targetH: 188 },
+    open_calligraphy_quiz: { name: 'city_phong_tranh_thu_phap', targetH: 230 },
+    open_museum_quiz: { name: 'city_bao_tang', targetH: 242 },
+    open_intercity_hub: { name: 'city_quay_ve_tau', targetH: 224 },
+    open_cinema: { name: 'city_rap_chieu_phim', targetH: 256 },
+    open_music_cafe: { name: 'city_cafe_nhac_3_tang', targetH: 258 },
+  };
+  return sMap[action] ?? null;
 }
 
 /** Danh sách 12 mẫu nhà phố trang trí V4 (`public/world/buildings/pho_*.webp`) thay thế khung Canvas cũ. */

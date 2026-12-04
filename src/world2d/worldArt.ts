@@ -27,6 +27,7 @@ import {
   drawCityBuildingSpriteIfAvailable,
   getInteriorBgSprite,
   mapPortalSceneToCityAsset,
+  mapStationToBuildingAsset,
 } from './assetLoader';
 
 export const ART_INK = '#3A2832';
@@ -2560,6 +2561,20 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
     ctx.scale(compactScale, compactScale);
     ctx.strokeStyle = ART_INK;
     ctx.lineWidth = 1.8;
+
+    const stationAsset = mapStationToBuildingAsset(st.action, st.vendorKind);
+    if (stationAsset && drawCityBuildingSpriteIfAvailable(ctx, stationAsset.name, 0, 6, stationAsset.targetH, night)) {
+      drawArtPill(
+        ctx,
+        0,
+        -stationAsset.targetH - 4,
+        `${st.emoji} ${st.labelVi}`,
+        isNear ? st.accent : '#FFFBF3',
+        isNear ? '#FFFFFF' : ART_INK,
+      );
+      ctx.restore();
+      continue;
+    }
 
     if (st.vendorKind) {
       drawStreetVendorCart(ctx, 0, 0, st.vendorKind, night, time, isChineseEnvScene(scene.id));
