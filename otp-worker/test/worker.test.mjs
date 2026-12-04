@@ -14,6 +14,7 @@ import {
   handleBillingGetWallet,
   handleBillingOrderStatus,
   handleBillingSpendJade,
+  handleClaimDailyActivity,
   handleFishingBuyGear,
   handleFishingCast,
   handleFishingRepairRod,
@@ -1934,5 +1935,38 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     const wJson = await wRes.json();
     expect(wJson.wallet.jadePaid).toBe(2);
     expect(wJson.wallet.jadeLocked).toBe(150);
+  });
+
+  it('Làn 2 PoC (N-006): /economy/claim-daily-activity khóa theo uid + giờ VN xuyên trình duyệt (Bệnh viện 1/ngày → lần 2 trả 409)', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const nowMs = Date.UTC(2026, 11, 4, 9, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'daily_u1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    const first = await handleClaimDailyActivity(
+      makeAuthReq({ activityKey: 'hospital_pill' }, tok),
+      env,
+      nowMs,
+      jwksFetch,
+    );
+    expect(first.status).toBe(200);
+    const fJson = await first.json();
+    expect(fJson.rewardXu).toBe(20);
+    expect(fJson.xuCoins).toBe(20);
+
+    // Đăng nhập cùng uid trên trình duyệt khác trong cùng ngày → bị chặn 409 daily-limit-reached
+    const second = await handleClaimDailyActivity(
+      makeAuthReq({ activityKey: 'hospital_pill' }, tok),
+      env,
+      nowMs + 5000,
+      jwksFetch,
+    );
+    expect(second.status).toBe(409);
+    expect((await second.json()).error).toBe('daily-limit-reached');
   });
 });

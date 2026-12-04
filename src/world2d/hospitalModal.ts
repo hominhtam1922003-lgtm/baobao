@@ -7,6 +7,10 @@
 
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
+import {
+  consumeDailyActivityQuota,
+  getDailyActivityRemaining,
+} from '../services/dailyRewardQuota';
 
 interface MedicalQuizItem {
   zh: string;
@@ -60,6 +64,7 @@ export function openHospitalModal(
     weakWords: { zh: string; py: string; vi: string }[];
     petName: string;
     petLevel: number;
+    accountId?: string | null;
     onRewardCoins: (amount: number, reason: string) => void;
     onHealPet: () => void;
     onSay: (msg: { zh: string; py: string; vi: string }) => void;
@@ -73,12 +78,14 @@ export function openHospitalModal(
   const render = () => {
     const q = MEDICAL_QUIZ[qIdx % MEDICAL_QUIZ.length];
     const order = shuffledOrder(q, q.choices.length);
+    const pillRemain = getDailyActivityRemaining('hospital_pill', opts.accountId);
+    const petRemain = getDailyActivityRemaining('hospital_pet', opts.accountId);
 
     openModal(
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;font-size:19px;">🏥 Bệnh Viện Ngọc Bảo (玉宝医院)</h3>
+          <h3 style="margin:0;font-size:19px;">Bệnh Viện Ngọc Bảo</h3>
           <div style="font-size:12.5px;color:#6A637B;">Khám hội thoại Y tế · Chữa từ vựng yếu FSRS · Thú Y chăm sóc Pet Bao</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
@@ -130,15 +137,14 @@ export function openHospitalModal(
                     .join('')}
                 </div>`
           }
-          <button type="button" class="btn btn-sm btn-comm" data-hosp-take-pill>✨ Đã đọc thuộc toa thuốc (+20 Xu)</button>
+          <button type="button" class="btn btn-sm btn-comm" data-hosp-take-pill ${pillRemain <= 0 ? 'disabled' : ''}>${pillRemain <= 0 ? '✓ Đã nhận thưởng ôn toa thuốc hôm nay (quay lại ngày mai nhé!)' : 'Đã đọc thuộc toa thuốc (+20 Xu · 1 lần/ngày)'}</button>
         </div>
       `
             : `
         <div style="padding:14px;border-radius:14px;background:#F3FCF8;border:1.5px solid #C3EBDC;text-align:center;">
-          <div style="font-size:32px;margin-bottom:4px;">🩺🐼✨</div>
           <div style="font-weight:800;font-size:15px;">Phòng Khám Thú Y cho ${escapeHtml(opts.petName)} (Lv.${opts.petLevel})</div>
           <div style="font-size:12.5px;color:#6A637B;margin:6px 0 12px;">Khám tổng quát, chải lông & bổ sung vitamin măng tre giúp Pet lớn nhanh!</div>
-          <button type="button" class="btn btn-comm" data-hosp-heal-pet>💚 Khám & Hồi Sức cho Pet (+30 EXP)</button>
+          <button type="button" class="btn btn-comm" data-hosp-heal-pet ${petRemain <= 0 ? 'disabled' : ''}>${petRemain <= 0 ? '✓ Đã khám hồi sức cho Pet hôm nay' : 'Khám & Hồi Sức cho Pet (+30 EXP · 1 lần/ngày)'}</button>
         </div>
       `
       }
@@ -158,29 +164,46 @@ export function openHospitalModal(
             if (picked === q.answer) {
               solvedCount++;
               qIdx++;
-              opts.onRewardCoins(25, 'Khám hội thoại Y tế tại Bệnh Viện');
-              notice = '✅ Chẩn đoán chuẩn xác! +25 Xu!';
+              const qQuota = consumeDailyActivityQuota('hospital_quiz', opts.accountId);
+              if (qQuota.ok) {
+                opts.onRewardCoins(25, 'Khám hội thoại Y tế tại Bệnh Viện');
+                notice = `Chẩn đoán chuẩn xác! +25 Xu (${qQuota.count}/${qQuota.max} lượt thưởng hôm nay)!`;
+              } else {
+                notice = `Chẩn đoán chuẩn xác! (Đã nhận đủ ${qQuota.max}/${qQuota.max} lượt thưởng Xu hôm nay — luyện thêm miễn phí nha!)`;
+              }
               opts.onSay({
                 zh: '身体健康最重要！多喝热水哦！',
                 py: 'Shēn tǐ jiàn kāng zuì zhòng yào! Duō hē rè shuǐ o!',
                 vi: 'Sức khỏe là quan trọng nhất! Nhớ uống nhiều nước ấm nha!',
               });
             } else {
-              notice = '🩺 Chưa đúng triệu chứng rồi, bạn thử đọc kỹ lại câu tiếng Trung nhé!';
+              notice = 'Chưa đúng triệu chứng rồi, bạn thử đọc kỹ lại câu nhé!';
             }
             render();
           });
         });
 
         card.querySelector('[data-hosp-take-pill]')?.addEventListener('click', () => {
+          const pQuota = consumeDailyActivityQuota('hospital_pill', opts.accountId);
+          if (!pQuota.ok) {
+            notice = 'Hôm nay bạn đã nhận thưởng ôn toa thuốc rồi, quay lại ngày mai nhé!';
+            render();
+            return;
+          }
           opts.onRewardCoins(20, 'Ôn toa thuốc từ vựng FSRS');
-          notice = '💊 Tuyệt vời! Bạn đã củng cố trí nhớ và nhận +20 Xu!';
+          notice = 'Tuyệt vời! Bạn đã củng cố trí nhớ và nhận +20 Xu hôm nay!';
           render();
         });
 
         card.querySelector('[data-hosp-heal-pet]')?.addEventListener('click', () => {
+          const hQuota = consumeDailyActivityQuota('hospital_pet', opts.accountId);
+          if (!hQuota.ok) {
+            notice = `${opts.petName} đã được khám tổng quát hôm nay rồi, hẹn ngày mai nhé!`;
+            render();
+            return;
+          }
           opts.onHealPet();
-          notice = `💚 ${opts.petName} đã khỏe re và tăng +30 EXP!`;
+          notice = `${opts.petName} đã khỏe re và tăng +30 EXP hôm nay!`;
           render();
         });
       },

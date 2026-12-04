@@ -24,6 +24,12 @@ import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
 import { getCurrentCloudUser } from '../services/cloudSync';
 import { flushPendingSafetyReports, submitSafetyReport } from '../services/safetyReportApi';
+import {
+  consumeDailyActivityQuota,
+  getDailyActivityRemaining,
+  syncDailyActivityClaimWithServer,
+  type DailyActivityKey,
+} from '../services/dailyRewardQuota';
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
 import { drawChibiCharacter, drawPetBao } from '../world2d/characterRenderer';
@@ -1143,7 +1149,23 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     if (amount <= 0) return;
     const updated = await earnWorldCoins(amount);
     updateCoinsDisplay(getCoins(updated));
-    showWorldToast(`🎋 +${amount} Xu · ${reason}`);
+    showWorldToast(`+${amount} Xu · ${reason}`);
+  };
+
+  /** Làn 2 (N-006): Cấp thưởng Xu hoạt động World có trần ngày cứng theo uid + đồng bộ Worker KV. */
+  const claimDailyWorldCoins = (key: DailyActivityKey, amount: number, reason: string): { ok: boolean; count: number; max: number } => {
+    const q = consumeDailyActivityQuota(key, currentAccountUid);
+    if (!q.ok) {
+      showWorldToast(`Đã nhận đủ ${q.max}/${q.max} lượt thưởng hôm nay — quay lại ngày mai nhé!`);
+      return { ok: false, count: q.count, max: q.max };
+    }
+    if (amount > 0) {
+      void grantWorldCoins(amount, `${reason} (${q.count}/${q.max})`);
+    }
+    void getSignedInIdToken()
+      .then((tok) => syncDailyActivityClaimWithServer(tok, key))
+      .catch(() => {});
+    return { ok: true, count: q.count, max: q.max };
   };
 
   const closeNpcPopup = () => {
@@ -1983,7 +2005,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             saveChibiAvatar(avatar);
             engine.setAvatar(avatar);
             refreshMiniPortrait();
-            void grantWorldCoins(15, 'Hội thoại gọi Trà Sữa');
+            claimDailyWorldCoins('boba_roleplay', 15, 'Hội thoại gọi Trà Sữa');
             engine.sayPlayer(
               b.dataset.bobaAns === '0'
                 ? { zh: '我要一杯珍珠奶茶，少糖少冰！', py: 'Wǒ yào yì bēi zhēn zhū nǎi chá!', vi: 'Cho tớ 1 ly trà sữa ít đường ít đá!' }
@@ -2055,8 +2077,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
                 redraw();
                 if (done.size === ARENA_PAIRS.length) {
                   confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
-                  msg.textContent = '🏆 Chiến thắng Võ Đường Lôi Đài Hán Tự! (+30 Xu)';
-                  void grantWorldCoins(30, 'Thắng Lôi Đài Hán Tự');
+                  const ar = claimDailyWorldCoins('arena_win', 30, 'Thắng Lôi Đài Hán Tự');
+                  msg.textContent = ar.ok
+                    ? `Chiến thắng Võ Đường Lôi Đài Hán Tự! (+30 Xu · ${ar.count}/${ar.max} lượt hôm nay)`
+                    : `Chiến thắng Lôi Đài! (Đã nhận đủ ${ar.max}/${ar.max} lượt thưởng Xu hôm nay)`;
                   engine.sayPlayer({ zh: '我赢啦！太棒了！', py: 'Wǒ yíng la! Tài bàng le!', vi: 'Tớ thắng Lôi Đài rồi!' });
                 }
               } else {
@@ -2426,6 +2450,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       });
       card.querySelector('[data-stamp-city]')?.addEventListener('click', () => {
         const isFirstStamp = !passportStamps.has(cur.place.sceneSlug);
+        if (!isFirstStamp) {
+          showWorldToast(`Bạn đã đóng mộc Hộ chiếu tại ${cur.place.name} rồi!`);
+          return;
+        }
+        // Làn 2 (N-040): Chỉ đóng mộc & thưởng +10 EXP Pet + 15 Xu ĐÚNG 1 LẦN duy nhất cho mỗi địa danh!
         passportStamps.add(cur.place.sceneSlug);
         savePassportStamps(passportStamps);
         petState.exp += 10;
@@ -2436,10 +2465,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         savePetState();
         audioService.playSfx('ok');
         confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
-        if (isFirstStamp) {
-          void grantWorldCoins(15, `Check-in ${cur.place.name}`);
-        }
-        engine.sayPlayer({ zh: `我到${cur.place.name}打卡啦！`, py: 'Wǒ lái dǎ kǎ la!', vi: `Vừa check-in ${cur.place.name} trên Xe Tour 34!` });
+        void grantWorldCoins(15, `Đóng mộc Hộ chiếu ${cur.place.name}`);
+        engine.sayPlayer({ zh: `我到${cur.place.name}打卡啦！`, py: 'Wǒ lái dǎ kǎ la!', vi: `Vừa đóng mộc Hộ chiếu ${cur.place.name} (+15 Xu & +10 EXP Pet)!` });
         drawTour(card);
       });
     };
@@ -2997,12 +3024,16 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelectorAll<HTMLElement>('[data-food-opt]').forEach((b) => {
         b.addEventListener('click', () => {
           if (b.dataset.foodOpt === d.vi) {
-            petState.bambooCount++;
-            savePetState();
             audioService.playSfx('ok');
             confetti({ particleCount: 45, spread: 55, origin: { y: 0.6 } });
-            void grantWorldCoins(20, `Phục vụ ${d.zh}`);
-            msg = `Chuẩn vị! Ra lò ${d.vi} (+20 Xu & +1 phần ăn cho Pet)!`;
+            const fq = claimDailyWorldCoins('food_stall_quiz', 20, `Phục vụ ${d.vi}`);
+            if (fq.ok) {
+              petState.bambooCount++;
+              savePetState();
+              msg = `Chuẩn vị! Ra lò ${d.vi} (+20 Xu & +1 đồ ăn Pet · ${fq.count}/${fq.max} lượt hôm nay)!`;
+            } else {
+              msg = `Chuẩn vị ${d.vi}! (Đã nhận đủ ${fq.max}/${fq.max} lượt thưởng hôm nay — luyện thêm miễn phí nha!)`;
+            }
             idx++;
             drawFood(card);
           } else {
@@ -3077,9 +3108,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         canSpin = false;
         qIdx++;
         audioService.playSfx('ok');
-        confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
-        void grantWorldCoins(prize, 'Trúng thưởng Vòng Quay');
-        status = `Chúc mừng bạn quay trúng +${prize} Xu! Trả lời câu mới để quay tiếp!`;
+        const lq = claimDailyWorldCoins('lucky_wheel', prize, 'Trúng thưởng Vòng Quay');
+        if (lq.ok) {
+          confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
+          status = `Chúc mừng bạn quay trúng +${prize} Xu (${lq.count}/${lq.max} lượt hôm nay)!`;
+        } else {
+          status = `Bạn đã quay hết ${lq.max}/${lq.max} lượt thưởng hôm nay — hẹn ngày mai nhé!`;
+        }
         drawWheel(card);
       });
     };
@@ -3122,8 +3157,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           if (b.dataset.idOpt === it.vi) {
             audioService.playSfx('ok');
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
-            void grantWorldCoins(25, `Giải thành ngữ ${it.zh}`);
-            msg = `Xuất sắc! "${it.zh}" nghĩa là "${it.vi}" (+25 Xu)!`;
+            const iq = claimDailyWorldCoins('idiom_puzzle', 25, `Giải thành ngữ ${it.zh}`);
+            msg = iq.ok
+              ? `Xuất sắc! "${it.zh}" nghĩa là "${it.vi}" (+25 Xu · ${iq.count}/${iq.max} lượt hôm nay)!`
+              : `Xuất sắc! "${it.zh}" nghĩa là "${it.vi}" (đã đủ ${iq.max}/${iq.max} lượt thưởng hôm nay)!`;
             iIdx++;
             drawIdiom(card);
           } else {
@@ -3173,14 +3210,16 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelectorAll<HTMLElement>('[data-tq-opt]').forEach((b) => {
         b.addEventListener('click', () => {
           if (b.dataset.tqOpt === q.answer) {
-            if (opts.givePetFood) {
+            audioService.playSfx('ok');
+            confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
+            const cq = claimDailyWorldCoins('cultural_quiz', opts.rewardXu, opts.title);
+            if (cq.ok && opts.givePetFood) {
               petState.bambooCount++;
               savePetState();
             }
-            audioService.playSfx('ok');
-            confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
-            void grantWorldCoins(opts.rewardXu, opts.title);
-            msg = `Chính xác! "${q.zh}" → ${q.answer} (+${opts.rewardXu} Xu)!`;
+            msg = cq.ok
+              ? `Chính xác! "${q.zh}" → ${q.answer} (+${opts.rewardXu} Xu · ${cq.count}/${cq.max} lượt hôm nay)!`
+              : `Chính xác! "${q.zh}" → ${q.answer} (đã nhận đủ ${cq.max}/${cq.max} lượt thưởng hôm nay)!`;
             idx++;
             drawQuiz(card);
           } else {
@@ -3226,16 +3265,20 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           .join('')}
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:10px;border-top:1.5px dashed #E2DACF;">
-        <span style="font-size:12px;color:#574E66;">🎫 Đóng mộc vé tàu sớm tại Nhà Ga để tích lũy Xu chuẩn bị xuất hành!</span>
-        <button type="button" class="btn btn-sm btn-comm" data-station-checkin>🔖 Check-in Ga Cao Tốc (+20 Xu)</button>
+        <span style="font-size:12px;color:#574E66;">Đóng mộc vé tàu sớm tại Nhà Ga để tích lũy Xu chuẩn bị xuất hành!</span>
+        <button type="button" class="btn btn-sm btn-comm" data-station-checkin ${getDailyActivityRemaining('station_checkin', currentAccountUid) <= 0 ? 'disabled' : ''}>${getDailyActivityRemaining('station_checkin', currentAccountUid) <= 0 ? '✓ Đã điểm danh Nhà Ga hôm nay' : 'Check-in Ga Cao Tốc (+20 Xu · 1 lần/ngày)'}</button>
       </div>
     `,
       (card) => {
         card.querySelector('[data-station-checkin]')?.addEventListener('click', () => {
+          const sq = claimDailyWorldCoins('station_checkin', 20, 'Check-in Nhà Ga Cao Tốc Liên Thành');
+          if (!sq.ok) {
+            closeModal();
+            return;
+          }
           audioService.playSfx('ok');
           confetti({ particleCount: 60, spread: 65, origin: { y: 0.6 } });
-          void grantWorldCoins(20, 'Check-in Nhà Ga Cao Tốc Liên Thành');
-          engine.sayPlayer({ zh: '买好高铁票，准备去下一个城市啦！', py: 'Mǎi hǎo gāo tiě piào, zhǔn bèi qù xià yí gè chéng shì la!', vi: 'Đã check-in vé Tàu Cao Tốc, sẵn sàng sang Thành Phố mới!' });
+          engine.sayPlayer({ zh: '买好高铁票，准备去下一个城市啦！', py: 'Mǎi hǎo gāo tiě piào, zhǔn bèi qù xià yí gè chéng shì la!', vi: 'Đã check-in vé Tàu Cao Tốc hôm nay (+20 Xu)!' });
           closeModal();
         });
       },
@@ -3390,28 +3433,21 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         openHomeModal();
         break;
       case 'open_bamboo_harvest': {
-        const bDay = `yubao-bamboo-harvest-${new Date().toLocaleDateString('en-CA')}`;
-        const curCount = Number(localStorage.getItem(bDay) ?? '0');
-        if (curCount >= 3) {
-          showWorldToast('Vườn tre hôm nay đã thu hoạch đủ 3 lần — quay lại ngày mai nhé!');
-          break;
-        }
-        localStorage.setItem(bDay, String(curCount + 1));
+        const bq = claimDailyWorldCoins('bamboo_harvest', 10, 'Thu hoạch Vườn Tre');
+        if (!bq.ok) break;
         petState.bambooCount += 2;
         savePetState();
         confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
         audioService.playSfx('ok');
-        void grantWorldCoins(10, 'Thu hoạch Vườn Tre');
         engine.sayPlayer({
           zh: '收获嫩竹啦！喂给玉宝吃吧！',
           py: 'Shōu huò nèn zhú la! Wèi gěi Yù bǎo chī ba!',
-          vi: `Thu hoạch +10 Xu & +2 Măng Tre (${curCount + 1}/3 lần hôm nay) — mang về cho Pet ăn nha!`,
+          vi: `Thu hoạch +10 Xu & +2 Măng Tre (${bq.count}/${bq.max} lần hôm nay) — mang về cho Pet ăn nha!`,
         });
         break;
       }
       case 'open_cathedral_bless': {
-        const cDay = `yubao-cathedral-bless-${new Date().toLocaleDateString('en-CA')}`;
-        const alreadyBlessed = localStorage.getItem(cDay) === '1';
+        const alreadyBlessed = getDailyActivityRemaining('cathedral_bless', currentAccountUid) <= 0;
         const blessings = [
           'Chúc bạn luôn giữ tâm an lành, học tập tiến bộ và gặp thật nhiều niềm vui!',
           'Ngọn nến bình an đã được thắp sáng — cầu chúc mọi điều tốt đẹp đến với bạn và gia đình.',
@@ -3423,15 +3459,17 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div style="text-align:center;padding:8px 6px;">
             <h3 style="margin:0 0 8px;font-size:21px;color:#352832;">Thánh Đường Ngọc Bảo</h3>
             <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(msg)}</p>
-            <button type="button" class="btn btn-read" data-cathedral-light ${alreadyBlessed ? 'disabled' : ''}>${alreadyBlessed ? '✓ Đã thắp nến cầu bình an hôm nay' : 'Thắp nến cầu bình an (+10 Xu)'}</button>
+            <button type="button" class="btn btn-read" data-cathedral-light ${alreadyBlessed ? 'disabled' : ''}>${alreadyBlessed ? '✓ Đã thắp nến cầu bình an hôm nay' : 'Thắp nến cầu bình an (+10 Xu · 1 lần/ngày)'}</button>
           </div>`,
           (card) => {
             card.querySelector('[data-cathedral-light]')?.addEventListener('click', () => {
-              if (localStorage.getItem(cDay) === '1') return;
-              localStorage.setItem(cDay, '1');
+              const cq = claimDailyWorldCoins('cathedral_bless', 10, 'Thắp nến bình an tại Thánh Đường');
+              if (!cq.ok) {
+                closeModal();
+                return;
+              }
               confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
               audioService.playSfx('ok');
-              void grantWorldCoins(10, 'Thắp nến bình an tại Thánh Đường');
               closeModal();
             });
           },
@@ -3439,8 +3477,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         break;
       }
       case 'open_temple_wish': {
-        const tDay = `yubao-temple-wish-${new Date().toLocaleDateString('en-CA')}`;
-        const alreadyWished = localStorage.getItem(tDay) === '1';
+        const alreadyWished = getDailyActivityRemaining('temple_wish', currentAccountUid) <= 0;
         const fortunes = [
           'Quẻ Đại Cát: Học một biết mười, mọi dự định hôm nay đều thuận buồm xuôi gió!',
           'Quẻ Bình An: Tâm tĩnh trí sáng, gặp quý nhân giúp đỡ trên đường học tập.',
@@ -3452,15 +3489,17 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           <div style="text-align:center;padding:8px 6px;">
             <h3 style="margin:0 0 8px;font-size:21px;color:#92400E;">Chính Điện Đại Bảo Tự</h3>
             <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#5C4033;">${escapeHtml(picked)}</p>
-            <button type="button" class="btn btn-comm" data-temple-draw ${alreadyWished ? 'disabled' : ''}>${alreadyWished ? '✓ Đã dâng hoa sen hôm nay' : 'Dâng hoa sen & Nhận lời chúc (+10 Xu)'}</button>
+            <button type="button" class="btn btn-comm" data-temple-draw ${alreadyWished ? 'disabled' : ''}>${alreadyWished ? '✓ Đã dâng hoa sen hôm nay' : 'Dâng hoa sen & Nhận lời chúc (+10 Xu · 1 lần/ngày)'}</button>
           </div>`,
           (card) => {
             card.querySelector('[data-temple-draw]')?.addEventListener('click', () => {
-              if (localStorage.getItem(tDay) === '1') return;
-              localStorage.setItem(tDay, '1');
+              const tq = claimDailyWorldCoins('temple_wish', 10, 'Dâng hoa sen tại Chùa Đại Bảo Tự');
+              if (!tq.ok) {
+                closeModal();
+                return;
+              }
               confetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
               audioService.playSfx('ok');
-              void grantWorldCoins(10, 'Dâng hoa sen tại Chùa Đại Bảo Tự');
               closeModal();
             });
           },
@@ -3503,6 +3542,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             weakWords: weak,
             petName: 'Pet Bao',
             petLevel: petState.level,
+            accountId: currentAccountUid,
             onRewardCoins: (amt, reason) => {
               audioService.playSfx('ok');
               void grantWorldCoins(amt, reason);
@@ -3558,10 +3598,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       },
     ];
     let idx = 0;
-    const libDayKey = `yubao-library-story-${new Date().toLocaleDateString('en-CA')}`;
     const renderLib = () => {
       const s = stories[idx % stories.length];
-      const alreadyClaimed = localStorage.getItem(libDayKey) === '1';
+      const alreadyClaimed = getDailyActivityRemaining('library_story', currentAccountUid) <= 0;
       openModal(
         `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -3591,11 +3630,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             });
           });
           card.querySelector('[data-lib-claim]')?.addEventListener('click', () => {
-            if (localStorage.getItem(libDayKey) === '1') return;
-            localStorage.setItem(libDayKey, '1');
+            const lq = claimDailyWorldCoins('library_story', 20, 'Đọc truyện song ngữ tại Thư Viện');
+            if (!lq.ok) {
+              closeModal();
+              return;
+            }
             audioService.playSfx('ok');
             confetti({ particleCount: 50, spread: 60, origin: { y: 0.65 } });
-            void grantWorldCoins(20, 'Đọc truyện song ngữ tại Thư Viện');
             engine.sayPlayer({ zh: '读书真有趣！', py: 'Dú shū zhēn yǒu qù!', vi: 'Đọc truyện song ngữ ở Thư Viện nhận +20 Xu hôm nay!' });
             closeModal();
           });
@@ -3606,8 +3647,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   };
 
   const openCityBankModal = () => {
-    const todayKey = `yubao-bank-interest-${new Date().toISOString().slice(0, 10)}`;
-    const claimed = localStorage.getItem(todayKey) === '1';
+    const claimed = getDailyActivityRemaining('bank_interest', currentAccountUid) <= 0;
     const interest = Math.min(100, 20 + progress.streak * 5);
     openModal(
       `
@@ -3638,11 +3678,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     `,
       (card) => {
         card.querySelector('[data-bank-claim]')?.addEventListener('click', () => {
-          if (localStorage.getItem(todayKey) === '1') return;
-          localStorage.setItem(todayKey, '1');
+          const bq = claimDailyWorldCoins('bank_interest', interest, 'Nhận lãi suất Streak Ngân Hàng Ngọc Bảo');
+          if (!bq.ok) {
+            closeModal();
+            return;
+          }
           audioService.playSfx('ok');
           confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
-          void grantWorldCoins(interest, 'Nhận lãi suất Streak Ngân Hàng Ngọc Bảo');
           engine.sayPlayer({ zh: '领到竹币利息啦！', py: 'Lǐng dào zhú bì lì xī la!', vi: `Nhận +${interest} Xu lãi suất Streak tại Ngân Hàng!` });
           closeModal();
         });
@@ -4226,23 +4268,27 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
 
   blurClick(deliveryClaimBtn, () => {
     if (!activeDelivery || engine.getScene().id !== activeDelivery.targetScene) return;
-    petState.deliveriesDone++;
-    petState.exp += 20;
-    if (petState.exp >= 100) {
-      petState.level++;
-      petState.exp -= 100;
-    }
-    savePetState();
     const doneOrd = activeDelivery;
     activeDelivery = null;
     syncDeliveryBar();
+    const dq = claimDailyWorldCoins('delivery_order', doneOrd.rewardXu, `Giao xong ${doneOrd.itemVi}`);
+    if (dq.ok) {
+      petState.deliveriesDone++;
+      petState.exp += 20;
+      if (petState.exp >= 100) {
+        petState.level++;
+        petState.exp -= 100;
+      }
+      savePetState();
+    }
     audioService.playSfx('ok');
     confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
-    void grantWorldCoins(doneOrd.rewardXu, `Giao xong ${doneOrd.itemVi}`);
     engine.sayPlayer({
       zh: `快递送到啦！谢谢！`,
       py: 'Kuài dì sòng dào la! Xiè xie!',
-      vi: `🎉 Giao xong ${doneOrd.itemVi} (+${doneOrd.rewardXu} Xu thưởng & +20 EXP Pet)!`,
+      vi: dq.ok
+        ? `Giao xong ${doneOrd.itemVi} (+${doneOrd.rewardXu} Xu & +20 EXP Pet · ${dq.count}/${dq.max} đơn hôm nay)!`
+        : `Giao xong ${doneOrd.itemVi} (đã nhận đủ ${dq.max}/${dq.max} đơn thưởng Xu hôm nay)!`,
     });
   });
 

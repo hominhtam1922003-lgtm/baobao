@@ -362,8 +362,9 @@ export async function claimVipRewardWithServer(
 }
 
 export async function checkinPassWithServer(idToken: string): Promise<PassCheckinResult> {
+  // Làn 2 (N-024): Bỏ local-fallback khi server lỗi để không thể đổi máy điểm danh lại!
   if (typeof fetch === 'undefined' || !idToken) {
-    return { mode: 'local-fallback', ok: true };
+    return { mode: 'server', ok: false, error: 'unauthorized' };
   }
   try {
     const res = await callBilling('/billing/pass/checkin', {
@@ -372,12 +373,12 @@ export async function checkinPassWithServer(idToken: string): Promise<PassChecki
       body: {},
     });
     if (res.status === 404 || res.status >= 500) {
-      return { mode: 'local-fallback', ok: true };
+      return { mode: 'server', ok: false, error: 'server-unavailable' };
     }
     const data = (await res.json()) as Omit<PassCheckinResult, 'mode'>;
     return { mode: 'server', ...data, ok: !!data.ok };
   } catch {
-    return { mode: 'local-fallback', ok: true };
+    return { mode: 'server', ok: false, error: 'network-error' };
   }
 }
 

@@ -94,6 +94,9 @@ export interface ProgressRecord {
   redeemedCodes?: string[];
   dailyXp?: number;
   dailyXpDate?: string;
+  /** Làn 2 (N-028): Tổng Xu đã nhận từ các màn học trong ngày (trần 600 Xu/ngày chống farm lặp bài). */
+  dailyLearningCoins?: number;
+  dailyLearningCoinsDate?: string;
   dailyGoalClaimedDate?: string;
   streak: number;
   bestStreak: number;

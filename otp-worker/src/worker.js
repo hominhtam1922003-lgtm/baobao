@@ -4053,6 +4053,84 @@ export async function handleLegalStatus(request, env, nowMs = Date.now(), fetchI
   }
 }
 
+// ---------- Daily World Activity Caps (Làn 2 — N-006 / F-03) ----------
+
+const SERVER_DAILY_ACTIVITY_CAPS = Object.freeze({
+  hospital_pill: { maxPerDay: 1, rewardXu: 20 },
+  hospital_quiz: { maxPerDay: 2, rewardXu: 25 },
+  hospital_pet: { maxPerDay: 1, rewardXu: 0 },
+  station_checkin: { maxPerDay: 1, rewardXu: 20 },
+  library_story: { maxPerDay: 1, rewardXu: 20 },
+  bank_interest: { maxPerDay: 1, rewardXu: 50 },
+  boba_roleplay: { maxPerDay: 2, rewardXu: 15 },
+  arena_win: { maxPerDay: 2, rewardXu: 30 },
+  bamboo_harvest: { maxPerDay: 3, rewardXu: 10 },
+  food_stall_quiz: { maxPerDay: 3, rewardXu: 20 },
+  lucky_wheel: { maxPerDay: 3, rewardXu: 35 },
+  idiom_puzzle: { maxPerDay: 2, rewardXu: 25 },
+  cultural_quiz: { maxPerDay: 2, rewardXu: 25 },
+  delivery_order: { maxPerDay: 5, rewardXu: 35 },
+  cathedral_bless: { maxPerDay: 1, rewardXu: 10 },
+  temple_wish: { maxPerDay: 1, rewardXu: 10 },
+});
+
+/**
+ * Làn 2 (N-006): Đếm và khóa trần ngày phía server theo `uid` + ngày Việt Nam (UTC+7)
+ * để đổi máy/đổi trình duyệt không thể farm lại các nút Bệnh viện / Ga / Thư viện / Lôi đài / Vòng quay.
+ */
+export async function handleClaimDailyActivity(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV || !env.HMAC_SECRET) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const activityKey = String(body?.activityKey ?? '').trim();
+  const spec = hasOwn(SERVER_DAILY_ACTIVITY_CAPS, activityKey)
+    ? SERVER_DAILY_ACTIVITY_CAPS[activityKey]
+    : null;
+  if (!spec) {
+    return jsonResponse(request, env, 404, { ok: false, error: 'unknown-activity' });
+  }
+
+  const ymd = getYmdVn(nowMs);
+  const kvKey = `economy:daily:${caller.uid}:${ymd}:${activityKey}`;
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const curCount = Math.max(0, Math.floor(Number((await env.OTP_KV.get(kvKey)) || 0)));
+    if (curCount >= spec.maxPerDay) {
+      return jsonResponse(request, env, 409, {
+        ok: false,
+        error: 'daily-limit-reached',
+        activityKey,
+        ymd,
+        count: curCount,
+        maxPerDay: spec.maxPerDay,
+        remaining: 0,
+      });
+    }
+    const nextCount = curCount + 1;
+    await env.OTP_KV.put(kvKey, String(nextCount), { expirationTtl: 86400 * 3 });
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    if (spec.rewardXu > 0) {
+      wallet.xuCoins += spec.rewardXu;
+      await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    }
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      activityKey,
+      ymd,
+      count: nextCount,
+      maxPerDay: spec.maxPerDay,
+      remaining: Math.max(0, spec.maxPerDay - nextCount),
+      rewardXu: spec.rewardXu,
+      xuCoins: wallet.xuCoins,
+      wallet,
+    });
+  });
+}
+
 // ---------- Safety & Moderation Reports (F2 — Gói Fix 04/12/2026) ----------
 
 const SAFETY_REPORTS_INDEX_KEY = 'safety:reports:index:v1';
@@ -4297,6 +4375,9 @@ export default {
     }
     if (url.pathname === '/legal/status' && request.method === 'GET') {
       return handleLegalStatus(request, env);
+    }
+    if (url.pathname === '/economy/claim-daily-activity' && request.method === 'POST') {
+      return handleClaimDailyActivity(request, env);
     }
     if (url.pathname === '/safety/report' && request.method === 'POST') {
       return handleSafetySubmitReport(request, env);

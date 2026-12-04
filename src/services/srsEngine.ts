@@ -1103,6 +1103,8 @@ export async function recordStudyActivity(opts: {
   const nextDaily = prevDaily + xpEarned;
 
   // Virtual currency (Xu) calculation + VIP bonus (+5%..+40% khi học thật)
+  // Làn 2 (N-028): Giảm thưởng làm lại bài cũ (5 Xu thay vì 20 Xu) + trần Xu học 600 Xu/ngày chống farm lặp Review/Listening!
+  const MAX_DAILY_LEARNING_XU = 600;
   const isFirstCompletion = Boolean(opts.completedLessonId && !cur.completedLessons.includes(opts.completedLessonId));
   const rawBaseCoins = guest
     ? 0
@@ -1111,10 +1113,16 @@ export async function recordStudyActivity(opts: {
       : opts.completedLessonId
         ? isFirstCompletion
           ? 40
-          : 20
+          : 5
         : Math.max(5, Math.round(xpEarned * 0.8));
   const vipBonusPct = !guest && rawBaseCoins > 0 ? getVipXuBonusPct(cur.vipExp ?? 0, getJadeBreakdown(cur).paid) : 0;
-  const baseCoins = vipBonusPct > 0 ? Math.round(rawBaseCoins * (1 + vipBonusPct / 100)) : rawBaseCoins;
+  const uncappedBaseCoins = vipBonusPct > 0 ? Math.round(rawBaseCoins * (1 + vipBonusPct / 100)) : rawBaseCoins;
+  const prevDailyLearnCoins = cur.dailyLearningCoinsDate === today ? (cur.dailyLearningCoins ?? 0) : 0;
+  const remainingDailyLearnCoins = Math.max(0, MAX_DAILY_LEARNING_XU - prevDailyLearnCoins);
+  // Chỉ áp trần 600 Xu/ngày lên thưởng học tự nhiên / làm lại bài (không cắt khoản `coinsEarned` định sẵn từ test/sự kiện)
+  const applyDailyLearnCap = typeof opts.coinsEarned !== 'number';
+  const baseCoins = applyDailyLearnCap ? Math.min(uncappedBaseCoins, remainingDailyLearnCoins) : uncappedBaseCoins;
+  const nextDailyLearnCoins = applyDailyLearnCap ? prevDailyLearnCoins + baseCoins : prevDailyLearnCoins;
 
   const goalXp = settings.dailyGoalMinutes * 4;
   let dailyGoalBonus = 0;
@@ -1223,6 +1231,8 @@ export async function recordStudyActivity(opts: {
     lastEarlySessionDate,
     dailyXp: nextDaily,
     dailyXpDate: today,
+    dailyLearningCoins: nextDailyLearnCoins,
+    dailyLearningCoinsDate: today,
     dailyGoalClaimedDate,
     streak,
     bestStreak: Math.max(cur.bestStreak, streak),
@@ -1547,28 +1557,32 @@ export async function checkinSeasonPassDaily(): Promise<{
   let receipt: string | undefined;
   let serverBacked = false;
 
+  // Làn 2 (N-024): Điểm danh Pass bắt buộc xác thực trên server (không còn local-fallback đổi máy nhận lại!)
   const idToken = await getSignedInIdToken();
-  if (idToken) {
-    const serverRes = await checkinPassWithServer(idToken);
-    if (serverRes.mode === 'server') {
-      if (!serverRes.ok) {
-        return {
-          ok: false,
-          error:
-            serverRes.error === 'already-checked-in'
-              ? 'Hôm nay bạn đã điểm danh rồi!'
-              : 'Chưa kết nối được máy chủ điểm danh.',
-          progress: cur,
-        };
-      }
-      serverBacked = true;
-      rewardXu = serverRes.rewardXu ?? rewardXu;
-      rewardJade = serverRes.rewardJade ?? rewardJade;
-      rewardPassXp = serverRes.rewardPassXp ?? rewardPassXp;
-      if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
-      receipt = serverRes.receipt;
-    }
+  if (!idToken) {
+    return {
+      ok: false,
+      error: 'Phiên đăng nhập chưa sẵn sàng — vui lòng đăng nhập lại để điểm danh!',
+      progress: cur,
+    };
   }
+  const serverRes = await checkinPassWithServer(idToken);
+  if (!serverRes.ok) {
+    return {
+      ok: false,
+      error:
+        serverRes.error === 'already-checked-in'
+          ? 'Hôm nay bạn đã điểm danh rồi!'
+          : 'Chưa kết nối được máy chủ điểm danh. Bạn thử lại sau ít phút nhé!',
+      progress: cur,
+    };
+  }
+  serverBacked = true;
+  rewardXu = serverRes.rewardXu ?? rewardXu;
+  rewardJade = serverRes.rewardJade ?? rewardJade;
+  rewardPassXp = serverRes.rewardPassXp ?? rewardPassXp;
+  if (serverRes.wallet) nextJade = serverRes.wallet.jadeCoins;
+  receipt = serverRes.receipt;
 
   const balance = getCoins(cur);
   const nextCoins = balance + rewardXu;
