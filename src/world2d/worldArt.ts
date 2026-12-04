@@ -1271,8 +1271,8 @@ export function drawRichStreetBackdrop(a: ArtDrawContext) {
     if (sx < -260 || sx > viewW + 260) continue;
     const blockedByMain =
       scene.portals.some((p) => Math.abs(p.x - wx) < Math.max(p.width, 290) * 0.64 + 86) ||
-      scene.stations.some((s) => Math.abs(s.x - wx) < 146) ||
-      (scene.specialDeco === 'plaza_fountain' && Math.abs(2020 - wx) < 185);
+      scene.stations.some((s) => Math.abs(s.x - wx) < 224) ||
+      (scene.specialDeco === 'plaza_fountain' && Math.abs(2020 - wx) < 195);
     if (blockedByMain) continue;
 
     const slotIdx = Math.round(wx / 274);
