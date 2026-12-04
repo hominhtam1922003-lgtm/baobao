@@ -113,6 +113,8 @@ import {
 import {
   drawWorldVehicleBack,
   drawWorldVehicleFront,
+  drawWorldVehicleWheels,
+  hasSeparateVehicleWheels,
   WORLD_VEHICLE_BY_ID,
   WORLD_VEHICLES,
 } from '../world2d/vehicles2d';
@@ -1874,6 +1876,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         tctx.translate(48, vSpec.id === 'truc-thang' ? 54 : 50);
         const sc = vSpec.id === 'limousine' ? 0.46 : vSpec.id === 'truc-thang' ? 0.48 : 0.56;
         tctx.scale(sc, sc);
+        drawWorldVehicleWheels(tctx, vSpec.id, st);
         drawWorldVehicleBack(tctx, vSpec.id, st);
         drawWorldVehicleFront(tctx, vSpec.id, st);
         tctx.restore();
@@ -1897,11 +1900,27 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         vCtx.translate(105, veh.id === 'truc-thang' ? 132 : 122);
         const sc = veh.id === 'limousine' ? 0.8 : veh.id === 'truc-thang' ? 0.82 : 0.96;
         vCtx.scale(sc, sc);
+        const sepWheels = hasSeparateVehicleWheels(veh.id);
+        const bob = sepWheels ? Math.sin(t * 14) * 1.35 : 0;
+        if (sepWheels) drawWorldVehicleWheels(vCtx, veh.id, vst);
+        vCtx.save();
+        if (bob !== 0) vCtx.translate(0, bob);
         drawWorldVehicleBack(vCtx, veh.id, vst);
+        drawPetBao(vCtx, veh.petSeat.x, veh.petSeat.y, {
+          dir: 'right',
+          species: avatar.petSpecies,
+          skin: avatar.petSkin,
+          walking: false,
+          time: t,
+          onCloud: veh.petSeat.onCloud,
+          scale: veh.petSeat.scale,
+          hideShadow: true,
+          syncToVehicle: true,
+        });
         drawChibiCharacter(vCtx, avatar, veh.driverSeat.x, veh.driverSeat.y, {
           dir: 'right',
           pose: veh.riderPose,
-          walking: true,
+          walking: veh.riderPose === 'ride_bike',
           pedalAngle: t * 3.5,
           time: t,
           scale: veh.driverSeat.scale,
@@ -1910,6 +1929,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           hideProp: true,
         });
         drawWorldVehicleFront(vCtx, veh.id, vst);
+        vCtx.restore();
         vCtx.restore();
         previewRaf = requestAnimationFrame(tickVeh);
       };
@@ -2844,6 +2864,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         tctx.translate(46, vSpec.id === 'truc-thang' ? 50 : 46);
         const sc = vSpec.id === 'limousine' ? 0.42 : vSpec.id === 'truc-thang' ? 0.44 : 0.52;
         tctx.scale(sc, sc);
+        drawWorldVehicleWheels(tctx, vSpec.id, st);
         drawWorldVehicleBack(tctx, vSpec.id, st);
         drawWorldVehicleFront(tctx, vSpec.id, st);
         tctx.restore();

@@ -5,7 +5,12 @@
  */
 
 import type { RiderPose, VehicleControllerKind } from './types';
-import { drawVehicleSpriteIfAvailable, hasVehicleSpriteLoaded } from './assetLoader';
+import {
+  drawVehicleRotatingWheelIfAvailable,
+  drawVehicleSpriteIfAvailable,
+  hasVehicleSpriteLoaded,
+  hasVehicleWheelSpriteLoaded,
+} from './assetLoader';
 
 const INK = '#352832';
 
@@ -52,6 +57,13 @@ export interface WorldVehicleSpec {
   passengerSeat?: SeatPoint;
   petSeat: SeatPoint & { onCloud?: boolean };
   baseHoverY: number;
+  /** Tâm & bán kính 2 bánh tách riêng (tọa độ cục bộ xe) để bánh xoay đồng bộ vận tốc và bám cố định mặt đất */
+  wheelSpec?: {
+    rear: { x: number; y: number; r: number };
+    front: { x: number; y: number; r: number };
+  };
+  /** Tọa độ miệng ống xả (tọa độ cục bộ xe hướng phải) để phát hạt khói chibi tự đối xứng khi lật flipX */
+  exhaustTip?: { x: number; y: number };
 }
 
 export interface VehicleRenderState {
@@ -169,10 +181,15 @@ export const WORLD_VEHICLES: WorldVehicleSpec[] = [
     priceLabel: '120 Ngọc · 2 ghế · 50 km/h',
     actionLabel: 'Bốc ga',
     actionBubble: { zh: '出发啦！好快呀！', py: 'Chū fā la! Hǎo kuài ya!', vi: 'Xuất phát nào! Nhanh quá đi!' },
-    driverSeat: { x: -4, y: -35, scale: 0.96 },
-    passengerSeat: { x: -29, y: -42, scale: 0.9 },
-    petSeat: { x: -31, y: -53, scale: 0.78 },
+    driverSeat: { x: -10.5, y: -34.5, scale: 0.96 },
+    passengerSeat: { x: -28.0, y: -39.0, scale: 0.88 },
+    petSeat: { x: -27.5, y: -50.5, scale: 0.78 },
     baseHoverY: 0,
+    wheelSpec: {
+      rear: { x: -37.2, y: -19.8, r: 19.8 },
+      front: { x: 42.2, y: -19.8, r: 19.6 },
+    },
+    exhaustTip: { x: -49, y: -17 },
   },
   {
     id: 'xe-hoi-nho',
@@ -637,42 +654,28 @@ function drawWheel(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: num
   ctx.restore();
 }
 
-/** Vẽ lớp SAU của xe (nằm sau lưng người lái & Pet Bao). */
+/** Kiểm tra xe có lớp bánh xoay tách riêng để tách nhún thân xe (`chassisBob`) khỏi 2 bánh bám mặt đất. */
+export function hasSeparateVehicleWheels(id: string): boolean {
+  const spec = WORLD_VEHICLE_BY_ID.get(id);
+  return Boolean(spec?.wheelSpec && hasVehicleWheelSpriteLoaded(id));
+}
+
+/** Vẽ 2 bánh xe trước/sau bám cố định trên mặt đất và xoay quanh đúng tâm theo `st.wheelAngle` (`deltaX / radius`). */
+export function drawWorldVehicleWheels(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState): boolean {
+  const spec = WORLD_VEHICLE_BY_ID.get(id);
+  if (!spec?.wheelSpec) return false;
+  const { rear, front } = spec.wheelSpec;
+  const drewRear = drawVehicleRotatingWheelIfAvailable(ctx, id, rear.x, rear.y, rear.r, st.wheelAngle);
+  const drewFront = drawVehicleRotatingWheelIfAvailable(ctx, id, front.x, front.y, front.r, st.wheelAngle);
+  return drewRear || drewFront;
+}
+
+/** Vẽ lớp SAU của xe (nằm sau lưng người lái & Pet Bao — nằm trong nhóm nhún cùng thân xe). */
 export function drawWorldVehicleBack(ctx: CanvasRenderingContext2D, id: string, st: VehicleRenderState) {
   const spec = WORLD_VEHICLE_BY_ID.get(id);
   const spriteTargetW = id === 'xe-may' ? 124 : 132;
   // Nếu đã có sprite `.webp` chuẩn ngang 90° trong `public/vehicles/`, ưu tiên vẽ sprite (hỗ trợ Chroma 2 lớp & hue-rotate)
   if (spec && drawVehicleSpriteIfAvailable(ctx, id, st.paintColor, spec.defaultColor, spriteTargetW)) {
-    // Khói ống xả nhẹ khi xe có động cơ đang chạy hoặc tăng tốc
-    if (id === 'xe-may' && (Math.abs(st.speedRatio) > 0.08 || st.boostTimer > 0)) {
-      ctx.save();
-      for (let i = 0; i < 3; i++) {
-        const phase = (st.time * 4.6 + i * 0.33) % 1;
-        const px = -46 - phase * 26;
-        const py = -17 - phase * 9 + Math.sin(st.time * 8 + i) * 2;
-        ctx.fillStyle = `rgba(232, 238, 248, ${(1 - phase) * 0.56})`;
-        ctx.beginPath();
-        ctx.arc(px, py, 3.2 + phase * 5.8, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-    // Hiệu ứng tia nan bánh xe quay mượt khi đang lăn bánh
-    if (id === 'xe-may' && Math.abs(st.speedRatio) > 0.05) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-      ctx.lineWidth = 1.6;
-      for (const wx of [-38, 39]) {
-        const wy = -19;
-        for (let s = 0; s < 3; s++) {
-          const a = st.wheelAngle + (s * Math.PI * 2) / 3;
-          ctx.beginPath();
-          ctx.arc(wx, wy, 10.5, a, a + 0.55);
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-    }
     if (st.night) {
       // Luồng đèn pha vàng ấm `#FFB84D` đúng vị trí đèn pha vào ban đêm
       ctx.save();

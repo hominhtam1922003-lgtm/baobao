@@ -2598,7 +2598,7 @@ export function drawChibiCharacter(
   let bobY = isBike
     ? Math.sin(pedalPhase * 2) * -1.1
     : isMoto
-      ? (opts.walking ? Math.sin(t * 24) * 0.45 : 0)
+      ? 0 // Đồng bộ hoàn toàn theo trục nhún Y của thân xe, không nhún riêng lệch pha
       : isFloat
         ? Math.sin(t * 3.8) * 1.3
         : opts.walking
@@ -2718,12 +2718,12 @@ export function drawChibiCharacter(
     };
 
     if (isMoto && spriteDir === 'side') {
-      // Xe có động cơ (xe máy / Vespa / siêu mô tô / ngựa): chân gập gọn đặt YÊN CỐ ĐỊNH trên gác chân, KHÔNG đạp vòng!
+      // Xe tay ga / xe máy: đầu gối cong tự nhiên có khoảng thoáng với yếm xe, bàn chân đặt gọn trên sàn để chân
       const drawMotoLeg = (dx: number, dy: number, isFar: boolean) => {
-        const kneeX = 9.5 + dx;
-        const kneeY = -6.8 + dy;
-        const footX = 5.5 + dx;
-        const footY = 3.2 + dy;
+        const kneeX = 11.4 + dx;
+        const kneeY = -6.6 + dy;
+        const footX = 11.2 + dx;
+        const footY = 3.8 + dy;
         ctx.save();
         ctx.strokeStyle = INK;
         ctx.lineWidth = 8.4;
@@ -2799,13 +2799,13 @@ export function drawChibiCharacter(
   }
 
   // --- Cánh tay thon gọn ---
-  const drawSlenderArm = (ax: number, ay: number, angle: number, isFar = false) => {
+  const drawSlenderArm = (ax: number, ay: number, angle: number, isFar = false, reachLen = 11.2) => {
     ctx.save();
     ctx.translate(ax, ay);
     ctx.rotate(angle);
     const sleeveTop = pal.sleeveWide ? 5.6 : 5.0;
     const sleeveBot = pal.sleeveWide ? 7.4 : 5.4;
-    const sleeveLen = 11.2;
+    const sleeveLen = reachLen;
 
     ctx.fillStyle = isFar ? pal.topShade : pal.topMain;
     ctx.strokeStyle = INK;
@@ -2833,8 +2833,9 @@ export function drawChibiCharacter(
   const waveAngle = emote === 'wave' || emote === 'cheer' ? -2.25 + Math.sin(t * 14) * 0.3 : 0;
 
   if (spriteDir === 'side') {
-    const backArmAngle = isMoto ? -1.44 : isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
-    drawSlenderArm(3.0, -33.2, backArmAngle, true);
+    // Xe máy/tay ga: cánh tay chếch lên ~16–18° (-1.86 rad) và vươn tới đúng tay nắm ghi đông đen
+    const backArmAngle = isMoto ? -1.86 : isRiding ? -1.16 : isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
+    drawSlenderArm(isMoto ? 4.2 : 3.0, -33.0, backArmAngle, true, isMoto ? 15.8 : 11.2);
   } else {
     const leftScreenAngle = hasTwoHand
       ? -0.35
@@ -3115,19 +3116,19 @@ export function drawChibiCharacter(
   if (spriteDir === 'side') {
     const holdingProp = !opts.hideProp && !isVehiclePose && cfg.prop !== 'none';
     const frontArmAngle = isMoto
-      ? -1.36
+      ? -1.83
       : isRiding
         ? -1.06
         : isSeated
           ? -1.02
-        : hasTwoHand
-          ? -0.45
-          : emote === 'wave'
-            ? waveAngle
-            : holdingProp
-              ? -0.46 + stride * 0.1
-              : stride * 0.36;
-    drawSlenderArm(-2.0, -33.2, frontArmAngle, false);
+          : hasTwoHand
+            ? -0.45
+            : emote === 'wave'
+              ? waveAngle
+              : holdingProp
+                ? -0.46 + stride * 0.1
+                : stride * 0.36;
+    drawSlenderArm(isMoto ? 0.8 : -2.0, -33.0, frontArmAngle, false, isMoto ? 16.4 : 11.2);
   }
 
   // Cổ nối
@@ -3260,19 +3261,23 @@ export function drawPetBao(
     onCloud?: boolean;
     scale?: number;
     hideShadow?: boolean;
+    /** Khi ngồi trên xe: khóa chặt bob = 0 để nhún 100% đồng bộ với thân xe & người lái */
+    syncToVehicle?: boolean;
   },
 ) {
   const { spriteDir, flipX } = facingToSpriteDir(opts.dir);
   const species: PetSpecies = opts.species ?? 'panda';
   const scale = opts.scale ?? 1;
   const t = opts.time;
-  const bob = opts.onCloud
-    ? Math.sin(t * 4.5) * 4
-    : species === 'dragon'
-      ? -4 + Math.sin(t * 5) * 3.5
-      : opts.walking
-        ? -Math.abs(Math.sin(t * 12)) * 4
-        : Math.sin(t * 3.5) * 1.1;
+  const bob = opts.syncToVehicle && !opts.onCloud
+    ? 0
+    : opts.onCloud
+      ? Math.sin(t * 4.5) * 4
+      : species === 'dragon'
+        ? -4 + Math.sin(t * 5) * 3.5
+        : opts.walking
+          ? -Math.abs(Math.sin(t * 12)) * 4
+          : Math.sin(t * 3.5) * 1.1;
 
   ctx.save();
   ctx.translate(x, y);

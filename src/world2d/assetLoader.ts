@@ -260,6 +260,33 @@ function getTintedMaskCanvas(maskImg: HTMLImageElement, colorHex: string, key: s
   return off;
 }
 
+/** Kiểm tra nhanh phương tiện có sprite bánh xe xoay đồng tâm riêng (`vehicles/xe_<id>-wheel.webp`) không. */
+export function hasVehicleWheelSpriteLoaded(vehicleId: string): boolean {
+  return getLoadedSprite(`vehicles/xe_${vehicleId}-wheel`) !== null;
+}
+
+/**
+ * Vẽ một bánh xe đồng tâm xoay quanh đúng trục tâm `(cx, cy)` với bán kính `radius` và góc `angle`.
+ * Bánh xe luôn tách khỏi thân xe để bám sát mặt đường trong khi thân + người lái nhún nhẹ theo trục Y.
+ */
+export function drawVehicleRotatingWheelIfAvailable(
+  ctx: CanvasRenderingContext2D,
+  vehicleId: string,
+  cx: number,
+  cy: number,
+  radius: number,
+  angle: number,
+): boolean {
+  const img = getLoadedSprite(`vehicles/xe_${vehicleId}-wheel`);
+  if (!img) return false;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.drawImage(img, -radius, -radius, radius * 2, radius * 2);
+  ctx.restore();
+  return true;
+}
+
 /** Kiểm tra nhanh phương tiện đã có sprite `.webp`/`.png` tải xong chưa (để lớp Front không vẽ đè Canvas cũ). */
 export function hasVehicleSpriteLoaded(vehicleId: string): boolean {
   const mode = getVehicleChromaMode(vehicleId);

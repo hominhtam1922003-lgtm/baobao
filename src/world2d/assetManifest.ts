@@ -190,6 +190,7 @@ export const WORLD2D_PUBLIC_ASSETS: readonly string[] = [
   "layers/zhuangyuan-hat.webp",
   "vehicles/xe_xe-may-details.webp",
   "vehicles/xe_xe-may-mask.webp",
+  "vehicles/xe_xe-may-wheel.webp",
   "vehicles/xe_xe-may.webp",
   "world/buildings/city_chua_dai_bao.png",
   "world/buildings/city_nha_tho_lon.png",

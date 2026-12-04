@@ -19,6 +19,8 @@ import {
 import {
   drawWorldVehicleBack,
   drawWorldVehicleFront,
+  drawWorldVehicleWheels,
+  hasSeparateVehicleWheels,
   WORLD_VEHICLE_BY_ID,
   WORLD_VEHICLES,
   type WorldVehicleSpec,
@@ -131,7 +133,9 @@ interface Particle {
   maxLife: number;
   size: number;
   color: string;
-  kind: 'dot' | 'heart' | 'star' | 'leaf';
+  kind: 'dot' | 'heart' | 'star' | 'leaf' | 'exhaust';
+  alpha?: number;
+  growRate?: number;
 }
 
 interface WeatherDrop {
@@ -212,6 +216,9 @@ export class WorldEngine {
   private playerAlt = 0;
   private playerAltVel = 0;
   private wheelAngle = 0;
+  private exhaustTimer = 0.2;
+  private exhaustBurstCooldown = 0;
+  private wasVehicleMoving = false;
   private boostTimer = 0;
   private boostCooldownUntil = 0; // N-019: cooldown 2,5 giây chống spam Space boost vĩnh viễn
   private npcLastGreetedAt = new Map<string, number>(); // B2: trigger tự chào khi tới gần
@@ -1091,8 +1098,12 @@ export class WorldEngine {
         ignoreObs,
       );
       if (colRes.blockedX) this.playerVx = 0;
+      const prevPlayerX = this.playerX;
       this.playerX = colRes.x;
-      this.wheelAngle += (this.playerVx * dt) / 15;
+      // Xoay bánh xe đồng bộ chính xác theo vận tốc thực (deltaX / radius), tự đảo chiều khi đổi hướng trái/phải
+      const deltaX = this.playerX - prevPlayerX;
+      const wheelRadiusPx = (veh.wheelSpec?.front.r ?? 15) * 1.14;
+      this.wheelAngle += deltaX / Math.max(8, wheelRadiusPx);
 
       if (veh.controller === 'fly') {
         if (Math.abs(iy) > 0.05) {
@@ -1102,6 +1113,60 @@ export class WorldEngine {
         this.playerLane = colRes.lane;
         const targetAlt = veh.controller === 'boat' ? veh.baseHoverY : 0;
         this.playerAlt += (targetAlt - this.playerAlt) * Math.min(1, 8 * dt);
+      }
+
+      // Hệ hạt khói ống xả kiểu chibi (tự lật vị trí theo flipX, đứng yên thưa · đề-pa có 1 nhịp burst · chạy tăng tần suất)
+      if (veh.exhaustTip) {
+        const sign = this.playerDir === 'left' ? -1 : 1;
+        const speed = Math.abs(this.playerVx);
+        const isMovingNow = speed > 14;
+        const groundY = this.laneToY(this.playerLane);
+        const tipX = this.playerX + sign * veh.exhaustTip.x * 1.14;
+        const tipY = groundY - this.playerAlt + veh.exhaustTip.y * 1.14;
+
+        if (this.exhaustBurstCooldown > 0) this.exhaustBurstCooldown = Math.max(0, this.exhaustBurstCooldown - dt);
+
+        const spawnExhaustPuff = (speedKick: number, size: number, alpha: number, maxLife: number, growRate: number) => {
+          this.particles.push({
+            x: tipX + (Math.random() - 0.5) * 3,
+            y: tipY + (Math.random() - 0.5) * 3,
+            vx: -sign * (speedKick + Math.random() * 18),
+            vy: -13 - Math.random() * 14,
+            life: 0,
+            maxLife,
+            size,
+            color: '#F4F7FC',
+            kind: 'exhaust',
+            alpha,
+            growRate,
+          });
+        };
+
+        // 1) Nhịp burst khói nhẹ ngay khi bắt đầu vặn ga chạy
+        if (!this.wasVehicleMoving && speed > 18 && this.exhaustBurstCooldown <= 0) {
+          for (let b = 0; b < 4; b++) {
+            spawnExhaustPuff(48 + b * 14, 3.2 + Math.random() * 1.6, 0.72, 0.56 + Math.random() * 0.2, 10.5);
+          }
+          this.exhaustBurstCooldown = 0.75;
+          this.exhaustTimer = 0.14;
+        } else {
+          this.exhaustTimer -= dt;
+          if (this.exhaustTimer <= 0) {
+            if (isMovingNow) {
+              // 2) Đang chạy: tăng tần suất theo tốc độ và đẩy khói ngược chiều di chuyển
+              const ratio = Math.min(1, speed / Math.max(1, veh.maxSpeed));
+              this.exhaustTimer = Math.max(0.085, 0.17 - ratio * 0.08) + Math.random() * 0.025;
+              spawnExhaustPuff(36 + speed * 0.2, 3.1 + Math.random() * 1.3, 0.62, 0.6 + Math.random() * 0.18, 9.2);
+            } else {
+              // 3) Đứng yên nổ máy: nhả khói nhẹ và thưa
+              this.exhaustTimer = 0.58 + Math.random() * 0.24;
+              spawnExhaustPuff(11, 2.5 + Math.random() * 0.7, 0.44, 0.72 + Math.random() * 0.16, 6.2);
+            }
+          }
+        }
+        this.wasVehicleMoving = isMovingNow;
+      } else {
+        this.wasVehicleMoving = false;
       }
 
       const trail = this.avatar.vehicleTrail ?? 'none';
@@ -1133,7 +1198,7 @@ export class WorldEngine {
           color: tSpec.color,
           kind: tSpec.kind,
         });
-      } else if (Math.abs(this.playerVx) > 130 && Math.random() < 0.35) {
+      } else if (!veh.exhaustTip && Math.abs(this.playerVx) > 130 && Math.random() < 0.35) {
         const sign = this.playerDir === 'left' ? -1 : 1;
         this.particles.push({
           x: this.playerX - sign * 38,
@@ -1327,7 +1392,14 @@ export class WorldEngine {
       pt.life += dt;
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
-      pt.vy += 55 * dt;
+      if (pt.kind === 'exhaust') {
+        // Khói ống xả chibi: giảm tốc ngang mượt, bay nhẹ lên trên và phồng to dần trước khi mờ hẳn
+        pt.vx *= Math.pow(0.2, dt);
+        pt.vy -= 8 * dt;
+        pt.size += (pt.growRate ?? 8) * dt;
+      } else {
+        pt.vy += 55 * dt;
+      }
       if (pt.life >= pt.maxLife) this.particles.splice(i, 1);
     }
 
@@ -1541,16 +1613,19 @@ export class WorldEngine {
     if (this.mounted && this.scene.allowVehicles) {
       const veh = this.getActiveVehicle();
       const faceSign = this.playerDir === 'left' ? -1 : 1;
+      const separateWheels = hasSeparateVehicleWheels(veh.id);
       const bob =
         veh.controller === 'fly' || veh.controller === 'boat'
           ? Math.sin(this.time * 3.4) * veh.bobAmp
-          : Math.abs(this.playerVx) > 20
-            ? Math.sin(this.time * 18) * veh.bobAmp
-            : Math.sin(this.time * 3) * 0.8;
-      const bodyY = groundY - this.playerAlt + bob;
+          : Math.abs(this.playerVx) > 14
+            ? Math.sin(this.time * 16) * (separateWheels ? 1.45 : veh.bobAmp)
+            : Math.sin(this.time * 3.2) * (separateWheels ? 0.65 : 0.8);
+      // Khi tách riêng 2 bánh: bánh xe luôn bám cố định mặt đất (groundY - playerAlt), chỉ thân xe + người lái + gấu trúc nhún theo trục Y!
+      const rootY = separateWheels ? groundY - this.playerAlt : groundY - this.playerAlt + bob;
+      const chassisBobY = separateWheels ? bob : 0;
 
       const shScale = Math.max(0.35, 1 - this.playerAlt / 260);
-      // Bóng đổ tiếp đất elip mờ dưới gầm toàn bộ 16 phương tiện (`rgba(20, 15, 30, 0.28)`)
+      // Bóng đổ tiếp đất elip mờ dưới gầm toàn bộ phương tiện (`rgba(20, 15, 30, 0.28)`)
       ctx.fillStyle = `rgba(20, 15, 30, ${(0.28 * shScale).toFixed(2)})`;
       ctx.beginPath();
       ctx.ellipse(sx, groundY + 2, (veh.seats >= 2 ? 58 : 42) * shScale, 9.5 * shScale, 0, 0, Math.PI * 2);
@@ -1567,8 +1642,8 @@ export class WorldEngine {
       };
 
       ctx.save();
-      ctx.translate(sx, bodyY);
-      // A3: Lật hướng TRƯỚC, xoay góc nghiêng trong khung tọa độ xe SAU để chạy trái/phải ngẩng đầu giống hệt nhau
+      ctx.translate(sx, rootY);
+      // A3: Lật hướng TRƯỚC, xoay góc nghiêng trong khung tọa độ xe SAU để chạy trái/phải đối xứng 100%
       const localTilt = computeVehicleLocalTilt(
         this.playerVx,
         veh.maxSpeed,
@@ -1579,6 +1654,15 @@ export class WorldEngine {
       );
       ctx.scale(faceSign * 1.14, 1.14);
       ctx.rotate(localTilt);
+
+      // Lớp 1 (bám cứng mặt đất): 2 bánh xe tách riêng xoay quanh tâm theo deltaX / radius
+      if (separateWheels) {
+        drawWorldVehicleWheels(ctx, veh.id, vst);
+      }
+
+      // Lớp 2 (nhún đồng bộ trục Y): Thân xe + Gấu trúc/Khách + Nhân vật chính bám chung 1 hệ tọa độ!
+      ctx.save();
+      if (chassisBobY !== 0) ctx.translate(0, chassisBobY);
 
       drawWorldVehicleBack(ctx, veh.id, vst);
 
@@ -1604,6 +1688,7 @@ export class WorldEngine {
           onCloud: veh.petSeat.onCloud,
           scale: veh.petSeat.scale,
           hideShadow: true,
+          syncToVehicle: true,
         });
       }
 
@@ -1622,6 +1707,7 @@ export class WorldEngine {
       });
 
       drawWorldVehicleFront(ctx, veh.id, vst);
+      ctx.restore();
       ctx.restore();
 
       this.drawNameTag(ctx, sx, groundY + 19, `${this.playerRankTitle} · ${this.playerName}`, true);
@@ -1680,13 +1766,17 @@ export class WorldEngine {
         night,
       };
       ctx.save();
-      ctx.translate(sx, gy - veh.baseHoverY + bob);
+      const npcSepWheels = hasSeparateVehicleWheels(veh.id);
+      ctx.translate(sx, npcSepWheels ? gy - veh.baseHoverY : gy - veh.baseHoverY + bob);
       ctx.scale(sign * 1.14, 1.14);
+      if (npcSepWheels) drawWorldVehicleWheels(ctx, veh.id, vst);
+      ctx.save();
+      if (npcSepWheels) ctx.translate(0, bob);
       drawWorldVehicleBack(ctx, veh.id, vst);
       drawChibiCharacter(ctx, npc.avatar, veh.driverSeat.x, veh.driverSeat.y, {
         dir: 'right',
         pose: veh.riderPose,
-        walking: Math.abs(npc.vx) > 4,
+        walking: veh.riderPose === 'ride_bike' && Math.abs(npc.vx) > 4,
         pedalAngle: this.time * 6.5,
         time: this.time,
         emote: npc.emote,
@@ -1696,6 +1786,7 @@ export class WorldEngine {
         hideProp: true,
       });
       drawWorldVehicleFront(ctx, veh.id, vst);
+      ctx.restore();
       ctx.restore();
     } else {
       ctx.fillStyle = 'rgba(20, 15, 30, 0.28)';
@@ -2014,7 +2105,20 @@ export class WorldEngine {
       ctx.globalAlpha = a;
       ctx.translate(p.x - this.camX, p.y);
       ctx.fillStyle = p.color;
-      if (p.kind === 'heart') {
+      if (p.kind === 'exhaust') {
+        const progress = Math.min(1, p.life / Math.max(0.05, p.maxLife));
+        const fade = Math.pow(Math.max(0, 1 - progress), 1.35) * (p.alpha ?? 0.6);
+        ctx.globalAlpha = fade;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = fade * 0.55;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(-p.size * 0.2, -p.size * 0.2, p.size * 0.52, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'heart') {
         ctx.font = `${Math.round(p.size * 2.2)}px sans-serif`;
         ctx.fillText('❤', -p.size, p.size);
       } else if (p.kind === 'star') {
