@@ -3,6 +3,7 @@
  * Điểm Nhà · Huy hiệu Bộ sưu tập · Bể cá Sổ Cá · Thăm nhà bạn bè & thả tim).
  */
 
+import { scopedWorldKey } from '../services/accountSlots';
 import {
   checkFurnitureEligibility,
   FURNITURE_BY_ID,
@@ -183,7 +184,7 @@ export function normalizeHousingState(raw?: Partial<HousingSaveData> | null): Ho
 
 export function loadHousingState(): HousingSaveData {
   try {
-    const raw = localStorage.getItem(HOUSING_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(HOUSING_STORAGE_KEY));
     if (!raw) return createDefaultHousingState();
     return normalizeHousingState(JSON.parse(raw) as Partial<HousingSaveData>);
   } catch {
@@ -193,7 +194,7 @@ export function loadHousingState(): HousingSaveData {
 
 export function saveHousingState(state: HousingSaveData): void {
   try {
-    localStorage.setItem(HOUSING_STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(scopedWorldKey(HOUSING_STORAGE_KEY), JSON.stringify(state));
   } catch {
     // Bỏ qua khi storage bị hạn chế
   }

@@ -33,6 +33,8 @@ import {
   handlePassClaim,
   handlePassRecordActivity,
   handleSafetyAdminListReports,
+  handleSafetyChatStatus,
+  handleSafetyChatViolation,
   handleSafetySubmitReport,
   handleSalonGenderChange,
   handlePayOsWebhook,
@@ -1968,5 +1970,57 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     );
     expect(second.status).toBe(409);
     expect((await second.json()).error).toBe('daily-limit-reached');
+  });
+
+  it('Làn 3.2 PoC (N-010): vi phạm PII/gạ gẫm tích lũy trên server KV → lần 3 khóa chat 24h + tự gửi báo cáo quản trị + đọc lại còn nguyên án', async () => {
+    const kv = makeKv();
+    const env = { ...makeEnv(kv), ADMIN_SECRET: 'admin-sec-lane3' };
+    const jwksFetch = makeJwksFetch();
+    const nowMs = Date.UTC(2026, 11, 4, 10, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'chat_violator_1',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    for (let i = 1; i <= 3; i++) {
+      const r = await handleSafetyChatViolation(
+        makeAuthReq({ reason: 'grooming_lure', channel: 'dm', sample: `mau ga gam ${i}`, sceneName: 'Quảng Trường' }, tok),
+        env,
+        nowMs + i * 2000,
+        jwksFetch,
+      );
+      expect(r.status).toBe(200);
+      const j = await r.json();
+      if (i < 3) {
+        expect(j.muted).toBe(false);
+        expect(j.severeViolations).toBe(i);
+      } else {
+        expect(j.muted).toBe(true);
+        expect(j.autoReportId).toMatch(/^AUTO-SRV-/);
+      }
+    }
+
+    // Tải lại trang / thiết bị mới gọi /safety/chat-status → án khóa 24h vẫn còn nguyên!
+    const stRes = await handleSafetyChatStatus(
+      makeAuthReq(null, tok, 'GET'),
+      env,
+      nowMs + 10_000,
+      jwksFetch,
+    );
+    const stJson = await stRes.json();
+    expect(stJson.mutedRemainingMs).toBeGreaterThan(23 * 3600_000);
+
+    // Quản trị đọc /safety/admin/reports thấy ngay báo cáo tự động kèm đoạn chat!
+    const adminRes = await handleSafetyAdminListReports(
+      new Request('https://otp.yubao.online/safety/admin/reports', {
+        method: 'GET',
+        headers: { 'X-Admin-Secret': 'admin-sec-lane3' },
+      }),
+      env,
+    );
+    const adminJson = await adminRes.json();
+    expect(adminJson.count).toBe(1);
+    expect(adminJson.reports[0].chatContext.length).toBe(3);
   });
 });

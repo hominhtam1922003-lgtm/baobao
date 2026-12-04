@@ -338,6 +338,14 @@ export async function signOutUser(): Promise<void> {
   const { auth } = await ensureFirebase();
   const authMod = await import('firebase/auth');
   await authMod.signOut(auth);
+  // Làn 3.3 (N-014): Xóa trạng thái phiên khách/tài khoản để cổng đăng nhập 2D luôn hiện lại sau khi đăng xuất
+  try {
+    localStorage.removeItem('yubao-world-visit-mode');
+    localStorage.removeItem('baobao-visit-mode');
+  } catch {
+    // ignore storage errors
+  }
+  setActiveOwner(GUEST_OWNER);
 }
 
 /**

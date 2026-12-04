@@ -53,8 +53,8 @@ describe('planSignIn', () => {
     expect(planSignIn('uid-b', 'uid-a', false, true)).toBe('load-cloud');
   });
 
-  it('adopts guest data on first sign-in (guest -> account)', () => {
-    expect(planSignIn('guest', 'uid-a', false, false)).toBe('keep');
+  it('Làn 3.1 (N-005): KHÔNG thừa kế dữ liệu khách khi đăng nhập tài khoản mới (guest -> account = fresh)', () => {
+    expect(planSignIn('guest', 'uid-a', false, false)).toBe('fresh');
   });
 
   it('starts fresh when switching between two accounts with nothing saved', () => {

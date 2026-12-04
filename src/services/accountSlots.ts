@@ -31,6 +31,15 @@ export function setActiveOwner(owner: string): void {
   }
 }
 
+/**
+ * Làn 3.3 (N-014): Gắn `owner` (`uid` hoặc `'guest'`) vào mọi key `localStorage` của World
+ * để 2 tài khoản dùng chung 1 trình duyệt không bao giờ dùng lẫn nhà/cá/DM/hộ chiếu/avatar của nhau.
+ */
+export function scopedWorldKey(baseKey: string, ownerOverride?: string | null): string {
+  const owner = (ownerOverride ?? '').trim() || getActiveOwner();
+  return `${baseKey}:${owner}`;
+}
+
 /** Cất toàn bộ dữ liệu đang chạy vào ngăn của chủ `owner`. */
 export async function saveSlot(owner: string): Promise<void> {
   const db = await getDb();
@@ -66,16 +75,12 @@ export async function clearLiveState(): Promise<void> {
 export type SignInPlan = 'keep' | 'load-slot' | 'load-cloud' | 'fresh';
 
 /**
- * Quyết định khi `uid` đăng nhập trong lúc dữ liệu đang chạy thuộc về
- * `activeOwner`:
- * - keep: dữ liệu đang chạy đã là của uid, hoặc là của khách và đây là
- *   lần đăng nhập đầu — dữ liệu khách thành dữ liệu đầu của tài khoản.
- * - load-slot: uid đã có ngăn riêng trên máy này — nạp ngăn đó.
- * - load-cloud: uid chưa có ngăn nhưng đã có dữ liệu trên mây — bước
- *   đồng bộ ngay sau đó sẽ tải về.
- * - fresh: uid hoàn toàn mới trên máy này và dữ liệu đang chạy là của
- *   một tài khoản khác — bắt đầu trắng, tuyệt đối không lấy dữ liệu
- *   của tài khoản kia.
+ * Quyết định khi `uid` đăng nhập trong lúc dữ liệu đang chạy thuộc về `activeOwner`:
+ * - keep: CHỈ khi dữ liệu đang chạy đã thuộc đúng `uid` đó.
+ * - load-slot: `uid` đã có ngăn riêng trên máy này — nạp ngăn đó.
+ * - load-cloud: `uid` chưa có ngăn nhưng đã có dữ liệu trên mây — tải về.
+ * - fresh: Làn 3.1 (N-005) — TUYỆT ĐỐI KHÔNG thừa kế tiến trình Khách (`guest`)
+ *   hay tài khoản khác sang tài khoản mới đăng nhập; bắt đầu trắng sạch!
  */
 export function planSignIn(
   activeOwner: string,
@@ -86,6 +91,5 @@ export function planSignIn(
   if (activeOwner === uid) return 'keep';
   if (slotExists) return 'load-slot';
   if (cloudExists) return 'load-cloud';
-  if (activeOwner === GUEST_OWNER) return 'keep';
   return 'fresh';
 }

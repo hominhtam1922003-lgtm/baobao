@@ -7,6 +7,7 @@
  */
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as cloudSync from './cloudSync';
 import { getDb } from './db';
 import { getJadeBreakdown } from './shopApi';
 import {
@@ -35,6 +36,8 @@ async function resetProgressCoins(coins: number, jadePaid = 0, jadeLocked = 0) {
 describe('Làn 1 — PoC Tiền Thật (N-001, N-004, N-022, F-06)', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // Làn 3.1 chặn khách kiếm/tiêu Xu; các PoC tiền thật Làn 1 mô phỏng tài khoản đã đăng nhập
+    vi.spyOn(cloudSync, 'isGuest').mockReturnValue(false);
   });
 
   it('PoC 1.4a (N-004): 15/15 lượt Promise.all([spend(80), spend(80)]) khi dư 100 Xu → chỉ ĐÚNG 1 lượt thành công, dư cuối = 20', async () => {

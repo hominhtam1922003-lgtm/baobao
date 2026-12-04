@@ -5,6 +5,7 @@
  * - Sổ Cá (81 loài): mở khóa lần đầu thưởng +20 Xu, đếm tiến độ 30 sông & 51 biển cho thành tựu.
  */
 
+import { scopedWorldKey } from '../services/accountSlots';
 import {
   FISH_BY_ID,
   FISH_SIZE_META,
@@ -100,7 +101,7 @@ export function createDefaultFishingState(): FishingSaveState {
 
 export function loadFishingState(): FishingSaveState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(STORAGE_KEY));
     if (!raw) return createDefaultFishingState();
     const parsed = JSON.parse(raw) as Partial<FishingSaveState>;
     const def = createDefaultFishingState();
@@ -134,7 +135,7 @@ export function loadFishingState(): FishingSaveState {
 
 export function saveFishingState(state: FishingSaveState): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(scopedWorldKey(STORAGE_KEY), JSON.stringify(state));
   } catch {
     // ignore storage errors
   }

@@ -6,8 +6,8 @@
  * - Kết bạn cục bộ + Hộp Nhắn Tin Riêng 1-1 có kiểm duyệt an toàn trẻ em
  */
 
-import { moderateCommunityChat } from './chatModeration';
-import { generatePinyin } from './pinyinEngine';
+import { scopedWorldKey } from '../services/accountSlots';
+import { ChatRateLimiter } from './chatModeration';
 import type { ChibiAvatarConfig, CosmeticCategory } from './types';
 
 // ============================================================================
@@ -120,7 +120,7 @@ const SNACK_BAG_KEY = 'yubao-world2d-snack-bag-v1';
 
 export function loadSnackBag(): Record<string, number> {
   try {
-    const raw = localStorage.getItem(SNACK_BAG_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(SNACK_BAG_KEY));
     return raw ? (JSON.parse(raw) as Record<string, number>) : {};
   } catch {
     return {};
@@ -131,7 +131,7 @@ export function addSnackToBag(foodId: string, delta = 1): Record<string, number>
   const bag = loadSnackBag();
   bag[foodId] = Math.max(0, (bag[foodId] ?? 0) + delta);
   try {
-    localStorage.setItem(SNACK_BAG_KEY, JSON.stringify(bag));
+    localStorage.setItem(scopedWorldKey(SNACK_BAG_KEY), JSON.stringify(bag));
   } catch {
     // ignore
   }
@@ -368,7 +368,7 @@ export interface QuestProgressStore {
 
 export function loadQuestStore(): QuestProgressStore {
   try {
-    const raw = localStorage.getItem(QUEST_STATE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(QUEST_STATE_KEY));
     if (!raw) return { active: [], completed: [] };
     const p = JSON.parse(raw) as Partial<QuestProgressStore>;
     return {
@@ -382,7 +382,7 @@ export function loadQuestStore(): QuestProgressStore {
 
 export function saveQuestStore(store: QuestProgressStore) {
   try {
-    localStorage.setItem(QUEST_STATE_KEY, JSON.stringify(store));
+    localStorage.setItem(scopedWorldKey(QUEST_STATE_KEY), JSON.stringify(store));
   } catch {
     // ignore
   }
@@ -426,7 +426,7 @@ export interface DirectMessage {
 
 export function loadLocalFriends(): LocalFriend[] {
   try {
-    const raw = localStorage.getItem(LOCAL_FRIENDS_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(LOCAL_FRIENDS_KEY));
     return raw ? (JSON.parse(raw) as LocalFriend[]) : [];
   } catch {
     return [];
@@ -448,7 +448,7 @@ export function toggleLocalFriend(friend: Omit<LocalFriend, 'addedAt'>): boolean
     added = true;
   }
   try {
-    localStorage.setItem(LOCAL_FRIENDS_KEY, JSON.stringify(list));
+    localStorage.setItem(scopedWorldKey(LOCAL_FRIENDS_KEY), JSON.stringify(list));
   } catch {
     // ignore
   }
@@ -457,7 +457,7 @@ export function toggleLocalFriend(friend: Omit<LocalFriend, 'addedAt'>): boolean
 
 export function loadDmThread(peerId: string): DirectMessage[] {
   try {
-    const raw = localStorage.getItem(DM_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(DM_STORAGE_KEY));
     const all = raw ? (JSON.parse(raw) as Record<string, DirectMessage[]>) : {};
     return all[peerId] ?? [];
   } catch {
@@ -469,15 +469,23 @@ export function sendSafeDm(
   peerId: string,
   peerName: string,
   rawText: string,
-): { ok: boolean; errorVi?: string; thread: DirectMessage[] } {
-  const check = moderateCommunityChat(rawText);
+  limiter?: ChatRateLimiter,
+): { ok: boolean; errorVi?: string; thread: DirectMessage[]; autoReport?: import('./chatModeration').AutoModerationReport } {
+  // Làn 3.2 (N-010): DM bắt buộc đi qua cùng một ChatRateLimiter (tích lũy vi phạm & khóa 24h + auto-report như kênh công cộng)
+  const activeLimiter = limiter ?? new ChatRateLimiter({ persistMute: true });
+  const check = activeLimiter.checkAndRecord(rawText, Date.now(), 'dm');
   if (!check.allowed) {
-    return { ok: false, errorVi: check.messageVi ?? 'Tin nhắn vi phạm quy tắc an toàn!', thread: loadDmThread(peerId) };
+    return {
+      ok: false,
+      errorVi: check.messageVi ?? 'Tin nhắn vi phạm quy tắc an toàn!',
+      thread: loadDmThread(peerId),
+      autoReport: check.autoReport,
+    };
   }
   const now = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
   let all: Record<string, DirectMessage[]> = {};
   try {
-    const allRaw = localStorage.getItem(DM_STORAGE_KEY);
+    const allRaw = localStorage.getItem(scopedWorldKey(DM_STORAGE_KEY));
     if (allRaw) all = JSON.parse(allRaw) as Record<string, DirectMessage[]>;
   } catch {
     all = {};
@@ -485,18 +493,18 @@ export function sendSafeDm(
   const thread = all[peerId] ?? [];
   thread.push({ from: 'me', text: check.sanitized || rawText.trim(), at: now });
 
-  // NPC phản hồi thân thiện kèm tiếng Trung + Pinyin chuẩn!
+  // B1.4: DM thuần tiếng Việt (không chèn chữ Hán làm nội dung chính!)
   const replies = [
-    { zh: '你好呀！很高兴收到你的消息！', vi: `Chào bạn! ${peerName} rất vui nhận được tin nhắn của bạn!` },
-    { zh: '一起去夜市逛逛吃小吃吧！', vi: 'Cùng đi dạo Chợ Đêm ăn đồ vặt nhé!' },
-    { zh: '加油学中文，我们一起进步！', vi: 'Cố lên học tiếng Trung, tụi mình cùng tiến bộ nha!' },
+    `Chào bạn! ${peerName} rất vui nhận được tin nhắn của bạn!`,
+    'Cùng đi dạo Quảng Trường và Chợ Đêm chơi nhé!',
+    'Cố lên nhé, tụi mình cùng khám phá Thành Phố Ngọc Bảo nha!',
   ];
-  const rep = replies[thread.length % replies.length];
-  thread.push({ from: 'them', text: rep.zh, py: generatePinyin(rep.zh), vi: rep.vi, at: now });
+  const repVi = replies[thread.length % replies.length];
+  thread.push({ from: 'them', text: repVi, vi: repVi, at: now });
 
   all[peerId] = thread.slice(-30);
   try {
-    localStorage.setItem(DM_STORAGE_KEY, JSON.stringify(all));
+    localStorage.setItem(scopedWorldKey(DM_STORAGE_KEY), JSON.stringify(all));
   } catch {
     // ignore
   }

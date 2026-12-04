@@ -750,12 +750,17 @@ export function facingToSpriteDir(dir: FacingDir): { spriteDir: SpriteDir; flipX
   return { spriteDir: dir, flipX: false };
 }
 
+import { scopedWorldKey } from '../services/accountSlots';
+
 const AVATAR_STORAGE_KEY = 'yubao-world2d-avatar-v1';
 const CHAR_CREATED_KEY = 'yubao-world2d-char-created-v1';
 
 export function hasCompletedCharacterCreation(): boolean {
   try {
-    return localStorage.getItem(CHAR_CREATED_KEY) === '1';
+    return (
+      localStorage.getItem(scopedWorldKey(CHAR_CREATED_KEY)) === '1' ||
+      localStorage.getItem(CHAR_CREATED_KEY) === '1'
+    );
   } catch {
     return false;
   }
@@ -763,7 +768,7 @@ export function hasCompletedCharacterCreation(): boolean {
 
 export function markCharacterCreated(): void {
   try {
-    localStorage.setItem(CHAR_CREATED_KEY, '1');
+    localStorage.setItem(scopedWorldKey(CHAR_CREATED_KEY), '1');
   } catch {
     // Bỏ qua
   }
@@ -771,7 +776,7 @@ export function markCharacterCreated(): void {
 
 export function loadSavedChibiAvatar(): ChibiAvatarConfig {
   try {
-    const raw = localStorage.getItem(AVATAR_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(AVATAR_STORAGE_KEY));
     if (!raw) return { ...DEFAULT_CHIBI_AVATAR };
     const parsed = JSON.parse(raw) as Partial<ChibiAvatarConfig>;
     return {
@@ -786,7 +791,7 @@ export function loadSavedChibiAvatar(): ChibiAvatarConfig {
 
 export function saveChibiAvatar(cfg: ChibiAvatarConfig): void {
   try {
-    localStorage.setItem(AVATAR_STORAGE_KEY, JSON.stringify(cfg));
+    localStorage.setItem(scopedWorldKey(AVATAR_STORAGE_KEY), JSON.stringify(cfg));
   } catch {
     // Bỏ qua nếu trình duyệt chặn storage
   }

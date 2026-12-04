@@ -4263,6 +4263,116 @@ export async function handleSafetyAdminListReports(request, env) {
   });
 }
 
+// ---------- Server-side Chat Mute & Violation Tracker (Làn 3.2 — N-010) ----------
+
+const SERVER_CHAT_MUTE_24H_MS = 24 * 60 * 60 * 1000;
+
+export async function handleSafetyChatStatus(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  let rec = { severeViolations: 0, mutedUntil: 0, blockedSamples: [] };
+  try {
+    const raw = await env.OTP_KV.get(`safety:chat:${caller.uid}`);
+    if (raw) rec = { ...rec, ...JSON.parse(raw) };
+  } catch {
+    // ignore
+  }
+  const mutedRemainingMs = Math.max(0, Number(rec.mutedUntil || 0) - nowMs);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    uid: caller.uid,
+    severeViolations: Number(rec.severeViolations || 0),
+    mutedUntil: mutedRemainingMs > 0 ? Number(rec.mutedUntil) : 0,
+    mutedRemainingMs,
+  });
+}
+
+export async function handleSafetyChatViolation(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 503, { ok: false, error: 'kv-unavailable' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) {
+    return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+  }
+  const body = await readJson(request);
+  const reason = String(body?.reason ?? 'pii_contact').trim().slice(0, 60);
+  const channel = String(body?.channel ?? 'near').trim().slice(0, 24);
+  const sample = String(body?.sample ?? '').trim().slice(0, 180);
+  const sceneName = String(body?.sceneName ?? '').trim().slice(0, 80);
+  const reporterName = String(body?.reporterName ?? caller.uid).trim().slice(0, 60);
+
+  return withKeyLock(`safety:chat:${caller.uid}`, async () => {
+    const key = `safety:chat:${caller.uid}`;
+    let rec = { severeViolations: 0, mutedUntil: 0, blockedSamples: [] };
+    try {
+      const raw = await env.OTP_KV.get(key);
+      if (raw) rec = { ...rec, ...JSON.parse(raw) };
+    } catch {
+      // ignore
+    }
+    rec.severeViolations = Math.max(0, Math.floor(Number(rec.severeViolations) || 0)) + 1;
+    const samples = Array.isArray(rec.blockedSamples) ? rec.blockedSamples.slice(-4) : [];
+    if (sample) samples.push(`[${channel}] ${sample}`);
+    rec.blockedSamples = samples;
+
+    let autoReportId = null;
+    if (rec.severeViolations >= 3) {
+      rec.mutedUntil = Math.max(Number(rec.mutedUntil || 0), nowMs + SERVER_CHAT_MUTE_24H_MS);
+      autoReportId = `AUTO-SRV-${nowMs.toString(36).toUpperCase()}`;
+      const entry = {
+        id: autoReportId,
+        kind: 'auto_chat_mod',
+        reporterUid: caller.uid,
+        reporterName,
+        targetOrCategory: caller.uid,
+        reason,
+        details: 'Server tự khóa chat 24 giờ sau 3 lần vi phạm xin thông tin cá nhân / gạ gẫm.',
+        sceneName,
+        channel,
+        chatContext: rec.blockedSamples.slice(),
+        muteDurationMs: SERVER_CHAT_MUTE_24H_MS,
+        receivedAt: new Date(nowMs).toISOString(),
+        receivedAtMs: nowMs,
+        status: 'open',
+      };
+      await env.OTP_KV.put(`safety:report:${autoReportId}`, JSON.stringify(entry), {
+        expirationTtl: SAFETY_REPORTS_TTL_SECONDS,
+      });
+      let indexList = [];
+      try {
+        const rawIdx = await env.OTP_KV.get(SAFETY_REPORTS_INDEX_KEY);
+        const parsed = rawIdx ? JSON.parse(rawIdx) : [];
+        if (Array.isArray(parsed)) indexList = parsed;
+      } catch {
+        indexList = [];
+      }
+      await env.OTP_KV.put(
+        SAFETY_REPORTS_INDEX_KEY,
+        JSON.stringify([entry, ...indexList].slice(0, SAFETY_REPORTS_MAX)),
+        { expirationTtl: SAFETY_REPORTS_TTL_SECONDS },
+      );
+      rec.severeViolations = 0;
+      rec.blockedSamples = [];
+    }
+
+    await env.OTP_KV.put(key, JSON.stringify(rec), { expirationTtl: 86400 * 30 });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      uid: caller.uid,
+      severeViolations: rec.severeViolations,
+      mutedUntil: rec.mutedUntil,
+      muted: rec.mutedUntil > nowMs,
+      autoReportId,
+    });
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -4384,6 +4494,12 @@ export default {
     }
     if (url.pathname === '/safety/admin/reports' && request.method === 'GET') {
       return handleSafetyAdminListReports(request, env);
+    }
+    if (url.pathname === '/safety/chat-status' && request.method === 'GET') {
+      return handleSafetyChatStatus(request, env);
+    }
+    if (url.pathname === '/safety/chat-violation' && request.method === 'POST') {
+      return handleSafetyChatViolation(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

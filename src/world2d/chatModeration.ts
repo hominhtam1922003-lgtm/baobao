@@ -614,28 +614,39 @@ export function validateDisplayName(rawName: string): ModerationResult {
   return { allowed: true, sanitized: clean };
 }
 
+import { scopedWorldKey } from '../services/accountSlots';
+
 const AUTO_MOD_REPORTS_KEY = 'yubao-world2d-auto-mod-reports-v1';
-const CHAT_MUTE_UNTIL_KEY = 'yubao-world2d-chat-mute-until-v1';
+const CHAT_STATE_KEY = 'yubao-world2d-chat-state-v1';
 const CHAT_MUTE_24H_MS = 24 * 60 * 60 * 1000;
 const GLOBAL_CHANNEL_COOLDOWN_MS = 10_000; // Kênh Tổng: 1 tin / 10 giây (Phần A mục 4)
 
-function loadPersistedMuteUntil(): number {
+interface PersistedChatState {
+  mutedUntil: number;
+  severeSafetyViolations: number;
+  severeBlockedSamples: string[];
+}
+
+function loadPersistedChatState(): PersistedChatState {
   try {
-    const raw = localStorage.getItem(CHAT_MUTE_UNTIL_KEY);
-    const val = Number(raw ?? '0');
-    return Number.isFinite(val) && val > 0 ? val : 0;
+    const raw = localStorage.getItem(scopedWorldKey(CHAT_STATE_KEY));
+    if (!raw) return { mutedUntil: 0, severeSafetyViolations: 0, severeBlockedSamples: [] };
+    const parsed = JSON.parse(raw) as Partial<PersistedChatState>;
+    return {
+      mutedUntil: Math.max(0, Number(parsed.mutedUntil) || 0),
+      severeSafetyViolations: Math.max(0, Math.floor(Number(parsed.severeSafetyViolations) || 0)),
+      severeBlockedSamples: Array.isArray(parsed.severeBlockedSamples)
+        ? parsed.severeBlockedSamples.filter((s) => typeof s === 'string').slice(-5)
+        : [],
+    };
   } catch {
-    return 0;
+    return { mutedUntil: 0, severeSafetyViolations: 0, severeBlockedSamples: [] };
   }
 }
 
-function savePersistedMuteUntil(untilMs: number): void {
+function savePersistedChatState(st: PersistedChatState): void {
   try {
-    if (untilMs > Date.now()) {
-      localStorage.setItem(CHAT_MUTE_UNTIL_KEY, String(untilMs));
-    } else {
-      localStorage.removeItem(CHAT_MUTE_UNTIL_KEY);
-    }
+    localStorage.setItem(scopedWorldKey(CHAT_STATE_KEY), JSON.stringify(st));
   } catch {
     // ignore storage errors
   }
@@ -682,7 +693,26 @@ export class ChatRateLimiter {
   constructor(opts?: { persistMute?: boolean }) {
     this.persistMute = opts?.persistMute ?? false;
     if (this.persistMute) {
-      this.mutedUntil = loadPersistedMuteUntil();
+      const saved = loadPersistedChatState();
+      this.mutedUntil = saved.mutedUntil;
+      this.severeSafetyViolations = saved.severeSafetyViolations;
+      this.severeBlockedSamples = saved.severeBlockedSamples;
+    }
+  }
+
+  /** Đồng bộ trạng thái án khóa chat / số lần vi phạm từ server KV (Làn 3.2). */
+  public syncServerChatState(serverMutedUntil: number, serverSevereViolations: number): void {
+    this.mutedUntil = Math.max(this.mutedUntil, Math.max(0, Number(serverMutedUntil) || 0));
+    this.severeSafetyViolations = Math.max(
+      this.severeSafetyViolations,
+      Math.max(0, Math.floor(Number(serverSevereViolations) || 0)),
+    );
+    if (this.persistMute) {
+      savePersistedChatState({
+        mutedUntil: this.mutedUntil,
+        severeSafetyViolations: this.severeSafetyViolations,
+        severeBlockedSamples: this.severeBlockedSamples,
+      });
     }
   }
 
@@ -740,7 +770,6 @@ export class ChatRateLimiter {
         this.severeBlockedSamples.push(String(rawInput ?? '').trim().slice(0, 140));
         if (this.severeSafetyViolations >= 3) {
           this.mutedUntil = nowMs + CHAT_MUTE_24H_MS;
-          if (this.persistMute) savePersistedMuteUntil(this.mutedUntil);
           const autoReport: AutoModerationReport = {
             id: `AUTO-RPT-${nowMs.toString(36).toUpperCase()}`,
             createdAt: nowMs,
@@ -752,6 +781,13 @@ export class ChatRateLimiter {
           saveAutoModReport(autoReport);
           this.severeSafetyViolations = 0;
           this.severeBlockedSamples = [];
+          if (this.persistMute) {
+            savePersistedChatState({
+              mutedUntil: this.mutedUntil,
+              severeSafetyViolations: 0,
+              severeBlockedSamples: [],
+            });
+          }
           return {
             allowed: false,
             sanitized: '',
@@ -761,6 +797,13 @@ export class ChatRateLimiter {
             messageVi:
               '🔇 Vi phạm quy định bảo vệ an toàn (xin thông tin cá nhân / gạ gẫm) lần 3 — tự động khóa chat 24 giờ và gửi báo cáo tới quản trị viên!',
           };
+        }
+        if (this.persistMute) {
+          savePersistedChatState({
+            mutedUntil: this.mutedUntil,
+            severeSafetyViolations: this.severeSafetyViolations,
+            severeBlockedSamples: this.severeBlockedSamples.slice(-5),
+          });
         }
         return {
           ...mod,

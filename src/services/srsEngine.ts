@@ -1695,12 +1695,14 @@ export async function claimVipTierReward(level: number): Promise<{
   return { ok: true, rewardText: parts.join(', '), progress: applied.progress };
 }
 
-/** Thưởng Xu thật từ các hoạt động trong Yubao World 2D — đã khóa tuần tự chống race (Làn 1.4). */
+/** Thưởng Xu thật từ các hoạt động trong Yubao World 2D — đã khóa tuần tự chống race (Làn 1.4) + chặn Khách (Làn 3.1). */
 export function earnWorldCoins(amount: number): Promise<ProgressRecord> {
   return withWalletLock(async () => {
+    const cur = await ensureProgress();
+    // Làn 3.1 (N-005): Chế độ Khách chỉ để dạo phố, KHÔNG cộng Xu vào tiến trình!
+    if (isGuest()) return cur;
     const safe = Math.max(0, Math.min(500_000, Math.round(amount)));
     const db = await getDb();
-    const cur = await ensureProgress();
     if (safe <= 0) return cur;
     const balance = getCoins(cur);
     const nextCoins = balance + safe;
@@ -1718,7 +1720,7 @@ export function earnWorldCoins(amount: number): Promise<ProgressRecord> {
   });
 }
 
-/** Chi Xu thật trong Yubao World 2D — đã khóa tuần tự chống race spend đồng thời (Làn 1.4). */
+/** Chi Xu thật trong Yubao World 2D — đã khóa tuần tự chống race (Làn 1.4) + chặn Khách (Làn 3.1). */
 export function spendWorldCoins(amount: number): Promise<{
   ok: boolean;
   coins: number;
@@ -1729,6 +1731,13 @@ export function spendWorldCoins(amount: number): Promise<{
     const db = await getDb();
     const cur = await ensureProgress();
     const balance = getCoins(cur);
+    if (isGuest()) {
+      return {
+        ok: false,
+        coins: balance,
+        error: 'Chế độ Khách chỉ để dạo phố! Hãy đăng nhập tài khoản để mua sắm và lưu tiến trình nhé!',
+      };
+    }
     if (safe <= 0) return { ok: true, coins: balance };
     if (balance < safe) {
       return {
@@ -1829,6 +1838,15 @@ export function spendWorldJade(
       ? Math.max(0, Math.floor(cur.jadePaid ?? 0))
       : Math.max(0, Math.floor(cur.jadeCoins ?? 0));
     const total = curPaid + curLocked;
+    if (isGuest()) {
+      return {
+        ok: false,
+        jade: total,
+        jadePaid: curPaid,
+        jadeLocked: curLocked,
+        error: 'Chế độ Khách không thể tiêu Ngọc! Hãy đăng nhập tài khoản nhé!',
+      };
+    }
     if (safe <= 0) return { ok: true, jade: total, jadePaid: curPaid, jadeLocked: curLocked };
     const allowLocked = opts.allowLocked !== false;
     if (total < safe) {

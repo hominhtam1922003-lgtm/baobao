@@ -22,8 +22,14 @@ import {
 } from '../services/srsEngine';
 import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
-import { getCurrentCloudUser } from '../services/cloudSync';
-import { flushPendingSafetyReports, submitSafetyReport } from '../services/safetyReportApi';
+import { getCurrentCloudUser, isGuest } from '../services/cloudSync';
+import { scopedWorldKey } from '../services/accountSlots';
+import {
+  fetchServerChatStatus,
+  flushPendingSafetyReports,
+  recordServerChatViolation,
+  submitSafetyReport,
+} from '../services/safetyReportApi';
 import {
   consumeDailyActivityQuota,
   getDailyActivityRemaining,
@@ -264,7 +270,7 @@ function loadOwnedCosmetics(avatar: ChibiAvatarConfig): Set<string> {
     base.add(`${k}:${String(avatar[k])}`);
   }
   try {
-    const raw = localStorage.getItem(OWNED_COSMETICS_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(OWNED_COSMETICS_KEY));
     if (raw) {
       for (const key of JSON.parse(raw) as string[]) base.add(key);
     }
@@ -276,7 +282,7 @@ function loadOwnedCosmetics(avatar: ChibiAvatarConfig): Set<string> {
 
 function saveOwnedCosmetics(owned: Set<string>) {
   try {
-    localStorage.setItem(OWNED_COSMETICS_KEY, JSON.stringify([...owned]));
+    localStorage.setItem(scopedWorldKey(OWNED_COSMETICS_KEY), JSON.stringify([...owned]));
   } catch {
     // Bỏ qua
   }
@@ -284,7 +290,7 @@ function saveOwnedCosmetics(owned: Set<string>) {
 
 function loadPassportStamps(): Set<string> {
   try {
-    const raw = localStorage.getItem(PASSPORT_STORAGE_KEY);
+    const raw = localStorage.getItem(scopedWorldKey(PASSPORT_STORAGE_KEY));
     if (!raw) return new Set();
     return new Set(JSON.parse(raw) as string[]);
   } catch {
@@ -294,7 +300,7 @@ function loadPassportStamps(): Set<string> {
 
 function savePassportStamps(stamps: Set<string>) {
   try {
-    localStorage.setItem(PASSPORT_STORAGE_KEY, JSON.stringify([...stamps]));
+    localStorage.setItem(scopedWorldKey(PASSPORT_STORAGE_KEY), JSON.stringify([...stamps]));
   } catch {
     // Bỏ qua
   }
@@ -912,7 +918,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   const BLOCKED_USERS_KEY = 'yubao-world2d-blocked-users-v1';
   const loadBlockedUsers = (): Set<string> => {
     try {
-      const raw = localStorage.getItem(BLOCKED_USERS_KEY);
+      const raw = localStorage.getItem(scopedWorldKey(BLOCKED_USERS_KEY));
       const parsed = raw ? JSON.parse(raw) : [];
       return new Set(Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : []);
     } catch {
@@ -922,7 +928,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   const blockedUsers = loadBlockedUsers();
   const saveBlockedUsers = () => {
     try {
-      localStorage.setItem(BLOCKED_USERS_KEY, JSON.stringify(Array.from(blockedUsers)));
+      localStorage.setItem(scopedWorldKey(BLOCKED_USERS_KEY), JSON.stringify(Array.from(blockedUsers)));
     } catch {
       // ignore
     }
@@ -1147,6 +1153,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
 
   const grantWorldCoins = async (amount: number, reason: string) => {
     if (amount <= 0) return;
+    if (isGuest()) {
+      showWorldToast('Chế độ Khách chỉ để dạo phố! Hãy đăng nhập tài khoản để nhận Xu & lưu tiến trình nhé!');
+      return;
+    }
     const updated = await earnWorldCoins(amount);
     updateCoinsDisplay(getCoins(updated));
     showWorldToast(`+${amount} Xu · ${reason}`);
@@ -4296,6 +4306,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   // Lưu ý kiến trúc (A2.3): hiện tại xử lý phạm vi kênh ở mức local + NPC kênh Gần;
   // đồng bộ kênh giữa nhiều người chơi thật sẽ đi qua WebSocket/Durable Objects ở Phần E.
   const chatLimiter = new ChatRateLimiter({ persistMute: true });
+  // Làn 3.2 (N-010): Đồng bộ án khóa chat 24h & số lần vi phạm từ server KV khi mở World
+  void getSignedInIdToken()
+    .then((tok) => fetchServerChatStatus(tok))
+    .then((st) => {
+      if (st) chatLimiter.syncServerChatState(st.mutedUntil, st.severeViolations);
+    })
+    .catch(() => {});
   const chatForm = root.querySelector('[data-yw-chat-form]') as HTMLFormElement;
   const chatInput = root.querySelector('[data-yw-chat-input]') as HTMLInputElement;
   const chatWarn = root.querySelector('[data-yw-chat-warn]') as HTMLElement;
@@ -4372,6 +4389,26 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       audioService.playSfx('err');
       chatWarn.textContent = res.messageVi ?? 'Tin nhắn không hợp lệ.';
       chatWarn.style.display = 'block';
+      // Làn 3.2 (N-010): Đồng bộ vi phạm PII/gạ gẫm lên server KV để tích lũy & khóa 24h xuyên tải lại trang / đổi máy!
+      if (res.reason === 'pii_contact' || res.reason === 'grooming_lure') {
+        void getSignedInIdToken()
+          .catch(() => null)
+          .then((token) =>
+            recordServerChatViolation(token, {
+              reason: res.reason ?? 'pii_contact',
+              channel: activeChatChannel,
+              sample: String(rawText ?? '').trim().slice(0, 160),
+              sceneName: engine.getScene().nameVi,
+              reporterName: learnerName,
+            }),
+          )
+          .then((srv) => {
+            if (srv?.ok && srv.mutedUntil) {
+              chatLimiter.syncServerChatState(srv.mutedUntil, srv.severeViolations ?? 0);
+            }
+          })
+          .catch(() => {});
+      }
       // A2.4 + F2: Vi phạm xin thông tin cá nhân / gạ gẫm lần 3 → tự khóa chat 24h & gửi báo cáo quản trị thật!
       if (res.autoReport) {
         const rep = res.autoReport;
@@ -4413,7 +4450,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         chatWarn.style.display = 'block';
         return false;
       }
-      const dmRes = sendSafeDm(friend.id, friend.name, clean);
+      const dmRes = sendSafeDm(friend.id, friend.name, clean, chatLimiter);
       if (!dmRes.ok) {
         chatWarn.textContent = dmRes.errorVi ?? 'Tin nhắn bị chặn bởi bộ lọc an toàn.';
         chatWarn.style.display = 'block';

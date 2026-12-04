@@ -115,3 +115,54 @@ export async function flushPendingSafetyReports(idToken?: string | null): Promis
   savePendingQueue(stillPending);
   return flushed;
 }
+
+
+export interface ServerChatStatus {
+  ok: boolean;
+  severeViolations: number;
+  mutedUntil: number;
+  mutedRemainingMs: number;
+}
+
+/** Làn 3.2 (N-010): Đọc trạng thái khóa chat 24h & số lần vi phạm từ server KV. */
+export async function fetchServerChatStatus(idToken: string | null): Promise<ServerChatStatus | null> {
+  if (!idToken || typeof fetch === 'undefined' || !WORKER_BASE) return null;
+  try {
+    const res = await fetch(`${WORKER_BASE}/safety/chat-status`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as ServerChatStatus | null;
+    return data && data.ok ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Làn 3.2 (N-010): Ghi nhận vi phạm PII/gạ gẫm lên server KV (lần 3 tự khóa chat 24h & tạo báo cáo quản trị). */
+export async function recordServerChatViolation(
+  idToken: string | null,
+  payload: { reason: string; channel: string; sample: string; sceneName: string; reporterName: string },
+): Promise<{ ok: boolean; mutedUntil?: number; severeViolations?: number; autoReportId?: string | null }> {
+  if (!idToken || typeof fetch === 'undefined' || !WORKER_BASE) return { ok: false };
+  try {
+    const res = await fetch(`${WORKER_BASE}/safety/chat-violation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return { ok: false };
+    return (await res.json().catch(() => ({ ok: false }))) as {
+      ok: boolean;
+      mutedUntil?: number;
+      severeViolations?: number;
+      autoReportId?: string | null;
+    };
+  } catch {
+    return { ok: false };
+  }
+}
