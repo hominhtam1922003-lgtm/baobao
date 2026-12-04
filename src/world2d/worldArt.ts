@@ -2617,6 +2617,11 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
       }
       drawArtPill(ctx, 4, -142, st.labelVi, isNear ? st.accent : '#FFFBF3', isNear ? '#FFFFFF' : ART_INK);
     } else if (st.action === 'open_food_stall') {
+      if (drawCityBuildingSpriteIfAvailable(ctx, 'city_quan_banh_bao', 0, 6, 232, night)) {
+        drawArtPill(ctx, 0, -240, `🥟 ${st.labelVi}`, isNear ? st.accent : '#FFFBF3', isNear ? '#FFFFFF' : ART_INK);
+        ctx.restore();
+        continue;
+      }
       // === QUÁN BÁNH BAO & MÌ KÉO 2 TẦNG KIẾN TRÚC GỖ Á ĐÔNG (包子拉面馆) ===
       const fw = 204;
       const fh = 196;
@@ -2766,6 +2771,11 @@ export function drawRichStreetLandmarks(a: ArtDrawContext) {
       ctx.stroke();
       drawArtPill(ctx, 0, -196, `🎡 ${st.labelVi}`, isNear ? st.accent : '#FFFBF3', isNear ? '#FFFFFF' : ART_INK);
     } else if (st.action === 'open_idiom_tea') {
+      if (drawCityBuildingSpriteIfAvailable(ctx, 'city_tra_quan_thanh_ngu', 0, 6, 236, night)) {
+        drawArtPill(ctx, 0, -244, `🍵 ${st.labelVi}`, isNear ? st.accent : '#FFFBF3', isNear ? '#FFFFFF' : ART_INK);
+        ctx.restore();
+        continue;
+      }
       // === TRÀ QUÁN THÀNH NGỮ GIANG NAM 2 TẦNG (文人茶馆 — ĐÃ SỬA BIỂN HIỆU KHÔNG TRÀN CHỮ!) ===
       const tw = 210;
       const th = 202;

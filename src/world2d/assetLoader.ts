@@ -145,18 +145,56 @@ export function drawHouseSpriteIfAvailable(
   return true;
 }
 
-/** Ánh xạ cửa tòa nhà `SceneId` sang tên file mặt tiền 2.5D trong `public/world/buildings/`. */
+/** Ánh xạ toàn bộ 19 cửa tòa nhà chức năng `SceneId` sang đúng file mặt tiền V4 trong `public/world/buildings/`. */
 export function mapPortalSceneToCityAsset(targetScene: string): string | null {
   const map: Record<string, string> = {
     int_cathedral: 'city_nha_tho_lon',
     int_temple: 'city_chua_dai_bao',
     int_boba: 'city_quan_tra_sua',
+    int_police: 'city_don_canh_sat',
+    int_school: 'city_hoc_vien',
+    int_arena: 'city_loi_dai',
+    int_library: 'city_thu_vien',
+    int_shop_hair: 'city_salon_toc',
     int_shop_fashion: 'city_shop_thoi_trang',
-    int_garage: 'city_showroom_gara',
+    int_shop_wings: 'city_tiem_phu_kien',
+    int_shop_pet: 'city_tiem_thu_cung',
     int_shop_realestate: 'city_tiem_dia_oc',
     int_shop_furniture: 'city_tiem_noi_that',
+    int_garage: 'city_showroom_gara',
+    int_hotpot: 'city_nha_hang_lau',
+    int_theater: 'city_nha_hat_co_phong',
+    int_station: 'city_nha_ga_cao_toc',
+    int_bank: 'city_ngan_hang',
+    int_hospital: 'city_benh_vien',
   };
   return map[targetScene] ?? null;
+}
+
+/** Danh sách 12 mẫu nhà phố trang trí V4 (`public/world/buildings/pho_*.webp`) thay thế khung Canvas cũ. */
+export const TOWNHOUSE_ASSET_NAMES = [
+  'pho_nha_sach',
+  'pho_tiem_hoa',
+  'pho_cafe_meo',
+  'pho_tiem_banh',
+  'pho_tiem_tra',
+  'pho_tiem_thuoc',
+  'pho_tiem_gom',
+  'pho_tiem_den',
+  'pho_banh_ngot',
+  'pho_tap_hoa',
+  'pho_tiem_may',
+  'pho_nha_pho',
+] as const;
+
+export function drawTownhouseSpriteIfAvailable(
+  ctx: CanvasRenderingContext2D,
+  specIndex: number,
+  targetH: number,
+  night: boolean,
+): boolean {
+  const name = TOWNHOUSE_ASSET_NAMES[Math.abs(specIndex) % TOWNHOUSE_ASSET_NAMES.length];
+  return drawCityBuildingSpriteIfAvailable(ctx, name, 0, 2, targetH, night);
 }
 
 /** Trả ảnh nền nội thất 2.5D (`public/world/interiors/<name>.{webp,png,jpg}`) cho cảnh trong nhà nếu có. */

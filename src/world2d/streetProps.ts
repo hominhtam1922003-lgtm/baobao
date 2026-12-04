@@ -7,6 +7,7 @@
  * - Xe đẩy hàng rong, sạp Chợ Đêm rực đèn, chim bồ câu & mèo phố tương tác
  */
 
+import { drawTownhouseSpriteIfAvailable } from './assetLoader';
 import { isChineseEnvScene, type SceneId, type ScenePortal } from './worldMaps';
 
 const INK = '#3B2A2E';
@@ -499,11 +500,30 @@ export function drawDecorativeTownhouse(
       : sceneId === 'street_shopping'
         ? [1, 2, 3, 9, 10, 11]
         : [0, 1, 2, 3, 4, 8, 9, 11];
-  const sp = TOWNHOUSE_SPECS[pool[Math.abs(variant) % pool.length]];
+  const specIdx = pool[Math.abs(variant) % pool.length];
+  const sp = TOWNHOUSE_SPECS[specIdx];
   const { w, h } = sp;
 
   ctx.save();
   ctx.translate(x, groundY);
+  if (drawTownhouseSpriteIfAvailable(ctx, specIdx, h + 14, night)) {
+    const useZh = isChineseEnvScene(sceneId);
+    const signLabel = useZh ? sp.zh : sp.vi;
+    ctx.font = useZh ? '700 12.5px "Noto Sans SC", sans-serif' : '800 11.5px "Be Vietnam Pro", sans-serif';
+    const signW = Math.min(w - 18, Math.max(92, ctx.measureText(signLabel).width + 22));
+    ctx.fillStyle = sp.roof;
+    ctx.strokeStyle = '#FFD046';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(-signW / 2, -122, signW, 22, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFFDF5';
+    ctx.textAlign = 'center';
+    ctx.fillText(signLabel, 0, -106.5);
+    ctx.restore();
+    return;
+  }
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.65;
 
