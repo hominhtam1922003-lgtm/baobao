@@ -1,7 +1,7 @@
 import { renderAppShell } from '../components/AppShell';
 import { iconSvg } from '../components/Icons';
-import { buildJourney, currentNode } from '../data/journey';
 import { audioService } from '../services/audioPlayer';
+import { getMistakeCount } from '../services/mistakeBank';
 import { loadCurriculum, loadStageWords } from '../services/contentLoader';
 import {
   addCardToSrs,
@@ -32,8 +32,6 @@ export async function renderPracticeHubScreen(
   ]);
 
   const completedSet = new Set(progress.completedLessons);
-  const nodes = buildJourney(curriculum);
-  const current = currentNode(nodes, completedSet);
   const srsKeys = new Set(existingCards.map((c) => c.key));
 
   // Collect all topics across stages with derived lesson links
@@ -43,6 +41,7 @@ export async function renderPracticeHubScreen(
       stageTitle: st.title,
       id: t.id,
       title: t.title,
+      gtId: t.lessonIds[0] ?? `t${t.id}-gt`,
       listenId: t.lessonIds.find((id) => id.includes('nghe')) ?? `t${t.id}-nghe`,
       writeId: t.lessonIds.find((id) => id.includes('viet')) ?? `t${t.id}-viet`,
       readId: `r-t${t.id}`,
@@ -51,7 +50,6 @@ export async function renderPracticeHubScreen(
   );
 
   const recommendedTopic =
-    allTopics.find((t) => t.id === current.topic?.id) ??
     allTopics.find((t) => !t.done) ??
     allTopics[0];
 
@@ -126,12 +124,42 @@ export async function renderPracticeHubScreen(
             Sổ từ vựng & Tra cứu
           </button>
         </div>
-        <a href="#/day/${current.day}" class="btn btn-sm btn-soft">Tiến độ hiện tại: Ngày ${current.day}/34 →</a>
+        <a href="#/lesson/${escapeHtml(recommendedTopic?.gtId ?? 't1-gt')}" class="btn btn-sm btn-comm">▶ Vào Chủ đề ${recommendedTopic?.id ?? 1}/${allTopics.length} →</a>
       </div>
 
       ${
         activeTab === 'hub'
           ? `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-bottom:16px;">
+          <a href="#/path" class="clay-card" style="padding:14px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px;">
+            <span style="font-size:28px;">🗺️</span>
+            <div>
+              <div style="font-weight:900;font-size:15px;">Lộ Trình Path (Kiểu Duolingo)</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">4 Cấp · 28 Chủ Đề & Sổ tay Ngữ pháp</div>
+            </div>
+          </a>
+          <a href="#/duo/unit/${recommendedTopic?.id ?? 1}" class="clay-card" style="padding:14px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px;">
+            <span style="font-size:28px;">⚡</span>
+            <div>
+              <div style="font-weight:900;font-size:15px;">Học Nhanh 3 Phút (Đa Kỹ Năng)</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">Nghe · Ghép cặp · Xếp câu · Thanh điệu</div>
+            </div>
+          </a>
+          <a href="#/pinyin-lab" class="clay-card" style="padding:14px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px;">
+            <span style="font-size:28px;">🔤</span>
+            <div>
+              <div style="font-weight:900;font-size:15px;">Bảng Pinyin & 4 Thanh Điệu</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">Sơ đồ cao độ & Luyện tai 10 câu</div>
+            </div>
+          </a>
+          <a href="#/match-madness" class="clay-card" style="padding:14px;text-decoration:none;color:inherit;display:flex;align-items:center;gap:12px;">
+            <span style="font-size:28px;">🔥</span>
+            <div>
+              <div style="font-weight:900;font-size:15px;">Ghép Cặp 60s · Sửa Lỗi (${getMistakeCount()})</div>
+              <div style="font-size:12.5px;color:var(--ink-muted);">Phản xạ tốc độ ×5 nhân điểm</div>
+            </div>
+          </a>
+        </div>
         <div class="yb-hub-grid">
           <!-- 1. Luyện nói -->
           <section class="yb-skill-card">
@@ -141,7 +169,7 @@ export async function renderPracticeHubScreen(
               </span>
               <div>
                 <h2 style="margin:0;font-size:18px;font-weight:800;">Luyện nói giao tiếp</h2>
-                <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);line-height:1.5;">Nhập vai hội thoại thực tế với Bao, chấm phát âm từng câu theo cốt truyện hành trình.</p>
+                <p style="margin:4px 0 0;font-size:13.5px;color:var(--ink-muted);line-height:1.5;">Nhập vai hội thoại thực tế, chấm phát âm từng câu theo giáo trình Trường Hoa Ngữ.</p>
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">

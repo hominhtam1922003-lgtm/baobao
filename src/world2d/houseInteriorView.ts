@@ -10,6 +10,7 @@
 import { audioService } from '../services/audioPlayer';
 import { escapeHtml } from '../utils/html';
 import { drawChibiCharacter, drawPetBao } from './characterRenderer';
+import { cuddlePetCare, feedPetCare, loadPetCareState, pickPetVietnameseSpeech, savePetCareState } from './petSystem';
 import { FISH_BY_ID } from './fishingCatalog';
 import { drawFurnitureSprite } from './housingArt';
 import {
@@ -629,6 +630,15 @@ export class HouseInteriorView {
       }
       if (spec?.interaction === 'aquarium' && !this.visitingFriend) {
         this.openAquariumFishPicker();
+        return;
+      }
+      if (spec?.interaction === 'pet_bed') {
+        const curPet = loadPetCareState();
+        const nextPet = curPet.hunger < 75 ? feedPetCare(curPet, { hungerGain: 22, affectionGain: 15, expGain: 15 }).next : cuddlePetCare(curPet);
+        savePetCareState(nextPet);
+        const line = pickPetVietnameseSpeech(this.cb.getAvatar().petSpecies, nextPet);
+        audioService.playSfx('ok');
+        this.cb.onShowToast(`Pet tại Ổ Nhà: "${line}" (Độ no ${nextPet.hunger}% · Thân thiết ${nextPet.affection})`);
         return;
       }
     }

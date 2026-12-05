@@ -37,7 +37,17 @@ export type BuildingKind =
   | 'home_lot'
   | 'bamboo_garden';
 
-export type PetSpecies = 'panda' | 'fox' | 'corgi' | 'cat' | 'dragon';
+export type PetSpecies =
+  | 'panda'
+  | 'fox'
+  | 'corgi'
+  | 'cat'
+  | 'rabbit'
+  | 'duck'
+  | 'parrot'
+  | 'turtle'
+  | 'hamster'
+  | 'dragon';
 export type AvatarGender = 'female' | 'male';
 
 export type HairStyleId =
@@ -234,7 +244,7 @@ export interface ChibiAvatarConfig {
   /** Phụ kiện cầm 2 tay (ôm đàn, ôm gấu, trường côn...) */
   twoHandProp: TwoHandPropId;
   petSpecies: PetSpecies;
-  petSkin: 'classic' | 'tet_red' | 'kungfu' | 'moon_god';
+  petSkin: 'classic' | 'tet_red' | 'kungfu' | 'moon_god' | 'bow_pastel' | 'explorer_pack';
   houseStyle: HouseStyleId;
 }
 
@@ -500,8 +510,8 @@ const RAW_WORLD_COSMETICS: CosmeticCatalogItem[] = [
   // =========================================================================
   // 1. SALON TÓC & GƯƠNG MẶT (shop_hair)
   // =========================================================================
-  { id: 'male', category: 'gender', shopKind: 'shop_hair', nameVi: 'Nhân vật Nam', nameZh: '男生形象', emoji: '👦', priceXu: 0, tag: 'Miễn phí' },
-  { id: 'female', category: 'gender', shopKind: 'shop_hair', nameVi: 'Nhân vật Nữ', nameZh: '女生形象', emoji: '👧', priceXu: 0, tag: 'Miễn phí' },
+  { id: 'male', category: 'gender', shopKind: 'shop_fashion', nameVi: 'Nhân vật Nam', nameZh: '', emoji: '👦', priceXu: 0, tag: 'Đổi tại Shop Thời Trang' },
+  { id: 'female', category: 'gender', shopKind: 'shop_fashion', nameVi: 'Nhân vật Nữ', nameZh: '', emoji: '👧', priceXu: 0, tag: 'Đổi tại Shop Thời Trang' },
 
   // 14 Kiểu tóc (Nam & Nữ đa dạng)
   { id: 'boy_short', category: 'hairStyle', shopKind: 'shop_hair', nameVi: 'Nam 7/3 Lãng Tử', nameZh: '清爽短发', emoji: '👦', priceXu: 0, tag: 'Miễn phí' },
@@ -699,15 +709,22 @@ const RAW_WORLD_COSMETICS: CosmeticCatalogItem[] = [
   { id: 'electric_guitar', category: 'twoHandProp', shopKind: 'shop_wings', nameVi: 'Guitar Điện Neon', nameZh: '霓虹电吉他', emoji: '🎸', priceXu: 420, tag: 'Ngầu' },
 
   // =========================================================================
-  // 4. TIỆM THÚ CƯNG (shop_pet)
+  // 4. TIỆM THÚ CƯNG (shop_pet — 10 Loài Pet & 6 Phụ kiện riêng cho Pet)
   // =========================================================================
   { id: 'panda', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Gấu Trúc Bao', nameZh: '玉宝熊猫', emoji: '🐼', priceXu: 0, tag: 'Mặc định' },
-  { id: 'fox', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Cáo Đỏ Tiểu Ly', nameZh: '小红狐', emoji: '🦊', priceXu: 240, tag: 'Hot' },
+  { id: 'cat', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Mèo Tam Thể May Mắn', nameZh: '招财三花猫', emoji: '🐱', priceXu: 260, tag: 'Hot' },
   { id: 'corgi', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Cún Corgi Bông', nameZh: '小柯基', emoji: '🐕', priceXu: 220 },
-  { id: 'cat', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Mèo Tam Thể May Mắn', nameZh: '招财三花猫', emoji: '🐱', priceXu: 260 },
+  { id: 'rabbit', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Thỏ Tuyết Tai Dài', nameZh: '雪白长耳兔', emoji: '🐰', priceXu: 210, tag: 'Mới' },
+  { id: 'duck', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Vịt Vàng Mũm Mĩm', nameZh: '圆滚滚小黄鸭', emoji: '🦆', priceXu: 190, tag: 'Mới' },
+  { id: 'parrot', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Vẹt Cầu Vồng Biết Nói', nameZh: '彩虹小鹦鹉', emoji: '🦜', priceXu: 270, tag: 'Mới' },
+  { id: 'turtle', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Rùa Ngọc Bích Điềm Tĩnh', nameZh: '翡翠小乌龟', emoji: '🐢', priceXu: 200, tag: 'Mới' },
+  { id: 'hamster', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Hamster Bơ Mật Má Phính', nameZh: '奶油仓鼠', emoji: '🐹', priceXu: 185, tag: 'Mới' },
+  { id: 'fox', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Cáo Đỏ Tiểu Ly', nameZh: '小红狐', emoji: '🦊', priceXu: 240, tag: 'Hot' },
   { id: 'dragon', category: 'petSpecies', shopKind: 'shop_pet', nameVi: 'Tiểu Long Ngọc Bích', nameZh: '翡翠小龙', emoji: '🐉', priceXu: 580, tag: 'Huyền thoại' },
 
   { id: 'classic', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Trang phục Cổ điển', nameZh: '经典装扮', emoji: '🎀', priceXu: 0, tag: 'Miễn phí' },
+  { id: 'bow_pastel', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Nơ Cổ Pastel Ngọt Ngào', nameZh: '粉彩蝴蝶结', emoji: '🎀', priceXu: 160, tag: 'Mới' },
+  { id: 'explorer_pack', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Ba-lô Thám Hiểm Nhí', nameZh: '探险小背包', emoji: '🎒', priceXu: 240, tag: 'Mới' },
   { id: 'tet_red', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Đường Trang Tết Đỏ', nameZh: '新春红衣', emoji: '🧧', priceXu: 220 },
   { id: 'kungfu', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Đai Võ Sư Kung Fu', nameZh: '功夫腰带', emoji: '🥋', priceXu: 280 },
   { id: 'moon_god', category: 'petSkin', shopKind: 'shop_pet', nameVi: 'Vầng Trăng Nguyệt Thần', nameZh: '月神光环', emoji: '🌙', priceXu: 520, tag: 'Hiếm' },

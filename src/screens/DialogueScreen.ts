@@ -1,32 +1,38 @@
 import confetti from 'canvas-confetti';
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderFocusShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { loadStageLessons, resolveStageForLessonId } from '../services/contentLoader';
-import { createShadowRecorder } from '../services/recorder';
-import { resolveWardrobe } from '../services/shopCatalog';
+import {
+  createShadowRecorder,
+  playRecordedAudio,
+  revokeRecordedAudio,
+  stopRecordedPlayback,
+} from '../services/recorder';
 import { addCardToSrs, ensureProgress, ensureSettings, recordStudyActivity, saveSettings } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { colorizeTonePinyin, pinyinForHanzi } from '../utils/pinyinLookup';
 import { shuffledOrder } from '../utils/shuffle';
 
 export async function renderDialogueScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, progress, settingsInitial] = await Promise.all([
+  const [lessons, _progress, settingsInitial] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
   ]);
+  void _progress;
   let settings = settingsInitial;
   const lesson = lessons.find((l) => l.id === lessonId);
   if (!lesson || !lesson.dialogue?.length) {
-    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy hội thoại</h2><a href="#/" class="btn btn-comm">Về bản đồ</a></div>`;
+    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy hội thoại</h2><a href="#/" class="btn btn-comm">Về Thành Phố</a></div>`;
     return () => {};
   }
 
   const turns = lesson.dialogue;
-  const wardrobe = resolveWardrobe(progress);
+  const learnerDisplay = settings.learnerName?.trim() || 'Bạn';
   const goals = turns.filter((t) => t.goalLabel).map((t) => t.goalLabel!);
   audioService.preload(turns.map((t) => t.audio));
 
@@ -34,6 +40,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
     root,
     progressPct: 10,
     accentVar: 'var(--comm)',
+    roomTitle: '🗣️ Phòng Hội Thoại & Thu Âm',
   });
 
   let revealedCount = 1;
@@ -42,6 +49,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
   }
   const completedGoals = new Set<string>();
   const completedTurnIndices = new Set<number>();
+  let showAllPinyin = settings.pinyinMode !== 'off';
   const openPinyinIdx = new Set<number>();
   let hideVi = settings.hideViShowPinyin ?? false;
   // Luyện nói MỘT luồng duy nhất ở mọi lượt của Bao: nghe mẫu → thu âm
@@ -50,7 +58,6 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
   // không chạy được, nghe lại cũng lỗi — đã bỏ hẳn theo lệnh user 01/12.)
   const shadowUrls = new Map<number, string>();
   let recordingIdx: number | null = null;
-  let recPlayer: HTMLAudioElement | null = null;
   let selfCorrectCount = 0;
   let activeTiles: string[] = [];
   let tilePool: string[] = [...(turns[revealedCount - 1]?.tilePrompt ?? [])].reverse();
@@ -113,40 +120,45 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
               .join('')}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${showAllPinyin ? 'btn-read' : 'btn-soft'}" data-toggle-dlg-py>
+              ${showAllPinyin ? '✓ Pinyin: BẬT' : 'Pinyin: TẮT'}
+            </button>
             <button type="button" class="btn btn-sm ${hideVi ? 'btn-comm' : 'btn-soft'}" data-toggle-hidevi aria-pressed="${hideVi}">
-              Ẩn nghĩa · hiện pinyin: ${hideVi ? 'Bật' : 'Tắt'}
+              Ẩn nghĩa Việt: ${hideVi ? 'Bật' : 'Tắt'}
             </button>
           </div>
-          <div style="flex-basis:100%;font-size:13px;color:var(--ink-muted);">🎙️ Ở mỗi lượt của Bao: nghe mẫu, bấm "Thu âm đọc theo" để ghi giọng bạn, rồi "Nghe lại giọng mình" và tự so với mẫu nhé.</div>
+          <div style="flex-basis:100%;font-size:13px;color:var(--ink-muted);">🎙️ Ở mỗi lượt của bạn: nghe câu mẫu + Pinyin, bấm "Thu âm đọc theo" (chuẩn WAV chạy mượt trên iPad/iPhone/PC), rồi bấm "Nghe lại giọng mình" để so sánh.</div>
         </div>
 
-        <div class="clay-card" style="padding:20px;background:var(--comm-chat-bg);border-color:var(--comm);display:flex;flex-direction:column;gap:14px;">
+        <div class="clay-card" style="padding:20px;background:var(--comm-chat-bg);display:flex;flex-direction:column;gap:14px;">
           ${visibleTurns
             .map((t, i) => {
-              const isBao = t.speaker === 'Bao';
-              const showPy = hideVi || openPinyinIdx.has(i);
+              const isLearner = t.speaker === 'Bao';
+              const speakerLabel = isLearner ? learnerDisplay : t.speaker;
+              const showPy = showAllPinyin || hideVi || openPinyinIdx.has(i);
+              const pyText = t.pinyin || pinyinForHanzi(t.hanzi) || '';
               const recUrl = shadowUrls.get(i);
               return `
-                <div style="display:flex;gap:10px;align-items:flex-end;${isBao ? 'flex-direction:row-reverse;' : ''}">
+                <div style="display:flex;gap:10px;align-items:flex-end;${isLearner ? 'flex-direction:row-reverse;' : ''}">
                   <div style="flex:0 0 auto;">
                     ${
-                      isBao
-                        ? renderBaoSvg({ mood: 'happy', size: 46, wardrobe })
-                        : `<div style="width:44px;height:44px;border-radius:999px;background:var(--surface);border:2px solid var(--comm);display:flex;align-items:center;justify-content:center;font-weight:800;">${escapeHtml(t.speaker[0] ?? 'A')}</div>`
+                      isLearner
+                        ? renderStudentBadgeHtml({ size: 'sm' })
+                        : `<div style="width:46px;height:46px;border-radius:14px;background:var(--surface);border:2px solid #3B2A2E;display:flex;align-items:center;justify-content:center;font-weight:900;">${escapeHtml(speakerLabel[0] ?? 'A')}</div>`
                     }
                   </div>
-                  <div style="max-width:78%;background:var(--surface);border:1.5px solid var(--border);border-radius:18px;padding:12px 16px;box-shadow:var(--shadow-clay);">
-                    <div style="font-size:12px;font-weight:800;color:var(--ink-muted);margin-bottom:4px;">${escapeHtml(t.speaker)}</div>
-                    <div class="hanzi" style="font-size:22px;font-weight:600;">${escapeHtml(t.hanzi)}</div>
-                    ${showPy ? `<div class="pinyin" style="font-size:14px;margin-top:4px;">${escapeHtml(t.pinyin)}</div>` : ''}
+                  <div style="max-width:78%;background:var(--surface);border:2px solid #3B2A2E;border-radius:18px;padding:12px 16px;">
+                    <div style="font-size:12px;font-weight:800;color:var(--ink-muted);margin-bottom:4px;">${escapeHtml(speakerLabel)}</div>
+                    ${showPy && pyText ? `<div class="pinyin" style="font-size:14.5px;font-weight:800;margin-bottom:2px;">${colorizeTonePinyin(pyText)}</div>` : ''}
+                    <div class="hanzi" style="font-size:22px;font-weight:700;">${escapeHtml(t.hanzi)}</div>
                     ${hideVi ? '' : `<div style="font-size:14px;color:var(--ink-muted);margin-top:4px;">${escapeHtml(t.vi)}</div>`}
                     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
-                      ${t.audio ? `<button type="button" class="btn btn-sm btn-soft" data-turn-play="${i}">${iconSvg('speaker', 15)} Nghe</button>` : ''}
-                      ${hideVi ? '' : `<button type="button" class="btn btn-sm btn-soft" data-turn-py="${i}">${showPy ? 'Ẩn pinyin' : 'Pinyin'}</button>`}
+                      ${t.audio ? `<button type="button" class="btn btn-sm btn-soft" data-turn-play="${i}">${iconSvg('speaker', 15)} Nghe mẫu</button>` : ''}
+                      ${!showAllPinyin && !hideVi ? `<button type="button" class="btn btn-sm btn-soft" data-turn-py="${i}">${showPy ? 'Ẩn pinyin' : 'Hiện pinyin'}</button>` : ''}
                       ${
-                        isBao
+                        isLearner
                           ? `<button type="button" class="btn btn-sm ${recordingIdx === i ? 'btn-comm' : 'btn-vocab'}" data-rec-turn="${i}">
-                               ${iconSvg('mic', 15)} ${recordingIdx === i ? 'Dừng thu' : recUrl ? 'Thu lại' : 'Thu âm đọc theo'}
+                               ${iconSvg('mic', 15)} ${recordingIdx === i ? '⏹ Dừng thu' : recUrl ? 'Thu lại' : 'Thu âm đọc theo'}
                              </button>
                              ${recUrl && recordingIdx !== i ? `<button type="button" class="btn btn-sm btn-read" data-play-rec="${i}">▶️ Nghe lại giọng mình</button>` : ''}`
                           : ''
@@ -160,37 +172,57 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
 
           ${
             awaitingInput
-              ? `<div style="margin-top:8px;padding:16px;border-radius:18px;background:var(--surface);border:2px solid var(--comm);">
-                   <div style="font-weight:800;margin-bottom:10px;">Lượt của Bao (${escapeHtml(activeTurn.goalLabel ?? 'Trả lời')}):</div>
+              ? `<div style="margin-top:8px;padding:16px;border-radius:18px;background:var(--surface);border:2px solid #3B2A2E;">
+                   <div style="font-weight:800;margin-bottom:10px;">Lượt của ${escapeHtml(learnerDisplay)} (${escapeHtml(activeTurn.goalLabel ?? 'Trả lời')}):</div>
                    ${
                      activeTurn.mode === 'choice'
                        ? `<div style="display:flex;flex-direction:column;gap:8px;">
                             ${shuffledOrder(activeTurn, (activeTurn.choices ?? []).length)
                               .map((origIdx, dispIdx) => {
                                 const c = (activeTurn.choices ?? [])[origIdx];
-                                return `<button type="button" class="btn btn-soft" data-dlg-choice="${origIdx}" style="justify-content:flex-start;text-align:left;">
+                                const cPy = c.pinyin || pinyinForHanzi(c.hanzi);
+                                return `<button type="button" class="btn btn-soft" data-dlg-choice="${origIdx}" style="justify-content:flex-start;text-align:left;padding:10px 14px;">
                                   <span class="chip" style="font-size:12px;">${dispIdx + 1}</span>
-                                  <span class="hanzi" style="font-size:20px;">${escapeHtml(c.hanzi)}</span>
-                                  <span class="pinyin" style="margin-left:6px;">(${escapeHtml(hideVi ? c.pinyin : c.vi)})</span>
+                                  <span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+                                    ${showAllPinyin && cPy ? `<span class="pinyin" style="font-size:13px;font-weight:800;">${colorizeTonePinyin(cPy)}</span>` : ''}
+                                    <span class="hanzi" style="font-size:20px;">${escapeHtml(c.hanzi)}</span>
+                                    ${hideVi ? '' : `<span style="font-size:12.5px;color:var(--ink-muted);">${escapeHtml(c.vi)}</span>`}
+                                  </span>
                                 </button>`;
                               })
                               .join('')}
                           </div>`
                        : activeTurn.mode === 'tiles'
                        ? `<div>
-                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">${hideVi ? `Ghép câu theo pinyin: "<span class="pinyin">${escapeHtml(activeTurn.pinyin)}</span>"` : `Ghép câu nghĩa là: "${escapeHtml(activeTurn.vi)}"`}</div>
-                            <div style="min-height:52px;padding:10px;border-radius:14px;background:var(--bg);border:1.5px dashed var(--border-path);display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                              ${activeTiles.map((t, idx) => `<button type="button" class="btn btn-sm btn-comm" data-dlg-rm="${idx}"><span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span></button>`).join('')}
+                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">${hideVi ? `Ghép câu theo pinyin: "<span class="pinyin">${colorizeTonePinyin(activeTurn.pinyin)}</span>"` : `Ghép câu nghĩa là: "<strong>${escapeHtml(activeTurn.vi)}</strong>"${showAllPinyin && activeTurn.pinyin ? ` · <span class="pinyin">${colorizeTonePinyin(activeTurn.pinyin)}</span>` : ''}`}</div>
+                            <div style="min-height:60px;padding:10px;border-radius:14px;background:var(--bg);border:2px dashed #3B2A2E;display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                              ${activeTiles
+                                .map((t, idx) => {
+                                  const tPy = showAllPinyin ? pinyinForHanzi(t) : undefined;
+                                  return `<button type="button" class="btn btn-sm btn-comm yw-hanzi-tile" data-dlg-rm="${idx}">
+                                    ${tPy ? `<span class="pinyin" style="color:#FFFDF7;">${escapeHtml(tPy)}</span>` : ''}
+                                    <span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span>
+                                  </button>`;
+                                })
+                                .join('')}
                             </div>
                             <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-                              ${tilePool.map((t, idx) => `<button type="button" class="btn btn-sm btn-soft" data-dlg-add="${idx}"><span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span></button>`).join('')}
+                              ${tilePool
+                                .map((t, idx) => {
+                                  const tPy = showAllPinyin ? pinyinForHanzi(t) : undefined;
+                                  return `<button type="button" class="btn btn-sm btn-soft yw-hanzi-tile" data-dlg-add="${idx}">
+                                    ${tPy ? `<span class="pinyin">${colorizeTonePinyin(tPy)}</span>` : ''}
+                                    <span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span>
+                                  </button>`;
+                                })
+                                .join('')}
                             </div>
                             <button type="button" class="btn btn-comm" data-dlg-tiles-check ${activeTiles.length === 0 ? 'disabled' : ''}>Gửi câu (Enter)</button>
                           </div>`
                        : `<div>
-                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">Gõ pinyin không dấu/có dấu cho câu: "${escapeHtml(activeTurn.vi)}"</div>
+                            <div style="font-size:14px;color:var(--ink-muted);margin-bottom:8px;">Gõ pinyin không dấu/có dấu cho câu: "<strong>${escapeHtml(activeTurn.vi)}</strong>"</div>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                              <input type="text" data-dlg-pinyin-input placeholder="Ví dụ: zai jian" style="flex:1;min-width:180px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--border);font-size:16px;" />
+                              <input type="text" data-dlg-pinyin-input placeholder="Ví dụ: zai jian" style="flex:1;min-width:180px;padding:10px 14px;border-radius:14px;border:2px solid #3B2A2E;font-size:16px;" />
                               <button type="button" class="btn btn-comm" data-dlg-pinyin-check>Gửi (Enter)</button>
                               <button type="button" class="btn btn-soft" data-dlg-pinyin-hint>Gợi ý từ</button>
                             </div>
@@ -205,7 +237,7 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
         ${
           isFinished
             ? `<div class="clay-card milestone-banner" style="padding:26px;margin-top:18px;text-align:center;">
-                 ${renderBaoSvg({ mood: 'celebrate', size: 108, wardrobe })}
+                 <div style="display:flex;justify-content:center;margin-bottom:8px;">${renderStudentBadgeHtml({ emote: 'cheer' })}</div>
                  <h2 style="margin:8px 0 4px;">🎉 Hoàn thành hội thoại!</h2>
                  <div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:8px 0 12px;">
                    ${isGuest()
@@ -213,18 +245,23 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
                      : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +20 XP</span>
                         <span class="chip coin-chip">🎋 +20 Xu</span>`}
                  </div>
-                 <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn tự hoàn thành ${selfCorrectCount} lượt phản hồi. Ở mỗi lượt của Bao, bấm "Thu âm đọc theo" rồi "Nghe lại giọng mình" để tự so với câu mẫu nhé.</p>
+                 <p style="margin:0 0 14px;color:var(--ink-muted);">Bạn đã hoàn thành ${selfCorrectCount} lượt phản hồi. Bạn có thể bấm "Thu âm đọc theo" ở các lượt trên rồi "Nghe lại giọng mình" để luyện thêm phát âm.</p>
                  <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-                   <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
                    <button type="button" class="btn btn-read" data-save-sentences>Lưu câu hay vào Ôn tập</button>
-                   <button type="button" class="btn btn-soft" data-replay-dlg>Chơi lại</button>
-                   <a href="#/" class="btn btn-comm">Về bản đồ</a>
+                   <button type="button" class="btn btn-soft" data-replay-dlg>Luyện lại</button>
+                   <a href="#/" class="btn btn-comm">🏙️ Về Thành Phố</a>
                  </div>
                </div>`
             : ''
         }
       </div>
     `;
+    mountStudentBadges(shell.body);
+
+    shell.body.querySelector('[data-toggle-dlg-py]')?.addEventListener('click', () => {
+      showAllPinyin = !showAllPinyin;
+      render();
+    });
 
     shell.body.querySelectorAll<HTMLElement>('[data-turn-play]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -255,15 +292,29 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
         if (recordingIdx === idx) {
           const url = await recorder.stop();
           recordingIdx = null;
-          if (url) shadowUrls.set(idx, url);
+          if (url) {
+            revokeRecordedAudio(shadowUrls.get(idx));
+            shadowUrls.set(idx, url);
+          } else {
+            alert('Bản thu hơi ngắn hoặc chưa bắt được tiếng micro — bạn bấm thu và nói rõ 1–2 giây rồi bấm dừng nhé!');
+          }
           render();
         } else {
+          if (recordingIdx !== null) {
+            const prevIdx = recordingIdx;
+            const prevUrl = await recorder.stop();
+            recordingIdx = null;
+            if (prevUrl) {
+              revokeRecordedAudio(shadowUrls.get(prevIdx));
+              shadowUrls.set(prevIdx, prevUrl);
+            }
+          }
           const ok = await recorder.start();
           if (ok) {
             recordingIdx = idx;
             render();
           } else {
-            alert('Không truy cập được micro để thu âm shadowing.');
+            alert('Không truy cập được micro — kiểm tra quyền Micro cho trình duyệt rồi thử lại nhé.');
           }
         }
       });
@@ -272,19 +323,9 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
       b.addEventListener('click', async () => {
         const url = shadowUrls.get(Number(b.dataset.playRec));
         if (!url) return;
-        // Phát qua MỘT phần tử audio giữ cố định; lỗi thì thử phần tử mới
-        // ngay trong cử chỉ bấm, và báo rõ thay vì nuốt lỗi như bản cũ.
-        try {
-          if (!recPlayer) recPlayer = new Audio();
-          recPlayer.src = url;
-          recPlayer.currentTime = 0;
-          await recPlayer.play();
-        } catch {
-          try {
-            await new Audio(url).play();
-          } catch {
-            alert('Chưa phát lại được bản thu — bạn thử thu lại nhé.');
-          }
+        const ok = await playRecordedAudio(url);
+        if (!ok) {
+          alert('Chưa phát lại được bản thu — bạn thử thu lại nhé.');
         }
       });
     });
@@ -418,7 +459,8 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
       }
       completedGoals.clear();
       completedTurnIndices.clear();
-      for (const url of shadowUrls.values()) URL.revokeObjectURL(url);
+      stopRecordedPlayback();
+      for (const url of shadowUrls.values()) revokeRecordedAudio(url);
       shadowUrls.clear();
       recordingIdx = null;
       selfCorrectCount = 0;
@@ -434,8 +476,9 @@ export async function renderDialogueScreen(root: HTMLElement, lessonId: string):
     if (recordingIdx !== null) {
       recorder.stop().catch(() => {});
     }
+    stopRecordedPlayback();
     for (const url of shadowUrls.values()) {
-      URL.revokeObjectURL(url);
+      revokeRecordedAudio(url);
     }
     shadowUrls.clear();
     audioService.stop();

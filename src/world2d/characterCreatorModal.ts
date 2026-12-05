@@ -153,7 +153,7 @@ export function openCharacterCreatorModal(
           </div>
 
           <div>
-            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">2. Kiểu tóc khởi đầu</div>
+            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">3. Kiểu tóc khởi đầu</div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">
               ${hairList
                 .map(
@@ -165,7 +165,7 @@ export function openCharacterCreatorModal(
 
           <div style="display:flex;gap:16px;flex-wrap:wrap;">
             <div>
-              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">3. Màu tóc</div>
+              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">4. Màu tóc</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 ${HAIR_SWATCHES.map(
                   (hex) => `<button type="button" data-cc-hcol="${hex}" style="width:24px;height:24px;border-radius:999px;background:${hex};border:${draft.hairColor === hex ? '3px solid #EE5270' : '2px solid #D6CEC4'};cursor:pointer;"></button>`,
@@ -173,7 +173,7 @@ export function openCharacterCreatorModal(
               </div>
             </div>
             <div>
-              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">4. Tông da</div>
+              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">5. Tông da</div>
               <div style="display:flex;gap:6px;">
                 ${SKIN_SWATCHES.map(
                   (hex) => `<button type="button" data-cc-skin="${hex}" style="width:24px;height:24px;border-radius:999px;background:${hex};border:${draft.skinColor === hex ? '3px solid #15B89A' : '2px solid #D6CEC4'};cursor:pointer;"></button>`,
@@ -184,7 +184,7 @@ export function openCharacterCreatorModal(
 
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
             <div>
-              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">5. Kiểu mắt</div>
+              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">6. Kiểu mắt</div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 ${STARTER_EYES.map(
                   (e) => `<button type="button" class="btn btn-sm ${draft.eyeStyle === e.id ? 'btn-read' : 'btn-soft'}" data-cc-eye="${e.id}" style="padding:3px 8px;font-size:11.5px;">${e.label}</button>`,
@@ -192,7 +192,7 @@ export function openCharacterCreatorModal(
               </div>
             </div>
             <div>
-              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">6. Kiểu mặt</div>
+              <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">7. Kiểu mặt</div>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
                 ${STARTER_FACES.map(
                   (f) => `<button type="button" class="btn btn-sm ${draft.faceStyle === f.id ? 'btn-read' : 'btn-soft'}" data-cc-face="${f.id}" style="padding:3px 8px;font-size:11.5px;">${f.label}</button>`,
@@ -202,7 +202,7 @@ export function openCharacterCreatorModal(
           </div>
 
           <div>
-            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">7. Trang phục & Quần/Váy khởi đầu miễn phí</div>
+            <div style="font-size:12px;font-weight:800;color:#4B3D4E;margin-bottom:5px;">8. Trang phục & Quần/Váy khởi đầu miễn phí</div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
               ${STARTER_OUTFITS.map(
                 (o) => `<button type="button" class="btn btn-sm ${draft.outfit === o.id ? 'btn-comm' : 'btn-soft'}" data-cc-outfit="${o.id}" style="padding:4px 9px;font-size:12px;">${o.label}</button>`,

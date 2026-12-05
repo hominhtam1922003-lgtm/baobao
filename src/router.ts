@@ -54,6 +54,27 @@ export async function startRouter(root: HTMLElement): Promise<void> {
         cleanup = await renderPracticeHubScreen(root, {
           initialTab: parts[0] === 'vocab' ? 'vocab' : 'hub',
         });
+      } else if (parts[0] === 'path') {
+        const { renderLearningPathScreen } = await import('./screens/LearningPathScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderLearningPathScreen(root);
+      } else if (parts[0] === 'duo') {
+        const { renderDuoLessonScreen } = await import('./screens/DuoLessonScreen');
+        if (seq !== navSeq) return;
+        if (parts[1] === 'mistakes') {
+          cleanup = await renderDuoLessonScreen(root, { mode: 'mistakes' });
+        } else {
+          const tid = Number(parts[2] ?? parts[1]) || 1;
+          cleanup = await renderDuoLessonScreen(root, { mode: 'unit', topicId: tid });
+        }
+      } else if (parts[0] === 'pinyin-lab') {
+        const { renderPinyinLabScreen } = await import('./screens/PinyinLabScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderPinyinLabScreen(root);
+      } else if (parts[0] === 'match-madness') {
+        const { renderMatchMadnessScreen } = await import('./screens/MatchMadnessScreen');
+        if (seq !== navSeq) return;
+        cleanup = await renderMatchMadnessScreen(root);
       } else if (parts[0] === 'speaking') {
         const { renderSpeakingScreen } = await import('./screens/SpeakingScreen');
         if (seq !== navSeq) return;

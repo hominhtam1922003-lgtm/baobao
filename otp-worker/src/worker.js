@@ -4216,6 +4216,7 @@ const SERVER_DAILY_ACTIVITY_CAPS = Object.freeze({
   delivery_order: { maxPerDay: 5, rewardXu: 35 },
   cathedral_bless: { maxPerDay: 1, rewardXu: 10 },
   temple_wish: { maxPerDay: 1, rewardXu: 10 },
+  racetrack_finish: { maxPerDay: 2, rewardXu: 30 },
 });
 
 /**
@@ -4517,6 +4518,248 @@ export async function handleSafetyChatViolation(request, env, nowMs = Date.now()
   });
 }
 
+// ---------- Phase 4: Điểm danh tháng & Nhiệm vụ Hằng ngày/Tuần hợp nhất phía server ----------
+
+export const MONTHLY_CHECKIN_REWARDS = Array.from({ length: 30 }, (_, idx) => {
+  const day = idx + 1;
+  if (day === 30) return { day, xu: 250, jadeLocked: 15, milestone: true, labelVi: 'Mốc 30 ngày' };
+  if (day === 21) return { day, xu: 150, jadeLocked: 10, milestone: true, labelVi: 'Mốc 21 ngày' };
+  if (day === 14) return { day, xu: 100, jadeLocked: 6, milestone: true, labelVi: 'Mốc 14 ngày' };
+  if (day === 7) return { day, xu: 80, jadeLocked: 4, milestone: true, labelVi: 'Mốc 7 ngày' };
+  return { day, xu: 20 + (day % 5) * 5, jadeLocked: 0, milestone: false, labelVi: `Ngày ${day}` };
+});
+
+export const UNIFIED_SERVER_QUESTS = [
+  // Hằng ngày (reset 00:00 giờ VN)
+  { id: 'dq_study', period: 'daily', titleVi: 'Học hoặc ôn tập 1 bài tiếng Trung', target: 1, rewardXu: 45, rewardJadeLocked: 0, category: 'study' },
+  { id: 'dq_explore', period: 'daily', titleVi: 'Dạo chơi qua 2 khu phố khác nhau', target: 2, rewardXu: 25, rewardJadeLocked: 0, category: 'world' },
+  { id: 'dq_fish', period: 'daily', titleVi: 'Câu thành công 3 con cá bất kỳ', target: 3, rewardXu: 35, rewardJadeLocked: 0, category: 'fishing' },
+  { id: 'dq_pet', period: 'daily', titleVi: 'Chăm sóc hoặc cho Pet ăn 1 lần', target: 1, rewardXu: 20, rewardJadeLocked: 0, category: 'pet' },
+  { id: 'dq_race', period: 'daily', titleVi: 'Hoàn thành 1 chặng Trường Đua 16.000m', target: 1, rewardXu: 40, rewardJadeLocked: 0, category: 'race' },
+  // Hằng tuần (reset thứ 2 theo giờ VN)
+  { id: 'wq_checkin', period: 'weekly', titleVi: 'Điểm danh tháng đủ 5 ngày trong tuần', target: 5, rewardXu: 120, rewardJadeLocked: 5, category: 'social' },
+  { id: 'wq_study', period: 'weekly', titleVi: 'Hoàn thành 5 buổi học / ôn tập FSRS', target: 5, rewardXu: 180, rewardJadeLocked: 8, category: 'study' },
+  { id: 'wq_fish', period: 'weekly', titleVi: 'Câu đủ 15 con cá trong 3 khu Hồ/Sông/Biển', target: 15, rewardXu: 150, rewardJadeLocked: 6, category: 'fishing' },
+  { id: 'wq_race', period: 'weekly', titleVi: 'Hoàn thành 3 vòng Trường Đua 16.000m', target: 3, rewardXu: 160, rewardJadeLocked: 6, category: 'race' },
+];
+
+function getIsoWeekKeyVn(nowMs = Date.now()) {
+  const vn = new Date(nowMs + 7 * 3600_000);
+  const d = new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export async function handleSocialCheckinState(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+
+  const ymd = getYmdVn(nowMs);
+  const ym = ymd.slice(0, 7);
+  const key = `w2:social:checkin:${caller.uid}:${ym}`;
+  let rec = { ym, checkedDates: [], totalDays: 0 };
+  try {
+    const raw = await env.OTP_KV.get(key);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed.checkedDates)) {
+        rec = { ym, checkedDates: parsed.checkedDates, totalDays: parsed.checkedDates.length };
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    ym,
+    ymd,
+    checkedToday: rec.checkedDates.includes(ymd),
+    checkedDates: rec.checkedDates,
+    totalDays: rec.totalDays,
+    rewards: MONTHLY_CHECKIN_REWARDS,
+  });
+}
+
+export async function handleSocialCheckinClaim(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) {
+    return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  }
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+
+  const ymd = getYmdVn(nowMs);
+  const ym = ymd.slice(0, 7);
+  const key = `w2:social:checkin:${caller.uid}:${ym}`;
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    let checkedDates = [];
+    try {
+      const raw = await env.OTP_KV.get(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.checkedDates)) checkedDates = parsed.checkedDates.slice();
+      }
+    } catch {
+      checkedDates = [];
+    }
+    if (checkedDates.includes(ymd)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-checked-in-today', ymd, totalDays: checkedDates.length });
+    }
+    checkedDates.push(ymd);
+    const dayIdx = Math.min(30, checkedDates.length);
+    const reward = MONTHLY_CHECKIN_REWARDS[dayIdx - 1] || MONTHLY_CHECKIN_REWARDS[0];
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    wallet.xuCoins = Math.max(0, Math.floor(Number(wallet.xuCoins) || 0)) + reward.xu;
+    if (reward.jadeLocked > 0) {
+      wallet.jadeLocked = Math.max(0, Math.floor(Number(wallet.jadeLocked) || 0)) + reward.jadeLocked;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
+    }
+    await env.OTP_KV.put(key, JSON.stringify({ ym, checkedDates, updatedAt: new Date(nowMs).toISOString() }), {
+      expirationTtl: 60 * 60 * 24 * 62,
+    });
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      ym,
+      ymd,
+      dayNumber: dayIdx,
+      rewardXu: reward.xu,
+      rewardJadeLocked: reward.jadeLocked,
+      checkedToday: true,
+      checkedDates,
+      totalDays: checkedDates.length,
+      wallet,
+    });
+  });
+}
+
+async function loadUnifiedQuestBuckets(kv, uid, nowMs) {
+  const ymd = getYmdVn(nowMs);
+  const weekKey = getIsoWeekKeyVn(nowMs);
+  const dKey = `w2:social:quests:${uid}:d:${ymd}`;
+  const wKey = `w2:social:quests:${uid}:w:${weekKey}`;
+  const parseBucket = async (k) => {
+    try {
+      const raw = await kv.get(k);
+      if (raw) {
+        const p = JSON.parse(raw);
+        return {
+          progress: p.progress && typeof p.progress === 'object' ? p.progress : {},
+          claimed: Array.isArray(p.claimed) ? p.claimed : [],
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return { progress: {}, claimed: [] };
+  };
+  const [daily, weekly] = await Promise.all([parseBucket(dKey), parseBucket(wKey)]);
+  return { ymd, weekKey, dKey, wKey, daily, weekly };
+}
+
+function buildUnifiedQuestList(daily, weekly) {
+  return UNIFIED_SERVER_QUESTS.map((q) => {
+    const bucket = q.period === 'daily' ? daily : weekly;
+    const progress = Math.min(q.target, Math.max(0, Math.floor(Number(bucket.progress[q.id]) || 0)));
+    const claimed = bucket.claimed.includes(q.id);
+    return { ...q, progress, claimed, completed: progress >= q.target };
+  });
+}
+
+export async function handleSocialQuestsState(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+
+  const { ymd, weekKey, daily, weekly } = await loadUnifiedQuestBuckets(env.OTP_KV, caller.uid, nowMs);
+  return jsonResponse(request, env, 200, {
+    ok: true,
+    ymd,
+    weekKey,
+    quests: buildUnifiedQuestList(daily, weekly),
+  });
+}
+
+export async function handleSocialQuestsProgress(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+
+  const body = await readJson(request);
+  const questId = String(body?.questId ?? '').trim();
+  const delta = Math.max(1, Math.min(5, Math.floor(Number(body?.delta ?? 1))));
+  const def = UNIFIED_SERVER_QUESTS.find((q) => q.id === questId);
+  if (!def) return jsonResponse(request, env, 404, { ok: false, error: 'unknown-quest' });
+
+  return withKeyLock(`quests:${caller.uid}`, async () => {
+    const state = await loadUnifiedQuestBuckets(env.OTP_KV, caller.uid, nowMs);
+    const bucket = def.period === 'daily' ? state.daily : state.weekly;
+    const cur = Math.max(0, Math.floor(Number(bucket.progress[questId]) || 0));
+    bucket.progress[questId] = Math.min(def.target, cur + delta);
+    const saveKey = def.period === 'daily' ? state.dKey : state.wKey;
+    const ttl = def.period === 'daily' ? 60 * 60 * 48 : 60 * 60 * 24 * 14;
+    await env.OTP_KV.put(saveKey, JSON.stringify(bucket), { expirationTtl: ttl });
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      questId,
+      progress: bucket.progress[questId],
+      quests: buildUnifiedQuestList(state.daily, state.weekly),
+    });
+  });
+}
+
+export async function handleSocialQuestsClaim(request, env, nowMs = Date.now(), fetchImpl = fetch) {
+  if (!env || !env.OTP_KV) return jsonResponse(request, env, 500, { ok: false, error: 'server-not-configured' });
+  const caller = await authenticateShopCaller(request, env, nowMs, fetchImpl);
+  if (!caller) return jsonResponse(request, env, 401, { ok: false, error: 'unauthorized' });
+
+  const body = await readJson(request);
+  const questId = String(body?.questId ?? '').trim();
+  const def = UNIFIED_SERVER_QUESTS.find((q) => q.id === questId);
+  if (!def) return jsonResponse(request, env, 404, { ok: false, error: 'unknown-quest' });
+
+  return withKeyLock(`wallet:${caller.uid}`, async () => {
+    const state = await loadUnifiedQuestBuckets(env.OTP_KV, caller.uid, nowMs);
+    const bucket = def.period === 'daily' ? state.daily : state.weekly;
+    if (bucket.claimed.includes(questId)) {
+      return jsonResponse(request, env, 409, { ok: false, error: 'already-claimed' });
+    }
+    const progress = Math.max(0, Math.floor(Number(bucket.progress[questId]) || 0));
+    if (progress < def.target) {
+      return jsonResponse(request, env, 400, { ok: false, error: 'quest-not-completed', progress, target: def.target });
+    }
+    bucket.claimed.push(questId);
+    const saveKey = def.period === 'daily' ? state.dKey : state.wKey;
+    const ttl = def.period === 'daily' ? 60 * 60 * 48 : 60 * 60 * 24 * 14;
+    await env.OTP_KV.put(saveKey, JSON.stringify(bucket), { expirationTtl: ttl });
+
+    const wallet = await loadBillingWallet(env.OTP_KV, caller.uid, nowMs);
+    wallet.xuCoins = Math.max(0, Math.floor(Number(wallet.xuCoins) || 0)) + def.rewardXu;
+    if (def.rewardJadeLocked > 0) {
+      wallet.jadeLocked = Math.max(0, Math.floor(Number(wallet.jadeLocked) || 0)) + def.rewardJadeLocked;
+      wallet.jadeCoins = wallet.jadePaid + wallet.jadeLocked;
+      wallet.freeJadeCoins = wallet.jadeLocked;
+    }
+    await saveBillingWallet(env.OTP_KV, caller.uid, wallet, nowMs);
+
+    return jsonResponse(request, env, 200, {
+      ok: true,
+      questId,
+      rewardXu: def.rewardXu,
+      rewardJadeLocked: def.rewardJadeLocked,
+      wallet,
+      quests: buildUnifiedQuestList(state.daily, state.weekly),
+    });
+  });
+}
+
 // ---------- Entry ----------
 
 export default {
@@ -4653,6 +4896,21 @@ export default {
     }
     if (url.pathname === '/safety/chat-violation' && request.method === 'POST') {
       return handleSafetyChatViolation(request, env);
+    }
+    if (url.pathname === '/social/checkin-state' && request.method === 'GET') {
+      return handleSocialCheckinState(request, env);
+    }
+    if (url.pathname === '/social/checkin-claim' && request.method === 'POST') {
+      return handleSocialCheckinClaim(request, env);
+    }
+    if (url.pathname === '/social/quests-state' && request.method === 'GET') {
+      return handleSocialQuestsState(request, env);
+    }
+    if (url.pathname === '/social/quests-progress' && request.method === 'POST') {
+      return handleSocialQuestsProgress(request, env);
+    }
+    if (url.pathname === '/social/quests-claim' && request.method === 'POST') {
+      return handleSocialQuestsClaim(request, env);
     }
     return jsonResponse(request, env, 404, { ok: false, error: 'not-found' });
   },

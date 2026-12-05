@@ -1,18 +1,17 @@
 import confetti from 'canvas-confetti';
 import HanziWriter from 'hanzi-writer';
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderFocusShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
-import { resolveWardrobe } from '../services/shopCatalog';
 import { ensureProgress, ensureSettings, recordStudyActivity } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { StageTestItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
-import { buildPinyinMap, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
+import { buildPinyinMap, colorizeTonePinyin, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
 
 const base = import.meta.env.BASE_URL;
 
@@ -26,28 +25,28 @@ const SKILL_META: Record<StageTestItem['skill'], { label: string; chipBg: string
 export async function renderStageTestScreen(root: HTMLElement, testId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForLessonId(testId);
-  const [lessons, progress, settings, stageWords] = await Promise.all([
+  const [lessons, _progress, settings, stageWords] = await Promise.all([
     loadStageLessons(stage),
     ensureProgress(),
     ensureSettings(),
     loadStageWords(stage),
   ]);
-  const hideVi = settings.hideViShowPinyin ?? false;
+  void _progress;
   const pyMap = buildPinyinMap(stageWords);
   const testLesson = lessons.find((l) => l.id === testId && l.type === 'stage-test');
   if (!testLesson || !testLesson.stageTestItems?.length) {
-    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy bài kiểm tra chặng</h2><a href="#/" class="btn btn-comm">Về bản đồ</a></div>`;
+    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy bài kiểm tra chặng</h2><a href="#/" class="btn btn-comm">Về Thành Phố</a></div>`;
     return () => {};
   }
 
   const items = testLesson.stageTestItems;
-  const wardrobe = resolveWardrobe(progress);
   audioService.preload(items.flatMap((it) => [it.audio, it.audioSlow]));
 
   const shell = renderFocusShell({
     root,
     progressPct: 8,
     accentVar: 'var(--review)',
+    roomTitle: `🏆 Kiểm Tra Cấp ${stage}`,
   });
 
   let idx = 0;
@@ -173,7 +172,7 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
 
       shell.body.innerHTML = `
         <div class="clay-card milestone-banner" style="padding:32px;text-align:center;">
-          ${renderBaoSvg({ mood: passed ? 'celebrate' : 'wave', size: 128, wardrobe })}
+          <div style="display:flex;justify-content:center;margin-bottom:8px;">${renderStudentBadgeHtml({ emote: passed ? 'cheer' : 'wave' })}</div>
           <h2 style="margin:12px 0 6px;font-size:28px;">${passed ? `🏆 Chinh phục ${escapeHtml(testLesson.title)}!` : 'Cố thêm chút nữa nhé!'}</h2>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;">
             ${isGuest()
@@ -183,16 +182,16 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
           </div>
           <p style="margin:0 0 18px;color:var(--ink-muted);font-size:16px;">
             Bạn đạt <strong>${score}/${items.length}</strong> câu (${pct}%)${isGuest() ? '' : ' · cộng đều cả 4 kỹ năng'}.
-            ${passed ? ` Huy hiệu Chặng ${stage} đã mở khoá!` : ' Đạt từ 75% trở lên để nhận huy hiệu hoàn thành chặng (không mất lượt thử).'}
+            ${passed ? ` Huy hiệu Cấp ${stage} đã mở khoá!` : ' Đạt từ 75% trở lên để nhận huy hiệu hoàn thành cấp (không mất lượt thử).'}
           </p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <a href="#/shop" class="btn btn-comm">🛍️ Dùng Xu sắm đồ cho Bao</a>
-            <a href="#/" class="btn btn-review">Về bản đồ học</a>
+            <a href="#/" class="btn btn-review">🏙️ Về Thành Phố</a>
             ${!passed ? `<button type="button" class="btn btn-soft" data-st-retry>Làm lại bài kiểm tra</button>` : ''}
             ${stage < 4 && passed ? `<a href="#/speaking" class="btn btn-comm">🗣️ Luyện nói tiếp →</a>` : ''}
           </div>
         </div>
       `;
+      mountStudentBadges(shell.body);
       shell.body.querySelector('[data-st-retry]')?.addEventListener('click', () => {
         idx = 0;
         score = 0;
@@ -213,7 +212,7 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
       <div class="clay-card" style="padding:26px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           <span class="chip" style="background:var(--surface);border-color:${meta.accent};">${escapeHtml(meta.label)}</span>
-          ${it.passageHanzi ? `<button type="button" class="btn btn-sm btn-soft" data-st-py>[P] ${showPinyin ? 'Ẩn pinyin' : 'Hiện pinyin'}</button>` : ''}
+          <button type="button" class="btn btn-sm ${showPinyin ? 'btn-read' : 'btn-soft'}" data-st-py>[P] ${showPinyin ? '✓ Pinyin: BẬT' : 'Pinyin: TẮT'}</button>
         </div>
 
         <h2 style="margin:0 0 14px;">${escapeHtml(it.promptVi)}</h2>
@@ -223,12 +222,12 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
           (answered ||
             it.skill === 'doc' ||
             (!it.audio && it.passageHanzi.trim() !== String(it.answer ?? '').trim()))
-            ? `<div style="padding:16px;border-radius:16px;background:var(--bg);border:1.5px solid var(--border);margin-bottom:16px;">
+            ? `<div style="padding:16px;border-radius:16px;background:var(--bg);border:2px solid #3B2A2E;margin-bottom:16px;">
+                 ${showPinyin && (it.passagePinyin || pinyinForHanzi(it.passageHanzi, pyMap)) ? `<div class="pinyin" style="font-size:15px;font-weight:800;margin-bottom:4px;">${colorizeTonePinyin(it.passagePinyin || pinyinForHanzi(it.passageHanzi, pyMap) || '')}</div>` : ''}
                  <div class="hanzi" style="font-size:22px;font-weight:600;line-height:1.7;">${escapeHtml(it.passageHanzi)}</div>
-                 ${showPinyin && it.passagePinyin ? `<div class="pinyin" style="margin-top:6px;">${escapeHtml(it.passagePinyin)}</div>` : ''}
                </div>`
             : it.passageHanzi
-              ? `<div style="padding:12px 16px;border-radius:16px;background:var(--bg);border:1.5px dashed var(--border);margin-bottom:16px;font-size:14px;color:var(--ink-muted);">🎧 Nghe âm thanh rồi chọn đáp án phù hợp (câu gốc sẽ hiện sau khi trả lời).</div>`
+              ? `<div style="padding:12px 16px;border-radius:16px;background:var(--bg);border:1.5px dashed var(--border);margin-bottom:16px;font-size:14px;color:var(--ink-muted);">🎧 Nghe âm thanh rồi chọn đáp án phù hợp (câu gốc & Pinyin sẽ hiện sau khi trả lời).</div>`
               : ''
         }
 
@@ -269,12 +268,12 @@ export async function renderStageTestScreen(root: HTMLElement, testId: string): 
                        if (o.value === it.answer) cls = 'btn-read';
                        else if (o.value === answered.picked) cls = 'btn-comm';
                      }
-                     const optPy = hideVi && hasHanzi(o.label) ? pinyinForHanzi(o.label, pyMap) : undefined;
-                     return `<button type="button" class="btn ${cls}" data-st-opt="${escapeHtml(o.value)}" ${answered ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 14px;">
+                     const optPy = showPinyin && hasHanzi(o.label) ? pinyinForHanzi(o.label, pyMap) : undefined;
+                     return `<button type="button" class="btn ${cls}" data-st-opt="${escapeHtml(o.value)}" ${answered ? 'disabled' : ''} style="justify-content:flex-start;padding:12px 14px;text-align:left;">
                        <span class="chip" style="font-size:12px;">${dispI + 1}</span>
-                       <span style="display:flex;flex-direction:column;align-items:flex-start;">
+                       <span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+                         ${optPy ? `<span class="pinyin" style="font-size:13px;font-weight:800;">${colorizeTonePinyin(optPy)}</span>` : ''}
                          <span class="${hasHanzi(o.label) ? 'hanzi' : ''}" style="font-size:${hasHanzi(o.label) ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
-                         ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
                        </span>
                      </button>`;
                    })

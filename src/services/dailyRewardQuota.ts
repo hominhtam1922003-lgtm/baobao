@@ -26,7 +26,8 @@ export type DailyActivityKey =
   | 'cultural_quiz'
   | 'delivery_order'
   | 'cathedral_bless'
-  | 'temple_wish';
+  | 'temple_wish'
+  | 'racetrack_finish';
 
 export interface DailyActivitySpec {
   maxPerDay: number;
@@ -51,6 +52,7 @@ export const DAILY_ACTIVITY_CAPS: Record<DailyActivityKey, DailyActivitySpec> = 
   delivery_order: { maxPerDay: 5, rewardXu: 35, labelVi: 'Giao hàng Bưu Điện' },
   cathedral_bless: { maxPerDay: 1, rewardXu: 10, labelVi: 'Thắp nến Thánh Đường' },
   temple_wish: { maxPerDay: 1, rewardXu: 10, labelVi: 'Dâng hoa sen Đại Bảo Tự' },
+  racetrack_finish: { maxPerDay: 2, rewardXu: 30, labelVi: 'Về đích Trường Đua 16.000m' },
 };
 
 /** Ngày hiện tại theo múi giờ Việt Nam (UTC+7), định dạng YYYY-MM-DD. */

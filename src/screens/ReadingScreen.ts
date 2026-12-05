@@ -1,5 +1,5 @@
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderFocusShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { closeWordPopover, showWordPopover } from '../components/WordPopover';
 import { audioService } from '../services/audioPlayer';
@@ -9,7 +9,6 @@ import {
   resolveStageForReadingId,
 } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
-import { resolveWardrobe } from '../services/shopCatalog';
 import {
   addCardToSrs,
   ensureProgress,
@@ -21,30 +20,31 @@ import {
 } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { colorizeTonePinyin } from '../utils/pinyinLookup';
 import { shuffledOrder } from '../utils/shuffle';
 
 export async function renderReadingScreen(root: HTMLElement, readingId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForReadingId(readingId);
-  const [readings, words, progress, settings, allCards] = await Promise.all([
+  const [readings, words, _progress, settings, allCards] = await Promise.all([
     loadStageReadings(stage),
     loadStageWords(stage),
     ensureProgress(),
     ensureSettings(),
     getAllCards(),
   ]);
+  void _progress;
 
   const reading = readings.find((r) => r.id === readingId) ?? readings[0];
   if (!reading) {
-    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Chưa có bài đọc</h2><a href="#/" class="btn btn-read">Về bản đồ</a></div>`;
+    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Chưa có bài đọc</h2><a href="#/" class="btn btn-read">Về Thành Phố</a></div>`;
     return () => {};
   }
 
   const weakWords = new Set(allCards.filter(isWeakCard).map((c) => c.hanzi));
   const wordByHanzi = new Map(words.map((w) => [w.hanzi, w]));
-  const wardrobe = resolveWardrobe(progress);
   const coinReward = reading.isStoryChapter ? 35 : 30;
-  let pinyinMode: 'all' | 'new' | 'off' = settings.pinyinMode;
+  let pinyinMode: 'all' | 'new' | 'off' = settings.pinyinMode === 'off' ? 'off' : 'all';
   let activeParagraph = -1;
   let playingKaraoke = false;
   let hintOpen = false;
@@ -61,6 +61,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
     progressPct: 35,
     accentVar: 'var(--read)',
     wide: true,
+    roomTitle: '📖 Thư Viện Đọc Hiểu',
     labelRight: `${reading.knownPercent}% từ đã biết`,
   });
 
@@ -160,7 +161,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                         const bg = tok.isNew ? 'var(--reading-hl)' : 'transparent';
                         const borderBottom = isWeak ? '2px dotted var(--read-lip)' : 'none';
                         return `<button type="button" data-read-tok="${escapeHtml(tok.w)}" data-read-py="${escapeHtml(tok.pinyin)}" style="display:inline-flex;flex-direction:column;align-items:center;vertical-align:bottom;background:${bg};border:none;border-bottom:${borderBottom};border-radius:6px;padding:0 3px;margin:0 1px;font:inherit;line-height:1.35;">
-                          ${showPy ? `<span class="pinyin" style="font-size:12px;line-height:1.1;">${escapeHtml(tok.pinyin)}</span>` : ''}
+                          ${showPy ? `<span class="pinyin" style="font-size:12px;line-height:1.1;font-weight:800;">${colorizeTonePinyin(tok.pinyin)}</span>` : ''}
                           <span>${escapeHtml(tok.w)}</span>
                         </button>`;
                       })
@@ -216,7 +217,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                      ${
                        nextChapterNum <= 4
                          ? `<a href="#/reading/story-c${nextChapterNum}" class="btn btn-sm btn-read">Mở Chương ${nextChapterNum} →</a>`
-                         : `<a href="#/" class="btn btn-sm btn-review">Xem lại toàn hành trình</a>`
+                         : `<a href="#/" class="btn btn-sm btn-review">🏙️ Về Thành Phố</a>`
                      }
                    </div>`
                 : ''
@@ -227,10 +228,9 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                 ? `<div class="milestone-banner" style="margin-top:18px;padding:16px;border-radius:18px;background:var(--read-soft);border:2px solid var(--read);display:flex;flex-direction:column;gap:10px;">
                      <div style="font-weight:800;font-size:16px;">${isGuest() ? `🎉 Hoàn thành bài đọc! 🔐 ${GUEST_ACCUMULATION_HINT}` : `🎉 Hoàn thành bài đọc! +25 XP · 🎋 +${coinReward} Xu`}</div>
                      <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                       <a href="#/shop" class="btn btn-sm btn-review">🛍️ Tiệm của Bao</a>
                        ${!reading.isStoryChapter ? `<a href="#/listening/${reading.id.match(/^(nc-|bc-)/)?.[1] ?? ''}t${reading.topicId}-nghe" class="btn btn-sm btn-listen">🎧 Sang bài Nghe cùng chủ đề →</a>` : ''}
                        <button type="button" class="btn btn-sm btn-soft" data-save-all-new>Lưu tất cả từ mới vào Ôn tập</button>
-                       <a href="#/" class="btn btn-sm btn-read">Về bản đồ</a>
+                       <a href="#/" class="btn btn-sm btn-read">🏙️ Về Thành Phố</a>
                      </div>
                    </div>`
                 : ''
@@ -253,7 +253,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
                     <div style="padding:10px 12px;border-radius:14px;background:var(--bg);border:1.5px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
                       <div>
                         <span class="hanzi" style="font-size:20px;font-weight:700;">${escapeHtml(nw)}</span>
-                        <span class="pinyin" style="margin-left:6px;">${escapeHtml(w?.pinyin ?? '')}</span>
+                        ${w?.pinyin ? `<span class="pinyin" style="margin-left:6px;font-weight:800;">${colorizeTonePinyin(w.pinyin)}</span>` : ''}
                         <div style="font-size:13px;color:var(--ink-muted);">${escapeHtml(w?.meaningVi ?? '')}</div>
                       </div>
                       ${w?.audio ? `<button type="button" class="btn btn-sm btn-read" data-nw-play="${escapeHtml(w.audio)}" aria-label="Nghe từ này">${iconSvg('speaker', 15)}</button>` : ''}
@@ -267,14 +267,14 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
           ${
             !hintDismissed
               ? `<div class="clay-card" style="padding:16px;display:flex;gap:10px;align-items:flex-start;">
-                   ${renderBaoSvg({ mood: 'point', size: 60, wardrobe })}
+                   ${renderStudentBadgeHtml({ size: 'sm' })}
                    <div style="flex:1;">
-                     <div style="font-weight:800;font-size:14px;">Gợi ý đọc của Bao</div>
+                     <div style="font-weight:800;font-size:14px;">Mẹo đọc hiểu nhanh</div>
                      <p style="margin:4px 0 8px;font-size:13px;color:var(--ink-muted);">
-                       ${hintOpen ? 'Thử bấm P để chuyển pinyin sang "Chỉ từ mới" ở lượt đọc thứ hai để não tự nhận diện mặt chữ quen!' : 'Cần mẹo đọc nhanh không? Bấm xem gợi ý (tối đa 1 lần/bài).'}
+                       ${hintOpen ? 'Thử bấm phím P để chuyển Pinyin sang "Chỉ từ mới" ở lượt đọc thứ hai để não tự nhớ mặt chữ Hán!' : 'Cần mẹo luyện đọc nhớ mặt chữ lâu hơn không?'}
                      </p>
                      <div style="display:flex;gap:6px;">
-                       ${!hintOpen ? `<button type="button" class="btn btn-sm btn-read" data-show-hint>Xem gợi ý</button>` : ''}
+                       ${!hintOpen ? `<button type="button" class="btn btn-sm btn-read" data-show-hint>Xem mẹo</button>` : ''}
                        <button type="button" class="btn btn-sm btn-soft" data-hide-hint>Tắt</button>
                      </div>
                    </div>
@@ -289,6 +289,7 @@ export async function renderReadingScreen(root: HTMLElement, readingId: string):
         }
       </style>
     `;
+    mountStudentBadges(shell.body);
 
     shell.body.querySelectorAll<HTMLElement>('[data-read-stage]').forEach((b) => {
       b.addEventListener('click', async () => {

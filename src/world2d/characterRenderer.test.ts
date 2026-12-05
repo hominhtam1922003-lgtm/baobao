@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { drawChibiCharacter } from './characterRenderer';
+import { drawChibiCharacter, RIG_INK, RIG_PROPORTIONS } from './characterRenderer';
 import { WORLD_VEHICLES } from './vehicles2d';
 import {
   DEFAULT_CHIBI_AVATAR,
@@ -67,18 +67,27 @@ function makeMockCtx() {
   return { ctx, calls };
 }
 
-describe('characterRenderer — A1 Master Chibi Side-View Rig', () => {
-  it('dùng chuẩn viền nâu đậm #3B2A2E và dựng cel-shading clip ở hướng side', () => {
+describe('characterRenderer — Style Brief Hướng 1 Articulated Cel-Shaded Rig', () => {
+  it('dùng chuẩn viền nâu đậm #352832 (không dùng #000000), cel-shading clip không gradient 3D và tỉ lệ đầu/thân chuẩn khuôn', () => {
+    expect(RIG_INK).toBe('#352832');
+    expect(RIG_PROPORTIONS.male.headRatio).toBeGreaterThanOrEqual(0.42);
+    expect(RIG_PROPORTIONS.male.headRatio).toBeLessThanOrEqual(0.445);
+    expect(RIG_PROPORTIONS.female.headRatio).toBeGreaterThanOrEqual(0.445);
+    expect(RIG_PROPORTIONS.female.headRatio).toBeLessThanOrEqual(0.47);
+
     const { ctx, calls } = makeMockCtx();
-    drawChibiCharacter(ctx, presetAvatarForGender('female'), 64, 114, {
+    drawChibiCharacter(ctx, { ...presetAvatarForGender('female'), aura: 'none' }, 64, 114, {
       dir: 'right',
       pose: 'walk',
       walking: true,
       time: 1.2,
     });
-    expect(calls.strokeStyles).toContain('#3B2A2E');
-    expect(calls.clipped).toBeGreaterThanOrEqual(1);
+    expect(calls.strokeStyles).toContain('#352832');
+    expect(calls.strokeStyles).not.toContain('#000000');
+    expect(calls.clipped).toBeGreaterThanOrEqual(2);
     expect(calls.arcs).toBeGreaterThan(3);
+    expect(ctx.createLinearGradient).not.toHaveBeenCalled();
+    expect(ctx.createRadialGradient).not.toHaveBeenCalled();
   });
 
   it('vẽ mượt mọi tổ hợp hướng × giới tính × kiểu tóc × mắt × mặt × áo × tư thế không lỗi', () => {

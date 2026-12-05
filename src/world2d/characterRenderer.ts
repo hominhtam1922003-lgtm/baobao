@@ -1,12 +1,13 @@
 /**
- * Bộ dựng Nhân vật Người Chibi 2D Cao Cấp (Studio Anime Chibi — Full 126+ Món Thời Trang & Phụ Kiện):
- * - 14 Kiểu tóc, 8 Kiểu mắt, 7 Kiểu mặt, 8 Kính & Mặt, 12 Mũ/Đầu
- * - 14 Áo/Váy, 8 Quần/Chân váy rời, 8 Giày/Chân
- * - 9 Phụ kiện Tay Trái, 8 Phụ kiện Tay Phải, 6 Phụ kiện 2 Tay (chuẩn logic đảo 180° khi xoay Sau!)
- * - 11 Phụ kiện Lưng (Cánh, Balo, Kiếm lưng, Dải lụa tiên, Phản lực Cyber) & 9 Hào quang (Aura)
- * - Đồng bộ đạp xe vòng tròn (`pedalAngle`), 5 loài Pet đồng hành & 5 NPC Linh vật.
+ * Bộ dựng Nhân vật Người Chibi 2D Khớp Động (Chuẩn Style Brief Hướng 1 — Viền #352832 & Cel-Shading Ấm):
+ * - Viền nâu đậm #352832, nét đều bo tròn đầu nét (tuyệt đối không dùng #000000).
+ * - Đổ bóng cel-shading 2–3 tông ấm (base + bóng 1 lớp + highlight nhỏ), bảng màu pastel ấm đồng bộ 26 tòa nhà mới.
+ * - Tỉ lệ chuẩn khuôn duyệt: đầu/thân nam ≈ 43.1%, nữ ≈ 45.7%, pivot chân (0.5, 1.0), trục cổ headAnchor.
+ * - Giữ trọn 126+ món thời trang & chuyển động thật 60fps (đi/chạy/đạp xe/ngồi xe/phi kiếm).
  */
 
+import { drawPetSpriteIfAvailable } from './assetLoader';
+import { getComposedV4Character } from './v4CharacterCompositor';
 import {
   facingToSpriteDir,
   type AvatarGender,
@@ -21,8 +22,31 @@ import {
   type WorldEmote,
 } from './types';
 
-const INK = '#3B2A2E';
-const INK_SOFT = 'rgba(59, 42, 46, 0.34)';
+export const RIG_INK = '#352832';
+const INK = RIG_INK;
+const INK_SOFT = 'rgba(53, 40, 50, 0.30)';
+const LINE_OUTLINE = 1.85;
+const LINE_INNER = 1.25;
+
+/** Thông số tỉ lệ chuẩn khuôn đã duyệt (Pivot chân (0.5, 1.0), trục cổ headAnchor). */
+export const RIG_PROPORTIONS = {
+  male: {
+    legTopY: -19.2,
+    shoulderY: -42.8,
+    headAnchorY: -46.2,
+    headScale: 0.875, // đầu 35.0 / tổng 81.2 = 43.1%
+    totalHeight: 81.2,
+    headRatio: 35.0 / 81.2,
+  },
+  female: {
+    legTopY: -18.0,
+    shoulderY: -40.0,
+    headAnchorY: -43.2,
+    headScale: 0.91, // đầu 36.4 / tổng 79.6 = 45.7%
+    totalHeight: 79.6,
+    headRatio: 36.4 / 79.6,
+  },
+} as const;
 
 /** Làn 6: Cache CanvasGradient theo ctx để loại bỏ tạo gradient lặp 60 lần/giây trên mỗi nhân vật */
 const GRADIENT_CACHE = new WeakMap<CanvasRenderingContext2D, Map<string, CanvasGradient>>();
@@ -60,6 +84,8 @@ export interface CharacterRenderOpts {
   hideProp?: boolean;
   /** Kỹ thuật kẹp lớp (Z-Order) khi ngồi lái xe: 'farLimbs' vẽ tay/chân bên xa SAU thân xe; 'main' vẽ thân + đầu + tay/chân bên gần TRƯỚC thân xe */
   renderLayer?: 'all' | 'farLimbs' | 'main';
+  /** Bật chế độ phát trực tiếp 46 strip khuôn thân V4 (`public/characters/sheets/`) để đối chiếu chuyển động trước khi có gói lớp đồ. */
+  useBaseSpriteFrame?: boolean;
 }
 
 interface OutfitPalette {
@@ -79,11 +105,11 @@ interface OutfitPalette {
 
 const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
   modern_mint: {
-    topMain: '#FFFBF2',
-    topShade: '#EAE1D2',
-    topTrim: '#15B89A',
-    bottomMain: '#2C6E6A',
-    bottomShade: '#1D4F4C',
+    topMain: '#FFF7E8',
+    topShade: '#E9D9C3',
+    topTrim: '#45B89E',
+    bottomMain: '#3D6E6B',
+    bottomShade: '#2B514F',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -91,11 +117,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   hanfu_blue: {
-    topMain: '#BDE7FF',
-    topShade: '#7BC3F0',
-    topTrim: '#FFFFFF',
-    bottomMain: '#385C8A',
-    bottomShade: '#264166',
+    topMain: '#C7E4F6',
+    topShade: '#97C5E3',
+    topTrim: '#FFF8EE',
+    bottomMain: '#4B6B91',
+    bottomShade: '#354F70',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -103,11 +129,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   hanfu_sakura: {
-    topMain: '#FFDCE8',
-    topShade: '#F4A2BF',
-    topTrim: '#FFF9FB',
-    bottomMain: '#A6466A',
-    bottomShade: '#7F3150',
+    topMain: '#FCE0E6',
+    topShade: '#E9B2C0',
+    topTrim: '#FFF8F4',
+    bottomMain: '#A85772',
+    bottomShade: '#823D56',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -115,11 +141,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   qipao_red: {
-    topMain: '#F24D6D',
-    topShade: '#C72C4B',
-    topTrim: '#FFD452',
-    bottomMain: '#352A3F',
-    bottomShade: '#231B2B',
+    topMain: '#E25B6F',
+    topShade: '#BA3F54',
+    topTrim: '#F6CC63',
+    bottomMain: '#47394F',
+    bottomShade: '#33283B',
     isDressFemale: true,
     isHanfu: false,
     isQipao: true,
@@ -127,11 +153,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   tang_gold: {
-    topMain: '#E33B59',
-    topShade: '#B62440',
-    topTrim: '#FFD452',
-    bottomMain: '#2D2B42',
-    bottomShade: '#1D1B2E',
+    topMain: '#D84E60',
+    topShade: '#AE3648',
+    topTrim: '#F6CC63',
+    bottomMain: '#3E394F',
+    bottomShade: '#2C283B',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -139,11 +165,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   school_navy: {
-    topMain: '#31528D',
-    topShade: '#203866',
-    topTrim: '#FFFFFF',
-    bottomMain: '#24375C',
-    bottomShade: '#182642',
+    topMain: '#476594',
+    topShade: '#334C75',
+    topTrim: '#FFF8EE',
+    bottomMain: '#374A6B',
+    bottomShade: '#273652',
     isDressFemale: true,
     isHanfu: false,
     isQipao: false,
@@ -151,11 +177,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   kungfu_jade: {
-    topMain: '#1E8E78',
-    topShade: '#146656',
-    topTrim: '#FFD452',
-    bottomMain: '#185449',
-    bottomShade: '#0F3B33',
+    topMain: '#3B9682',
+    topShade: '#297263',
+    topTrim: '#F6CC63',
+    bottomMain: '#2C6157',
+    bottomShade: '#1F4840',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -163,11 +189,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   street_pink: {
-    topMain: '#FFAAC0',
-    topShade: '#E87B9A',
-    topTrim: '#FFFFFF',
-    bottomMain: '#3D4B73',
-    bottomShade: '#2A3554',
+    topMain: '#F8B5C4',
+    topShade: '#DF8FA4',
+    topTrim: '#FFF8F0',
+    bottomMain: '#4C5A7E',
+    bottomShade: '#374261',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -175,11 +201,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   hoodie_panda: {
-    topMain: '#FFFFFF',
-    topShade: '#E4E2EC',
-    topTrim: '#2D283A',
-    bottomMain: '#2E2A3B',
-    bottomShade: '#1E1B28',
+    topMain: '#FFF9F0',
+    topShade: '#E6DDD0',
+    topTrim: '#403442',
+    bottomMain: '#43394A',
+    bottomShade: '#312838',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -187,11 +213,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   sweater_bear: {
-    topMain: '#E3B07E',
-    topShade: '#C48A55',
+    topMain: '#E4B689',
+    topShade: '#C69364',
     topTrim: '#FFF4E2',
-    bottomMain: '#5C4033',
-    bottomShade: '#3E2A21',
+    bottomMain: '#694D3E',
+    bottomShade: '#4E372B',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -199,11 +225,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   blazer_cream: {
-    topMain: '#FFF6E5',
-    topShade: '#E6D6BC',
-    topTrim: '#C93552',
-    bottomMain: '#3D3B54',
-    bottomShade: '#282638',
+    topMain: '#FDF2DE',
+    topShade: '#E3D0B5',
+    topTrim: '#C94D62',
+    bottomMain: '#4B465E',
+    bottomShade: '#363247',
     isDressFemale: true,
     isHanfu: false,
     isQipao: false,
@@ -211,11 +237,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   kimono_indigo: {
-    topMain: '#36588A',
-    topShade: '#223B61',
-    topTrim: '#AEE8FF',
-    bottomMain: '#23324D',
-    bottomShade: '#172133',
+    topMain: '#4B6A94',
+    topShade: '#354F73',
+    topTrim: '#C4E4F5',
+    bottomMain: '#34445E',
+    bottomShade: '#253247',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -223,11 +249,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   street_cyber: {
-    topMain: '#2D3652',
-    topShade: '#1B2136',
-    topTrim: '#3DF2D0',
-    bottomMain: '#1E253B',
-    bottomShade: '#121729',
+    topMain: '#3E4761',
+    topShade: '#2B3247',
+    topTrim: '#5CE0C6',
+    bottomMain: '#30374D',
+    bottomShade: '#222738',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -236,11 +262,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   royal_scholar: {
-    topMain: '#D92E4C',
-    topShade: '#A31A34',
-    topTrim: '#FFD452',
-    bottomMain: '#2D2338',
-    bottomShade: '#1D1626',
+    topMain: '#D4485B',
+    topShade: '#A63143',
+    topTrim: '#F6CC63',
+    bottomMain: '#42354C',
+    bottomShade: '#2F2538',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -249,11 +275,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   dunhuang_silk: {
-    topMain: '#F5B841',
-    topShade: '#D48A22',
-    topTrim: '#20B59A',
-    bottomMain: '#C94452',
-    bottomShade: '#962B38',
+    topMain: '#F2BC63',
+    topShade: '#D39741',
+    topTrim: '#45B89E',
+    bottomMain: '#C95A63',
+    bottomShade: '#9C3F48',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -262,11 +288,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   cheongsam_jade: {
-    topMain: '#23B596',
-    topShade: '#15826B',
-    topTrim: '#FFE066',
-    bottomMain: '#1A5E52',
-    bottomShade: '#104038',
+    topMain: '#48B59C',
+    topShade: '#328C78',
+    topTrim: '#F7D774',
+    bottomMain: '#2F6B60',
+    bottomShade: '#214E46',
     isDressFemale: true,
     isHanfu: false,
     isQipao: true,
@@ -274,11 +300,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   hanfu_midnight: {
-    topMain: '#38467A',
-    topShade: '#212B54',
-    topTrim: '#FFE28A',
-    bottomMain: '#1E2444',
-    bottomShade: '#131730',
+    topMain: '#4A5785',
+    topShade: '#343E66',
+    topTrim: '#F7D88B',
+    bottomMain: '#323859',
+    bottomShade: '#242945',
     isDressFemale: true,
     isHanfu: true,
     isQipao: false,
@@ -286,11 +312,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: true,
   },
   detective_trench: {
-    topMain: '#D8B282',
-    topShade: '#B38B5A',
-    topTrim: '#5C3A28',
-    bottomMain: '#423834',
-    bottomShade: '#2E2623',
+    topMain: '#DCB98D',
+    topShade: '#BA9468',
+    topTrim: '#6A4938',
+    bottomMain: '#524642',
+    bottomShade: '#3C322F',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -298,11 +324,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   sporty_panda: {
-    topMain: '#FFFDF8',
-    topShade: '#E0E5EE',
-    topTrim: '#15B89A',
-    bottomMain: '#2B3247',
-    bottomShade: '#1C2233',
+    topMain: '#FFF9EF',
+    topShade: '#E3DCD0',
+    topTrim: '#45B89E',
+    bottomMain: '#3D4459',
+    bottomShade: '#2B3142',
     isDressFemale: false,
     isHanfu: false,
     isQipao: false,
@@ -310,11 +336,11 @@ const OUTFIT_PALETTES: Record<ChibiAvatarConfig['outfit'], OutfitPalette> = {
     sleeveWide: false,
   },
   maid_cafe_rose: {
-    topMain: '#FF8FAB',
-    topShade: '#E26286',
-    topTrim: '#FFFFFF',
-    bottomMain: '#FFF7FA',
-    bottomShade: '#F2DCE4',
+    topMain: '#F29AB0',
+    topShade: '#D4738C',
+    topTrim: '#FFF8F4',
+    bottomMain: '#FFF4F6',
+    bottomShade: '#EBD6DC',
     isDressFemale: true,
     isHanfu: false,
     isQipao: false,
@@ -338,9 +364,25 @@ function shadeHex(hex: string, factor: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return hex;
   const n = parseInt(m[1], 16);
-  const r = Math.max(0, Math.min(255, Math.round(((n >> 16) & 255) * factor)));
-  const g = Math.max(0, Math.min(255, Math.round(((n >> 8) & 255) * factor)));
-  const b = Math.max(0, Math.min(255, Math.round((n & 255) * factor)));
+  let r = (n >> 16) & 255;
+  let g = (n >> 8) & 255;
+  let b = n & 255;
+  if (factor < 1) {
+    // Cel-shading ấm: hơi kéo bóng về tông nâu-mận ấm (#5E3644) thay vì tối xám đục
+    const t = Math.min(1, (1 - factor) * 1.15);
+    const warmR = Math.round(r * factor * 0.88 + 94 * t * 0.45);
+    const warmG = Math.round(g * factor * 0.84 + 54 * t * 0.36);
+    const warmB = Math.round(b * factor * 0.85 + 68 * t * 0.40);
+    r = Math.max(0, Math.min(255, warmR));
+    g = Math.max(0, Math.min(255, warmG));
+    b = Math.max(0, Math.min(255, warmB));
+  } else {
+    // Highlight ấm: kéo nhẹ về kem sáng #FFF6E6
+    const t = Math.min(0.65, (factor - 1) * 1.1);
+    r = Math.max(0, Math.min(255, Math.round(r + (255 - r) * t)));
+    g = Math.max(0, Math.min(255, Math.round(g + (246 - g) * t)));
+    b = Math.max(0, Math.min(255, Math.round(b + (230 - b) * t)));
+  }
   return `rgb(${r},${g},${b})`;
 }
 
@@ -632,42 +674,33 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
     return;
   }
 
-  let fillA = '#66EDD0';
-  let fillB = '#E8FFFA';
-  let strokeC = '#168571';
+  let fillA = '#6EDAC4';
+  let fillB = '#EEFDF8';
   const isDevil = wing === 'devil_violet';
   if (wing === 'angel_white') {
-    fillA = '#EBF4FF';
-    fillB = '#FFFFFF';
-    strokeC = '#7D9AC2';
+    fillA = '#DFEBF7';
+    fillB = '#FFFBF5';
   } else if (wing === 'paper_crane') {
-    fillA = '#FFD7A8';
-    fillB = '#FFF8EB';
-    strokeC = '#B36C32';
+    fillA = '#F6CE9C';
+    fillB = '#FFF7EA';
   } else if (wing === 'phoenix_gold') {
-    fillA = '#FF6647';
-    fillB = '#FFE470';
-    strokeC = '#992212';
+    fillA = '#EE7254';
+    fillB = '#FCE07C';
   } else if (isDevil) {
-    fillA = '#5A3A8A';
-    fillB = '#9F7AE0';
-    strokeC = '#2E1B4D';
+    fillA = '#674A8F';
+    fillB = '#9F80CE';
   }
 
   const drawOneWing = (side: 1 | -1, scaleX = 1) => {
     ctx.save();
     ctx.scale(side * scaleX, 1);
     ctx.rotate(flap);
-    const grad = cachedGradient(ctx, `wing:${fillB}:${fillA}`, () => {
-      const g = ctx.createLinearGradient(0, -18, 36, 12);
-      g.addColorStop(0, fillB);
-      g.addColorStop(1, fillA);
-      return g;
-    });
-    ctx.fillStyle = grad;
-    ctx.strokeStyle = strokeC;
-    ctx.lineWidth = 1.45;
+    // Cel-shading 2 tông phẳng (base sáng + mảng bóng 1 lớp, viền nâu ấm #352832)
+    ctx.fillStyle = fillB;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE * 0.88;
     ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
     if (isDevil) {
       ctx.beginPath();
@@ -679,6 +712,17 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
       ctx.quadraticCurveTo(10, 4, 3, 7);
       ctx.closePath();
       ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = fillA;
+      ctx.beginPath();
+      ctx.moveTo(3, 1);
+      ctx.lineTo(36, -6);
+      ctx.lineTo(35, 12);
+      ctx.lineTo(3, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       ctx.stroke();
     } else {
       ctx.beginPath();
@@ -687,17 +731,29 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
       ctx.quadraticCurveTo(32, -2, 15, 4);
       ctx.closePath();
       ctx.fill();
-      ctx.stroke();
-
-      ctx.strokeStyle = 'rgba(255,255,255,0.62)';
-      ctx.lineWidth = 1.1;
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = fillA;
       ctx.beginPath();
-      ctx.moveTo(7, -3);
-      ctx.quadraticCurveTo(20, -14, 31, -11);
+      ctx.moveTo(3, 0);
+      ctx.quadraticCurveTo(20, -6, 38, -12);
+      ctx.lineTo(38, 8);
+      ctx.lineTo(3, 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       ctx.stroke();
 
-      ctx.strokeStyle = strokeC;
-      ctx.lineWidth = 1.45;
+      ctx.strokeStyle = 'rgba(255,250,242,0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(8, -4);
+      ctx.quadraticCurveTo(20, -14, 30, -11);
+      ctx.stroke();
+
+      ctx.fillStyle = fillA;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = LINE_OUTLINE * 0.88;
       ctx.beginPath();
       ctx.moveTo(3, 2);
       ctx.quadraticCurveTo(25, 4, 27, 15);
@@ -719,28 +775,23 @@ function drawWings(ctx: CanvasRenderingContext2D, wing: ChibiAvatarConfig['wing'
   ctx.restore();
 }
 
-function makeHairGradient(ctx: CanvasRenderingContext2D, base: string, yTop = -82, yBot = -18) {
-  return cachedGradient(ctx, `hair:${base}:${yTop}:${yBot}`, () => {
-    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
-    g.addColorStop(0, shadeHex(base, 1.16));
-    g.addColorStop(0.45, base);
-    g.addColorStop(0.82, shadeHex(base, 0.88));
-    g.addColorStop(1, shadeHex(base, 0.78));
-    return g;
-  });
+/** Cel-shading tóc phẳng: base màu tóc nguyên bản (không gradient 3D), kết hợp 1 lớp bóng cel-shadow và highlight gọn. */
+function makeHairBaseColor(base: string): string {
+  return base;
 }
 
 function drawAnimeHairShine(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, startA: number, endA: number) {
   ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.38)';
-  ctx.lineWidth = 2.6;
+  // Highlight cel-shading gọn sạch 2 mảnh cong ấm (đọc rõ ở cỡ 175px)
+  ctx.strokeStyle = 'rgba(255, 248, 234, 0.44)';
+  ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.arc(cx, cy, r, startA, startA + (endA - startA) * 0.42);
+  ctx.arc(cx, cy, r, startA, startA + (endA - startA) * 0.40);
   ctx.stroke();
-  ctx.lineWidth = 1.9;
+  ctx.lineWidth = 2.0;
   ctx.beginPath();
-  ctx.arc(cx, cy, r, startA + (endA - startA) * 0.56, endA);
+  ctx.arc(cx, cy, r, startA + (endA - startA) * 0.58, endA);
   ctx.stroke();
   ctx.restore();
 }
@@ -751,13 +802,28 @@ function drawAnimeHairShine(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
 function drawHairBack(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, dir: SpriteDir, t: number) {
   const hs = cfg.hairStyle;
   ctx.save();
-  const hairFill = makeHairGradient(ctx, cfg.hairColor, -82, -12);
+  const hairFill = makeHairBaseColor(cfg.hairColor);
+  const hairShade = shadeHex(cfg.hairColor, 0.84);
   ctx.fillStyle = hairFill;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.48;
+  ctx.lineWidth = LINE_OUTLINE;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const sway = Math.sin(t * 3.1) * 1.4;
+
+  // Helper đổ bóng cel-shading 1 lớp ấm ở phần gáy/dưới của khối tóc đang dựng path
+  const fillHairCel = (shadeTopY: number) => {
+    ctx.fillStyle = hairFill;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = hairShade;
+    ctx.fillRect(-38, shadeTopY, 76, 62);
+    ctx.restore();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE;
+    ctx.stroke();
+  };
 
   if (dir === 'up') {
     // === MẶT SAU ('Sau'): VẼ 1 SILHOUETTE LIỀN KHỐI MỀM MẠI + ĐUÔI TÓC TỈA TẦNG LỚP (KHÔNG CÓ ĐƯỜNG CẮT NGANG!) ===
@@ -898,35 +964,62 @@ function drawHairBack(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, dir
       ctx.fill();
       ctx.stroke();
     } else if (hs === 'twin_bun') {
+      // Mẫu chuẩn YUBAO-FIX-TOC-SAU-V2 (`hair-twin-bun-sau.webp`): khối gáy tròn mượt + 2 búi tròn có nơ ruy-băng đỏ!
       ctx.beginPath();
-      ctx.ellipse(0, -57, 22.2, 20.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.ellipse(0, -57.5, 22.4, 21.0, 0, 0, Math.PI * 2);
+      fillHairCel(-48);
+      // Rẽ lọn gáy chữ V nhẹ giống mẫu V2
+      ctx.strokeStyle = 'rgba(53, 40, 50, 0.24)';
+      ctx.lineWidth = LINE_INNER;
       ctx.beginPath();
-      ctx.arc(-17.5, -72, 9, 0, Math.PI * 2);
-      ctx.arc(17.5, -72, 9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(-7, -50);
+      ctx.lineTo(0, -45.5);
+      ctx.lineTo(7, -50);
       ctx.stroke();
-      ctx.fillStyle = '#EE5270';
-      ctx.beginPath();
-      ctx.ellipse(-17.5, -63.5, 7, 2.6, -0.25, 0, Math.PI * 2);
-      ctx.ellipse(17.5, -63.5, 7, 2.6, 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      // 2 búi tròn cel-shading
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.arc(side * 17.8, -72, 9.0, 0, Math.PI * 2);
+        fillHairCel(-70);
+        // Dải nơ ruy-băng đỏ ấm quanh chân búi
+        ctx.fillStyle = '#DF5266';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(side * 15.2, -64.5, 5.2, 2.4, side * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Đuôi ruy-băng ngắn rủ xuống
+        ctx.beginPath();
+        ctx.moveTo(side * 12.2, -63.5);
+        ctx.lineTo(side * 9.5, -58.5);
+        ctx.lineTo(side * 13.0, -59.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
     } else if (hs === 'ponytail') {
+      // Mẫu chuẩn YUBAO-FIX-TOC-SAU-V2 (`hair-ponytail-sau.webp`): gáy tròn + scrunchie hồng phồng + đuôi ngựa tỉa nhọn nhiều lớp!
       ctx.beginPath();
-      ctx.ellipse(0, -57, 22.2, 20.6, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.ellipse(0, -57.5, 22.4, 21.0, 0, 0, Math.PI * 2);
+      fillHairCel(-48);
+      // Đuôi ngựa tỉa 3 ngọn mềm mại
       ctx.beginPath();
-      ctx.moveTo(0, -60);
-      ctx.bezierCurveTo(-13 + sway, -46, -10 + sway, -28, -4 + sway, -18);
-      ctx.quadraticCurveTo(sway, -14, 4 + sway, -18);
-      ctx.bezierCurveTo(10 + sway, -28, 13 + sway, -46, 0, -60);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#EE5270';
-      roundRectPath(ctx, -5.5, -61, 11, 4.5, 2.2);
+      ctx.moveTo(0, -64);
+      ctx.bezierCurveTo(-12.5 + sway * 0.5, -52, -11.5 + sway, -32, -6.5 + sway, -18.5);
+      ctx.quadraticCurveTo(-2.5 + sway, -22, 0.5 + sway * 0.9, -13.5);
+      ctx.quadraticCurveTo(4.5 + sway, -21, 7.5 + sway, -20);
+      ctx.bezierCurveTo(11.5 + sway, -33, 12.5 + sway * 0.5, -52, 0, -64);
+      ctx.closePath();
+      fillHairCel(-36);
+      // Dây buộc scrunchie hồng đào phồng dễ thương
+      ctx.fillStyle = '#F28DA0';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.55;
+      ctx.beginPath();
+      ctx.arc(-4.2, -64.8, 3.6, 0, Math.PI * 2);
+      ctx.arc(0, -66.0, 3.8, 0, Math.PI * 2);
+      ctx.arc(4.2, -64.8, 3.6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     } else {
@@ -1206,16 +1299,30 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
 
   ctx.save();
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.48;
+  ctx.lineWidth = LINE_OUTLINE;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  const hairFill = makeHairGradient(ctx, cfg.hairColor, -82, -38);
+  const hairFill = makeHairBaseColor(cfg.hairColor);
+  const hairShade = shadeHex(cfg.hairColor, 0.85);
+
+  const fillFrontHairCel = (shadeY: number) => {
+    ctx.fillStyle = hairFill;
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = hairShade;
+    ctx.fillRect(-34, shadeY, 68, 42);
+    ctx.restore();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE;
+    ctx.stroke();
+  };
 
   if (dir === 'down') {
-    // Bóng mái mềm ôm trán
-    ctx.fillStyle = 'rgba(130, 76, 86, 0.13)';
+    // Bóng mái cel-shading ấm ôm trán
+    ctx.fillStyle = 'rgba(136, 82, 76, 0.16)';
     ctx.beginPath();
-    ctx.ellipse(0, -56, 18.2, 4.5, 0, 0, Math.PI);
+    ctx.ellipse(0, -56, 18.2, 4.2, 0, 0, Math.PI);
     ctx.fill();
 
     ctx.fillStyle = hairFill;
@@ -1231,8 +1338,7 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
       ctx.quadraticCurveTo(-18.5, -53, -19.5, -43.5);
       ctx.quadraticCurveTo(-23.5, -47, -22.8, -55);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fillFrontHairCel(-55.5);
     } else if (isBoyStyle) {
       // Tóc Nam tỉa tầng lớp mềm ôm thái dương (không lộ trán hói!)
       ctx.beginPath();
@@ -1246,8 +1352,7 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
       ctx.quadraticCurveTo(-18.8, -52, -19.5, -43.5);
       ctx.quadraticCurveTo(-23.2, -47, -22.8, -55);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fillFrontHairCel(-55.5);
 
       if (hs === 'spiky' || hs === 'wolf_cut') {
         ctx.beginPath();
@@ -1276,8 +1381,7 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
       ctx.lineTo(-16.5, -36.5);
       ctx.lineTo(-22.5, -36.5);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fillFrontHairCel(-54.5);
     } else {
       // Tóc Nữ mái thưa anime mềm ôm má + lọn mai thanh thoát!
       ctx.beginPath();
@@ -1291,8 +1395,7 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
       ctx.quadraticCurveTo(-17.5, -48, -18.2, -37.5);
       ctx.quadraticCurveTo(-23.5, -44, -22.8, -54.5);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
+      fillFrontHairCel(-54.5);
 
       if (hs === 'braid_crown') {
         // Vòng tóc tết vương miện mảnh duyên dáng + đính 2 bông hoa nhỏ (không còn 5 hạt đậu thô!)
@@ -1393,10 +1496,7 @@ function drawHairFront(ctx: CanvasRenderingContext2D, cfg: ChibiAvatarConfig, di
       ctx.quadraticCurveTo(-19.8, -42.0, -21.2, -45.5);
     }
     ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Tóc chỏm / nhọn / tết vương miện đặc thù từng kiểu
+    fillFrontHairCel(-55);
     if (hs === 'spiky' || hs === 'wolf_cut') {
       ctx.beginPath();
       ctx.moveTo(-10, -76.5);
@@ -1506,48 +1606,42 @@ function drawFace(
       (cfg.eyeStyle === 'cool' || cfg.eyeStyle === 'sleepy' ? 0.72 : cfg.eyeStyle === 'cat_eye' ? 0.88 : 1);
     const rx = isMale ? radiusX * 0.96 : radiusX;
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = '#FFFDF9';
     ctx.beginPath();
     ctx.ellipse(ex, ey, rx + 0.55, ry + 0.35, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    const irisGrad = cachedGradient(
-      ctx,
-      `irisF:${ex.toFixed(1)}:${ey.toFixed(1)}:${ry.toFixed(2)}:${cfg.eyeStyle}:${isMale ? 1 : 0}`,
-      () => {
-        const g = ctx.createLinearGradient(ex, ey - ry, ex, ey + ry);
-        if (cfg.eyeStyle === 'ruby_sparkle') {
-          g.addColorStop(0, '#4A0F24');
-          g.addColorStop(0.55, '#C92A56');
-          g.addColorStop(1, '#FF8FAB');
-        } else if (cfg.eyeStyle === 'cat_eye') {
-          g.addColorStop(0, '#3D260A');
-          g.addColorStop(0.55, '#C98A1A');
-          g.addColorStop(1, '#FFE066');
-        } else if (isMale) {
-          g.addColorStop(0, '#1D2238');
-          g.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
-          g.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
-        } else {
-          g.addColorStop(0, '#2B1B2E');
-          g.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
-          g.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
-        }
-        return g;
-      },
-    );
-    ctx.fillStyle = irisGrad;
+    // Cel-shading mống mắt 2 tông ấm sắc nét (nền sáng pastel + bóng nửa trên đậm, không gradient 3D)
+    const [irisDark, irisLight] =
+      cfg.eyeStyle === 'ruby_sparkle'
+        ? ['#7A233E', '#E87392']
+        : cfg.eyeStyle === 'cat_eye'
+          ? ['#694418', '#F2CA66']
+          : isMale
+            ? cfg.eyeStyle === 'star'
+              ? ['#33497E', '#84BCE8']
+              : ['#323E5C', '#6B9CC9']
+            : cfg.eyeStyle === 'star'
+              ? ['#513C7A', '#B599EB']
+              : ['#4B3242', '#A86D7E'];
+
+    ctx.save();
     ctx.beginPath();
     ctx.ellipse(ex, ey + 0.2, rx, ry * 0.94, 0, 0, Math.PI * 2);
+    ctx.fillStyle = irisLight;
     ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = irisDark;
+    ctx.fillRect(ex - rx - 1, ey - ry - 1, (rx + 1) * 2, ry * 1.15);
+    ctx.restore();
 
     // Đồng tử (mắt mèo đồng tử dọc sắc nét!)
-    ctx.fillStyle = 'rgba(20, 14, 28, 0.62)';
+    ctx.fillStyle = INK;
     ctx.beginPath();
     if (cfg.eyeStyle === 'cat_eye') {
-      ctx.ellipse(ex, ey + 0.2, rx * 0.28, ry * 0.72, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, ey + 0.2, rx * 0.28, ry * 0.68, 0, 0, Math.PI * 2);
     } else {
-      ctx.ellipse(ex, ey + 0.2, rx * 0.46, ry * 0.46, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex, ey + 0.2, rx * 0.44, ry * 0.44, 0, 0, Math.PI * 2);
     }
     ctx.fill();
 
@@ -1701,50 +1795,42 @@ function drawFace(
         (cfg.eyeStyle === 'cool' || cfg.eyeStyle === 'sleepy' ? 0.74 : cfg.eyeStyle === 'cat_eye' ? 0.88 : 1);
       const eyeRx = isMale ? rx * 0.96 : rx;
 
-      // Tròng trắng
-      ctx.fillStyle = '#FFFFFF';
+      // Tròng trắng ấm
+      ctx.fillStyle = '#FFFDF9';
       ctx.beginPath();
       ctx.ellipse(ex, ey, eyeRx + 0.55, eyeRy + 0.35, -0.05, 0, Math.PI * 2);
       ctx.fill();
 
-      // Mống mắt lệch nhẹ về phía trước (+0.45) tạo ánh nhìn hướng về phía đường đi!
-      const irisGrad = cachedGradient(
-        ctx,
-        `irisS:${ex.toFixed(1)}:${ey.toFixed(1)}:${eyeRy.toFixed(2)}:${cfg.eyeStyle}:${isMale ? 1 : 0}`,
-        () => {
-          const g = ctx.createLinearGradient(ex, ey - eyeRy, ex, ey + eyeRy);
-          if (cfg.eyeStyle === 'ruby_sparkle') {
-            g.addColorStop(0, '#4A0F24');
-            g.addColorStop(0.55, '#C92A56');
-            g.addColorStop(1, '#FF8FAB');
-          } else if (cfg.eyeStyle === 'cat_eye') {
-            g.addColorStop(0, '#3D260A');
-            g.addColorStop(0.55, '#C98A1A');
-            g.addColorStop(1, '#FFE066');
-          } else if (isMale) {
-            g.addColorStop(0, '#1D2238');
-            g.addColorStop(0.55, cfg.eyeStyle === 'star' ? '#364A8E' : '#2E4F82');
-            g.addColorStop(1, cfg.eyeStyle === 'star' ? '#75C3F8' : '#65B2EB');
-          } else {
-            g.addColorStop(0, '#2B1B2E');
-            g.addColorStop(0.54, cfg.eyeStyle === 'star' ? '#5E3FA8' : '#5E3356');
-            g.addColorStop(1, cfg.eyeStyle === 'star' ? '#B392FA' : '#C97A9A');
-          }
-          return g;
-        },
-      );
-      ctx.fillStyle = irisGrad;
+      // Mống mắt cel-shading 2 tông ấm lệch nhẹ về phía trước (+0.45) tạo ánh nhìn hướng về đường đi
+      const [irisDarkS, irisLightS] =
+        cfg.eyeStyle === 'ruby_sparkle'
+          ? ['#7A233E', '#E87392']
+          : cfg.eyeStyle === 'cat_eye'
+            ? ['#694418', '#F2CA66']
+            : isMale
+              ? cfg.eyeStyle === 'star'
+                ? ['#33497E', '#84BCE8']
+                : ['#323E5C', '#6B9CC9']
+              : cfg.eyeStyle === 'star'
+                ? ['#513C7A', '#B599EB']
+                : ['#4B3242', '#A86D7E'];
+      ctx.save();
       ctx.beginPath();
       ctx.ellipse(ex + 0.45, ey + 0.2, eyeRx * 0.88, eyeRy * 0.92, -0.04, 0, Math.PI * 2);
+      ctx.fillStyle = irisLightS;
       ctx.fill();
+      ctx.clip();
+      ctx.fillStyle = irisDarkS;
+      ctx.fillRect(ex - eyeRx - 1, ey - eyeRy - 1, (eyeRx + 1.5) * 2, eyeRy * 1.15);
+      ctx.restore();
 
-      // Đồng tử
-      ctx.fillStyle = 'rgba(20, 14, 28, 0.64)';
+      // Đồng tử sắc nét (#352832)
+      ctx.fillStyle = INK;
       ctx.beginPath();
       if (cfg.eyeStyle === 'cat_eye') {
-        ctx.ellipse(ex + 0.55, ey + 0.2, eyeRx * 0.26, eyeRy * 0.7, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex + 0.55, ey + 0.2, eyeRx * 0.26, eyeRy * 0.68, 0, 0, Math.PI * 2);
       } else {
-        ctx.ellipse(ex + 0.55, ey + 0.2, eyeRx * 0.42, eyeRy * 0.46, 0, 0, Math.PI * 2);
+        ctx.ellipse(ex + 0.55, ey + 0.2, eyeRx * 0.42, eyeRy * 0.44, 0, 0, Math.PI * 2);
       }
       ctx.fill();
 
@@ -1994,8 +2080,9 @@ function drawHat(ctx: CanvasRenderingContext2D, hat: ChibiAvatarConfig['hat'], d
   ctx.save();
   if (dir === 'side') ctx.translate(-1.2, 0);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.55;
+  ctx.lineWidth = LINE_OUTLINE;
   ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   switch (hat) {
     case 'crown': {
@@ -2179,13 +2266,8 @@ function drawLeftProp(ctx: CanvasRenderingContext2D, prop: LeftPropId, x: number
   ctx.lineJoin = 'round';
 
   if (prop === 'boba_tea') {
-    const cupGrad = cachedGradient(ctx, 'prop:boba_tea', () => {
-      const g = ctx.createLinearGradient(-5, -7, 5, 7);
-      g.addColorStop(0, '#F3CFA4');
-      g.addColorStop(1, '#D89E68');
-      return g;
-    });
-    ctx.fillStyle = cupGrad;
+    // Cel-shading 2 tông ấm cho ly trà sữa (bỏ gradient 3D)
+    ctx.fillStyle = '#F0CAA0';
     ctx.beginPath();
     ctx.moveTo(-5.5, -7);
     ctx.lineTo(5.5, -7);
@@ -2193,6 +2275,11 @@ function drawLeftProp(ctx: CanvasRenderingContext2D, prop: LeftPropId, x: number
     ctx.lineTo(-4.1, 7.5);
     ctx.closePath();
     ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = '#D9A16C';
+    ctx.fillRect(0.6, -8, 6, 17);
+    ctx.restore();
     ctx.stroke();
     ctx.fillStyle = '#FFF9F2';
     ctx.fillRect(-4.7, -6.4, 9.4, 3);
@@ -2446,8 +2533,9 @@ function drawTwoHandProp(ctx: CanvasRenderingContext2D, prop: TwoHandPropId, dir
   ctx.save();
   ctx.translate(dir === 'side' ? 7 : 0, -21);
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.55;
+  ctx.lineWidth = LINE_OUTLINE;
   ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
 
   if (prop === 'giant_plush_bao') {
     ctx.fillStyle = '#2E283A';
@@ -2543,6 +2631,94 @@ export function drawChibiCharacter(
   const { spriteDir, flipX } = facingToSpriteDir(opts.dir);
   const scale = opts.scale ?? 1;
   const t = opts.time + (opts.phase ?? 0);
+
+  // Mặc định dùng bộ Chibi 2D có khớp tay/chân bước đi, đạp xe, ngồi ô tô mượt mà 100%.
+  // Chỉ bật thử nghiệm ghép lớp ảnh tĩnh V4 khi truyền `useBaseSpriteFrame: true` hoặc `window.__yubaoUseV4PaperDoll = true`.
+  const useV4PaperDoll =
+    opts.useBaseSpriteFrame === true ||
+    (typeof window !== 'undefined' && Boolean((window as unknown as { __yubaoUseV4PaperDoll?: boolean }).__yubaoUseV4PaperDoll));
+  if (useV4PaperDoll) {
+    if (opts.renderLayer === 'farLimbs') return;
+    const spDir = spriteDir === 'up' ? 'sau' : spriteDir === 'down' ? 'truoc' : 'ngang';
+    const composed = getComposedV4Character(cfg, spDir, {
+      hideShoes: opts.hideShoes,
+      hideProp: opts.hideProp,
+    });
+    if (composed) {
+      const targetBaseH = 92 * scale;
+      const ratio = targetBaseH / composed.baseHeight;
+      const drawW = composed.canvas.width * ratio;
+      const drawH = composed.canvas.height * ratio;
+      const anchorDx = composed.anchorX * ratio;
+      const anchorDy = composed.anchorY * ratio;
+
+      const isCar = opts.pose === 'sit_car';
+      const isBike = opts.pose === 'ride_bike';
+      const isMoto = opts.pose === 'ride_moto';
+      const isFloat = opts.pose === 'float';
+      const emote = opts.emote ?? 'none';
+
+      let offsetY = 0;
+      let tilt = 0;
+      let sxScale = 1;
+      let syScale = 1;
+
+      if (isCar) {
+        // Ngồi gọn trong khoang lái ô tô, cắt sạch phần chân dưới thắt lưng để không lòi dưới gầm xe
+        offsetY = 26 * scale;
+      } else if (isBike || isMoto) {
+        // Ngồi hạ mông khớp yên xe đạp / xe máy, nghiêng nhẹ tới trước bám tay lái (KHÔNG đứng lên yên!)
+        offsetY = (isBike ? 15 : 13) * scale;
+        tilt = isBike ? 0.13 : 0.16;
+        if (isBike && opts.walking) {
+          offsetY += Math.sin(opts.pedalAngle ?? t * 10) * 1.4 * scale;
+        }
+      } else if (isFloat) {
+        offsetY = Math.sin(t * 3.6) * 2.2 * scale;
+        tilt = 0.06;
+      } else if (emote === 'dance') {
+        offsetY = -Math.abs(Math.sin(t * 9)) * 6.5 * scale;
+        tilt = Math.sin(t * 9) * 0.09;
+      } else if (emote === 'cheer') {
+        offsetY = -Math.abs(Math.sin(t * 8)) * 8.0 * scale;
+        syScale = 1 + Math.abs(Math.sin(t * 8)) * 0.04;
+      } else if (opts.walking) {
+        // Nhịp bước nhún Chibi năng động (mọi lớp áo/tóc/mắt/cánh di chuyển đồng khối mượt mà 60fps!)
+        const step = Math.sin(t * 11.5);
+        offsetY = -Math.abs(step) * 5.2 * scale;
+        tilt = step * 0.055;
+        sxScale = 1 + (1 - Math.abs(step)) * 0.025;
+        syScale = 1 - (1 - Math.abs(step)) * 0.02;
+      } else {
+        // Đứng thở mềm mại
+        const breath = Math.sin(t * 3.1);
+        syScale = 1 + breath * 0.015;
+        sxScale = 1 - breath * 0.008;
+      }
+
+      ctx.save();
+      ctx.translate(x, y + offsetY);
+      if (flipX) ctx.scale(-1, 1);
+      if (tilt !== 0) ctx.rotate(tilt);
+      ctx.scale(sxScale, syScale);
+
+      if (isCar) {
+        // Cắt gọn phần thân dưới hông khi ngồi trong cabin ô tô
+        ctx.beginPath();
+        ctx.rect(-drawW, -drawH, drawW * 2, drawH - targetBaseH * 0.34);
+        ctx.clip();
+      } else if (isBike || isMoto) {
+        // Co nhẹ phần chân dưới khi ngồi gập gối trên xe đạp / xe máy
+        ctx.beginPath();
+        ctx.rect(-drawW, -drawH, drawW * 2, drawH - targetBaseH * 0.1);
+        ctx.clip();
+      }
+
+      ctx.drawImage(composed.canvas, -anchorDx, -anchorDy, drawW, drawH);
+      ctx.restore();
+      return;
+    }
+  }
   const emote = opts.emote ?? 'none';
   const pal = OUTFIT_PALETTES[cfg.outfit] ?? OUTFIT_PALETTES.modern_mint;
   const isMale: boolean = (cfg.gender as AvatarGender | undefined) === 'male';
@@ -2767,90 +2943,149 @@ export function drawChibiCharacter(
     return;
   }
 
+  // === TỈ LỆ CHUẨN KHUÔN DUYỆT (Nam ≈ 43.1%, Nữ ≈ 45.7%) + TRỤC CỔ `headAnchor` ===
+  const rig = isMale ? RIG_PROPORTIONS.male : RIG_PROPORTIONS.female;
+  const useStandingRig = !isRiding && !isSeated;
+  const legTopY = useStandingRig ? rig.legTopY : -15.0;
+  const shoulderY = useStandingRig ? rig.shoulderY : -35.5;
+  const detailShiftY = shoulderY - -35.5; // Dịch toàn bộ chi tiết cổ áo/cà vạt/đai lưng khớp chuẩn vai mới
+  const headAnchorX = spriteDir === 'side' ? (isRiding ? 0.8 : -0.4) : 0;
+  const headAnchorY = useStandingRig ? rig.headAnchorY : isMale ? -38.4 : -37.6;
+  const headScale = rig.headScale;
+  const headNod =
+    isRiding
+      ? -bodyTilt * 0.48
+      : emote === 'dance'
+        ? -bodyTilt * 0.35
+        : opts.walking
+          ? Math.sin(t * 11 - 0.55) * 0.032
+          : Math.sin(t * 2.6) * 0.014;
+  const withHeadAnchor = (drawFn: () => void) => {
+    ctx.save();
+    ctx.translate(headAnchorX, headAnchorY);
+    if (headNod !== 0) ctx.rotate(headNod);
+    ctx.scale(headScale, headScale);
+    ctx.translate(0, 36.2); // Đặt cằm địa phương (-36.2) khớp tuyệt đối vào trục cổ headAnchor
+    drawFn();
+    ctx.restore();
+  };
+
   drawAura(ctx, cfg.aura, t, false);
 
   if (spriteDir !== 'up') {
+    ctx.save();
+    if (detailShiftY !== 0) ctx.translate(0, detailShiftY * 0.65);
     drawWings(ctx, cfg.wing, spriteDir, t);
-    drawHairBack(ctx, cfg, spriteDir, t);
+    ctx.restore();
+    withHeadAnchor(() => drawHairBack(ctx, cfg, spriteDir, t));
   }
 
   // === CHUẨN LOGIC 180° KHI QUAY RA SAU ('up') ===
   // Tay trái (`prop`) đảo sang TRÁI (-16.2), Tay phải (`rightProp`) đảo sang PHẢI (+16.2),
   // Đồ 2 tay (`twoHandProp`) nằm trước ngực -> vẽ PHÍA SAU thân & phụ kiện lưng khi quay Sau!
   // N-116: Ẩn toàn bộ vật cầm tay ở MỌI tư thế xe (kể cả `float`) ở tầng renderer, không phụ thuộc nơi gọi
+  const handPropY = shoulderY + 15.2;
   if (spriteDir === 'up' && !opts.hideProp && !isVehiclePose) {
     if (hasTwoHand) {
+      ctx.save();
+      if (detailShiftY !== 0) ctx.translate(0, detailShiftY * 0.55);
       drawTwoHandProp(ctx, twoHandProp, 'up');
+      ctx.restore();
     } else {
-      if (cfg.prop !== 'none') drawLeftProp(ctx, cfg.prop, -16.2, -20.5, true);
-      if (rightProp !== 'none') drawRightProp(ctx, rightProp, 16.2, -20.5, true);
+      if (cfg.prop !== 'none') drawLeftProp(ctx, cfg.prop, -15.8, handPropY, true);
+      if (rightProp !== 'none') drawRightProp(ctx, rightProp, 15.8, handPropY, true);
     }
   }
 
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.55;
+  ctx.lineWidth = LINE_OUTLINE;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
 
-  // --- Chân & 8 Kiểu Giày ---
+  // --- Chân & 8 Kiểu Giày (Chân thuôn thanh thoát giống khuôn chuẩn, pivot đáy = 0) ---
   if (!isSeated) {
     const sh = cfg.shoes;
     const shoeColor =
       sh === 'embroidered_red'
-        ? '#EE5270'
+        ? '#DF566B'
         : sh === 'cloth_black'
-          ? '#2F2A3E'
+          ? '#3E364A'
           : sh === 'boots_yellow'
-            ? '#F0B229'
+            ? '#EBB344'
             : sh === 'high_boots_white'
-              ? '#FFFDF9'
+              ? '#FFF8EE'
               : sh === 'roller_skates'
-                ? '#FF7FA0'
+                ? '#F288A2'
                 : sh === 'cyber_kicks'
-                  ? '#242B42'
+                  ? '#343C54'
                   : sh === 'cloud_sandals'
-                    ? '#8CE8D2'
-                    : '#16B597';
+                    ? '#8ADCC8'
+                    : '#3EB59A';
 
     const drawLeg = (lx: number, swingY: number, swingX: number, isFarSide = false) => {
+      const legH = Math.max(11.5, -legTopY - 1.5);
+      const strideAngle = spriteDir === 'side' ? -swingX * 0.036 : 0;
       ctx.save();
-      ctx.translate(lx + swingX, -15 + swingY);
+      ctx.translate(lx + swingX * 0.55, legTopY + swingY);
+      if (strideAngle !== 0) ctx.rotate(strideAngle);
       const legFill = wearSkirt || isShorts ? cfg.skinColor : bottomColor;
-      ctx.fillStyle = isFarSide ? shadeHex(legFill, 0.9) : legFill;
-      roundRectPath(ctx, -3.5, 0, 7.0, isRiding ? 11.5 : 13.5, 3.4);
+      const baseLegCol = isFarSide ? shadeHex(legFill, 0.88) : legFill;
+      const shadeLegCol = shadeHex(baseLegCol, 0.88);
+      // Chân thuôn nhẹ từ đùi (3.8) xuống cổ chân (2.9) y hệt khuôn chuẩn!
+      const traceLeg = () => {
+        ctx.beginPath();
+        ctx.moveTo(-3.7, 0);
+        ctx.quadraticCurveTo(0, -1.6, 3.7, 0);
+        ctx.lineTo(2.9, legH);
+        ctx.quadraticCurveTo(0, legH + 1.4, -2.9, legH);
+        ctx.closePath();
+      };
+      ctx.fillStyle = baseLegCol;
+      traceLeg();
       ctx.fill();
+      // Cel-shading 1 lớp: bóng hắt nhẹ ngay dưới gấu váy/quần
+      ctx.save();
+      traceLeg();
+      ctx.clip();
+      ctx.fillStyle = shadeLegCol;
+      ctx.fillRect(-5, -2, 10, 5.2);
+      ctx.restore();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = LINE_OUTLINE;
+      traceLeg();
       ctx.stroke();
+
       if (!opts.hideShoes) {
+        const shoeTopY = legH - 2.6;
         if (sh === 'high_boots_white') {
-          ctx.fillStyle = isFarSide ? '#EFEAE0' : '#FFFDF9';
-          roundRectPath(ctx, -3.9, 4.5, 7.8, 9.5, 2.5);
+          ctx.fillStyle = isFarSide ? '#E8DFD3' : '#FFF8EE';
+          roundRectPath(ctx, -3.7, legH * 0.34, 7.4, legH * 0.68, 2.4);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = '#FFD046';
-          ctx.fillRect(-3.5, 5.5, 7.0, 1.5);
+          ctx.fillStyle = '#F5C758';
+          ctx.fillRect(-3.3, legH * 0.42, 6.6, 1.6);
         } else if (wearSkirt) {
-          ctx.fillStyle = isFarSide ? '#EAE6E8' : '#FFFFFF';
-          ctx.fillRect(-3.0, 7.2, 6.0, 3.4);
+          ctx.fillStyle = isFarSide ? '#E8DFE2' : '#FFFBF5';
+          ctx.fillRect(-2.7, legH - 5.2, 5.4, 3.2);
         }
         ctx.fillStyle = isFarSide ? shadeHex(shoeColor, 0.86) : shoeColor;
-        // Khi đi ngang, mũi giày hơi vươn về phía trước (+x) cho tự nhiên
-        const shoeLeft = spriteDir === 'side' ? -3.6 : -4.3;
-        const shoeW = spriteDir === 'side' ? 9.8 : 9.2;
-        roundRectPath(ctx, shoeLeft, isRiding ? 7.8 : 9.8, shoeW, 5.2, 2.6);
+        const shoeLeft = spriteDir === 'side' ? -3.4 : -4.1;
+        const shoeW = spriteDir === 'side' ? 9.6 : 8.6;
+        roundRectPath(ctx, shoeLeft, shoeTopY, shoeW, 5.0, 2.5);
         ctx.fill();
         ctx.stroke();
         if (sh === 'cyber_kicks') {
-          ctx.fillStyle = '#3DF2D0';
-          ctx.fillRect(shoeLeft + 0.5, 13.5, shoeW - 1.0, 1.8);
+          ctx.fillStyle = '#5CE0C6';
+          ctx.fillRect(shoeLeft + 0.6, shoeTopY + 3.4, shoeW - 1.2, 1.5);
         } else if (sh === 'roller_skates') {
-          ctx.fillStyle = '#3B3447';
+          ctx.fillStyle = '#473D52';
           ctx.beginPath();
-          ctx.arc(shoeLeft + 2.4, 15.8, 1.8, 0, Math.PI * 2);
-          ctx.arc(shoeLeft + shoeW - 2.2, 15.8, 1.8, 0, Math.PI * 2);
+          ctx.arc(shoeLeft + 2.3, shoeTopY + 5.7, 1.75, 0, Math.PI * 2);
+          ctx.arc(shoeLeft + shoeW - 2.1, shoeTopY + 5.7, 1.75, 0, Math.PI * 2);
           ctx.fill();
         } else {
-          ctx.fillStyle = 'rgba(255,255,255,0.28)';
-          ctx.fillRect(shoeLeft + 1.8, isRiding ? 8.8 : 10.8, 5.4, 1.3);
+          ctx.fillStyle = 'rgba(255, 250, 240, 0.36)';
+          ctx.fillRect(shoeLeft + 1.8, shoeTopY + 1.0, 4.8, 1.3);
         }
       }
       ctx.restore();
@@ -2939,33 +3174,47 @@ export function drawChibiCharacter(
     }
   }
 
-  // --- Cánh tay thon gọn ---
-  const drawSlenderArm = (ax: number, ay: number, angle: number, isFar = false, reachLen = 11.2) => {
+  // --- Cánh tay thon gọn cel-shading (ăn khớp trục vai shoulderY) ---
+  const armReachStanding = isMale ? 13.8 : 12.6;
+  const armPivotY = shoulderY + 2.2;
+  const drawSlenderArm = (ax: number, ay: number, angle: number, isFar = false, reachLen = armReachStanding) => {
     ctx.save();
     ctx.translate(ax, ay);
     ctx.rotate(angle);
-    const sleeveTop = pal.sleeveWide ? 5.6 : 5.0;
-    const sleeveBot = pal.sleeveWide ? 7.4 : 5.4;
+    const sleeveTop = pal.sleeveWide ? 5.6 : 4.8;
+    const sleeveBot = pal.sleeveWide ? 7.4 : 5.2;
     const sleeveLen = reachLen;
 
+    const traceSleeve = () => {
+      ctx.beginPath();
+      ctx.moveTo(-sleeveTop / 2, 0);
+      ctx.quadraticCurveTo(0, -2.0, sleeveTop / 2, 0);
+      ctx.lineTo(sleeveBot / 2, sleeveLen);
+      ctx.quadraticCurveTo(0, sleeveLen + 1.4, -sleeveBot / 2, sleeveLen);
+      ctx.closePath();
+    };
     ctx.fillStyle = isFar ? pal.topShade : pal.topMain;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(-sleeveTop / 2, 0);
-    ctx.quadraticCurveTo(0, -2.2, sleeveTop / 2, 0);
-    ctx.lineTo(sleeveBot / 2, sleeveLen);
-    ctx.quadraticCurveTo(0, sleeveLen + 1.4, -sleeveBot / 2, sleeveLen);
-    ctx.closePath();
+    traceSleeve();
     ctx.fill();
+    if (!isFar) {
+      ctx.save();
+      traceSleeve();
+      ctx.clip();
+      ctx.fillStyle = pal.topShade;
+      ctx.fillRect(-sleeveBot / 2 - 1, sleeveLen * 0.56, sleeveBot * 0.45 + 1, sleeveLen * 0.55);
+      ctx.restore();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE * 0.92;
+    traceSleeve();
     ctx.stroke();
 
     ctx.fillStyle = pal.topTrim;
     ctx.fillRect(-sleeveBot / 2 + 0.8, sleeveLen - 2.4, sleeveBot - 1.6, 2.0);
 
-    ctx.fillStyle = cfg.skinColor;
+    ctx.fillStyle = isFar ? shadeHex(cfg.skinColor, 0.90) : cfg.skinColor;
     ctx.beginPath();
-    ctx.ellipse(0, sleeveLen + 2.2, 2.8, 2.9, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, sleeveLen + 2.3, 2.7, 2.85, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
@@ -2980,8 +3229,8 @@ export function drawChibiCharacter(
         drawBentMotoArm(3.8, -32.2, 11.4, -29.2, isBike ? 18.4 : 17.6, isBike ? -33.2 : -34.2, true);
       }
     } else {
-      const backArmAngle = isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.36 - 0.08;
-      drawSlenderArm(3.0, -33.0, backArmAngle, true, 11.2);
+      const backArmAngle = isSeated ? -1.04 : hasTwoHand ? -0.55 : -stride * 0.38 - 0.08;
+      drawSlenderArm(2.8, armPivotY, backArmAngle, true, isSeated ? 11.2 : armReachStanding);
     }
   } else {
     const leftScreenAngle = hasTwoHand
@@ -2989,148 +3238,169 @@ export function drawChibiCharacter(
       : spriteDir === 'up'
         ? isRiding || isSeated
           ? 0.45
-          : 0.24 - stride * 0.26
+          : 0.20 - stride * 0.26
         : isRiding || isSeated
           ? 0.5
-          : 0.2 + stride * 0.26;
+          : 0.17 + stride * 0.26;
     const rightScreenAngle = hasTwoHand
       ? 0.35
       : spriteDir === 'up'
         ? isRiding || isSeated
           ? -0.45
-          : -0.24 + stride * 0.26
+          : -0.20 + stride * 0.26
         : isRiding || isSeated
           ? -0.5
           : emote === 'wave' || emote === 'cheer'
             ? waveAngle
-            : -0.2 - stride * 0.26;
-    const armOffset = isMale ? 11.4 : 10.4;
-    drawSlenderArm(-armOffset, -33.5, leftScreenAngle);
-    drawSlenderArm(armOffset, -33.5, rightScreenAngle);
+            : -0.17 - stride * 0.26;
+    const armOffset = isMale ? 10.8 : 9.6;
+    drawSlenderArm(-armOffset, armPivotY, leftScreenAngle, false, isSeated ? 11.2 : armReachStanding);
+    drawSlenderArm(armOffset, armPivotY, rightScreenAngle, false, isSeated ? 11.2 : armReachStanding);
   }
 
-  // --- Thân / Áo & Váy/Quần rời (HƯỚNG NGANG THU GỌN THON ĐÚNG PHỐI CẢNH 3/4-SIDE!) ---
+  // --- Thân / Áo & Váy/Quần rời (CEL-SHADING 2–3 TÔNG ẤM, KHÔNG GRADIENT 3D!) ---
   const isSide = spriteDir === 'side';
   const bodyCx = isSide ? -0.8 : 0;
-  const bodyGrad = cachedGradient(ctx, `body:${pal.topMain}:${pal.topShade}`, () => {
-    const g = ctx.createLinearGradient(0, -36, 0, -9);
-    g.addColorStop(0, pal.topMain);
-    g.addColorStop(1, pal.topShade);
-    return g;
-  });
-  ctx.fillStyle = bodyGrad;
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.55;
-  const shoulderHalf = isSide ? (isMale ? 7.6 : 6.9) : isMale ? 11.6 : 10.4;
-  const skirtHemHalf = isSide ? (isSeated ? 10.2 : 11.6) : isSeated ? 14 : 16.5;
+  ctx.lineWidth = LINE_OUTLINE;
+  const shoulderHalf = isSide ? (isMale ? 7.4 : 6.6) : isMale ? 10.8 : 9.6;
+  const skirtHemHalf = isSide ? (isSeated ? 10.0 : 11.4) : isSeated ? 13.8 : 15.8;
+  const skirtBottomY = isSeated ? -16 : useStandingRig ? -11.2 : -9.5;
+  const waistY = useStandingRig ? shoulderY + 15.2 : -22;
+
+  const fillTorsoCel = (traceFn: () => void, baseColor: string, shadeColor: string) => {
+    ctx.fillStyle = baseColor;
+    traceFn();
+    ctx.fill();
+    // Lớp bóng cel-shading 1 lớp ấm ở mép sau & gấu áo + vệt sáng vai nhỏ
+    ctx.save();
+    traceFn();
+    ctx.clip();
+    ctx.fillStyle = shadeColor;
+    if (isSide) {
+      ctx.fillRect(bodyCx - skirtHemHalf - 2, shoulderY - 3, skirtHemHalf * 0.72, 42);
+    } else {
+      ctx.fillRect(bodyCx + shoulderHalf * 0.42, shoulderY - 3, skirtHemHalf, 42);
+    }
+    ctx.fillRect(bodyCx - skirtHemHalf - 2, skirtBottomY - 4.2, skirtHemHalf * 2 + 4, 10);
+    // Highlight cel nhỏ gọn trên vai đón sáng
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.26)';
+    ctx.beginPath();
+    ctx.ellipse(bodyCx - shoulderHalf * 0.34, shoulderY + 3.2, shoulderHalf * 0.36, 2.2, -0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE;
+    traceFn();
+    ctx.stroke();
+  };
 
   if (wearSkirt) {
     // Phần áo & váy trên
-    ctx.beginPath();
-    ctx.moveTo(bodyCx - shoulderHalf, -35.5);
-    ctx.quadraticCurveTo(bodyCx, -37.2, bodyCx + shoulderHalf, -35.5);
-    ctx.quadraticCurveTo(
-      bodyCx + shoulderHalf + (isSide ? 1.8 : 1.5),
-      -24,
-      bodyCx + skirtHemHalf,
-      isSeated ? -16 : -9.5,
-    );
-    ctx.quadraticCurveTo(bodyCx, isSeated ? -12.5 : -6.8, bodyCx - skirtHemHalf, isSeated ? -16 : -9.5);
-    ctx.quadraticCurveTo(
-      bodyCx - shoulderHalf - (isSide ? 1.2 : 1.5),
-      -24,
-      bodyCx - shoulderHalf,
-      -35.5,
-    );
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const traceDress = () => {
+      ctx.beginPath();
+      ctx.moveTo(bodyCx - shoulderHalf, shoulderY);
+      ctx.quadraticCurveTo(bodyCx, shoulderY - 1.8, bodyCx + shoulderHalf, shoulderY);
+      ctx.quadraticCurveTo(
+        bodyCx + shoulderHalf + (isSide ? 1.8 : 1.5),
+        (shoulderY + skirtBottomY) * 0.5,
+        bodyCx + skirtHemHalf,
+        skirtBottomY,
+      );
+      ctx.quadraticCurveTo(bodyCx, skirtBottomY + (isSeated ? 3.5 : 2.6), bodyCx - skirtHemHalf, skirtBottomY);
+      ctx.quadraticCurveTo(
+        bodyCx - shoulderHalf - (isSide ? 1.2 : 1.5),
+        (shoulderY + skirtBottomY) * 0.5,
+        bodyCx - shoulderHalf,
+        shoulderY,
+      );
+      ctx.closePath();
+    };
+    fillTorsoCel(traceDress, pal.topMain, pal.topShade);
 
     // Nếu chọn chân váy rời (bottom !== 'match_top') -> phủ lớp chân váy tách màu rõ nét!
     if (bottomStyle !== 'match_top' && !isSeated) {
-      ctx.fillStyle = skirtColor;
-      ctx.beginPath();
-      ctx.moveTo(bodyCx - shoulderHalf - 0.4, -22);
-      ctx.lineTo(bodyCx + shoulderHalf + 0.4, -22);
-      ctx.lineTo(bodyCx + skirtHemHalf, -9.5);
-      ctx.quadraticCurveTo(bodyCx, -6.8, bodyCx - skirtHemHalf, -9.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      if (isPlaidSkirt) {
-        ctx.strokeStyle = 'rgba(255, 212, 82, 0.55)';
-        ctx.lineWidth = 1.1;
+      const traceSkirt = () => {
         ctx.beginPath();
-        ctx.moveTo(bodyCx - skirtHemHalf * 0.72, -15);
-        ctx.lineTo(bodyCx + skirtHemHalf * 0.72, -15);
-        ctx.moveTo(bodyCx - shoulderHalf * 0.45, -22);
-        ctx.lineTo(bodyCx - skirtHemHalf * 0.45, -9);
-        ctx.moveTo(bodyCx + shoulderHalf * 0.45, -22);
-        ctx.lineTo(bodyCx + skirtHemHalf * 0.45, -9);
+        ctx.moveTo(bodyCx - shoulderHalf - 0.4, waistY);
+        ctx.lineTo(bodyCx + shoulderHalf + 0.4, waistY);
+        ctx.lineTo(bodyCx + skirtHemHalf, skirtBottomY);
+        ctx.quadraticCurveTo(bodyCx, skirtBottomY + 2.6, bodyCx - skirtHemHalf, skirtBottomY);
+        ctx.closePath();
+      };
+      fillTorsoCel(traceSkirt, skirtColor, shadeHex(skirtColor, 0.86));
+      if (isPlaidSkirt) {
+        ctx.strokeStyle = 'rgba(246, 204, 99, 0.60)';
+        ctx.lineWidth = 1.15;
+        ctx.beginPath();
+        ctx.moveTo(bodyCx - skirtHemHalf * 0.72, (waistY + skirtBottomY) * 0.5);
+        ctx.lineTo(bodyCx + skirtHemHalf * 0.72, (waistY + skirtBottomY) * 0.5);
+        ctx.moveTo(bodyCx - shoulderHalf * 0.45, waistY);
+        ctx.lineTo(bodyCx - skirtHemHalf * 0.45, skirtBottomY + 0.5);
+        ctx.moveTo(bodyCx + shoulderHalf * 0.45, waistY);
+        ctx.lineTo(bodyCx + skirtHemHalf * 0.45, skirtBottomY + 0.5);
         ctx.stroke();
       }
     }
 
     if (!isSeated) {
       ctx.strokeStyle = INK_SOFT;
-      ctx.lineWidth = 1.0;
+      ctx.lineWidth = 1.1;
       ctx.beginPath();
-      ctx.moveTo(bodyCx - shoulderHalf * 0.45, -22);
-      ctx.lineTo(bodyCx - skirtHemHalf * 0.48, -9.5);
-      ctx.moveTo(bodyCx + shoulderHalf * 0.45, -22);
-      ctx.lineTo(bodyCx + skirtHemHalf * 0.48, -9.5);
+      ctx.moveTo(bodyCx - shoulderHalf * 0.45, waistY);
+      ctx.lineTo(bodyCx - skirtHemHalf * 0.48, skirtBottomY);
+      ctx.moveTo(bodyCx + shoulderHalf * 0.45, waistY);
+      ctx.lineTo(bodyCx + skirtHemHalf * 0.48, skirtBottomY);
       ctx.stroke();
       ctx.strokeStyle = bottomStyle !== 'match_top' ? skirtTrim : pal.topTrim;
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 1.85;
       ctx.beginPath();
-      ctx.moveTo(bodyCx - skirtHemHalf + 1.8, -10.8);
-      ctx.quadraticCurveTo(bodyCx, -8.3, bodyCx + skirtHemHalf - 1.8, -10.8);
+      ctx.moveTo(bodyCx - skirtHemHalf + 1.8, skirtBottomY - 1.3);
+      ctx.quadraticCurveTo(bodyCx, skirtBottomY + 1.2, bodyCx + skirtHemHalf - 1.8, skirtBottomY - 1.3);
       ctx.stroke();
       ctx.strokeStyle = INK;
-      ctx.lineWidth = 1.55;
+      ctx.lineWidth = LINE_OUTLINE;
     }
   } else {
     const isLongMaleRobe = isMale && bottomStyle === 'match_top' && (pal.isHanfu || pal.isQipao || pal.isRoyal);
-    const bodyH = isLongMaleRobe && !isSeated ? 24.5 : 19.5;
-    ctx.beginPath();
-    ctx.moveTo(bodyCx - shoulderHalf, -35.5);
-    ctx.quadraticCurveTo(bodyCx, -37.2, bodyCx + shoulderHalf, -35.5);
-    ctx.lineTo(bodyCx + shoulderHalf - 0.5, -35.5 + bodyH);
-    ctx.quadraticCurveTo(bodyCx, -35.5 + bodyH + 2.2, bodyCx - (shoulderHalf - 0.5), -35.5 + bodyH);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    const bodyH = isLongMaleRobe && !isSeated ? (useStandingRig ? 27.5 : 24.5) : useStandingRig ? 22.8 : 19.5;
+    const traceShirt = () => {
+      ctx.beginPath();
+      ctx.moveTo(bodyCx - shoulderHalf, shoulderY);
+      ctx.quadraticCurveTo(bodyCx, shoulderY - 1.8, bodyCx + shoulderHalf, shoulderY);
+      ctx.lineTo(bodyCx + shoulderHalf - 0.4, shoulderY + bodyH);
+      ctx.quadraticCurveTo(bodyCx, shoulderY + bodyH + 2.2, bodyCx - (shoulderHalf - 0.4), shoulderY + bodyH);
+      ctx.closePath();
+    };
+    fillTorsoCel(traceShirt, pal.topMain, pal.topShade);
 
     if (!isSeated && !isLongMaleRobe) {
+      const hipY = shoulderY + bodyH - 3.0;
+      const hipH = isShorts ? 6.5 : 8.2;
       ctx.fillStyle = bottomColor;
-      roundRectPath(
-        ctx,
-        bodyCx - (shoulderHalf - 0.6),
-        -19.5,
-        (shoulderHalf - 0.6) * 2,
-        isShorts ? 6.5 : 8.2,
-        3.2,
-      );
+      roundRectPath(ctx, bodyCx - (shoulderHalf - 0.5), hipY, (shoulderHalf - 0.5) * 2, hipH, 3.2);
       ctx.fill();
       ctx.stroke();
       if (bottomStyle === 'cargo_black') {
-        ctx.fillStyle = '#4B5068';
+        ctx.fillStyle = '#575B70';
         if (isSide) {
-          ctx.fillRect(bodyCx - 2, -17.5, 4.2, 4);
+          ctx.fillRect(bodyCx - 2, hipY + 2.0, 4.2, 4);
         } else {
-          ctx.fillRect(-9, -17.5, 4, 4);
-          ctx.fillRect(5, -17.5, 4, 4);
+          ctx.fillRect(-8.5, hipY + 2.0, 3.8, 4);
+          ctx.fillRect(4.7, hipY + 2.0, 3.8, 4);
         }
       }
     } else if (isLongMaleRobe && !isSeated) {
       ctx.fillStyle = bottomColor;
-      ctx.fillRect(bodyCx + (isSide ? 1.5 : -2.4), -18, isSide ? 3.5 : 4.8, 7);
+      ctx.fillRect(bodyCx + (isSide ? 1.5 : -2.4), legTopY - 2.5, isSide ? 3.5 : 4.8, 7);
     }
   }
 
-  // Chi tiết trang trí 14 loại áo (hướng `side` dịch tâm chi tiết về mép ngực trước cho tự nhiên!)
+  // Chi tiết trang trí 20 loại áo (tự động bám theo trục vai `detailShiftY`!)
   if (spriteDir !== 'up') {
-    const detailCx = isSide ? bodyCx + 3.2 : 0;
+    ctx.save();
+    if (detailShiftY !== 0) ctx.translate(0, detailShiftY);
+    const detailCx = isSide ? bodyCx + 3.0 : 0;
     if (pal.isHanfu) {
       ctx.strokeStyle = pal.topTrim;
       ctx.lineWidth = 2.0;
@@ -3139,125 +3409,126 @@ export function drawChibiCharacter(
         ctx.moveTo(bodyCx + 0.5, -35.2);
         ctx.lineTo(bodyCx + shoulderHalf - 0.4, -26.5);
       } else {
-        ctx.moveTo(-5.5, -35);
-        ctx.lineTo(3.8, -26);
-        ctx.moveTo(5.5, -35);
-        ctx.lineTo(-1.5, -28);
+        ctx.moveTo(-5.2, -35);
+        ctx.lineTo(3.6, -26);
+        ctx.moveTo(5.2, -35);
+        ctx.lineTo(-1.4, -28);
       }
       ctx.stroke();
       ctx.fillStyle =
         pal.isRoyal
-          ? '#FFD046'
+          ? '#F6CC63'
           : cfg.outfit === 'hanfu_sakura'
-            ? '#EE5270'
+            ? '#DF5B72'
             : cfg.outfit === 'kimono_indigo'
-              ? '#EE5270'
-              : '#327EB8';
-      ctx.fillRect(bodyCx - (shoulderHalf - 0.2), -25.5, (shoulderHalf - 0.2) * 2, 3.6);
-      ctx.fillStyle = '#FFE066';
+              ? '#DF5B72'
+              : '#4682B4';
+      ctx.fillRect(bodyCx - (shoulderHalf - 0.2), -24.5, (shoulderHalf - 0.2) * 2, 3.6);
+      ctx.fillStyle = '#F7D774';
       ctx.beginPath();
-      ctx.arc(detailCx, -23.6, 2.1, 0, Math.PI * 2);
+      ctx.arc(detailCx, -22.6, 2.1, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#EE5270';
+      ctx.strokeStyle = '#DF5B72';
       ctx.lineWidth = 1.35;
       ctx.beginPath();
-      ctx.moveTo(detailCx, -21.4);
-      ctx.lineTo(detailCx, -15.2);
+      ctx.moveTo(detailCx, -20.4);
+      ctx.lineTo(detailCx, -14.5);
       ctx.stroke();
     } else if (pal.isQipao || pal.isTang) {
       ctx.strokeStyle = pal.topTrim;
       ctx.lineWidth = 1.65;
-      for (const ky of [-31.5, -27, -22.5]) {
+      for (const ky of [-31.2, -26.5, -21.8]) {
         ctx.beginPath();
-        ctx.moveTo(detailCx - (isSide ? 1.8 : 3.4), ky);
-        ctx.lineTo(detailCx + (isSide ? 2.4 : 3.4), ky);
+        ctx.moveTo(detailCx - (isSide ? 1.8 : 3.2), ky);
+        ctx.lineTo(detailCx + (isSide ? 2.2 : 3.2), ky);
         ctx.stroke();
       }
     } else if (cfg.outfit === 'school_navy' || cfg.outfit === 'blazer_cream') {
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#FFF9F0';
       ctx.beginPath();
       if (isSide) {
         ctx.moveTo(bodyCx + 1.2, -35.2);
         ctx.lineTo(bodyCx + shoulderHalf - 0.2, -35.2);
         ctx.lineTo(bodyCx + shoulderHalf - 0.6, -25.5);
       } else {
-        ctx.moveTo(-4.8, -35.2);
-        ctx.lineTo(4.8, -35.2);
+        ctx.moveTo(-4.6, -35.2);
+        ctx.lineTo(4.6, -35.2);
         ctx.lineTo(0, -24.5);
       }
       ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = '#EE5270';
+      ctx.fillStyle = '#DF566B';
       if (isMale) {
         ctx.beginPath();
-        ctx.moveTo(detailCx - 1.6, -34.5);
-        ctx.lineTo(detailCx + 1.6, -34.5);
-        ctx.lineTo(detailCx + 2.0, -24.5);
+        ctx.moveTo(detailCx - 1.5, -34.5);
+        ctx.lineTo(detailCx + 1.5, -34.5);
+        ctx.lineTo(detailCx + 1.9, -24.5);
         ctx.lineTo(detailCx, -21.8);
-        ctx.lineTo(detailCx - 2.0, -24.5);
+        ctx.lineTo(detailCx - 1.9, -24.5);
         ctx.closePath();
         ctx.fill();
       } else {
         ctx.beginPath();
-        ctx.moveTo(detailCx - (isSide ? 2.4 : 4.8), -34.5);
-        ctx.lineTo(detailCx + (isSide ? 2.6 : 4.8), -34.5);
+        ctx.moveTo(detailCx - (isSide ? 2.4 : 4.5), -34.5);
+        ctx.lineTo(detailCx + (isSide ? 2.5 : 4.5), -34.5);
         ctx.lineTo(detailCx + (isSide ? 0.6 : 0), -28.5);
         ctx.closePath();
         ctx.fill();
       }
       if (!isSide) {
-        ctx.fillStyle = '#FFD046';
+        ctx.fillStyle = '#F6CC63';
         ctx.beginPath();
-        ctx.arc(5.5, -28, 1.8, 0, Math.PI * 2);
+        ctx.arc(5.2, -28, 1.7, 0, Math.PI * 2);
         ctx.fill();
       }
     } else if (cfg.outfit === 'hoodie_panda') {
-      ctx.fillStyle = '#2E283A';
-      roundRectPath(ctx, detailCx - (isSide ? 3.5 : 6), -27, isSide ? 7 : 12, 7, 3);
+      ctx.fillStyle = '#403442';
+      roundRectPath(ctx, detailCx - (isSide ? 3.4 : 5.6), -26.5, isSide ? 6.8 : 11.2, 6.8, 3);
       ctx.fill();
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = '#FFF9F0';
       ctx.beginPath();
-      ctx.arc(detailCx - 1.6, -24, 1.2, 0, Math.PI * 2);
-      ctx.arc(detailCx + 1.8, -24, 1.2, 0, Math.PI * 2);
+      ctx.arc(detailCx - 1.5, -23.5, 1.15, 0, Math.PI * 2);
+      ctx.arc(detailCx + 1.7, -23.5, 1.15, 0, Math.PI * 2);
       ctx.fill();
     } else if (cfg.outfit === 'sweater_bear') {
       ctx.fillStyle = '#8F5834';
       ctx.beginPath();
-      ctx.arc(detailCx, -27, isSide ? 3.4 : 4.5, 0, Math.PI * 2);
-      ctx.arc(detailCx - 2.6, -30.5, 1.5, 0, Math.PI * 2);
-      ctx.arc(detailCx + 2.6, -30.5, 1.5, 0, Math.PI * 2);
+      ctx.arc(detailCx, -26.5, isSide ? 3.2 : 4.2, 0, Math.PI * 2);
+      ctx.arc(detailCx - 2.4, -29.8, 1.4, 0, Math.PI * 2);
+      ctx.arc(detailCx + 2.4, -29.8, 1.4, 0, Math.PI * 2);
       ctx.fill();
     } else if (pal.isCyber) {
-      ctx.strokeStyle = '#3DF2D0';
+      ctx.strokeStyle = '#5CE0C6';
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       if (isSide) {
         ctx.moveTo(bodyCx, -34.5);
         ctx.lineTo(bodyCx + shoulderHalf - 0.8, -27.5);
       } else {
-        ctx.moveTo(-6.8, -34.5);
+        ctx.moveTo(-6.2, -34.5);
         ctx.lineTo(0, -27.5);
-        ctx.lineTo(6.8, -34.5);
+        ctx.lineTo(6.2, -34.5);
       }
       ctx.stroke();
-      ctx.fillStyle = '#3DF2D0';
-      ctx.fillRect(bodyCx - (shoulderHalf - 1), -21.5, (shoulderHalf - 1) * 2, 2.2);
+      ctx.fillStyle = '#5CE0C6';
+      ctx.fillRect(bodyCx - (shoulderHalf - 1), -20.5, (shoulderHalf - 1) * 2, 2.2);
     } else {
       ctx.fillStyle = pal.topTrim;
-      ctx.fillRect(bodyCx - (shoulderHalf - 0.8), -21.5, (shoulderHalf - 0.8) * 2, 2.6);
+      ctx.fillRect(bodyCx - (shoulderHalf - 0.8), -20.5, (shoulderHalf - 0.8) * 2, 2.6);
       if (cfg.outfit === 'street_pink' && !isSide) {
-        ctx.strokeStyle = '#FFFFFF';
+        ctx.strokeStyle = '#FFF8F0';
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(-3, -34.5);
-        ctx.lineTo(-3, -26);
-        ctx.moveTo(3, -34.5);
-        ctx.lineTo(3, -26);
+        ctx.moveTo(-2.8, -34.5);
+        ctx.lineTo(-2.8, -26);
+        ctx.moveTo(2.8, -34.5);
+        ctx.lineTo(2.8, -26);
         ctx.stroke();
       }
     }
+    ctx.restore();
     ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.55;
+    ctx.lineWidth = LINE_OUTLINE;
   }
 
   if (spriteDir === 'side') {
@@ -3274,116 +3545,160 @@ export function drawChibiCharacter(
             ? waveAngle
             : holdingProp
               ? -0.46 + stride * 0.1
-              : stride * 0.36;
-      drawSlenderArm(-2.0, -33.0, frontArmAngle, false, 11.2);
+              : stride * 0.38;
+      drawSlenderArm(-1.8, armPivotY, frontArmAngle, false, isSeated ? 11.2 : armReachStanding);
     }
   }
 
-  // Cổ nối
-  ctx.fillStyle = shadeHex(cfg.skinColor, 0.93);
-  ctx.fillRect(isSide ? -3.6 : -3.2, -39.2, 6.2, 4.6);
-
-  // === ĐẦU & GƯƠNG MẶT ===
+  // Cổ nối rõ trục `headAnchor` + bóng cel-shading hình cung tròn dưới cằm (giống hệt ảnh mẫu `khuon/`!)
+  const neckW = isSide ? 6.4 : 6.8;
+  const neckTopY = headAnchorY - 1.5;
+  const neckBotY = shoulderY + 1.4;
+  const neckLeftX = (isSide ? -3.4 : -neckW / 2) + headAnchorX * 0.4;
+  ctx.fillStyle = cfg.skinColor;
+  ctx.fillRect(neckLeftX, neckTopY, neckW, neckBotY - neckTopY);
+  // Bóng đổ sắc cạnh từ cằm xuống cổ (1 lớp cel-shading ấm)
+  ctx.fillStyle = shadeHex(cfg.skinColor, 0.85);
+  ctx.beginPath();
+  ctx.ellipse(neckLeftX + neckW / 2, neckTopY + 1.8, neckW * 0.52, 2.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Viền 2 bên cổ bằng #352832 sắc nét
   ctx.strokeStyle = INK;
-  ctx.lineWidth = 1.55;
+  ctx.lineWidth = LINE_OUTLINE * 0.85;
+  ctx.beginPath();
+  ctx.moveTo(neckLeftX, neckTopY + 0.8);
+  ctx.lineTo(neckLeftX, neckBotY - 0.5);
+  ctx.moveTo(neckLeftX + neckW, neckTopY + 0.8);
+  ctx.lineTo(neckLeftX + neckW, neckBotY - 0.5);
+  ctx.stroke();
 
-  if (spriteDir === 'side') {
-    // Khung đầu Chibi 3/4-Profile chuẩn studio: vòm gáy tròn, trán mềm, gờ mũi nhỏ xinh, má bầu & cằm gọn!
-    const traceSideHead = () => {
+  // === ĐẦU & GƯƠNG MẶT (ĐỒNG KHỐI TRÊN TRỤC CỔ `headAnchor` — TỈ LỆ NAM 43.1% / NỮ 45.7%) ===
+  withHeadAnchor(() => {
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = LINE_OUTLINE;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+
+    if (spriteDir === 'side') {
+      // Khung đầu Chibi góc Ngang chuẩn `khuon_nu_ngang.webp`: vòm gáy tròn đầy, trán mượt, má bầu dễ thương & cằm gọn
+      const traceSideHead = () => {
+        ctx.beginPath();
+        ctx.moveTo(-1.5, -76.2);
+        ctx.bezierCurveTo(12.2, -76.2, 18.8, -68.0, 18.5, -55.8);
+        ctx.quadraticCurveTo(18.2, -51.8, 19.6, -48.2);
+        ctx.quadraticCurveTo(20.0, -45.6, 18.4, -43.0);
+        ctx.bezierCurveTo(17.2, -38.8, 12.2, -36.2, 2.0, -36.2);
+        ctx.bezierCurveTo(-12.0, -36.2, -20.8, -43.5, -21.2, -54.6);
+        ctx.bezierCurveTo(-21.8, -66.8, -14.8, -76.2, -1.5, -76.2);
+        ctx.closePath();
+      };
+
+      ctx.fillStyle = cfg.skinColor;
+      traceSideHead();
+      ctx.fill();
+
+      // Cel-shading 1 lớp ấm dọc gáy & dưới cằm (y hệt khối bóng trong `khuon_nu_ngang.webp`!)
+      ctx.save();
+      traceSideHead();
+      ctx.clip();
+      ctx.fillStyle = shadeHex(cfg.skinColor, 0.89);
       ctx.beginPath();
-      ctx.moveTo(-1.5, -76.2);
-      // Đỉnh trán & sống trán hướng về bên phải (+x)
-      ctx.bezierCurveTo(11.8, -76.2, 18.6, -68.2, 18.4, -56.2);
-      // Đường hõm mắt nhẹ -> gờ mũi chibi nhỏ nhắn dễ thương ở (+19.4, -48.6)
-      ctx.quadraticCurveTo(18.2, -52.0, 19.4, -48.6);
-      // Dưới mũi uốn vào nhẹ -> má bầu & cằm mềm
-      ctx.quadraticCurveTo(18.3, -46.3, 18.0, -44.2);
-      ctx.bezierCurveTo(17.4, -39.4, 12.4, -36.4, 2.2, -36.4);
-      // Đường quai hàm & gáy tròn mềm phía sau (-x)
-      ctx.bezierCurveTo(-11.8, -36.5, -20.5, -44.2, -21.0, -54.8);
-      ctx.bezierCurveTo(-21.6, -66.8, -14.8, -76.2, -1.5, -76.2);
+      ctx.moveTo(-22, -62);
+      ctx.bezierCurveTo(-17, -48, -8, -42, 4, -39.5);
+      ctx.quadraticCurveTo(14, -38.0, 21, -40);
+      ctx.lineTo(22, -33);
+      ctx.lineTo(-24, -33);
       ctx.closePath();
-    };
+      ctx.fill();
+      ctx.restore();
 
-    ctx.fillStyle = cfg.skinColor;
-    traceSideHead();
-    ctx.fill();
+      // Viền chuẩn #352832 đều, bo tròn
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = LINE_OUTLINE;
+      traceSideHead();
+      ctx.stroke();
 
-    // Bóng cel-shading 2 tông mảnh dưới cằm & gáy (clip theo đầu, sau đó trace lại đầu trước khi stroke!)
-    ctx.save();
-    traceSideHead();
-    ctx.clip();
-    ctx.fillStyle = shadeHex(cfg.skinColor, 0.93);
-    ctx.beginPath();
-    ctx.ellipse(-1.5, -35.2, 19, 6.2, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
+      // Tai xinh đặt đúng lớp trên nền đầu
+      ctx.fillStyle = cfg.skinColor;
+      ctx.beginPath();
+      ctx.arc(-5.0, -48.0, 3.3, Math.PI * 0.45, Math.PI * 1.58);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = shadeHex(cfg.skinColor, 0.78);
+      ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.arc(-5.2, -48.0, 1.5, Math.PI * 0.65, Math.PI * 1.48);
+      ctx.stroke();
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = LINE_OUTLINE;
+    } else {
+      // Khung đầu Chibi Trước/Sau chuẩn `khuon_nam_truoc.webp` & `khuon_nu_truoc.webp`:
+      // Trán cao tròn + 2 bên má bầu chibi phúng phính nhẹ + cằm bo mượt (KHÔNG gradient 3D!)
+      const traceFrontHead = () => {
+        ctx.beginPath();
+        ctx.moveTo(0, -76.2);
+        ctx.bezierCurveTo(15.6, -76.2, 22.0, -66.8, 21.2, -55.0);
+        // Má bầu chibi đặc trưng từ khuôn duyệt
+        ctx.bezierCurveTo(22.0, -46.8, 17.8, -38.8, 8.6, -36.8);
+        ctx.quadraticCurveTo(0, -35.6, -8.6, -36.8);
+        ctx.bezierCurveTo(-17.8, -38.8, -22.0, -46.8, -21.2, -55.0);
+        ctx.bezierCurveTo(-22.0, -66.8, -15.6, -76.2, 0, -76.2);
+        ctx.closePath();
+      };
 
-    // Viền chuẩn #3B2A2E sắc nét bao trọn khuôn mặt nghiêng
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.55;
-    traceSideHead();
-    ctx.stroke();
+      ctx.fillStyle = cfg.skinColor;
+      traceFrontHead();
+      ctx.fill();
 
-    // Tai xinh đặt ĐÚNG LỚP PHÍA TRÊN NỀN ĐẦU (x = -5.0, y = -48.0) hở cạnh má + nét vành tai trong!
-    ctx.fillStyle = cfg.skinColor;
-    ctx.beginPath();
-    ctx.arc(-5.0, -48.0, 3.3, Math.PI * 0.45, Math.PI * 1.58);
-    ctx.fill();
-    ctx.stroke();
-    ctx.strokeStyle = shadeHex(cfg.skinColor, 0.78);
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.arc(-5.2, -48.0, 1.5, Math.PI * 0.65, Math.PI * 1.48);
-    ctx.stroke();
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 1.55;
-  } else {
-    const headGrad = cachedGradient(ctx, `head:${cfg.skinColor}`, () => {
-      const g = ctx.createRadialGradient(-5, -63, 4, 0, -54, 24);
-      g.addColorStop(0, cfg.skinColor);
-      g.addColorStop(0.82, cfg.skinColor);
-      g.addColorStop(1, shadeHex(cfg.skinColor, 0.94));
-      return g;
-    });
-    ctx.fillStyle = headGrad;
-    ctx.beginPath();
-    ctx.moveTo(0, -76.2);
-    ctx.bezierCurveTo(15.5, -76.2, 21.8, -66.8, 21.0, -54.5);
-    ctx.bezierCurveTo(20.4, -44.2, 11.8, -36.5, 0, -36.2);
-    ctx.bezierCurveTo(-11.8, -36.5, -20.4, -44.2, -21.0, -54.5);
-    ctx.bezierCurveTo(-21.8, -66.8, -15.5, -76.2, 0, -76.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
+      // Cel-shading 1 lớp ấm sát viền cằm dưới (clip sạch bên trong khuôn đầu)
+      ctx.save();
+      traceFrontHead();
+      ctx.clip();
+      ctx.fillStyle = shadeHex(cfg.skinColor, 0.90);
+      ctx.beginPath();
+      ctx.ellipse(0, -34.6, 20.5, 4.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
 
-  drawFace(ctx, cfg, spriteDir, t, emote);
-  drawGlasses(ctx, cfg.glasses, spriteDir);
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = LINE_OUTLINE;
+      traceFrontHead();
+      ctx.stroke();
+    }
 
-  if (spriteDir === 'up') {
-    drawHairBack(ctx, cfg, spriteDir, t);
-  } else {
-    drawHairFront(ctx, cfg, spriteDir);
-  }
+    drawFace(ctx, cfg, spriteDir, t, emote);
+    drawGlasses(ctx, cfg.glasses, spriteDir);
 
-  drawHat(ctx, cfg.hat, spriteDir);
+    if (spriteDir === 'up') {
+      drawHairBack(ctx, cfg, spriteDir, t);
+    } else {
+      drawHairFront(ctx, cfg, spriteDir);
+    }
+
+    drawHat(ctx, cfg.hat, spriteDir);
+  });
 
   // Khi quay Sau: Phụ kiện lưng (Cánh / Balo / Kiếm lưng) nằm trên lưng
   if (spriteDir === 'up') {
+    ctx.save();
+    if (detailShiftY !== 0) ctx.translate(0, detailShiftY * 0.65);
     drawWings(ctx, cfg.wing, spriteDir, t);
+    ctx.restore();
   }
 
   // Đồ cầm tay cho hướng Trước & Ngang (hướng Ngang đặt khớp bàn tay vươn trước!)
   if (spriteDir !== 'up' && !opts.hideProp && !isVehiclePose) {
     if (hasTwoHand) {
+      ctx.save();
+      if (detailShiftY !== 0) ctx.translate(0, detailShiftY * 0.55);
       drawTwoHandProp(ctx, twoHandProp, spriteDir);
+      ctx.restore();
     } else {
       if (cfg.prop !== 'none') {
-        drawLeftProp(ctx, cfg.prop, spriteDir === 'side' ? 8.2 : 16.5, -21.2, false);
+        drawLeftProp(ctx, cfg.prop, spriteDir === 'side' ? 8.2 : 15.8, handPropY, false);
       }
       if (rightProp !== 'none') {
-        drawRightProp(ctx, rightProp, spriteDir === 'side' ? -6.5 : -16.5, -20.5, false);
+        drawRightProp(ctx, rightProp, spriteDir === 'side' ? -6.5 : -15.8, handPropY, false);
       }
     }
   }
@@ -3413,36 +3728,73 @@ export function drawPetBao(
     syncToVehicle?: boolean;
     /** Góc nghiêng nhẹ (rad) — dùng để gấu trúc nghiêng nhẹ áp vào lưng người lái khi ngồi yên sau */
     tiltRad?: number;
+    /** Trạng thái sinh động của Linh Thú: theo chủ / tự dạo chơi / ngồi nghỉ / vui vẻ nhảy mừng */
+    mood?: 'idle' | 'follow' | 'wander' | 'sit' | 'happy';
   },
 ) {
   const { spriteDir, flipX } = facingToSpriteDir(opts.dir);
   const species: PetSpecies = opts.species ?? 'panda';
   const scale = opts.scale ?? 1;
   const t = opts.time;
-  const bob = opts.syncToVehicle && !opts.onCloud
-    ? 0
-    : opts.onCloud
-      ? Math.sin(t * 4.5) * 4
-      : species === 'dragon'
-        ? -4 + Math.sin(t * 5) * 3.5
-        : opts.walking
-          ? -Math.abs(Math.sin(t * 12)) * 4
-          : Math.sin(t * 3.5) * 1.1;
+  const mood = opts.mood ?? (opts.walking ? 'follow' : 'idle');
+
+  // Hoạt ảnh nén-giãn (squash & stretch) & nghiêng thân mượt thay vì nhảy cứng lên xuống tại chỗ!
+  let bob = 0;
+  let sxAnim = 1;
+  let syAnim = 1;
+  let swayRot = 0;
+  if (opts.syncToVehicle && !opts.onCloud) {
+    bob = 0;
+  } else if (opts.onCloud) {
+    bob = Math.sin(t * 4.5) * 4;
+  } else if (species === 'dragon') {
+    bob = -5 + Math.sin(t * 4.8) * 3.5;
+    swayRot = Math.sin(t * 3.2) * 0.05;
+  } else if (mood === 'happy') {
+    const hop = Math.abs(Math.sin(t * 10.5));
+    bob = -hop * 9;
+    sxAnim = 1 + (0.5 - hop) * 0.16;
+    syAnim = 1 - (0.5 - hop) * 0.18;
+    swayRot = Math.sin(t * 10.5) * 0.12;
+  } else if (opts.walking || mood === 'follow' || mood === 'wander') {
+    const stride = Math.sin(t * 10.5);
+    const hop = Math.abs(stride);
+    bob = -hop * 3.6;
+    sxAnim = 1 + (0.4 - hop) * 0.11;
+    syAnim = 1 - (0.4 - hop) * 0.11;
+    swayRot = stride * 0.09;
+  } else if (mood === 'sit') {
+    // Ngồi nghỉ thư giãn: nén thấp nhẹ nhàng, thở đều, KHÔNG nhảy tưng tưng!
+    const breath = Math.sin(t * 2.1);
+    bob = 2.2;
+    sxAnim = 1.07 + breath * 0.025;
+    syAnim = 0.89 - breath * 0.025;
+  } else {
+    // Đứng nghỉ tự nhiên: chỉ thở nhẹ + lắc nhẹ tinh tế, KHÔNG nhảy tại chỗ!
+    const breath = Math.sin(t * 2.6);
+    bob = 0;
+    sxAnim = 1 - breath * 0.028;
+    syAnim = 1 + breath * 0.032;
+    swayRot = Math.sin(t * 1.4) * 0.025;
+  }
 
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
 
   if (!opts.hideShadow) {
-    ctx.fillStyle = 'rgba(31, 27, 46, 0.16)';
+    const shadowStretch = Math.max(0.76, 1 + bob * 0.022);
+    ctx.fillStyle = 'rgba(31, 27, 46, 0.18)';
     ctx.beginPath();
-    ctx.ellipse(0, 1, 13, 4.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, 13.5 * shadowStretch, 4.6 * shadowStretch, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
   ctx.translate(0, bob);
   if (opts.tiltRad) ctx.rotate(opts.tiltRad);
   if (flipX) ctx.scale(-1, 1);
+  if (swayRot) ctx.rotate(swayRot);
+  ctx.scale(sxAnim, syAnim);
 
   if (opts.onCloud) {
     ctx.fillStyle = '#FFFFFF';
@@ -3457,6 +3809,30 @@ export function drawPetBao(
     ctx.translate(0, -6);
   }
 
+  // Ưu tiên sprite minh họa V4 trong suốt (`public/pets/pet_<species>.png/.webp`) nếu đã có file
+  if (drawPetSpriteIfAvailable(ctx, species, 46)) {
+    // Biểu cảm nhỏ lơ lửng khi nghỉ ngơi hoặc vui vẻ để linh thú sinh động
+    if (mood === 'sit' && !opts.syncToVehicle) {
+      ctx.save();
+      if (flipX) ctx.scale(-1, 1);
+      ctx.font = '800 10px "Baloo 2", sans-serif';
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.85)';
+      const floatZ = (t * 12) % 14;
+      ctx.globalAlpha = Math.max(0.2, 1 - floatZ / 14);
+      ctx.fillText('z', 14, -38 - floatZ);
+      ctx.restore();
+    } else if (mood === 'happy' && !opts.syncToVehicle) {
+      ctx.save();
+      if (flipX) ctx.scale(-1, 1);
+      ctx.font = '900 11px sans-serif';
+      ctx.fillStyle = '#FF5C8A';
+      ctx.fillText('♥', 12, -40 - Math.abs(Math.sin(t * 8)) * 6);
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.6;
   ctx.lineJoin = 'round';
@@ -3468,9 +3844,19 @@ export function drawPetBao(
         ? { body: '#F5B351', belly: '#FFFFFF', limb: '#FFFFFF', earOut: '#F5B351', earIn: '#FFD0DC' }
         : species === 'cat'
           ? { body: '#FFFDF8', belly: '#FFF6E8', limb: '#F2A354', earOut: '#F2A354', earIn: '#FFC2D1' }
-          : species === 'dragon'
-            ? { body: '#2AC99C', belly: '#FFF4C2', limb: '#1FA37E', earOut: '#FFD046', earIn: '#FFE999' }
-            : { body: '#FFFFFF', belly: '#FFFFFF', limb: '#2E283A', earOut: '#2E283A', earIn: '#2E283A' };
+          : species === 'rabbit'
+            ? { body: '#FFFDFB', belly: '#FFF2F6', limb: '#FFE8F0', earOut: '#FFFDFB', earIn: '#FFAEC9' }
+            : species === 'duck'
+              ? { body: '#FFE055', belly: '#FFF6B8', limb: '#F58A28', earOut: '#FFE055', earIn: '#F58A28' }
+              : species === 'parrot'
+                ? { body: '#2ECC71', belly: '#FFF29C', limb: '#F59E0B', earOut: '#EF4444', earIn: '#3B82F6' }
+                : species === 'turtle'
+                  ? { body: '#7BD389', belly: '#E8F7B2', limb: '#5CB874', earOut: '#2E7D5B', earIn: '#469D73' }
+                  : species === 'hamster'
+                    ? { body: '#F6C68B', belly: '#FFF8EB', limb: '#FFE5C4', earOut: '#E8A866', earIn: '#FFC2D1' }
+                    : species === 'dragon'
+                      ? { body: '#2AC99C', belly: '#FFF4C2', limb: '#1FA37E', earOut: '#FFD046', earIn: '#FFE999' }
+                      : { body: '#FFFFFF', belly: '#FFFFFF', limb: '#2E283A', earOut: '#2E283A', earIn: '#2E283A' };
 
   const wag = Math.sin(t * 7) * 0.25;
   if (species === 'fox') {
@@ -3487,19 +3873,38 @@ export function drawPetBao(
     ctx.arc(-13, -5, 3.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-  } else if (species === 'dragon') {
-    const flap = Math.sin(t * 11) * 0.25;
+  } else if (species === 'dragon' || species === 'parrot') {
+    const flap = Math.sin(t * 11) * 0.28;
     for (const side of [-1, 1]) {
       ctx.save();
-      ctx.translate(side * 9, -16);
-      ctx.rotate(side * (-0.35 + flap));
-      ctx.fillStyle = '#8CF5D5';
+      ctx.translate(side * 9, -15);
+      ctx.rotate(side * (-0.32 + flap));
+      ctx.fillStyle = species === 'parrot' ? (side === 1 ? '#3B82F6' : '#EF4444') : '#8CF5D5';
       ctx.beginPath();
       ctx.ellipse(side * 6, -3, 7, 4, side * 0.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
+  } else if (species === 'turtle') {
+    ctx.save();
+    ctx.fillStyle = '#2E7D5B';
+    ctx.beginPath();
+    ctx.ellipse(-2, -14, 13, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#4FB286';
+    ctx.beginPath();
+    ctx.ellipse(-2, -14, 7.5, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  } else if (species === 'rabbit') {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(-11, -10, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   } else if (species === 'cat') {
     ctx.save();
     ctx.translate(-10, -9);
@@ -3552,6 +3957,26 @@ export function drawPetBao(
     ctx.ellipse(0, -12, 10.8, 6.8, 0, 0, Math.PI);
     ctx.fill();
     ctx.stroke();
+  } else if (opts.skin === 'bow_pastel') {
+    ctx.fillStyle = '#FF94B8';
+    ctx.beginPath();
+    ctx.ellipse(-4.5, -16.5, 4.5, 2.8, -0.25, 0, Math.PI * 2);
+    ctx.ellipse(4.5, -16.5, 4.5, 2.8, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FFE066';
+    ctx.beginPath();
+    ctx.arc(0, -16.5, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (opts.skin === 'explorer_pack') {
+    ctx.fillStyle = '#D97706';
+    ctx.beginPath();
+    ctx.roundRect(-8.5, -17.5, 17, 7.5, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fillRect(-3.5, -15.5, 7, 3.2);
   }
 
   ctx.fillStyle = palette.limb;
@@ -3579,6 +4004,46 @@ export function drawPetBao(
       ctx.lineTo(side * 10.5, -27);
       ctx.closePath();
       ctx.fill();
+    }
+  } else if (species === 'rabbit') {
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = palette.earOut;
+      ctx.beginPath();
+      ctx.ellipse(side * 6.5, -42, 4.2, 11, side * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = palette.earIn;
+      ctx.beginPath();
+      ctx.ellipse(side * 6.5, -41.5, 2.1, 7.2, side * 0.14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (species === 'parrot') {
+    ctx.fillStyle = '#EF4444';
+    ctx.beginPath();
+    ctx.ellipse(-2, -39, 3.2, 6, -0.3, 0, Math.PI * 2);
+    ctx.ellipse(3, -38.5, 2.8, 5.2, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (species === 'duck') {
+    ctx.fillStyle = '#FFE055';
+    ctx.beginPath();
+    ctx.arc(0, -37.5, 3.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (species === 'turtle') {
+    // Rùa không có tai nhô cao
+  } else if (species === 'hamster') {
+    ctx.fillStyle = palette.earOut;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(side * 9.5, -34, 4.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = palette.earIn;
+      ctx.beginPath();
+      ctx.arc(side * 9.5, -34, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = palette.earOut;
     }
   } else if (species === 'dragon') {
     ctx.fillStyle = '#FFD046';
@@ -3637,10 +4102,18 @@ export function drawPetBao(
     ctx.arc(-5.3, -27, 1.25, 0, Math.PI * 2);
     ctx.arc(5.3, -27, 1.25, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#2E283A';
-    ctx.beginPath();
-    ctx.ellipse(0, -23.5, 1.9, 1.3, 0, 0, Math.PI * 2);
-    ctx.fill();
+    if (species === 'duck' || species === 'parrot') {
+      ctx.fillStyle = species === 'duck' ? '#F58A28' : '#F59E0B';
+      ctx.beginPath();
+      ctx.ellipse(0, -22.8, 4.4, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#2E283A';
+      ctx.beginPath();
+      ctx.ellipse(0, -23.5, 1.9, 1.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = 'rgba(255, 130, 155, 0.48)';
     ctx.beginPath();
     ctx.ellipse(-8.8, -22.5, 2.4, 1.4, 0, 0, Math.PI * 2);
@@ -3676,6 +4149,12 @@ export function drawPetBao(
     ctx.fillStyle = '#EE5270';
     ctx.fillRect(-4.5, -39, 9, 4.8);
     ctx.strokeRect(-4.5, -39, 9, 4.8);
+  } else if (opts.skin === 'explorer_pack') {
+    ctx.fillStyle = '#2E7D5B';
+    ctx.beginPath();
+    ctx.ellipse(0, -37.2, 8.5, 3.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
   }
 
   ctx.restore();

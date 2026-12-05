@@ -9,6 +9,7 @@ import '@fontsource/noto-sans-sc/chinese-simplified-700.css';
 
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/academy2d.css';
 import { registerPwa } from './services/pwa';
 import { purgeLegacyYubaoLocalData } from './services/db';
 import { startRouter } from './router';

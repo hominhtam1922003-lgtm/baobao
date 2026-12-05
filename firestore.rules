@@ -176,7 +176,11 @@ service cloud.firestore {
 
     // ---- Lời mời kết bạn (1 tài liệu / cặp uid đã sắp xếp) ----
     match /friendRequests/{pairId} {
-      allow read: if signedIn()
+      allow get: if signedIn()
+        && (resource == null
+            || request.auth.uid == resource.data.fromUid
+            || request.auth.uid == resource.data.toUid);
+      allow list: if signedIn()
         && (request.auth.uid == resource.data.fromUid
             || request.auth.uid == resource.data.toUid);
       allow create: if signedIn()

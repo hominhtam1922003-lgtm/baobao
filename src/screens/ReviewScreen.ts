@@ -1,10 +1,9 @@
 import confetti from 'canvas-confetti';
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderAppShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
-import { resolveWardrobe } from '../services/shopCatalog';
 import {
   commitReview,
   ensureProgress,
@@ -18,6 +17,7 @@ import {
 } from '../services/srsEngine';
 import type { ReviewRating } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
+import { colorizeTonePinyin, pinyinForHanzi } from '../utils/pinyinLookup';
 
 function shuffleArray<T>(items: T[]): T[] {
   const out = items.slice();
@@ -33,7 +33,6 @@ export async function renderReviewScreen(
   opts?: { quick?: boolean },
 ): Promise<() => void> {
   const [progress, settings] = await Promise.all([ensureProgress(), ensureSettings()]);
-  const wardrobe = resolveWardrobe(progress);
 
   let cards = await getAllCards();
 
@@ -135,7 +134,7 @@ export async function renderReviewScreen(
         <div style="max-width:680px;margin:0 auto;">
           ${topControlsHtml}
           <div class="clay-card" style="padding:32px;text-align:center;">
-            ${renderBaoSvg({ mood: reviewedCount > 0 ? 'celebrate' : 'happy', size: 112, wardrobe })}
+            <div style="display:flex;justify-content:center;margin-bottom:8px;">${renderStudentBadgeHtml({ emote: reviewedCount > 0 ? 'cheer' : 'wave' })}</div>
             <h2 style="margin:10px 0 6px;">${reviewedCount > 0 ? `Xong phiên ôn tập (${reviewedCount} thẻ)!` : 'Chưa có thẻ đến hạn ở nhóm này'}</h2>
             ${
               reviewedCount > 0
@@ -151,18 +150,19 @@ export async function renderReviewScreen(
                 reviewedCount > 0
                   ? 'Trí nhớ dài hạn vừa được củng cố theo thuật toán lặp ngắt quãng FSRS.'
                   : filter === 'all'
-                    ? 'Bạn chưa có thẻ nào — hãy học bài đầu tiên trên Bản đồ hành trình nhé!'
+                    ? 'Bạn chưa có thẻ nào — hãy học bài đầu tiên tại Trường Hoa Ngữ Ngọc Bảo nhé!'
                     : 'Bạn có thể chuyển sang nhóm lọc khác hoặc tiếp tục luyện 4 kỹ năng ngay bên dưới.'
               }
             </p>
             <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
               ${counts.weak > 0 ? `<button type="button" class="btn btn-review" data-extra-weak>Ôn thêm 5 thẻ yếu</button>` : ''}
               <a href="#/practice" class="btn btn-comm">Học tiếp kỹ năng →</a>
-              <a href="#/" class="btn btn-soft">Về bản đồ học</a>
+              <a href="#/" class="btn btn-soft">Về Thành Phố</a>
             </div>
           </div>
         </div>
       `;
+      mountStudentBadges(body);
       bindTopControls();
       body.querySelector('[data-extra-weak]')?.addEventListener('click', () => {
         filter = 'weak';
@@ -181,17 +181,18 @@ export async function renderReviewScreen(
     const facetLabel =
       current.facet === 'vocab' ? 'Từ vựng' : current.facet === 'sentence' ? 'Câu mẫu' : 'Chữ viết';
 
-    const showFrontPinyin = !hidePinyin && !!current.pinyin;
+    const frontPy = current.pinyin || pinyinForHanzi(current.hanzi) || '';
+    const showFrontPinyin = !hidePinyin && !!frontPy;
 
     const frontContent =
       current.facet === 'sentence'
         ? `<div style="text-align:center;">
              <div class="hanzi" style="font-size:28px;font-weight:600;text-align:center;">${escapeHtml(current.hanzi)}</div>
-             ${showFrontPinyin ? `<div class="pinyin" style="font-size:16px;margin-top:6px;">${escapeHtml(current.pinyin)}</div>` : ''}
+             ${showFrontPinyin ? `<div class="pinyin" style="font-size:17px;font-weight:800;margin-top:6px;">${colorizeTonePinyin(frontPy)}</div>` : ''}
            </div>`
         : `<div style="text-align:center;">
              <div class="hanzi" style="font-size:56px;font-weight:700;">${escapeHtml(current.hanzi)}</div>
-             ${showFrontPinyin ? `<div class="pinyin" style="font-size:20px;margin-top:4px;">${escapeHtml(current.pinyin)}</div>` : ''}
+             ${showFrontPinyin ? `<div class="pinyin" style="font-size:21px;font-weight:800;margin-top:4px;">${colorizeTonePinyin(frontPy)}</div>` : ''}
            </div>`;
 
     const ratingButtons: { key: string; rating: ReviewRating; label: string; cls: string }[] = [
@@ -221,7 +222,7 @@ export async function renderReviewScreen(
         ${
           streakInSession > 0 && streakInSession % 10 === 0
             ? `<div class="clay-card" style="padding:12px 18px;margin-bottom:14px;background:var(--review-soft);border-color:var(--review);display:flex;align-items:center;gap:12px;">
-                 ${renderBaoSvg({ mood: 'celebrate', size: 54, wardrobe })}
+                 ${renderStudentBadgeHtml({ size: 'sm', emote: 'cheer' })}
                  <strong>Tuyệt đỉnh! ${streakInSession} thẻ đúng liên tiếp trong phiên!</strong>
                </div>`
             : ''

@@ -22,6 +22,7 @@ import {
   formatFriendId,
   listFriends,
   listIncomingRequests,
+  listOutgoingRequests,
   publishMyProfile,
   removeFriend,
   sendFriendRequest,
@@ -38,13 +39,18 @@ import { openAuthGate } from '../components/LoginGate';
 
 export type SocialModalOpener = (html: string, wire?: (card: HTMLElement) => void) => void;
 
-export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloadWorld?: () => void) {
+export function openAccountAndFriendsModal(
+  openModal: SocialModalOpener,
+  onReloadWorld?: () => void,
+  onOpenRename?: () => void,
+) {
   let tab: 'account' | 'friends' | 'settings' = 'account';
   let statusMsg = '';
   let foundProfile: PublicProfile | null = null;
   let myFriendId = '';
   let friends: FriendEntry[] = [];
   let incoming: FriendRequest[] = [];
+  let outgoing: FriendRequest[] = [];
   let friendsLoaded = false;
 
   const render = async (card: HTMLElement) => {
@@ -54,7 +60,11 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
     if (user && !friendsLoaded && tab === 'friends') {
       try {
         myFriendId = await publishMyProfile(user);
-        [friends, incoming] = await Promise.all([listFriends(user), listIncomingRequests(user)]);
+        [friends, incoming, outgoing] = await Promise.all([
+          listFriends(user),
+          listIncomingRequests(user),
+          listOutgoingRequests(user),
+        ]);
         await noteFriendCount(friends.length);
         friendsLoaded = true;
       } catch (err) {
@@ -104,7 +114,10 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
                   <div style="font-size:11.5px;color:#0E7A64;font-weight:800;">Mã Friend ID của bạn (gửi cho bạn bè để kết bạn):</div>
                   <div style="font-size:18px;font-weight:800;letter-spacing:1.5px;color:#1F1B2E;">${escapeHtml(formatFriendId(myFriendId || '--------'))}</div>
                 </div>
-                <button type="button" class="btn btn-sm btn-read" data-copy-fid>📋 Sao chép mã</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sm btn-read" data-copy-fid>📋 Sao chép mã</button>
+                  <button type="button" class="btn btn-sm btn-soft" data-refresh-friends>🔄 Làm mới</button>
+                </div>
               </div>
               <form data-find-friend-form style="display:flex;gap:6px;margin-bottom:10px;">
                 <input type="text" data-fid-input maxlength="12" placeholder="Nhập Friend ID 8 ký tự của bạn bè..." style="flex:1;padding:8px 12px;border-radius:10px;border:1.5px solid #EAE2D7;font:inherit;font-size:13px;text-transform:uppercase;" />
@@ -121,15 +134,30 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
               ${
                 incoming.length > 0
                   ? `<div style="margin-bottom:10px;">
-                      <div style="font-weight:800;font-size:13px;margin-bottom:4px;">Lời mời kết bạn đến (${incoming.length}):</div>
+                      <div style="font-weight:800;font-size:13px;margin-bottom:4px;color:#0E7A64;">📩 Lời mời kết bạn đến (${incoming.length}):</div>
                       ${incoming
                         .map(
-                          (r) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:#FFFFFF;border:1.5px solid #EAE2D7;margin-bottom:6px;">
+                          (r) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:#FFFFFF;border:1.5px solid #15B89A;margin-bottom:6px;">
                             <span><strong>${escapeHtml(r.fromName)}</strong> (${escapeHtml(formatFriendId(r.fromFriendId))})</span>
                             <div style="display:flex;gap:6px;">
                               <button type="button" class="btn btn-sm btn-read" data-acc-req="${r.pairId}">✓ Duyệt</button>
                               <button type="button" class="btn btn-sm btn-soft" data-dec-req="${r.pairId}">✕</button>
                             </div>
+                          </div>`,
+                        )
+                        .join('')}
+                    </div>`
+                  : ''
+              }
+              ${
+                outgoing.length > 0
+                  ? `<div style="margin-bottom:10px;">
+                      <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;color:#6A637B;">📤 Lời mời đã gửi (${outgoing.length} · đang chờ đối phương duyệt):</div>
+                      ${outgoing
+                        .map(
+                          (r) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:10px;background:#FFFBF3;border:1.5px solid #EAE2D7;margin-bottom:5px;font-size:12.5px;">
+                            <span><strong>${escapeHtml(r.toName)}</strong> (${escapeHtml(formatFriendId(r.toFriendId))})</span>
+                            <span style="font-size:11px;font-weight:800;color:#D97706;">Đang chờ…</span>
                           </div>`,
                         )
                         .join('')}
@@ -154,6 +182,17 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
             `
           : `
             <div style="display:flex;flex-direction:column;gap:10px;">
+              ${
+                onOpenRename
+                  ? `<div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <div>
+                        <div style="font-weight:800;font-size:13.5px;">Tên nhân vật hiện tại: <span style="color:#C5314E;">${escapeHtml(settings.learnerName || 'Bạn mới')}</span></div>
+                        <div style="font-size:11.5px;color:#6A637B;">Đổi tên hiển thị trong Thành Phố Ngọc Bảo (99 Xu)</div>
+                      </div>
+                      <button type="button" class="btn btn-sm btn-comm" data-settings-rename>Đổi tên</button>
+                    </div>`
+                  : ''
+              }
               <div style="padding:12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;">
                 <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">🎯 Mục tiêu học mỗi ngày:</div>
                 <div style="display:flex;gap:6px;">
@@ -311,57 +350,86 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
       }
       void render(card);
     });
+    card.querySelector('[data-refresh-friends]')?.addEventListener('click', () => {
+      friendsLoaded = false;
+      statusMsg = '';
+      void render(card);
+    });
     card.querySelector('[data-find-friend-form]')?.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const fid = (card.querySelector('[data-fid-input]') as HTMLInputElement).value.trim();
-      const res = await findByFriendId(fid);
-      if (res.status === 'found') {
-        foundProfile = res.profile;
-        statusMsg = '';
-      } else {
+      try {
+        const res = await findByFriendId(fid);
+        if (res.status === 'found') {
+          foundProfile = res.profile;
+          statusMsg = '';
+        } else {
+          foundProfile = null;
+          statusMsg = res.status === 'invalid' ? 'Mã Friend ID chưa đúng 8 ký tự.' : 'Không tìm thấy tài khoản với Friend ID này.';
+        }
+      } catch (err) {
         foundProfile = null;
-        statusMsg = res.status === 'invalid' ? 'Mã Friend ID chưa đúng 8 ký tự.' : 'Không tìm thấy tài khoản với Friend ID này.';
+        statusMsg = err instanceof Error ? `Lỗi tìm kiếm: ${err.message}` : 'Không thể tìm Friend ID lúc này.';
       }
       void render(card);
     });
     card.querySelector('[data-send-freq]')?.addEventListener('click', async () => {
       if (!user || !foundProfile) return;
-      const r = await sendFriendRequest(user, foundProfile);
-      statusMsg =
-        r.status === 'sent'
-          ? '✅ Đã gửi lời mời kết bạn!'
-          : r.status === 'accepted'
-            ? '🎉 Hai bạn đã trở thành bạn bè!'
-            : r.status === 'already-friends'
-              ? 'Hai bạn đã là bạn bè rồi.'
-              : r.status === 'already-sent'
-                ? 'Đã gửi lời mời trước đó rồi.'
-                : 'Không thể tự kết bạn với chính mình.';
-      foundProfile = null;
+      try {
+        const r = await sendFriendRequest(user, foundProfile);
+        statusMsg =
+          r.status === 'sent'
+            ? '✅ Đã gửi lời mời kết bạn! Đối phương bấm "Làm mới" ở tab Bạn bè sẽ thấy ngay.'
+            : r.status === 'accepted'
+              ? '🎉 Hai bạn đã trở thành bạn bè!'
+              : r.status === 'already-friends'
+                ? 'Hai bạn đã là bạn bè rồi.'
+                : r.status === 'already-sent'
+                  ? 'Đã gửi lời mời trước đó rồi.'
+                  : 'Không thể tự kết bạn với chính mình.';
+        foundProfile = null;
+        friendsLoaded = false;
+      } catch (err) {
+        statusMsg = err instanceof Error ? `Không gửi được lời mời: ${err.message}` : 'Không gửi được lời mời kết bạn lúc này.';
+      }
       void render(card);
     });
     card.querySelectorAll<HTMLElement>('[data-acc-req]').forEach((b) => {
       b.addEventListener('click', async () => {
         if (!user || !b.dataset.accReq) return;
-        await acceptFriendRequest(user, b.dataset.accReq);
-        friendsLoaded = false;
-        statusMsg = '🎉 Đã trở thành bạn bè!';
+        try {
+          await acceptFriendRequest(user, b.dataset.accReq);
+          friendsLoaded = false;
+          statusMsg = '🎉 Đã trở thành bạn bè!';
+        } catch (err) {
+          statusMsg = err instanceof Error ? `Không duyệt được lời mời: ${err.message}` : 'Không duyệt được lời mời.';
+        }
         void render(card);
       });
     });
     card.querySelectorAll<HTMLElement>('[data-dec-req]').forEach((b) => {
       b.addEventListener('click', async () => {
         if (!user || !b.dataset.decReq) return;
-        await declineFriendRequest(user, b.dataset.decReq);
-        friendsLoaded = false;
+        try {
+          await declineFriendRequest(user, b.dataset.decReq);
+          friendsLoaded = false;
+          statusMsg = 'Đã từ chối lời mời kết bạn.';
+        } catch (err) {
+          statusMsg = err instanceof Error ? `Không từ chối được: ${err.message}` : 'Có lỗi khi từ chối lời mời.';
+        }
         void render(card);
       });
     });
     card.querySelectorAll<HTMLElement>('[data-rm-friend]').forEach((b) => {
       b.addEventListener('click', async () => {
         if (!user || !b.dataset.rmFriend) return;
-        await removeFriend(user, b.dataset.rmFriend);
-        friendsLoaded = false;
+        try {
+          await removeFriend(user, b.dataset.rmFriend);
+          friendsLoaded = false;
+          statusMsg = 'Đã xóa khỏi danh sách bạn bè.';
+        } catch (err) {
+          statusMsg = err instanceof Error ? `Không xóa được bạn: ${err.message}` : 'Có lỗi khi xóa bạn bè.';
+        }
         void render(card);
       });
     });
@@ -396,6 +464,9 @@ export function openAccountAndFriendsModal(openModal: SocialModalOpener, onReloa
         window.dispatchEvent(new Event('resize'));
         void render(card);
       });
+    });
+    card.querySelector('[data-settings-rename]')?.addEventListener('click', () => {
+      onOpenRename?.();
     });
     card.querySelector('[data-open-legal-doc]')?.addEventListener('click', () => {
       openLegalModal('terms');

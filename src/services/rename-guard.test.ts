@@ -48,10 +48,13 @@ describe('khoá đường đổi tên miễn phí — chỉ qua planNameChange h
     expect(writeIdx).toBeGreaterThan(planIdx);
   });
 
-  it('Hồ sơ trong Yubao World 2D: không ghi trực tiếp learnerName, chỉ đi qua planNameChange/renameLearner', () => {
-    const src = readFileSync(join(SRC_ROOT, 'screens/WorldScreen.ts'), 'utf8');
-    expect(src).toContain('data-inv-rename');
-    expect(src).toContain('planNameChange');
-    expect(NAME_WRITE.test(src)).toBe(false);
+  it('Đổi tên trong Cài đặt Yubao World 2D: không ghi trực tiếp learnerName, chỉ đi qua planNameChange/renameLearner', () => {
+    const worldSrc = readFileSync(join(SRC_ROOT, 'screens/WorldScreen.ts'), 'utf8');
+    const settingsSrc = readFileSync(join(SRC_ROOT, 'world2d/worldSocialModals.ts'), 'utf8');
+    expect(settingsSrc).toContain('data-settings-rename');
+    expect(worldSrc).toContain('openRenameInWorldModal');
+    expect(worldSrc).toContain('planNameChange');
+    expect(NAME_WRITE.test(worldSrc)).toBe(false);
+    expect(NAME_WRITE.test(settingsSrc)).toBe(false);
   });
 });

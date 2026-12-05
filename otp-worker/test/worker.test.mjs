@@ -46,6 +46,11 @@ import {
   handleShopGetReceipts,
   handleShopRedeemGift,
   handleShopValidatePurchase,
+  handleSocialCheckinClaim,
+  handleSocialCheckinState,
+  handleSocialQuestsClaim,
+  handleSocialQuestsProgress,
+  handleSocialQuestsState,
   handleVerifyCode,
   handleVerifyTurnstile,
   handleVipClaim,
@@ -2076,5 +2081,52 @@ describe('Shop API (/shop/validate-purchase, /shop/redeem-gift, /shop/receipts)'
     });
     const nextRes = await handleComplianceGetProfile(makeAuthReq(null, tokNext, 'GET'), env, nextDayMs, jwksFetch);
     expect((await nextRes.json()).blocked).toBe(false);
+  });
+
+  it('Phase 4 — Điểm danh tháng (chống nhận trùng ngày VN) & Nhiệm vụ Hằng ngày/Tuần hợp nhất phía server', async () => {
+    const kv = makeKv();
+    const env = makeEnv(kv);
+    const jwksFetch = makeJwksFetch();
+    const nowMs = Date.UTC(2026, 11, 5, 10, 0, 0);
+    const tok = await signTestFirebaseJwt({
+      sub: 'social_quest_user',
+      iat: Math.floor(nowMs / 1000) - 60,
+      exp: Math.floor(nowMs / 1000) + 3600,
+    });
+
+    // 1. Điểm danh ngày 1 thành công, gọi lại cùng ngày bị chặn 409
+    const st0 = await handleSocialCheckinState(makeAuthReq(null, tok, 'GET'), env, nowMs, jwksFetch);
+    expect((await st0.json()).checkedToday).toBe(false);
+
+    const cl1 = await handleSocialCheckinClaim(makeAuthReq({}, tok), env, nowMs + 1000, jwksFetch);
+    expect(cl1.status).toBe(200);
+    const cl1Json = await cl1.json();
+    expect(cl1Json.dayNumber).toBe(1);
+    expect(cl1Json.rewardXu).toBeGreaterThan(0);
+
+    const dup = await handleSocialCheckinClaim(makeAuthReq({}, tok), env, nowMs + 2000, jwksFetch);
+    expect(dup.status).toBe(409);
+
+    // 2. Nhiệm vụ chưa đủ tiến độ không được claim (400)
+    const earlyClaim = await handleSocialQuestsClaim(makeAuthReq({ questId: 'dq_explore' }, tok), env, nowMs + 3000, jwksFetch);
+    expect(earlyClaim.status).toBe(400);
+
+    // 3. Ghi tiến độ 2/2 -> claim thành công -> claim lại bị chặn 409
+    const p1 = await handleSocialQuestsProgress(makeAuthReq({ questId: 'dq_explore', delta: 2 }, tok), env, nowMs + 4000, jwksFetch);
+    expect(p1.status).toBe(200);
+    expect((await p1.json()).progress).toBe(2);
+
+    const qClaim = await handleSocialQuestsClaim(makeAuthReq({ questId: 'dq_explore' }, tok), env, nowMs + 5000, jwksFetch);
+    expect(qClaim.status).toBe(200);
+    const qClaimJson = await qClaim.json();
+    expect(qClaimJson.rewardXu).toBe(25);
+    expect(qClaimJson.wallet.xuCoins).toBeGreaterThanOrEqual(cl1Json.rewardXu + 25);
+
+    const qDup = await handleSocialQuestsClaim(makeAuthReq({ questId: 'dq_explore' }, tok), env, nowMs + 6000, jwksFetch);
+    expect(qDup.status).toBe(409);
+
+    const qState = await handleSocialQuestsState(makeAuthReq(null, tok, 'GET'), env, nowMs + 7000, jwksFetch);
+    const qStateJson = await qState.json();
+    expect(qStateJson.quests.find((q) => q.id === 'dq_explore')?.claimed).toBe(true);
   });
 });

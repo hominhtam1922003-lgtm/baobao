@@ -1,7 +1,7 @@
 import confetti from 'canvas-confetti';
 import HanziWriter from 'hanzi-writer';
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderFocusShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
 import { iconSvg } from '../components/Icons';
 import { audioService } from '../services/audioPlayer';
 import {
@@ -11,7 +11,6 @@ import {
   resolveStageForLessonId,
 } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
-import { resolveWardrobe } from '../services/shopCatalog';
 import {
   addCardToSrs,
   ensureProgress,
@@ -20,6 +19,7 @@ import {
 } from '../services/srsEngine';
 import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import { escapeHtml } from '../utils/html';
+import { colorizeTonePinyin } from '../utils/pinyinLookup';
 
 const base = import.meta.env.BASE_URL;
 
@@ -28,28 +28,29 @@ type WriteLevel = 1 | 2 | 3;
 export async function renderWritingScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, radicalsBundle, words, progress, settings] = await Promise.all([
+  const [lessons, radicalsBundle, words, _progress, settings] = await Promise.all([
     loadStageLessons(stage),
     loadRadicals(),
     loadStageWords(stage),
     ensureProgress(),
     ensureSettings(),
   ]);
+  void _progress;
   const writingLessons = lessons.filter((l) => l.type === 'viet');
   const lesson = writingLessons.find((l) => l.id === lessonId) ?? writingLessons[0];
   if (!lesson || !lesson.writingChars?.length) {
-    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Chưa có bài viết</h2><a href="#/" class="btn btn-write">Về bản đồ</a></div>`;
+    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Chưa có bài viết</h2><a href="#/" class="btn btn-write">Về Thành Phố</a></div>`;
     return () => {};
   }
 
   const chars = lesson.writingChars;
-  const wardrobe = resolveWardrobe(progress);
   const coinReward = lesson.coinReward ?? 30;
   const shell = renderFocusShell({
     root,
     progressPct: 10,
     accentVar: 'var(--write)',
     wide: true,
+    roomTitle: '✍️ Phòng Luyện Viết Hán Tự',
   });
 
   let charIdx = 0;
@@ -151,7 +152,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
       },
       onMistake(strokeData) {
         audioService.playSfx('err');
-        errorHint = `Chưa đúng thứ tự ở nét ${strokeData.strokeNum + 1} — nhìn Bao chỉ gợi ý nhé!`;
+        errorHint = `Chưa đúng thứ tự ở nét ${strokeData.strokeNum + 1} — nhìn vạch gợi ý sáng để viết lại nhé!`;
         const errEl = shell.body.querySelector('[data-stroke-err]');
         if (errEl) errEl.textContent = errorHint;
       },
@@ -173,7 +174,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
       shell.setProgress(100, 'Hoàn thành');
       shell.body.innerHTML = `
         <div class="clay-card milestone-banner" style="max-width:720px;margin:0 auto;padding:32px;text-align:center;">
-          ${renderBaoSvg({ mood: 'celebrate', size: 122, wardrobe })}
+          <div style="display:flex;justify-content:center;margin-bottom:8px;">${renderStudentBadgeHtml({ emote: 'cheer' })}</div>
           <h2 style="margin:10px 0 6px;">✍️ Hoàn thành bài viết: ${escapeHtml(lesson.title)}</h2>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:10px 0 12px;">
             ${isGuest()
@@ -181,19 +182,19 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
               : `<span class="chip" style="background:var(--review-soft);border-color:var(--review);">⭐ +${lesson.xp} XP</span>
                  <span class="chip coin-chip">🎋 +${coinReward} Xu</span>`}
           </div>
-          <p style="margin:0 0 18px;color:var(--ink-muted);">Đã thêm ${chars.length} mặt thẻ viết vào Ôn tập.</p>
+          <p style="margin:0 0 18px;color:var(--ink-muted);">Đã thêm ${chars.length} mặt thẻ viết vào Ôn tập FSRS.</p>
           <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-            <a href="#/shop" class="btn btn-review">🛍️ Tiệm của Bao</a>
             ${(() => {
               const trackPrefix = lesson.id.match(/^(nc-|bc-)/)?.[1] ?? '';
               return lesson.topicId < 28
                 ? `<a href="#/lesson/${trackPrefix}t${lesson.topicId + 1}-giao-tiep" class="btn btn-comm">🚀 Sang Chủ đề ${lesson.topicId + 1} →</a>`
                 : '';
             })()}
-            <a href="#/" class="btn btn-write">Về bản đồ</a>
+            <a href="#/" class="btn btn-write">🏙️ Về Thành Phố</a>
           </div>
         </div>
       `;
+      mountStudentBadges(shell.body);
       return;
     }
 
@@ -290,10 +291,10 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div>
               <div class="hanzi-lg">${level === 3 && !charDone ? '？' : escapeHtml(cur.char)}</div>
-              <div class="pinyin" style="font-size:18px;">${escapeHtml(cur.pinyin)}</div>
+              <div class="pinyin" style="font-size:19px;font-weight:800;">${colorizeTonePinyin(cur.pinyin)}</div>
               <div style="font-size:18px;font-weight:800;margin-top:4px;">${escapeHtml(cur.meaningVi)}</div>
             </div>
-            ${renderBaoSvg({ mood: errorHint ? 'point' : charDone ? 'celebrate' : 'happy', size: 78, wardrobe })}
+            ${renderStudentBadgeHtml({ size: 'sm', emote: charDone ? 'cheer' : 'none' })}
           </div>
 
           <div style="padding:12px;border-radius:14px;background:var(--write-soft);font-weight:700;font-size:14px;" data-stroke-progress>
@@ -318,6 +319,7 @@ export async function renderWritingScreen(root: HTMLElement, lessonId: string): 
       </style>
     `;
 
+    mountStudentBadges(shell.body);
     mountWriter(cur.char);
 
     shell.body.querySelectorAll<HTMLElement>('[data-write-stage]').forEach((b) => {

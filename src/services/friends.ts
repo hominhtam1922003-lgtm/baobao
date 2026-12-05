@@ -258,9 +258,15 @@ async function getPairRequest(me: CloudUser, otherUid: string): Promise<FriendRe
   const db = await getCloudFirestore();
   const f = await fs();
   const pairId = friendPairId(me.uid, otherUid);
-  const snap = await f.getDoc(f.doc(db, 'friendRequests', pairId));
-  if (!snap.exists()) return null;
-  return { pairId, ...(snap.data() as Omit<FriendRequest, 'pairId'>) };
+  try {
+    const snap = await f.getDoc(f.doc(db, 'friendRequests', pairId));
+    if (!snap.exists()) return null;
+    return { pairId, ...(snap.data() as Omit<FriendRequest, 'pairId'>) };
+  } catch {
+    // Với firestore.rules cũ: getDoc trên tài liệu chưa tồn tại (resource == null) trả permission-denied.
+    // Coi như chưa có lời mời để sendFriendRequest tạo mới bằng setDoc cleanly.
+    return null;
+  }
 }
 
 export async function areFriends(me: CloudUser, otherUid: string): Promise<boolean> {
@@ -324,13 +330,15 @@ export async function sendFriendRequest(me: CloudUser, target: PublicProfile): P
 export async function listIncomingRequests(me: CloudUser): Promise<FriendRequest[]> {
   const db = await getCloudFirestore();
   const f = await fs();
+  // Chỉ truy vấn 1 trường (`toUid`) để dùng single-field index mặc định của Firestore (không lỗi thiếu composite index).
   const q = f.query(
     f.collection(db, 'friendRequests'),
     f.where('toUid', '==', me.uid),
-    f.where('status', '==', 'pending'),
   );
   const snap = await f.getDocs(q);
-  return snap.docs.map((d) => ({ pairId: d.id, ...(d.data() as Omit<FriendRequest, 'pairId'>) }));
+  return snap.docs
+    .map((d) => ({ pairId: d.id, ...(d.data() as Omit<FriendRequest, 'pairId'>) }))
+    .filter((r) => r.status === 'pending');
 }
 
 export async function listOutgoingRequests(me: CloudUser): Promise<FriendRequest[]> {
@@ -339,10 +347,11 @@ export async function listOutgoingRequests(me: CloudUser): Promise<FriendRequest
   const q = f.query(
     f.collection(db, 'friendRequests'),
     f.where('fromUid', '==', me.uid),
-    f.where('status', '==', 'pending'),
   );
   const snap = await f.getDocs(q);
-  return snap.docs.map((d) => ({ pairId: d.id, ...(d.data() as Omit<FriendRequest, 'pairId'>) }));
+  return snap.docs
+    .map((d) => ({ pairId: d.id, ...(d.data() as Omit<FriendRequest, 'pairId'>) }))
+    .filter((r) => r.status === 'pending');
 }
 
 export async function acceptFriendRequest(me: CloudUser, pairId: string): Promise<void> {

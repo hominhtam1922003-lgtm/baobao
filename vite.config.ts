@@ -46,7 +46,7 @@ function contentStaticPlugin(base: string): Plugin {
 }
 
 function scanPublicAssets(publicRoot: string): string[] {
-  const roots = ['icons', 'characters', 'vehicles', 'world', 'fishing', 'items', 'layers'];
+  const roots = ['icons', 'characters', 'pets', 'vehicles', 'world', 'fishing', 'items', 'layers'];
   const out: string[] = [];
   const walk = (dir: string, relPrefix: string) => {
     if (!fs.existsSync(dir)) return;

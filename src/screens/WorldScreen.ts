@@ -1,8 +1,10 @@
 import confetti from 'canvas-confetti';
 import { closeWordPopover, showWordPopover } from '../components/WordPopover';
-import { buildJourney, completedTopicIds, currentNode, isNodeDone, JOURNEY_LEGS, sceneThumbUrl, sceneUrl } from '../data/journey';
+import { JOURNEY_LEGS, sceneThumbUrl, sceneUrl } from '../data/journey';
 import { audioService } from '../services/audioPlayer';
-import { loadCurriculum } from '../services/contentLoader';
+import { loadCurriculum, loadStageBundle } from '../services/contentLoader';
+import { getMistakeCount } from '../services/mistakeBank';
+import type { LessonItem, TopicMeta } from '../types/curriculum';
 import { getJadeBreakdown } from '../services/shopApi';
 import {
   earnWorldCoins,
@@ -22,7 +24,7 @@ import {
 } from '../services/srsEngine';
 import { isWorldEntryGateActive } from '../components/LoginGate';
 import { syncHousingLayoutToServer } from '../services/housingApi';
-import { getCurrentCloudUser, isGuest } from '../services/cloudSync';
+import { getCurrentCloudUser, isGuest, onSyncState } from '../services/cloudSync';
 import {
   ageTierLabelVi,
   loadLocalComplianceProfile,
@@ -76,7 +78,6 @@ import {
 } from '../world2d/playtimeGuard';
 import {
   addSnackToBag,
-  BARGAIN_CHALLENGES,
   getNpcQuestStatus,
   isLocalFriend,
   loadDmThread,
@@ -91,7 +92,34 @@ import {
 } from '../world2d/npcQuests';
 import { generatePinyin, resolveDisplayPinyin } from '../world2d/pinyinEngine';
 import { openPoliceStationModal } from '../world2d/policeReportModal';
+import { applyAdminFullKit } from '../services/adminTestKit';
 import { openAccountAndFriendsModal } from '../world2d/worldSocialModals';
+import {
+  drawLiveMinimap,
+  getDistrictChannel,
+  loadActiveDistrictId,
+  openThreeLevelMapModal,
+  saveActiveDistrictId,
+} from '../world2d/worldNavigation';
+import {
+  openMonthlyCheckinModal,
+  openNewbieGuideModal,
+  openUnifiedQuestsModal,
+} from '../world2d/socialHubModals';
+import {
+  isUserFollowed,
+  recordUnifiedQuestProgress,
+  toggleFollowUser,
+} from '../services/questsAndCheckinApi';
+import {
+  computeAffectionTier,
+  cuddlePetCare,
+  loadPetCareState,
+  pickPetVietnameseSpeech,
+  savePetCareState,
+  type PetCareState,
+} from '../world2d/petSystem';
+import { mountRacetrackView } from '../world2d/racetrackView';
 import {
   computeScholarRank,
   hasCompletedCharacterCreation,
@@ -130,7 +158,6 @@ import {
 import { WorldEngine, type LiveNpc, type NearbyInteractable } from '../world2d/worldEngine';
 import {
   isChineseEnvScene,
-  OUTDOOR_DISTRICTS,
   type InteriorStation,
   type SceneId,
   type StationActionId,
@@ -672,7 +699,7 @@ function ensureWorldStyles() {
     .yw-interact-cta.is-open { display: inline-flex; align-items: center; gap: 6px; }
     .yw-toast {
       position: absolute;
-      top: 68px;
+      top: 142px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 80;
@@ -805,6 +832,131 @@ function ensureWorldStyles() {
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
       white-space: nowrap;
       pointer-events: none;
+    }
+    /* Cụm nút gọn ngay dưới avatar (Đổi Quận · Điểm danh tháng · Nhiệm vụ · Sổ Hướng Dẫn) */
+    .yw-avatar-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 5px;
+    }
+    .yw-avatar-subbar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .yw-subchip {
+      border: 1.5px solid rgba(92, 64, 51, 0.32);
+      background: rgba(255, 253, 247, 0.94);
+      color: #352832;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font: 800 11px "Baloo 2", "Segoe UI", sans-serif;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(20, 15, 30, 0.14);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+    .yw-subchip:hover {
+      transform: translateY(-1px);
+      background: #FFF7EB;
+    }
+    .yw-subchip.is-accent {
+      background: #0D9488;
+      color: #FFFFFF;
+      border-color: #0F766E;
+    }
+    /* Minimap GPS 2D Anime-Chibi góc trên phải */
+    .yw-minimap-btn {
+      padding: 0;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      border-radius: 14px;
+      box-shadow: 0 8px 22px rgba(20, 15, 30, 0.24);
+      line-height: 0;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      pointer-events: auto;
+    }
+    .yw-minimap-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      box-shadow: 0 10px 26px rgba(20, 15, 30, 0.30);
+    }
+    .yw-minimap-btn canvas {
+      display: block;
+      width: 216px;
+      height: 74px;
+      border-radius: 14px;
+    }
+    .yw-gps-bar {
+      display: none;
+      position: absolute;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 14;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 10px 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 253, 247, 0.96);
+      border: 2px solid #5C4033;
+      box-shadow: 0 8px 24px rgba(24, 18, 42, 0.20);
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #352832;
+      max-width: min(94vw, 640px);
+      pointer-events: auto;
+    }
+    .yw-gps-bar.is-auto {
+      border-color: #10B981;
+      background: rgba(240, 253, 244, 0.97);
+    }
+    .yw-gps-dir {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: #F59E0B;
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 900;
+      flex: none;
+    }
+    .yw-gps-bar.is-auto .yw-gps-dir {
+      background: #10B981;
+    }
+    .yw-gps-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .yw-gps-act {
+      border: 1.5px solid #D6CBB8;
+      background: #FFFFFF;
+      color: #352832;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex: none;
+    }
+    .yw-gps-act.is-primary {
+      background: #10B981;
+      border-color: #059669;
+      color: #FFFFFF;
+    }
+    .yw-gps-act.is-stop {
+      background: #FEF3C7;
+      border-color: #F59E0B;
+      color: #92400E;
     }
     .yw-shop-layout {
       display: grid;
@@ -947,8 +1099,29 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   }
   const passportStamps = loadPassportStamps();
   const ownedCosmetics = loadOwnedCosmetics(avatar);
-  const currentAccountUid = getCurrentCloudUser()?.uid ?? null;
+  const currentCloudUser = getCurrentCloudUser();
+  const currentAccountUid = currentCloudUser?.uid ?? null;
   let vehicleOwnership: VehicleOwnershipState = loadVehicleOwnership(currentAccountUid);
+  const adminKit = applyAdminFullKit({
+    learnerName,
+    email: currentCloudUser?.email ?? null,
+    accountUid: currentAccountUid,
+    ownedCosmetics,
+    saveCosmetics: () => saveOwnedCosmetics(ownedCosmetics),
+    vehicleOwnership,
+    housingState,
+    coins,
+    jadePaid,
+    jadeLocked,
+  });
+  if (adminKit.enabled) {
+    vehicleOwnership = adminKit.vehicleOwnership;
+    housingState = adminKit.housingState;
+    coins = adminKit.coins;
+    jadePaid = adminKit.jadePaid;
+    jadeLocked = adminKit.jadeLocked;
+    jade = jadePaid + jadeLocked;
+  }
   const BLOCKED_USERS_KEY = 'yubao-world2d-blocked-users-v1';
   const loadBlockedUsers = (): Set<string> => {
     try {
@@ -967,6 +1140,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       // ignore
     }
   };
+  let activeDistrictId = loadActiveDistrictId(currentAccountUid);
+  let activeRacetrackCleanup: (() => void) | null = null;
+  const visitedOutdoorScenes = new Set<SceneId>(['street_plaza']);
 
   root.innerHTML = `
     <div class="yw-root">
@@ -976,26 +1152,36 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
 
       <!-- HUD TRÊN SẠCH ĐẸP CHUẨN GAME STUDIO (100% ICON SVG RIÊNG, ZERO EMOJI HỆ THỐNG!) -->
       <header class="yw-hud-top">
-        <div class="yw-hud-cluster">
-          <button type="button" class="yw-player-card" data-yw-profile-btn title="Mở Hồ Sơ Nhân Vật, Đổi Nam/Nữ & Kho đồ">
-            <span class="yw-avatar-ring">
-              <canvas data-yw-mini-portrait width="84" height="84"></canvas>
+        <div class="yw-avatar-stack">
+          <div class="yw-hud-cluster">
+            <button type="button" class="yw-player-card" data-yw-profile-btn title="Mở Hồ Sơ Nhân Vật, Đổi Nam/Nữ & Kho đồ">
+              <span class="yw-avatar-ring">
+                <canvas data-yw-mini-portrait width="84" height="84"></canvas>
+              </span>
+              <span class="yw-player-meta">
+                <span class="yw-player-name" data-yw-player-name>${escapeHtml(learnerName)}</span>
+                <span class="yw-player-rank">${escapeHtml(rank.titleVi)}</span>
+              </span>
+            </button>
+            <span class="yw-currency-bar yw-hide-sm">
+              <span class="yw-cur-item" title="Xu">${HUD_SVG.coin}<span data-yw-coins-pill>${coins}</span></span>
+              <span style="opacity:.2;">|</span>
+              <span class="yw-cur-item" title="Ngọc nạp (mua được mọi món)">${HUD_SVG.jade}<span data-yw-jade-pill>${jadePaid}</span></span>
+              <span style="opacity:.2;">|</span>
+              <span class="yw-cur-item" title="Ngọc Khóa (ngọc free từ câu cá, mã quà, Sổ Mùa)" style="color:#0D826C;">${renderUiIcon('lock', 'ui-lock', 13)}${HUD_SVG.jade}<span data-yw-jade-locked-pill>${jadeLocked}</span></span>
             </span>
-            <span class="yw-player-meta">
-              <span class="yw-player-name" data-yw-player-name>${escapeHtml(learnerName)}</span>
-              <span class="yw-player-rank">${escapeHtml(rank.titleVi)}</span>
-            </span>
-          </button>
-          <span class="yw-currency-bar yw-hide-sm">
-            <span class="yw-cur-item" title="Xu">${HUD_SVG.coin}<span data-yw-coins-pill>${coins}</span></span>
-            <span style="opacity:.2;">|</span>
-            <span class="yw-cur-item" title="Ngọc nạp (mua được mọi món)">${HUD_SVG.jade}<span data-yw-jade-pill>${jadePaid}</span></span>
-            <span style="opacity:.2;">|</span>
-            <span class="yw-cur-item" title="Ngọc Khóa (ngọc free từ câu cá, mã quà, Sổ Mùa)" style="color:#0D826C;">${renderUiIcon('lock', 'ui-lock', 13)}${HUD_SVG.jade}<span data-yw-jade-locked-pill>${jadeLocked}</span></span>
-          </span>
-          <button type="button" class="yw-circle-tool yw-hide-sm" data-yw-social-quick title="Tài khoản Cloud · Bạn bè · Cài đặt">
-            <span class="yw-circle-ico">${HUD_SVG.cloud}</span>
-          </button>
+            <button type="button" class="yw-circle-tool yw-hide-sm" data-yw-social-quick title="Tài khoản Cloud · Bạn bè · Cài đặt">
+              <span class="yw-circle-ico">${HUD_SVG.cloud}</span>
+            </button>
+          </div>
+          <!-- Cụm nút dưới avatar: Đổi Kênh server · Điểm danh tháng · Nhiệm vụ ngày/tuần · Sổ Hướng Dẫn -->
+          <div class="yw-avatar-subbar">
+            <button type="button" class="yw-subchip is-accent" data-yw-district-btn title="Đổi Kênh máy chủ con chia tải (10 Kênh · 150 người/kênh)">Kênh ${activeDistrictId}</button>
+            <button type="button" class="yw-subchip" data-yw-checkin-btn title="Điểm danh tháng 30 ngày nhận Xu & Ngọc Khóa">Điểm danh</button>
+            <button type="button" class="yw-subchip" data-yw-quests-btn title="Nhiệm vụ Hằng ngày & Tuần hợp nhất">Nhiệm vụ</button>
+            <button type="button" class="yw-subchip" data-yw-guide-btn title="Sổ Hướng Dẫn người mới">Hướng dẫn</button>
+            <span class="yw-subchip" data-yw-admin-badge style="display:${adminKit.enabled ? 'inline-flex' : 'none'};background:#FEF3C7;border-color:#F59E0B;color:#92400E;cursor:default;" title="Tài khoản Admin (hominhtam19021991@gmail.com) đã mở full 14 xe, toàn bộ trang phục, 10 Pet & 10 Nhà">Admin · Full Đồ</span>
+          </div>
         </div>
 
         <div class="yw-hud-cluster" style="align-items:flex-start;">
@@ -1016,17 +1202,25 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div class="yw-health-notice" data-yw-health-notice>${VN_HEALTH_WARNING_TEXT}</div>
           </div>
           <span class="yw-pill yw-hide-sm" data-yw-speed-pill style="display:none;">Đi bộ</span>
-          <button type="button" class="yw-circle-tool" data-yw-map-btn title="Bản đồ 10 Khu Phố & Minimap" aria-label="Mở bản đồ 10 khu phố">
-            <span class="yw-circle-ico is-gold">${HUD_SVG.map}</span>
+          <button type="button" class="yw-minimap-btn" data-yw-map-btn title="Minimap GPS · Bấm mở Bản đồ 10 Quận & Dẫn đường" aria-label="Mở bản đồ 10 Quận">
+            <canvas data-yw-minimap width="432" height="148"></canvas>
           </button>
-          <button type="button" class="yw-circle-tool" data-yw-study-now title="Mở Học Viện 34 Ngày" aria-label="Mở Học Viện 34 Ngày">
+          <button type="button" class="yw-circle-tool" data-yw-study-now title="Mở Học Viện Tiếng Trung" aria-label="Mở Học Viện Tiếng Trung">
             <span class="yw-circle-ico is-coral">${HUD_SVG.book}</span>
           </button>
         </div>
       </header>
 
+      <!-- THANH CHỈ DẪN GPS & TỰ ĐỘNG ĐI TỚI (AUTO-WALK) -->
+      <div class="yw-gps-bar" data-yw-gps-bar>
+        <span class="yw-gps-dir" data-yw-gps-dir>➡</span>
+        <span class="yw-gps-text" data-yw-gps-text></span>
+        <button type="button" class="yw-gps-act is-primary" data-yw-gps-toggle-auto>🚶 Tự đi</button>
+        <button type="button" class="yw-gps-act" data-yw-gps-cancel title="Tắt dẫn đường">✕</button>
+      </div>
+
       <!-- THẺ NHIỆM VỤ SHIPPER ĐANG GIAO HÀNG -->
-      <div data-yw-delivery-bar style="display:none;position:absolute;top:68px;left:14px;z-index:12;align-items:center;gap:8px;padding:7px 12px;border-radius:16px;background:rgba(255,253,248,0.96);border:2px solid #F59414;box-shadow:0 8px 20px rgba(24,18,42,0.16);font-size:12.5px;font-weight:800;color:#1F1B2E;">
+      <div data-yw-delivery-bar style="display:none;position:absolute;top:106px;left:14px;z-index:12;align-items:center;gap:8px;padding:7px 12px;border-radius:16px;background:rgba(255,253,248,0.96);border:2px solid #F59414;box-shadow:0 8px 20px rgba(24,18,42,0.16);font-size:12.5px;font-weight:800;color:#1F1B2E;">
         <span data-yw-delivery-txt></span>
         <button type="button" class="btn btn-sm btn-read" data-yw-delivery-claim style="display:none;">Giao ngay</button>
       </div>
@@ -1175,6 +1369,33 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     if (lockedPill) lockedPill.textContent = String(jadeLocked);
   };
 
+  let adminApplied = adminKit.enabled;
+  const unsubAdminSync = onSyncState(() => {
+    if (adminApplied) return;
+    const u = getCurrentCloudUser();
+    if (!u?.email) return;
+    const res = applyAdminFullKit({
+      learnerName,
+      email: u.email,
+      accountUid: u.uid,
+      ownedCosmetics,
+      saveCosmetics: () => saveOwnedCosmetics(ownedCosmetics),
+      vehicleOwnership,
+      housingState,
+      coins,
+      jadePaid,
+      jadeLocked,
+    });
+    if (!res.enabled) return;
+    adminApplied = true;
+    vehicleOwnership = res.vehicleOwnership;
+    housingState = res.housingState;
+    updateCoinsDisplay(res.coins);
+    updateJadeDisplay(res.jadePaid + res.jadeLocked, res.jadePaid, res.jadeLocked);
+    const badge = root.querySelector<HTMLElement>('[data-yw-admin-badge]');
+    if (badge) badge.style.display = 'inline-flex';
+  });
+
   const showWorldToast = (text: string) => {
     const t = document.createElement('div');
     t.className = 'yw-toast';
@@ -1254,100 +1475,68 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
 
   // ==================== CÁC MODAL CHỨC NĂNG (BẢN ĐỒ · 4 TIỆM · GARA · TRƯỜNG · QUÁN TRÀ SỮA · LÔI ĐÀI) ====================
 
-  const openCityMapModal = () => {
-    const curId = engine.getScene().id;
-    openModal(
-      `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div>
-          <h3 style="margin:0;font-size:20px;">🗺️ Bản Đồ Thành Phố Ngọc Bảo (${OUTDOOR_DISTRICTS.length} Khu Phố)</h3>
-          <div style="font-size:13px;color:var(--ink-muted);">Dịch chuyển nhanh tới các khu phố — tiếng Trung chỉ xuất hiện tại <strong>Khu Người Hoa</strong> và <strong>Khu Học Viện Tiếng Trung</strong>!</div>
-        </div>
-        <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
-        ${OUTDOOR_DISTRICTS.map(
-          (d) => `
-          <button type="button" class="yw-item-btn ${curId === d.id ? 'is-active' : ''}" data-travel="${d.id}" style="align-items:flex-start;text-align:left;padding:12px 14px;">
-            <div style="font-size:24px;">${d.emoji}</div>
-            <div style="font-weight:800;font-size:14.5px;color:#1F1B2E;">${escapeHtml(d.nameVi)}</div>
-            ${d.nameZh ? `<div class="hanzi" style="font-size:12px;color:#C5314E;font-weight:700;">${escapeHtml(d.nameZh)}</div>` : ''}
-            <div style="font-size:12px;color:#6A637B;line-height:1.4;">${escapeHtml(d.desc)}</div>
-          </button>`,
-        ).join('')}
-      </div>
-      <div style="margin-top:14px;padding-top:12px;border-top:1.5px dashed #EAE2D7;">
-        <div style="font-size:13px;font-weight:800;color:#4F6D9A;margin-bottom:8px;">Danh Thắng & Kiến Trúc Nổi Bật:</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-vocab" data-map-go-cathedral>Thánh Đường Ngọc Bảo</button>
-          <button type="button" class="btn btn-sm btn-comm" data-map-go-temple>Chùa Đại Bảo Tự</button>
-        </div>
-        <div style="font-size:13px;font-weight:800;color:#0D9488;margin-bottom:8px;">Nhà Riêng & Nội Thất:</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-read" data-map-go-realestate>Tiệm Địa Ốc</button>
-          <button type="button" class="btn btn-sm btn-vocab" data-map-go-furniture>Tiệm Nội Thất</button>
-          <button type="button" class="btn btn-sm btn-comm" data-map-open-my-homes>Nhà Của Tôi & Vào Nhà</button>
-        </div>
-        <div style="font-size:13px;font-weight:800;color:#186E8C;margin-bottom:8px;">3 Khu Câu Cá Lớn:</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="west_lake">🌸 Ao Sen Hồ Tây (30 loài)</button>
-          <button type="button" class="btn btn-sm btn-read" data-map-fish-zone="river">🏞️ Bến Sông Ngọc Bảo (30 loài)</button>
-          <button type="button" class="btn btn-sm btn-comm" data-map-fish-zone="sea">🌊 Vịnh Biển Bắc Minh (51 loài · Cần 4+)</button>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:12.5px;color:#6A637B;">💡 Muốn vào thẳng bài học kiếm học bổng Xu ngay:</span>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="btn btn-sm btn-comm" data-map-open-academy>📚 Mở Học Viện 34 Ngày</button>
-            <button type="button" class="btn btn-sm btn-read" data-map-go-review>🧠 Ôn tập FSRS</button>
-          </div>
-        </div>
-      </div>
-    `,
-      (card) => {
-        card.querySelectorAll<HTMLElement>('[data-travel]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const target = btn.dataset.travel as SceneId;
-            closeModal();
-            engine.travelToScene(target);
-          });
+  const openRacetrack = () => {
+    closeModal();
+    closeNpcPopup();
+    if (activeRacetrackCleanup) {
+      activeRacetrackCleanup();
+      activeRacetrackCleanup = null;
+    }
+    const friendNames = loadLocalFriends().map((f) => f.name);
+    activeRacetrackCleanup = mountRacetrackView({
+      playerName: learnerName,
+      avatar,
+      ownedVehicleIds: vehicleOwnership.ownedIds,
+      activeVehicleId: vehicleOwnership.activeVehicleId,
+      vehicleColors: vehicleOwnership.paintColors,
+      friendNames,
+      accountId: currentAccountUid,
+      onFinishReward: ({ mode, rank: finishRank, rewardXu, vehicleName }) => {
+        const dq = claimDailyWorldCoins('racetrack_finish', rewardXu, `Đua xe Trường Đua 16.000m (${vehicleName})`);
+        void getSignedInIdToken().then((tok) => {
+          void recordUnifiedQuestProgress('dq_race', 1, tok, currentAccountUid);
+          void recordUnifiedQuestProgress('wq_race', 1, tok, currentAccountUid);
         });
-        card.querySelector('[data-map-go-cathedral]')?.addEventListener('click', () => {
-          closeModal();
-          engine.travelToScene('street_culture', 1520);
-        });
-        card.querySelector('[data-map-go-temple]')?.addEventListener('click', () => {
-          closeModal();
-          engine.travelToScene('street_culture', 2420);
-        });
-        card.querySelector('[data-map-go-realestate]')?.addEventListener('click', () => {
-          closeModal();
-          engine.travelToScene('street_shopping', 3380);
-          openRealEstateShopModal(buildHousingModalContext());
-        });
-        card.querySelector('[data-map-go-furniture]')?.addEventListener('click', () => {
-          closeModal();
-          engine.travelToScene('street_shopping', 3860);
-          openFurnitureShopModal(buildHousingModalContext());
-        });
-        card.querySelector('[data-map-open-my-homes]')?.addEventListener('click', () => {
-          closeModal();
-          openMyHomesModal(buildHousingModalContext());
-        });
-        card.querySelectorAll<HTMLElement>('[data-map-fish-zone]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            const z = btn.dataset.mapFishZone as FishZone;
-            closeModal();
-            openFishingZone(z);
-          });
-        });
-        card.querySelector('[data-map-open-academy]')?.addEventListener('click', () => {
-          void openAcademyModal();
-        });
-        card.querySelector('[data-map-go-review]')?.addEventListener('click', () => {
-          launchLearningRoute('#/review');
-        });
+        showWorldToast(
+          dq.ok
+            ? `Về đích ${mode === 'time_trial' ? 'Time Trial' : `Hạng #${finishRank}`} với ${vehicleName}! (+${rewardXu} Xu)`
+            : `Về đích với ${vehicleName}! (Đã nhận đủ lượt thưởng Xu đua hôm nay)`,
+        );
       },
-    );
+      onClose: () => {
+        activeRacetrackCleanup = null;
+      },
+    });
+  };
+
+  const openCityMapModal = (initialTab: 'city' | 'zone' | 'district' = 'city') => {
+    openThreeLevelMapModal(openModal, closeModal, {
+      currentScene: engine.getScene(),
+      playerX: engine.getPlayerX(),
+      activeDistrictId,
+      currentWaypoint: engine.getNavWaypoint(),
+      autoWalking: engine.isAutoWalking(),
+      initialTab,
+      onSetWaypoint: (wp) => {
+        engine.setNavWaypoint(wp);
+        refreshMinimap();
+        if (!wp) {
+          showWorldToast('Đã tắt dẫn đường GPS.');
+        } else if (wp.autoWalk) {
+          showWorldToast(`Đang tự động đi tới ${wp.labelVi} — bấm phím di chuyển bất kỳ để dừng!`);
+        } else {
+          showWorldToast(`Đã bật chỉ dẫn tới ${wp.labelVi} — đi theo mũi tên sáng trên đường nhé!`);
+        }
+      },
+      onChangeDistrict: (newDistrictId) => {
+        activeDistrictId = saveActiveDistrictId(newDistrictId, currentAccountUid);
+        const btn = root.querySelector('[data-yw-district-btn]');
+        if (btn) btn.textContent = `Kênh ${activeDistrictId}`;
+        const ch = getDistrictChannel(activeDistrictId);
+        audioService.playSfx('ok');
+        showWorldToast(`Đã chuyển sang ${ch.nameVi} (máy chủ chia tải)!`);
+      },
+    });
   };
 
   const openBoutiqueModal = (
@@ -1383,7 +1572,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       prop: 'Tay trái',
       rightProp: 'Tay phải',
       twoHandProp: 'Cầm 2 tay',
-      petSpecies: '5 Loài Pet',
+      petSpecies: '10 Loài Pet',
       petSkin: 'Đồ Pet',
     };
     let previewAvatar: ChibiAvatarConfig = { ...avatar };
@@ -1505,15 +1694,17 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               const btnEl = ev.currentTarget as HTMLButtonElement | null;
               if (btnEl) btnEl.disabled = true;
               try {
-                const res = await purchaseSalonGenderChange(chosenGender);
-                if (!res.ok) {
-                  pendingGender = chosenGender;
-                  audioService.playSfx('err');
-                  shopNotice = res.error ?? `Cần ${GENDER_CHANGE_JADE_COST} Ngọc nạp để đổi giới tính tại Salon!`;
-                  renderTabsAndGrid();
-                  return;
+                if (!adminKit.enabled) {
+                  const res = await purchaseSalonGenderChange(chosenGender);
+                  if (!res.ok) {
+                    pendingGender = chosenGender;
+                    audioService.playSfx('err');
+                    shopNotice = res.error ?? `Cần ${GENDER_CHANGE_JADE_COST} Ngọc nạp để đổi giới tính tại Shop Thời Trang!`;
+                    renderTabsAndGrid();
+                    return;
+                  }
+                  updateJadeDisplay(res.jade, res.jadePaid, res.jadeLocked);
                 }
-                updateJadeDisplay(res.jade, res.jadePaid, res.jadeLocked);
                 const preset = presetAvatarForGender(chosenGender);
                 avatar = {
                   ...avatar,
@@ -1526,7 +1717,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
                 refreshMiniPortrait();
                 audioService.playSfx('ok');
                 confetti({ particleCount: 70, spread: 70, origin: { y: 0.6 } });
-                showWorldToast(`Đã đổi sang ${gLabel} thành công (-${GENDER_CHANGE_JADE_COST} Ngọc nạp)!`);
+                showWorldToast(
+                  adminKit.enabled
+                    ? `Admin Test: Đã đổi sang ${gLabel} ngay lập tức!`
+                    : `Đã đổi sang ${gLabel} thành công (-${GENDER_CHANGE_JADE_COST} Ngọc nạp)!`,
+                );
                 shopNotice = '';
                 renderTabsAndGrid();
               } finally {
@@ -2048,7 +2243,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelector('[data-test-drive]')?.addEventListener('click', () => {
         if (!isVehicleOwned(vehicleOwnership, veh.id)) return;
         closeModal();
-        engine.launchGarageTestDrive(veh.id);
+        if (veh.raceEligible) {
+          vehicleOwnership = { ...vehicleOwnership, activeVehicleId: veh.id };
+          saveVehicleOwnership(vehicleOwnership, currentAccountUid);
+          openRacetrack();
+        } else {
+          engine.launchGarageTestDrive(veh.id);
+        }
       });
     };
 
@@ -2059,25 +2260,23 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     openModal(
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <h3 style="margin:0;">🍵 Hội Thoại Gọi Trà Sữa (奶茶小店)</h3>
+        <h3 style="margin:0;">🍵 Quầy Gọi Trà Sữa Ngọc Bảo</h3>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
       </div>
       <div style="padding:12px 14px;border-radius:14px;background:#FFF2F5;border:1.5px solid #FDECEF;margin-bottom:12px;">
-        <div style="font-size:12px;font-weight:800;color:#C5314E;margin-bottom:4px;">Tiểu Linh hỏi (bấm vào từ màu vàng để tra nghĩa & lưu vào Ôn tập FSRS):</div>
-        <div style="line-height:1.9;">${renderClickableHanzi('你好！要一杯少糖少冰的珍珠奶茶吗？')}</div>
-        <div style="font-size:12.5px;color:#6A637B;margin-top:4px;">Chào bạn! Làm một ly trà sữa trân châu ít đường ít đá nhé?</div>
+        <div style="font-size:12px;font-weight:800;color:#C5314E;margin-bottom:4px;">Tiểu Linh mỉm cười chào khách:</div>
+        <div style="font-size:14.5px;font-weight:800;color:#352832;">"Chào bạn! Hôm nay bạn muốn thưởng thức món trà sữa nào để cầm đi dạo phố nào?"</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;">
         <button type="button" class="btn btn-soft" data-boba-ans="0" style="text-align:left;justify-content:flex-start;">
-          🍵 <strong>我要一杯珍珠奶茶，少糖少冰！</strong> <span style="font-size:12px;color:#6A637B;">(Cho tớ 1 ly trà sữa trân châu, ít đường ít đá!)</span>
+          ${HUD_SVG.propLeft} <strong>Trà Sữa Trân Châu Đường Đen — ít đường, ít đá!</strong>
         </button>
         <button type="button" class="btn btn-soft" data-boba-ans="1" style="text-align:left;justify-content:flex-start;">
-          🎋 <strong>谢谢！请给我两杯！</strong> <span style="font-size:12px;color:#6A637B;">(Cảm ơn! Cho tớ 2 ly luôn nha!)</span>
+          🍵 <strong>Matcha Kem Cheese Full Topping — cho mình 2 ly nhé!</strong>
         </button>
       </div>
     `,
       (card) => {
-        wireWordChips(card);
         card.querySelectorAll<HTMLElement>('[data-boba-ans]').forEach((b) => {
           b.addEventListener('click', () => {
             audioService.playSfx('ok');
@@ -2085,11 +2284,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             saveChibiAvatar(avatar);
             engine.setAvatar(avatar);
             refreshMiniPortrait();
-            claimDailyWorldCoins('boba_roleplay', 15, 'Hội thoại gọi Trà Sữa');
+            claimDailyWorldCoins('boba_roleplay', 15, 'Gọi món tại Quán Trà Sữa');
             engine.sayPlayer(
               b.dataset.bobaAns === '0'
-                ? { zh: '我要一杯珍珠奶茶，少糖少冰！', py: 'Wǒ yào yì bēi zhēn zhū nǎi chá!', vi: 'Cho tớ 1 ly trà sữa ít đường ít đá!' }
-                : { zh: '谢谢！请给我两杯！', py: 'Xiè xie! Qǐng gěi wǒ liǎng bēi!', vi: 'Cảm ơn! Cho tớ 2 ly nhé!' },
+                ? { zh: '', py: '', vi: 'Cho tớ 1 ly trà sữa trân châu đường đen ít đường ít đá nha!' }
+                : { zh: '', py: '', vi: 'Cảm ơn! Cho tớ 2 ly Matcha Kem Cheese full topping nhé!' },
             );
             closeModal();
           });
@@ -2288,74 +2487,144 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     window.location.hash = hash;
   };
 
-  /** Bảng Học Viện Tiếng Trung phong cách Game 2D (KHÔNG đá người chơi về web cũ có sidebar/3D!). */
+  /** Bảng Học Viện Tiếng Trung chuẩn Yubao World 2D (chỉ dùng lõi giáo trình 4 Cấp · 28 Chủ Đề, bỏ hoàn toàn trang hành trình 34 thành phố cũ). */
   const openAcademyModal = async () => {
     const [curriculum, cards] = await Promise.all([loadCurriculum(), getAllCards()]);
-    const nodes = buildJourney(curriculum);
     const completedSet = new Set(progress.completedLessons);
-    const doneTopics = completedTopicIds(curriculum, completedSet);
-    const curNode = currentNode(nodes, completedSet);
     const dueCount = filterQueue(cards, 'due').length;
-    const doneDays = nodes.filter((n) => isNodeDone(n, completedSet, doneTopics)).length;
-    let activeLegIdx = Math.max(0, Math.min(JOURNEY_LEGS.length - 1, curNode.legIndex));
+    const mistakeCount = getMistakeCount();
+
+    const allTopics: TopicMeta[] = curriculum.stages.flatMap((s) => s.topics);
+    const isTopicDone = (t: TopicMeta) =>
+      t.lessonIds.length > 0 && t.lessonIds.every((id) => completedSet.has(id));
+    const doneTopicsCount = allTopics.filter(isTopicDone).length;
+    const currentTopic: TopicMeta = allTopics.find((t) => !isTopicDone(t)) ?? allTopics[0];
+
+    const routeForLesson = (l: LessonItem): string => {
+      if (l.type === 'giao-tiep') return `#/lesson/${l.id}`;
+      if (l.type === 'nghe') return `#/listening/${l.id}`;
+      if (l.type === 'viet') return `#/writing/${l.id}`;
+      if (l.type === 'doc') return `#/reading/${l.readingId ?? 'r-t1'}`;
+      return `#/stage-test/${l.id}`;
+    };
+
+    const skillBadge = (type: LessonItem['type']): { icon: string; label: string; cls: string } => {
+      if (type === 'giao-tiep') return { icon: '💬', label: 'Giao tiếp & Từ mới', cls: 'btn-comm' };
+      if (type === 'nghe') return { icon: '🎧', label: 'Luyện nghe', cls: 'btn-listen' };
+      if (type === 'viet') return { icon: '✍️', label: 'Viết chữ Hán', cls: 'btn-write' };
+      if (type === 'doc') return { icon: '📖', label: 'Đọc hiểu', cls: 'btn-read' };
+      return { icon: '🏆', label: 'Kiểm tra cấp', cls: 'btn-vocab' };
+    };
+
+    const stageCache = new Map<number, LessonItem[]>();
+    const getStageLessons = async (stageId: number): Promise<LessonItem[]> => {
+      if (!stageCache.has(stageId)) {
+        const bundle = await loadStageBundle(stageId);
+        stageCache.set(stageId, bundle.lessons);
+      }
+      return stageCache.get(stageId) ?? [];
+    };
+
+    const curStageLessons = await getStageLessons(currentTopic.stage);
+    const curLessonMap = new Map(curStageLessons.map((l) => [l.id, l]));
+    const curPlayable = currentTopic.lessonIds
+      .map((id) => curLessonMap.get(id))
+      .filter((l): l is LessonItem => !!l && l.type !== 'stage-test');
+    const nextLesson = curPlayable.find((l) => !completedSet.has(l.id)) ?? curPlayable[0];
+    const quickStartRoute = nextLesson ? routeForLesson(nextLesson) : '#/review';
+    const quickListen = curPlayable.find((l) => l.type === 'nghe');
+    const quickWrite = curPlayable.find((l) => l.type === 'viet');
+    const quickRead = curPlayable.find((l) => l.type === 'doc');
+
+    let activeStageId = currentTopic.stage;
+    let selectedTopicId: number | null = currentTopic.id;
 
     openModal(
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;">
         <div>
-          <h3 style="margin:0;font-size:20px;">🏫 Học Viện Tiếng Trung (中文学院)</h3>
-          <div style="font-size:12.5px;color:#6A637B;">Học xong bài kiếm <strong>Xu</strong> mua xe & thời trang — bấm thoát bài sẽ quay thẳng về Thành Phố!</div>
+          <h3 style="margin:0;font-size:20px;">🏫 Học Viện Tiếng Trung Ngọc Bảo (玉宝中文学院)</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Vào thẳng bài học lõi ngay trong Thành Phố — học xong nhận <strong>Xu</strong> và quay về phố ngay lập tức!</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
       </div>
 
-      <!-- Thẻ Nhân vật Chibi 2D + Bài học tiếp theo (KHÔNG còn Bao 3D!) -->
+      <!-- Thẻ Nhân vật Chibi 2D + Bài học tiếp theo -->
       <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px;border-radius:18px;background:linear-gradient(135deg,#FFF3DC 0%,#FDECEF 52%,#E3F8F3 100%);border:2px solid #EAE2D7;margin-bottom:14px;">
         <canvas data-academy-avatar width="128" height="110" style="width:128px;height:110px;flex:none;"></canvas>
         <div style="flex:1;min-width:210px;">
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
             <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;background:${rank.bg};color:${rank.color};">${rank.badgeEmoji} ${escapeHtml(rank.titleVi)}</span>
             <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;">🔥 ${progress.streak} ngày</span>
-            <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;">🗺️ ${doneDays}/34 ngày</span>
+            <span class="yw-pill" style="padding:3px 9px;font-size:11.5px;">📚 ${doneTopicsCount}/${allTopics.length} chủ đề</span>
           </div>
           <div style="font-weight:800;font-size:18px;color:#1F1B2E;">
-            Ngày ${curNode.day}/34 · ${escapeHtml(curNode.place.name)}
+            Chủ đề ${currentTopic.id}/${allTopics.length} · ${escapeHtml(currentTopic.title)}
           </div>
           <div style="font-size:13px;color:#6A637B;margin-bottom:10px;">
-            ${escapeHtml(curNode.topic?.title ?? 'Ôn tập chặng')} · Hoàn thành để nhận học bổng <strong>+Xu 🎋</strong>
+            ${escapeHtml(nextLesson ? `Bài tiếp theo: ${nextLesson.title}` : currentTopic.subtitle)} · Hoàn thành nhận học bổng <strong>+Xu</strong>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-comm" data-ac-go="#/day/${curNode.day}">▶ Học ngay Ngày ${curNode.day}</button>
-            <button type="button" class="btn btn-sm btn-read" data-ac-go="#/review">🧠 Ôn FSRS (${dueCount})</button>
-            <button type="button" class="btn btn-sm btn-vocab" data-ac-arena>⚔️ Lôi Đài Hán Tự</button>
+            <button type="button" class="btn btn-sm btn-comm" data-ac-go="#/duo/unit/${currentTopic.id}">⚡ Học Nhanh 3 Phút</button>
+            <button type="button" class="btn btn-sm btn-read" data-ac-go="#/path">🗺️ Lộ Trình Path</button>
+            <button type="button" class="btn btn-sm btn-listen" data-ac-go="${escapeHtml(quickStartRoute)}">▶ Bài chuyên sâu</button>
+            <button type="button" class="btn btn-sm btn-vocab" data-ac-arena>⚔️ Lôi Đài</button>
           </div>
         </div>
       </div>
 
-      <!-- 4 Kỹ năng luyện nhanh -->
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">
-        <button type="button" class="yw-item-btn" data-ac-go="#/speaking" style="padding:8px;">
-          <span style="font-size:20px;">🗣️</span>
-          <span style="font-size:12px;font-weight:800;">Luyện Nói</span>
+      <!-- 4 Chế độ đặc trưng chuẩn Duolingo -->
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;">
+        <button type="button" class="yw-item-btn" data-ac-go="#/path" style="padding:8px;background:#ECFDF5;border-color:#16A34A;">
+          <span style="font-size:19px;">🗺️</span>
+          <span style="font-size:11.5px;font-weight:800;color:#166534;">Lộ Trình Path</span>
         </button>
-        <button type="button" class="yw-item-btn" data-ac-go="#/listening/t1-nghe" style="padding:8px;">
-          <span style="font-size:20px;">🎧</span>
-          <span style="font-size:12px;font-weight:800;">Luyện Nghe</span>
+        <button type="button" class="yw-item-btn" data-ac-go="#/pinyin-lab" style="padding:8px;background:#E0F2FE;border-color:#0284C7;">
+          <span style="font-size:19px;">🔤</span>
+          <span style="font-size:11.5px;font-weight:800;color:#075985;">Pinyin & 4 Thanh</span>
         </button>
-        <button type="button" class="yw-item-btn" data-ac-go="#/writing/t1-viet" style="padding:8px;">
-          <span style="font-size:20px;">✍️</span>
-          <span style="font-size:12px;font-weight:800;">Viết Chữ Hán</span>
+        <button type="button" class="yw-item-btn" data-ac-go="#/match-madness" style="padding:8px;background:#F3E8FF;border-color:#7C3AED;">
+          <span style="font-size:19px;">⚡</span>
+          <span style="font-size:11.5px;font-weight:800;color:#5B21B6;">Ghép Cặp 60s</span>
         </button>
-        <button type="button" class="yw-item-btn" data-ac-go="#/pass" style="padding:8px;">
-          <span style="font-size:20px;">👑</span>
-          <span style="font-size:12px;font-weight:800;">Sổ Mùa</span>
+        <button type="button" class="yw-item-btn" data-ac-go="#/duo/mistakes" style="padding:8px;background:#FFF1F2;border-color:#E11D48;">
+          <span style="font-size:19px;">🎯</span>
+          <span style="font-size:11.5px;font-weight:800;color:#9F1239;">Sửa Lỗi (${mistakeCount})</span>
         </button>
       </div>
 
-      <!-- Lộ trình 8 Chặng · 34 Ngày gọn trong cửa sổ Game -->
-      <div style="font-weight:800;font-size:14px;margin-bottom:6px;">📍 Chọn chặng & ngày học (8 chặng · 34 thành phố):</div>
-      <div data-ac-legs style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;"></div>
-      <div data-ac-days style="display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;"></div>
+      <!-- 4 Phòng kỹ năng nhanh + Ôn FSRS -->
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px;">
+        <button type="button" class="yw-item-btn" data-ac-go="#/speaking" style="padding:8px;">
+          <span style="font-size:19px;">🗣️</span>
+          <span style="font-size:11.5px;font-weight:800;">Luyện Nói</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="${escapeHtml(quickListen ? routeForLesson(quickListen) : '#/listening/t1-nghe')}" style="padding:8px;">
+          <span style="font-size:19px;">🎧</span>
+          <span style="font-size:11.5px;font-weight:800;">Luyện Nghe</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="${escapeHtml(quickWrite ? routeForLesson(quickWrite) : '#/writing/t1-viet')}" style="padding:8px;">
+          <span style="font-size:19px;">✍️</span>
+          <span style="font-size:11.5px;font-weight:800;">Viết Chữ Hán</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="${escapeHtml(quickRead ? routeForLesson(quickRead) : '#/reading/r-t1')}" style="padding:8px;">
+          <span style="font-size:19px;">📖</span>
+          <span style="font-size:11.5px;font-weight:800;">Đọc Hiểu</span>
+        </button>
+        <button type="button" class="yw-item-btn" data-ac-go="#/review" style="padding:8px;">
+          <span style="font-size:19px;">🧠</span>
+          <span style="font-size:11.5px;font-weight:800;">Ôn FSRS (${dueCount})</span>
+        </button>
+      </div>
+
+      <!-- Chương trình 4 Cấp Học · 28 Chủ Đề (chọn chủ đề mở bài học ngay tại đây) -->
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+        <div style="font-weight:800;font-size:14px;">📚 Giáo trình 4 Cấp Học · ${allTopics.length} Chủ Đề:</div>
+        <div data-ac-stage-test></div>
+      </div>
+      <div data-ac-stages style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;"></div>
+      <div data-ac-topics style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px;margin-bottom:12px;"></div>
+      <div data-ac-lessons></div>
     `,
       (card) => {
         const avCanvas = card.querySelector('[data-academy-avatar]') as HTMLCanvasElement;
@@ -2379,78 +2648,132 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         });
         card.querySelector('[data-ac-arena]')?.addEventListener('click', openArenaModal);
 
-        const legsEl = card.querySelector('[data-ac-legs]') as HTMLElement;
-        const daysEl = card.querySelector('[data-ac-days]') as HTMLElement;
+        const stagesEl = card.querySelector('[data-ac-stages]') as HTMLElement;
+        const stageTestEl = card.querySelector('[data-ac-stage-test]') as HTMLElement;
+        const topicsEl = card.querySelector('[data-ac-topics]') as HTMLElement;
+        const lessonsEl = card.querySelector('[data-ac-lessons]') as HTMLElement;
 
-        const renderLegDays = () => {
-          legsEl.innerHTML = JOURNEY_LEGS.map(
-            (leg, idx) => `<button type="button" class="yw-pill yw-btn ${idx === activeLegIdx ? 'yw-btn-primary' : ''}" data-pick-leg="${idx}" style="padding:4px 10px;font-size:11.5px;">${escapeHtml(leg.title)}</button>`,
-          ).join('');
-          legsEl.querySelectorAll<HTMLElement>('[data-pick-leg]').forEach((b) => {
+        const renderTopicLessons = async (topic: TopicMeta) => {
+          lessonsEl.innerHTML = `<div style="padding:12px;border-radius:14px;background:#FFF9EE;border:1.5px solid #EAE2D7;font-size:13px;color:#6A637B;">Đang mở danh sách bài học Chủ đề ${topic.id}…</div>`;
+          const stageLessons = await getStageLessons(topic.stage);
+          if (!activeModalEl) return;
+          const byId = new Map(stageLessons.map((l) => [l.id, l]));
+          const playable = topic.lessonIds
+            .map((id) => byId.get(id))
+            .filter((l): l is LessonItem => !!l && l.type !== 'stage-test');
+          const gtLesson = playable.find((l) => l.type === 'giao-tiep');
+
+          lessonsEl.innerHTML = `
+            <div style="padding:14px;border-radius:16px;background:#FFFBF3;border:2px solid #EAE2D7;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:800;color:#C5314E;">CHỦ ĐỀ ${topic.id}/${allTopics.length} · CẤP ${topic.stage}</div>
+                  <div style="font-weight:800;font-size:16px;color:#1F1B2E;">${escapeHtml(topic.title)}</div>
+                  <div style="font-size:12px;color:#6A637B;">${escapeHtml(topic.subtitle)}</div>
+                </div>
+                ${
+                  gtLesson
+                    ? `<button type="button" class="btn btn-sm btn-soft" data-ac-lesson-go="#/dialogue/${escapeHtml(gtLesson.id)}">🗣️ Hội thoại riêng</button>`
+                    : ''
+                }
+              </div>
+              <div style="display:flex;flex-direction:column;gap:7px;">
+                ${playable
+                  .map((lesson) => {
+                    const meta = skillBadge(lesson.type);
+                    const done = completedSet.has(lesson.id);
+                    const coinBonus = lesson.coinReward ?? (lesson.type === 'giao-tiep' ? 40 : 30);
+                    return `
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:12px;background:#FFFFFF;border:1.5px solid ${done ? '#86EFAC' : '#EAE2D7'};">
+                        <div style="min-width:0;flex:1;">
+                          <div style="font-weight:800;font-size:13.5px;color:#1F1B2E;">${meta.icon} ${escapeHtml(meta.label)} — ${escapeHtml(lesson.title)}</div>
+                          <div style="font-size:11.5px;color:#6A637B;font-weight:700;">+${lesson.xp} XP · +${coinBonus} Xu ${done ? '· ✅ Đã xong' : ''}</div>
+                        </div>
+                        <button type="button" class="btn btn-sm ${meta.cls}" data-ac-lesson-go="${escapeHtml(routeForLesson(lesson))}">
+                          ${done ? 'Học lại' : '▶ Vào học'}
+                        </button>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>
+            </div>
+          `;
+          lessonsEl.querySelectorAll<HTMLElement>('[data-ac-lesson-go]').forEach((b) => {
             b.addEventListener('click', () => {
-              activeLegIdx = Number(b.dataset.pickLeg ?? 0);
-              renderLegDays();
+              const h = b.dataset.acLessonGo;
+              if (h) launchLearningRoute(h);
+            });
+          });
+        };
+
+        const renderStageTopics = () => {
+          const stage = curriculum.stages.find((s) => s.id === activeStageId) ?? curriculum.stages[0];
+          stagesEl.innerHTML = curriculum.stages
+            .map(
+              (s) => `<button type="button" class="yw-pill yw-btn ${s.id === stage.id ? 'yw-btn-primary' : ''}" data-pick-stage="${s.id}" style="padding:5px 11px;font-size:12px;">Cấp ${s.id} · ${escapeHtml(s.title)}</button>`,
+            )
+            .join('');
+          stagesEl.querySelectorAll<HTMLElement>('[data-pick-stage]').forEach((b) => {
+            b.addEventListener('click', () => {
+              activeStageId = Number(b.dataset.pickStage ?? 1);
+              const nextStage = curriculum.stages.find((s) => s.id === activeStageId);
+              selectedTopicId = nextStage?.topics[0]?.id ?? selectedTopicId;
+              renderStageTopics();
             });
           });
 
-          const legNodes = nodes.filter((n) => n.legIndex === activeLegIdx);
-          daysEl.innerHTML = legNodes
-            .map((n) => {
-              const done = isNodeDone(n, completedSet, doneTopics);
-              const isCur = n.day === curNode.day;
-              const subTitle = n.topic?.title ?? 'Ôn tập tổng hợp chặng';
+          stageTestEl.innerHTML = stage.stageTestId
+            ? `<button type="button" class="btn btn-sm btn-vocab" data-ac-test="#/stage-test/${escapeHtml(stage.stageTestId)}" style="padding:4px 10px;font-size:11.5px;">🏆 Thi tổng hợp Cấp ${stage.id}</button>`
+            : '';
+          stageTestEl.querySelector<HTMLElement>('[data-ac-test]')?.addEventListener('click', (e) => {
+            const h = (e.currentTarget as HTMLElement).dataset.acTest;
+            if (h) launchLearningRoute(h);
+          });
+
+          topicsEl.innerHTML = stage.topics
+            .map((t) => {
+              const done = isTopicDone(t);
+              const doneCnt = t.lessonIds.filter((id) => completedSet.has(id)).length;
+              const isSelected = t.id === selectedTopicId;
+              const isCur = t.id === currentTopic.id;
               return `
-                <button type="button" class="yw-item-btn ${done || isCur ? 'is-active' : ''}" data-go-day="${n.day}" style="align-items:flex-start;text-align:left;padding:8px;">
-                  <img src="${sceneThumbUrl(n.place)}" alt="${escapeHtml(n.place.name)}" loading="lazy" style="width:100%;height:58px;object-fit:cover;border-radius:10px;margin-bottom:4px;" />
-                  <div style="font-size:11px;font-weight:800;color:${done ? '#0E7A64' : '#C5314E'};">
-                    ${done ? '✅ Đã xong' : isCur ? '⭐ Đang học' : `Ngày ${n.day}`}
+                <button type="button" class="yw-item-btn ${isSelected ? 'is-active' : ''}" data-pick-topic="${t.id}" style="align-items:flex-start;text-align:left;padding:10px;border-width:2px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:6px;margin-bottom:3px;">
+                    <span style="font-size:11px;font-weight:800;color:${done ? '#0E7A64' : isCur ? '#C5314E' : '#6A637B'};">
+                      ${done ? '✅ Đã xong' : isCur ? '⭐ Đang học' : `Chủ đề ${t.id}`}
+                    </span>
+                    <span style="font-size:10.5px;font-weight:800;color:#6A637B;">${doneCnt}/${t.lessonIds.length} bài</span>
                   </div>
-                  <div style="font-weight:800;font-size:13px;color:#1F1B2E;">${escapeHtml(n.place.name)}</div>
-                  <div style="font-size:11px;color:#6A637B;line-height:1.3;">${escapeHtml(subTitle)}</div>
+                  <div style="font-weight:800;font-size:13px;color:#1F1B2E;line-height:1.3;">${escapeHtml(t.title)}</div>
+                  <div style="font-size:11px;color:#6A637B;line-height:1.35;margin-top:2px;">${escapeHtml(t.subtitle)}</div>
                 </button>
               `;
             })
             .join('');
 
-          daysEl.querySelectorAll<HTMLElement>('[data-go-day]').forEach((b) => {
+          topicsEl.querySelectorAll<HTMLElement>('[data-pick-topic]').forEach((b) => {
             b.addEventListener('click', () => {
-              const d = b.dataset.goDay;
-              if (d) launchLearningRoute(`#/day/${d}`);
+              selectedTopicId = Number(b.dataset.pickTopic ?? stage.topics[0]?.id ?? 1);
+              renderStageTopics();
             });
           });
+
+          const chosen = stage.topics.find((t) => t.id === selectedTopicId) ?? stage.topics[0];
+          if (chosen) {
+            selectedTopicId = chosen.id;
+            void renderTopicLessons(chosen);
+          }
         };
-        renderLegDays();
+        renderStageTopics();
       },
     );
   };
 
-  // === TRẠNG THÁI KHO VẬT PHẨM & HUẤN LUYỆN PET (LƯU CỤC BỘ BỀN VỮNG) ===
-  interface PetProfile {
-    level: number;
-    exp: number;
-    hunger: number;
-    mood: number;
-    bambooCount: number;
-    fishCount: number;
-    deliveriesDone: number;
-  }
-  const PET_STATE_KEY = 'yubao-world2d-pet-bag-v1';
-  const loadPetState = (): PetProfile => {
-    try {
-      const raw = localStorage.getItem(PET_STATE_KEY);
-      if (raw) return { level: 1, exp: 20, hunger: 80, mood: 85, bambooCount: 3, fishCount: 2, deliveriesDone: 0, ...JSON.parse(raw) };
-    } catch {
-      // Bỏ qua
-    }
-    return { level: 1, exp: 20, hunger: 80, mood: 85, bambooCount: 3, fishCount: 2, deliveriesDone: 0 };
-  };
-  let petState: PetProfile = loadPetState();
+  // === TRẠNG THÁI KHO VẬT PHẨM & CHĂM SÓC PET (10 LOÀI · ĐỘ NO · ĐIỂM THÂN THIẾT · THOẠI TIẾNG VIỆT) ===
+  let petState: PetCareState = loadPetCareState(currentAccountUid);
   const savePetState = () => {
-    try {
-      localStorage.setItem(PET_STATE_KEY, JSON.stringify(petState));
-    } catch {
-      // Bỏ qua
-    }
+    savePetCareState(petState, currentAccountUid);
   };
 
   const syncDeliveryBar = () => {
@@ -2480,7 +2803,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:20px;">🚌 Tour Du Hành 34 Thành Phố Trung Hoa (环游巴士)</h3>
+            <h3 style="margin:0;font-size:20px;">🚌 Xe Buýt Du Lịch · Hành Trình 34 Địa Danh</h3>
             <div style="font-size:12.5px;color:#6A637B;">Lên xe cùng Bác Tài Cáo A Ly ngắm cảnh thật & đóng <strong>Con Dấu Hộ Chiếu (${passportStamps.size}/34)</strong>!</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
@@ -2546,7 +2869,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         audioService.playSfx('ok');
         confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
         void grantWorldCoins(15, `Đóng mộc Hộ chiếu ${cur.place.name}`);
-        engine.sayPlayer({ zh: `我到${cur.place.name}打卡啦！`, py: 'Wǒ lái dǎ kǎ la!', vi: `Vừa đóng mộc Hộ chiếu ${cur.place.name} (+15 Xu & +10 EXP Pet)!` });
+        engine.sayPlayer({ zh: '', py: '', vi: `Vừa đóng mộc Hộ chiếu tại ${cur.place.name} (+15 Xu & +10 EXP Pet)!` });
         drawTour(card);
       });
     };
@@ -2560,8 +2883,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;font-size:20px;">📮 Bưu Điện Giao Hàng Corgi (玉宝邮局)</h3>
-          <div style="font-size:12.5px;color:#6A637B;">Đọc đơn hàng bằng chữ Hán → lên xe của bạn chạy sang đúng khu đích giao hàng! (Đã giao: <strong>${petState.deliveriesDone}</strong> đơn)</div>
+          <h3 style="margin:0;font-size:20px;">📮 Bưu Điện Giao Hàng Ngọc Bảo</h3>
+          <div style="font-size:12.5px;color:#6A637B;">Nhận đơn → lên xe chạy sang đúng Quận đích để giao hàng nhận Xu! (Đã giao: <strong>${petState.deliveriesDone}</strong> đơn)</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
       </div>
@@ -2570,12 +2893,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           (o) => `
           <div style="padding:12px;border-radius:16px;background:#FFFFFF;border:2px solid ${activeDelivery?.id === o.id ? '#15B89A' : '#EAE2D7'};">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span class="hanzi" style="font-size:20px;font-weight:800;color:#C5314E;">📦 ${escapeHtml(o.itemZh)}</span>
+              <span style="font-size:15.5px;font-weight:800;color:#C5314E;">📦 ${escapeHtml(o.itemVi)}</span>
               <span class="yw-pill" style="padding:2px 8px;font-size:11.5px;background:#FEF7DE;">+${o.rewardXu} Xu</span>
             </div>
-            <div style="font-size:12px;color:#6A637B;margin:2px 0 6px;">${escapeHtml(o.itemPy)} · ${escapeHtml(o.itemVi)}</div>
-            <div style="font-size:12.5px;font-weight:800;color:#1F1B2E;margin-bottom:8px;">
-              📍 Giao tới: <span class="hanzi">${escapeHtml(o.targetZh)}</span> (${escapeHtml(o.targetNameVi)})
+            <div style="font-size:12.5px;font-weight:700;color:#1F1B2E;margin:6px 0 8px;">
+              📍 Giao tới: <strong>${escapeHtml(o.targetNameVi)}</strong>
             </div>
             <button type="button" class="btn btn-sm ${activeDelivery?.id === o.id ? 'btn-read' : 'btn-comm'}" data-accept-ord="${o.id}" style="width:100%;">
               ${activeDelivery?.id === o.id ? '✓ Đang giao đơn này' : '🛵 Nhận đơn & Lên xe giao ngay!'}
@@ -2594,8 +2916,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             audioService.playSfx('ok');
             closeModal();
             engine.sayPlayer({
-              zh: `出发去${ord.targetZh}送${ord.itemZh}！`,
-              py: 'Chū fā sòng kuài dì!',
+              zh: '',
+              py: '',
               vi: `Xuất phát giao ${ord.itemVi} tới ${ord.targetNameVi}!`,
             });
           });
@@ -2652,8 +2974,9 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         <div class="yw-shop-layout">
           <div style="text-align:center;padding:12px;border-radius:18px;background:linear-gradient(160deg,#E3F8F3,#FFF6DB);border:1.5px solid #EAE2D7;">
             <canvas data-pet-train-cv width="160" height="140" style="width:160px;height:140px;"></canvas>
-            <div style="font-weight:800;font-size:16px;">🐼 Pet Bao · Lv.${petState.level}</div>
-            <div style="font-size:11.5px;color:#0E7A64;font-weight:700;margin-top:2px;">EXP: ${petState.exp}/100 · 🍖 No: ${petState.hunger}% · ❤️ Vui: ${petState.mood}%</div>
+            <div style="font-weight:800;font-size:16px;">Pet Đồng Hành · Lv.${petState.level}</div>
+            <div style="font-size:11.5px;color:#0E7A64;font-weight:700;margin-top:2px;">EXP: ${petState.exp}/100 · No: ${petState.hunger}% · Vui: ${petState.mood}%</div>
+            <div style="font-size:11.5px;color:${computeAffectionTier(petState.affection).color};font-weight:800;margin-top:2px;">Thân thiết: ${petState.affection} (${escapeHtml(computeAffectionTier(petState.affection).titleVi)})</div>
             <div style="height:8px;border-radius:999px;background:#E6DDD0;overflow:hidden;margin:6px 0;">
               <div style="height:100%;width:${Math.min(100, petState.exp)}%;background:#15B89A;"></div>
             </div>
@@ -2661,10 +2984,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;">
             <div style="padding:10px 12px;border-radius:14px;background:#FFFFFF;border:1.5px solid #EAE2D7;">
-              <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">🍱 Cho Pet ăn từ Kho đồ:</div>
+              <div style="font-weight:800;font-size:13.5px;margin-bottom:6px;">Chăm sóc & Cho Pet ăn:</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" class="btn btn-sm btn-read" data-feed-bamboo ${petState.bambooCount <= 0 ? 'disabled' : ''}>🎋 Măng tre (${petState.bambooCount}) · +25 EXP</button>
-                <button type="button" class="btn btn-sm btn-vocab" data-feed-fish ${petState.fishCount <= 0 ? 'disabled' : ''}>🐟 Cá Tây Hồ (${petState.fishCount}) · +35 EXP</button>
+                <button type="button" class="btn btn-sm btn-read" data-feed-bamboo ${petState.bambooCount <= 0 ? 'disabled' : ''}>Măng tre (${petState.bambooCount}) · +25 EXP</button>
+                <button type="button" class="btn btn-sm btn-vocab" data-feed-fish ${petState.fishCount <= 0 ? 'disabled' : ''}>Cá Hồ Tây (${petState.fishCount}) · +35 EXP</button>
+                <button type="button" class="btn btn-sm btn-comm" data-pet-cuddle>Vuốt ve (+12 Thân thiết)</button>
               </div>
             </div>
             <div style="padding:10px 12px;border-radius:14px;background:#FFF7EB;border:1.5px solid #F5C443;">
@@ -2696,20 +3020,33 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         petState.exp += amount;
         petState.hunger = Math.min(100, petState.hunger + 15);
         petState.mood = Math.min(100, petState.mood + 10);
+        petState.affection = Math.min(1000, petState.affection + 18);
         if (petState.exp >= 100) {
           petState.level++;
           petState.exp -= 100;
           confetti({ particleCount: 70, spread: 65, origin: { y: 0.6 } });
-          trainMsg = `🎉 CHÚC MỪNG! Pet Bao vừa lên Cấp Lv.${petState.level}!`;
+          trainMsg = `CHÚC MỪNG! Pet vừa lên Cấp Lv.${petState.level}!`;
         } else {
           trainMsg = msg;
         }
         savePetState();
+        void getSignedInIdToken().then((tok) => recordUnifiedQuestProgress('dq_pet', 1, tok, currentAccountUid));
+        engine.showPetSpeech(pickPetVietnameseSpeech(avatar.petSpecies, petState));
         audioService.playSfx('ok');
         drawTrain(card);
       };
 
       card.querySelector('[data-modal-close]')?.addEventListener('click', closeModal);
+      card.querySelector('[data-pet-cuddle]')?.addEventListener('click', () => {
+        petState = cuddlePetCare(petState);
+        savePetState();
+        void getSignedInIdToken().then((tok) => recordUnifiedQuestProgress('dq_pet', 1, tok, currentAccountUid));
+        const line = pickPetVietnameseSpeech(avatar.petSpecies, petState);
+        engine.showPetSpeech(line);
+        trainMsg = `Pet vui vẻ (+12 Thân thiết): "${line}"`;
+        audioService.playSfx('ok');
+        drawTrain(card);
+      });
       card.querySelector('[data-feed-bamboo]')?.addEventListener('click', () => {
         if (petState.bambooCount <= 0) return;
         petState.bambooCount--;
@@ -2872,8 +3209,6 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               <button type="button" class="yw-pill yw-btn" data-idir="right" style="padding:3px 8px;font-size:11px;">Ngang</button>
               <button type="button" class="yw-pill yw-btn" data-idir="up" style="padding:3px 8px;font-size:11px;">Sau</button>
             </div>
-            <button type="button" class="btn btn-sm btn-vocab" data-inv-salon-gender style="width:100%;justify-content:center;gap:5px;">${HUD_SVG.hair}<span>Đổi Nam/Nữ tại Salon (99 Ngọc)</span></button>
-            <button type="button" class="btn btn-sm btn-comm" data-inv-rename style="width:100%;justify-content:center;">Đổi tên (99 Xu)</button>
             <button type="button" class="btn btn-sm btn-read" data-inv-social style="width:100%;justify-content:center;">Tài khoản · Bạn bè · Cài đặt</button>
           </div>
           <div>
@@ -2981,14 +3316,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       card.querySelector('[data-inv-pet-skin]')?.addEventListener('click', () =>
         openBoutiqueModal('shop_pet', '🐼 Đổi Skin Pet Bao'),
       );
-      card.querySelector('[data-inv-salon-gender]')?.addEventListener('click', () => {
-        openBoutiqueModal('shop_hair', '✂️ Salon Tóc & Đổi Diện Mạo (美发屋)');
-      });
-      card.querySelector('[data-inv-rename]')?.addEventListener('click', openRenameInWorldModal);
       card.querySelector('[data-inv-social]')?.addEventListener('click', () =>
-        openAccountAndFriendsModal(openModal, () => {
-          void renderWorldScreen(root);
-        }),
+        openAccountAndFriendsModal(
+          openModal,
+          () => {
+            void renderWorldScreen(root);
+          },
+          openRenameInWorldModal,
+        ),
       );
       card.querySelector('[data-inv-about-lic]')?.addEventListener('click', () => openAboutAndLicensesModal());
     };
@@ -3386,7 +3721,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         openFishingZone('sea');
         break;
       case 'open_cinema':
-        openCinemaTheaterModal(openModal);
+        openCinemaTheaterModal(openModal, {
+          onCoinsChange: (c) => updateCoinsDisplay(c),
+          onToast: showWorldToast,
+        });
+        break;
+      case 'open_racetrack':
+        openRacetrack();
         break;
       case 'open_music_cafe':
         openMusicCafeModal(openModal, {
@@ -3538,8 +3879,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         confetti({ particleCount: 55, spread: 60, origin: { y: 0.65 } });
         audioService.playSfx('ok');
         engine.sayPlayer({
-          zh: '收获嫩竹啦！喂给玉宝吃吧！',
-          py: 'Shōu huò nèn zhú la! Wèi gěi Yù bǎo chī ba!',
+          zh: '',
+          py: '',
           vi: `Thu hoạch +10 Xu & +2 Măng Tre (${bq.count}/${bq.max} lần hôm nay) — mang về cho Pet ăn nha!`,
         });
         break;
@@ -3751,7 +4092,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
       `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <h3 style="margin:0;font-size:19px;">🏦 Ngân Hàng Ngọc Bảo (玉宝银行)</h3>
+          <h3 style="margin:0;font-size:19px;">🏦 Ngân Hàng Ngọc Bảo</h3>
           <div style="font-size:12.5px;color:#6A637B;">Gửi tiết kiệm chuỗi ngày học (Streak) nhận lãi Xu mỗi ngày!</div>
         </div>
         <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
@@ -3783,7 +4124,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           }
           audioService.playSfx('ok');
           confetti({ particleCount: 65, spread: 70, origin: { y: 0.6 } });
-          engine.sayPlayer({ zh: '领到竹币利息啦！', py: 'Lǐng dào zhú bì lì xī la!', vi: `Nhận +${interest} Xu lãi suất Streak tại Ngân Hàng!` });
+          engine.sayPlayer({ zh: '', py: '', vi: `Nhận +${interest} Xu lãi suất Streak tại Ngân Hàng!` });
           closeModal();
         });
       },
@@ -3801,8 +4142,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:19px;">🍡 Món Hot Lề Đường & Hàng Rong (街头美食)</h3>
-            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>🎋 ${coins} Xu</strong> · Mua ăn ngay hoặc cất túi giao cho nhiệm vụ NPC!</div>
+            <h3 style="margin:0;font-size:19px;">🍡 Món Hot Lề Đường & Hàng Rong</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>${coins} Xu</strong> · Mua ăn ngay hoặc cất túi giao cho nhiệm vụ NPC!</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
@@ -3814,9 +4155,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             <div class="yw-item-btn" style="align-items:flex-start;text-align:left;padding:10px;cursor:default;">
               <div style="font-size:24px;">${f.emoji}</div>
               <div style="font-weight:800;font-size:12.5px;">${escapeHtml(f.nameVi)}</div>
-              <div style="font-size:12px;font-weight:700;color:#C5314E;">${escapeHtml(f.nameZh)} · <span style="font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;color:#5D5670;">${escapeHtml(f.py)}</span></div>
+              ${
+                isChineseEnvScene(engine.getScene().id)
+                  ? `<div style="font-size:12px;font-weight:700;color:#C5314E;">${escapeHtml(f.nameZh)} · <span style="font-family:'Segoe UI','Noto Sans',Arial,sans-serif;font-weight:600;color:#5D5670;">${escapeHtml(f.py)}</span></div>`
+                  : ''
+              }
               <div style="font-size:11px;color:#0E7A64;font-weight:700;margin:2px 0 6px;">Đang có: x${curBag[f.id] ?? 0}</div>
-              <button type="button" class="btn btn-sm btn-comm" data-buy-food="${f.id}" style="width:100%;justify-content:center;">🎋 Mua (${f.priceXu} Xu)</button>
+              <button type="button" class="btn btn-sm btn-comm" data-buy-food="${f.id}" style="width:100%;justify-content:center;">Mua (${f.priceXu} Xu)</button>
             </div>`,
             )
             .join('')}
@@ -3837,7 +4182,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               updateCoinsDisplay(res.coins);
               addSnackToBag(f.id, 1);
               audioService.playSfx('ok');
-              engine.sayPlayer({ zh: f.eatZh, py: generatePinyin(f.eatZh), vi: f.eatVi });
+              const zhAllowed = isChineseEnvScene(engine.getScene().id);
+              engine.sayPlayer(zhAllowed ? { zh: f.eatZh, py: generatePinyin(f.eatZh), vi: f.eatVi } : { zh: '', py: '', vi: f.eatVi });
               msg = `✅ Đã mua 1 ${f.nameVi} (lưu vào túi ăn vặt & có thể giao cho NPC)!`;
               renderVendor();
             });
@@ -3852,16 +4198,19 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   const openNightMarketFashionModal = () => {
     let bargained = false;
     let msg = '';
-    const challenge = BARGAIN_CHALLENGES[Math.floor(Math.random() * BARGAIN_CHALLENGES.length)];
-    const order = shuffledOrder(challenge, challenge.choices.length);
+    const vnBargainLines = [
+      { text: 'Cô ơi bớt em chút nhé, em mua liền mấy món luôn!', ok: true },
+      { text: 'Đẹp quá cô ơi, giảm giá khách quen cho tụi em nha!', ok: true },
+      { text: 'Bán đắt quá trời luôn á!', ok: false },
+    ];
 
     const renderNm = () => {
       openModal(
         `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <div>
-            <h3 style="margin:0;font-size:19px;">🏮 Sạp Quần Áo Giá Rẻ Chợ Đêm (夜市平价潮衣摊)</h3>
-            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>🎋 ${coins} Xu</strong> · Đồ bình dân 14–45 Xu · Mặc cả bằng tiếng Trung giảm ngay 30%!</div>
+            <h3 style="margin:0;font-size:19px;">🏮 Sạp Quần Áo Giá Rẻ Chợ Đêm</h3>
+            <div style="font-size:12.5px;color:#6A637B;">Ví: <strong>${coins} Xu</strong> · Đồ bình dân 14–45 Xu · Mặc cả khéo giảm ngay 30%!</div>
           </div>
           <button type="button" class="btn btn-sm btn-soft" data-modal-close>✕</button>
         </div>
@@ -3869,11 +4218,11 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           !bargained
             ? `
           <div style="padding:10px 12px;margin-bottom:10px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F59414;">
-            <div style="font-weight:800;font-size:13px;color:#B45309;margin-bottom:6px;">💬 Mặc cả tiếng Trung giảm giá 30%: ${escapeHtml(challenge.promptVi)}</div>
+            <div style="font-weight:800;font-size:13px;color:#B45309;margin-bottom:6px;">💬 Chọn câu mặc cả lịch sự để giảm giá 30%:</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${order
+              ${vnBargainLines
                 .map(
-                  (i) => `<button type="button" class="btn btn-sm btn-soft" data-bargain-ans="${escapeHtml(challenge.choices[i])}">${escapeHtml(challenge.choices[i])} <span style="font-size:11px;color:#6A637B;font-family:'Segoe UI','Noto Sans',Arial,sans-serif;">(${escapeHtml(generatePinyin(challenge.choices[i]))})</span></button>`,
+                  (line, i) => `<button type="button" class="btn btn-sm btn-soft" data-bargain-idx="${i}">${escapeHtml(line.text)}</button>`,
                 )
                 .join('')}
             </div>
@@ -3889,26 +4238,26 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
               <div class="yw-item-btn ${owned ? 'is-active' : ''}" style="padding:9px;cursor:default;">
                 <span style="font-size:24px;">${d.emoji}</span>
                 <div style="font-weight:800;font-size:12px;">${escapeHtml(d.nameVi)}</div>
-                <div style="font-size:11px;color:#6A637B;">${escapeHtml(d.nameZh)}</div>
                 <button type="button" class="btn btn-sm ${owned ? 'btn-soft' : 'btn-comm'}" data-buy-nm="${d.id}" style="margin-top:6px;width:100%;justify-content:center;">
-                  ${owned ? '✓ Đã sở hữu · Mặc ngay' : `🎋 ${price} Xu${bargained ? ` (Gốc ${d.basePriceXu})` : ''}`}
+                  ${owned ? '✓ Đã sở hữu · Mặc ngay' : `${price} Xu${bargained ? ` (Gốc ${d.basePriceXu})` : ''}`}
                 </button>
               </div>`;
           }).join('')}
         </div>
       `,
         (card) => {
-          card.querySelectorAll<HTMLElement>('[data-bargain-ans]').forEach((b) => {
+          card.querySelectorAll<HTMLElement>('[data-bargain-idx]').forEach((b) => {
             b.addEventListener('click', () => {
-              if (b.dataset.bargainAns === challenge.correct) {
+              const idx = Number(b.dataset.bargainIdx);
+              if (vnBargainLines[idx]?.ok) {
                 bargained = true;
                 msg = '';
                 audioService.playSfx('ok');
                 confetti({ particleCount: 55, spread: 60, origin: { y: 0.6 } });
-                engine.sayPlayer({ zh: challenge.correct, py: generatePinyin(challenge.correct), vi: 'Mặc cả thành công tại Chợ Đêm, giảm giá 30%!' });
+                engine.sayPlayer({ zh: '', py: '', vi: 'Mặc cả thành công tại Chợ Đêm, giảm giá 30%!' });
               } else {
                 audioService.playSfx('err');
-                msg = 'Cô chủ sạp cười: "Câu này chưa phải câu mặc cả đâu, chọn lại nhé!"';
+                msg = 'Cô chủ sạp cười: "Nói khéo một chút cô mới giảm giá nha!"';
               }
               renderNm();
             });
@@ -3999,7 +4348,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
             renderDm();
           };
           card.querySelectorAll<HTMLElement>('[data-dm-quick]').forEach((b) => {
-            b.addEventListener('click', () => send(b.dataset.dmQuick ?? '你好！'));
+            b.addEventListener('click', () => send(b.dataset.dmQuick ?? 'Chào bạn!'));
           });
           card.querySelector<HTMLFormElement>('[data-dm-form]')?.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -4155,6 +4504,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         <button type="button" class="btn btn-sm btn-vocab" data-npc-wave>Vẫy tay</button>
         <button type="button" class="btn btn-sm btn-soft" data-npc-dance>Nhảy cùng</button>
       </div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1.5px dashed #EAE2D7;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+        <button type="button" class="btn btn-sm ${isUserFollowed(npc.def.id, currentAccountUid) ? 'btn-read' : 'btn-soft'}" data-npc-follow>${isUserFollowed(npc.def.id, currentAccountUid) ? 'Đang theo dõi' : 'Theo dõi'}</button>
+        <button type="button" class="btn btn-sm ${isLocalFriend(npc.def.id) ? 'btn-read' : 'btn-soft'}" data-npc-friend>${isLocalFriend(npc.def.id) ? 'Đã kết bạn' : '+ Kết bạn'}</button>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-dm>Chat riêng 1–1</button>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-block>${blockedUsers.has(npc.def.id) ? 'Bỏ chặn' : 'Chặn'}</button>
+        <button type="button" class="btn btn-sm btn-soft" data-npc-report style="grid-column:1 / -1;color:#B91C1C;">Báo cáo người chơi</button>
+      </div>
     `;
 
     wireWordChips(pop);
@@ -4180,7 +4536,13 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     pop.querySelector('[data-npc-friend]')?.addEventListener('click', () => {
       const added = toggleLocalFriend({ id: npc.def.id, name: npc.def.name, roleVi: npc.def.roleVi });
       audioService.playSfx('ok');
-      showWorldToast(added ? `🤝 Đã kết bạn với ${npc.def.name}!` : `Đã hủy kết bạn với ${npc.def.name}.`);
+      showWorldToast(added ? `Đã kết bạn với ${npc.def.name}!` : `Đã hủy kết bạn với ${npc.def.name}.`);
+      openNpcMenu(npc, sx, sy);
+    });
+    pop.querySelector('[data-npc-follow]')?.addEventListener('click', () => {
+      const res = toggleFollowUser({ id: npc.def.id, name: npc.def.name, roleVi: npc.def.roleVi }, currentAccountUid);
+      audioService.playSfx('ok');
+      showWorldToast(res.following ? `Đã Theo dõi ${npc.def.name}!` : `Đã bỏ theo dõi ${npc.def.name}.`);
       openNpcMenu(npc, sx, sy);
     });
     pop.querySelector('[data-npc-dm]')?.addEventListener('click', () => {
@@ -4256,6 +4618,59 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
 
   // ==================== KHỞI CHẠY WORLD ENGINE ====================
 
+  let engineReady = false;
+  const gpsBarEl = root.querySelector('[data-yw-gps-bar]') as HTMLElement | null;
+  const gpsDirEl = root.querySelector('[data-yw-gps-dir]') as HTMLElement | null;
+  const gpsTextEl = root.querySelector('[data-yw-gps-text]') as HTMLElement | null;
+  const gpsToggleAutoBtn = root.querySelector('[data-yw-gps-toggle-auto]') as HTMLButtonElement | null;
+  const gpsCancelBtn = root.querySelector('[data-yw-gps-cancel]') as HTMLButtonElement | null;
+
+  const refreshGpsBar = () => {
+    if (!engineReady || !gpsBarEl || !gpsDirEl || !gpsTextEl || !gpsToggleAutoBtn) return;
+    const status = engine.getNavigationStatus();
+    if (!status.waypoint || !status.guide || status.guide.direction === 'arrived') {
+      gpsBarEl.style.display = 'none';
+      return;
+    }
+    gpsBarEl.style.display = 'inline-flex';
+    gpsBarEl.classList.toggle('is-auto', status.autoWalking);
+    gpsDirEl.textContent = status.guide.direction === 'left' ? '⬅' : '➡';
+    const modePrefix = status.autoWalking ? 'Đang tự đi · ' : '';
+    gpsTextEl.textContent = `${modePrefix}${status.guide.hintVi}`;
+    gpsToggleAutoBtn.textContent = status.autoWalking ? '⏸ Dừng auto' : '🚶 Tự đi';
+    gpsToggleAutoBtn.className = `yw-gps-act ${status.autoWalking ? 'is-stop' : 'is-primary'}`;
+  };
+
+  gpsToggleAutoBtn?.addEventListener('click', () => {
+    if (!engineReady) return;
+    const nextAuto = !engine.isAutoWalking();
+    engine.setAutoWalk(nextAuto);
+    refreshGpsBar();
+    showWorldToast(nextAuto ? 'Đã bật Tự động đi tới — bấm phím di chuyển bất kỳ để dừng!' : 'Đã chuyển sang Tự đi theo chỉ dẫn GPS.');
+  });
+
+  gpsCancelBtn?.addEventListener('click', () => {
+    if (!engineReady) return;
+    engine.setNavWaypoint(null);
+    refreshGpsBar();
+    showWorldToast('Đã tắt dẫn đường GPS.');
+  });
+
+  const refreshMinimap = () => {
+    if (!engineReady) return;
+    const mmCv = root.querySelector('[data-yw-minimap]') as HTMLCanvasElement | null;
+    if (mmCv) {
+      const mctx = mmCv.getContext('2d');
+      if (mctx) {
+        mctx.save();
+        mctx.setTransform(2, 0, 0, 2, 0, 0);
+        drawLiveMinimap(mctx, 216, 74, engine.getMinimapSnapshot(activeDistrictId));
+        mctx.restore();
+      }
+    }
+    refreshGpsBar();
+  };
+
   const engine = new WorldEngine(canvas, {
     playerName: learnerName,
     rankTitle: `${rank.badgeEmoji} ${rank.titleVi}`,
@@ -4281,6 +4696,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         worldBgmManager.playTrack(resolveBgmTrackForScene(scene.id, isNightNow, false));
         if (scene.id === 'int_home') {
           launchHouseInterior(null);
+        }
+        if (scene.kind === 'street' && !visitedOutdoorScenes.has(scene.id)) {
+          visitedOutdoorScenes.add(scene.id);
+          void getSignedInIdToken().then((tok) => recordUnifiedQuestProgress('dq_explore', 1, tok, currentAccountUid));
         }
       },
       onNearbyChange: (near: NearbyInteractable | null) => {
@@ -4336,9 +4755,14 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
         } else {
           passengerPill.style.display = 'none';
         }
+
+        // Vẽ Minimap sống theo thời gian thực ngay góc trên phải
+        refreshMinimap();
       },
     },
   });
+  engineReady = true;
+  refreshMinimap();
 
   // ==================== GẮN SỰ KIỆN HUD (LUÔN .blur() ĐỂ KHÔNG TRÙNG PHÍM SPACE/F) ====================
 
@@ -4359,11 +4783,56 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   blurClick(weatherBtn, () => engine.cycleWeather());
   blurClick(root.querySelector('[data-yw-profile-btn]'), openCharacterInventoryModal);
   blurClick(root.querySelector('[data-yw-social-quick]'), () =>
-    openAccountAndFriendsModal(openModal, () => {
-      void renderWorldScreen(root);
+    openAccountAndFriendsModal(
+      openModal,
+      () => {
+        void renderWorldScreen(root);
+      },
+      openRenameInWorldModal,
+    ),
+  );
+  blurClick(root.querySelector('[data-yw-map-btn]'), () => openCityMapModal('city'));
+  blurClick(root.querySelector('[data-yw-district-btn]'), () => openCityMapModal('district'));
+  const socialHubCb = {
+    getIdToken: getSignedInIdToken,
+    accountId: currentAccountUid,
+    onGrantLocalReward: async (xu: number, jadeLockedReward: number, _reason: string) => {
+      if (xu > 0) {
+        const u = await earnWorldCoins(xu);
+        if (typeof u.coins === 'number') updateCoinsDisplay(u.coins);
+      }
+      if (jadeLockedReward > 0) {
+        jadeLocked += jadeLockedReward;
+        jade = jadePaid + jadeLocked;
+        updateJadeDisplay(jade, jadePaid, jadeLocked);
+      }
+    },
+    onToast: showWorldToast,
+    onNavigateQuestAction: (cat: 'study' | 'world' | 'fishing' | 'pet' | 'race' | 'social') => {
+      if (cat === 'study') void openAcademyModal();
+      else if (cat === 'fishing') openFishingZone('west_lake');
+      else if (cat === 'pet') openPetTrainingModal();
+      else if (cat === 'race') openRacetrack();
+      else if (cat === 'social') openMonthlyCheckinModal(openModal, closeModal, socialHubCb);
+      else openCityMapModal('city');
+    },
+  };
+  blurClick(root.querySelector('[data-yw-checkin-btn]'), () => openMonthlyCheckinModal(openModal, closeModal, socialHubCb));
+  blurClick(root.querySelector('[data-yw-quests-btn]'), () => openUnifiedQuestsModal(openModal, closeModal, socialHubCb));
+  blurClick(root.querySelector('[data-yw-guide-btn]'), () =>
+    openNewbieGuideModal(openModal, closeModal, (act) => {
+      if (act === 'study') void openAcademyModal();
+      else if (act === 'fishing') openFishingZone('west_lake');
+      else if (act === 'housing') openMyHomesModal(buildHousingModalContext());
+      else if (act === 'race') openRacetrack();
     }),
   );
-  blurClick(root.querySelector('[data-yw-map-btn]'), openCityMapModal);
+
+  // Pet tự động nói câu thoại dễ thương bằng tiếng Việt theo loài & độ no/thân thiết mỗi 22 giây
+  const petSpeechTimerId = window.setInterval(() => {
+    if (document.visibilityState !== 'visible' || activeModalEl || activeFishingCleanup || activeRacetrackCleanup) return;
+    engine.showPetSpeech(pickPetVietnameseSpeech(avatar.petSpecies, petState), 4.2);
+  }, 22_000);
   blurClick(root.querySelector('[data-yw-study-now]'), () => void openAcademyModal());
   blurClick(root.querySelector('[data-yw-garage-quick]'), () => openGarageModal());
   blurClick(root.querySelector('[data-yw-wardrobe-quick]'), openCharacterInventoryModal);
@@ -4386,8 +4855,8 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     audioService.playSfx('ok');
     confetti({ particleCount: 75, spread: 70, origin: { y: 0.6 } });
     engine.sayPlayer({
-      zh: `快递送到啦！谢谢！`,
-      py: 'Kuài dì sòng dào la! Xiè xie!',
+      zh: '',
+      py: '',
       vi: dq.ok
         ? `Giao xong ${doneOrd.itemVi} (+${doneOrd.rewardXu} Xu & +20 EXP Pet · ${dq.count}/${dq.max} đơn hôm nay)!`
         : `Giao xong ${doneOrd.itemVi} (đã nhận đủ ${dq.max}/${dq.max} đơn thưởng Xu hôm nay)!`,
@@ -4791,7 +5260,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
           Theo quy định <strong>Nghị định 147/2024/NĐ-CP</strong> dành cho người chơi dưới 18 tuổi, thời gian chơi trong Yubao World tối đa <strong>60 phút/ngày</strong> (giờ Việt Nam) và sẽ mở lại vào ngày mai.
         </p>
         <p style="margin:0 0 14px;font-size:13px;color:#0E7A64;font-weight:700;">
-          Phần Học Tiếng Trung (Học Viện 34 Ngày, Ôn tập, Nghe, Viết) vẫn mở không giới hạn!
+          Phần Học Tiếng Trung (Học Viện, Ôn tập, Nghe, Viết) vẫn mở không giới hạn!
         </p>
         <button type="button" class="btn btn-read" data-u18-go-learn style="width:100%;justify-content:center;">Chuyển sang Học Viện Tiếng Trung ngay</button>
       </div>
@@ -4799,7 +5268,7 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
     wrap.querySelector('[data-u18-go-learn]')?.addEventListener('click', () => {
       wrap.remove();
       under18CutoffEl = null;
-      window.location.hash = '#/day/1';
+      window.location.hash = '#/practice';
     });
     document.body.appendChild(wrap);
     under18CutoffEl = wrap;
@@ -4889,7 +5358,10 @@ export async function renderWorldScreen(root: HTMLElement): Promise<() => void> 
   window.addEventListener('keydown', onGlobalEscape);
 
   return () => {
+    unsubAdminSync();
     window.removeEventListener('keydown', onGlobalEscape);
+    window.clearInterval(petSpeechTimerId);
+    activeRacetrackCleanup?.();
     worldBgmManager.fadeOutAndStop();
     window.clearInterval(complianceHeartbeatId);
     under18CutoffEl?.remove();

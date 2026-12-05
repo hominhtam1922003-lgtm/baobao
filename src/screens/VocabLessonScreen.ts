@@ -1,13 +1,11 @@
 import confetti from 'canvas-confetti';
+import { mountStudentBadges, renderStudentBadgeHtml } from '../components/Academy2dUi';
 import { renderFocusShell } from '../components/AppShell';
-import { renderBaoSvg } from '../components/BaoMascot';
-import { renderBaoPhoto, wireBaoPhoto } from '../components/BaoPhoto';
 import { iconSvg } from '../components/Icons';
 import { showWordPopover, closeWordPopover } from '../components/WordPopover';
 import { audioService } from '../services/audioPlayer';
 import { loadStageLessons, loadStageWords, resolveStageForLessonId } from '../services/contentLoader';
 import { requestPersistentStorage } from '../services/pwa';
-import { resolveWardrobe } from '../services/shopCatalog';
 import {
   addCardToSrs,
   commitReview,
@@ -23,7 +21,7 @@ import { GUEST_ACCUMULATION_HINT, isGuest } from '../services/cloudSync';
 import type { LessonItem, WordItem } from '../types/curriculum';
 import { escapeHtml } from '../utils/html';
 import { shuffledOrder } from '../utils/shuffle';
-import { buildPinyinMap, pinyinForHanzi } from '../utils/pinyinLookup';
+import { buildPinyinMap, colorizeTonePinyin, hasHanzi, pinyinForHanzi } from '../utils/pinyinLookup';
 
 type StepItem =
   | { kind: 'intro' }
@@ -53,20 +51,20 @@ function colorizePinyin(py: string): string {
 export async function renderVocabLessonScreen(root: HTMLElement, lessonId: string): Promise<() => void> {
   requestPersistentStorage();
   const stage = resolveStageForLessonId(lessonId);
-  const [lessons, words, allCards, progress, settings] = await Promise.all([
+  const [lessons, words, allCards, _progress, settings] = await Promise.all([
     loadStageLessons(stage),
     loadStageWords(stage),
     getAllCards(),
     ensureProgress(),
     ensureSettings(),
   ]);
+  void _progress;
   const lesson: LessonItem | undefined = lessons.find((l) => l.id === lessonId);
   if (!lesson) {
-    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy bài học</h2><a href="#/" class="btn btn-comm">Về bản đồ</a></div>`;
+    root.innerHTML = `<div style="padding:40px;text-align:center;"><h2>Không tìm thấy bài học</h2><a href="#/" class="btn btn-comm">Về Thành Phố</a></div>`;
     return () => {};
   }
 
-  const wardrobe = resolveWardrobe(progress);
   const wordMap = new Map(words.map((w) => [w.id, w]));
   const lessonWords = lesson.newWords.map((id) => wordMap.get(id)).filter((w): w is WordItem => Boolean(w));
   const dueWarmup = filterQueue(allCards, 'due').slice(0, 3);
@@ -93,6 +91,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
     root,
     progressPct: 4,
     accentVar: 'var(--vocab)',
+    roomTitle: '💬 Lớp Từ Vựng & Giao Tiếp',
   });
 
   const ckptKey = `yubao-lesson-ckpt:${lesson.id}`;
@@ -194,16 +193,14 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
       shell.body.innerHTML = `
         <div class="clay-card milestone-banner" style="padding:28px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-            <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">📖 Chủ đề ${lesson.topicId} · Hành trình của Bao</span>
+            <span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🏫 Trường Hoa Ngữ Ngọc Bảo · Chủ đề ${lesson.topicId}</span>
             ${isGuest()
               ? `<span class="chip" style="background:var(--comm-soft);border-color:var(--comm);">🔐 Đăng nhập để nhận Xu khi học xong bài</span>`
               : `<span class="chip coin-chip">🎋 Hoàn thành nhận +${coinReward} Xu</span>`}
           </div>
 
           <div style="display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:16px;">
-            <div data-lesson-bao>
-              ${renderBaoPhoto({ size: 132 })}
-            </div>
+            <div style="width:76px;height:76px;border-radius:22px;background:linear-gradient(135deg,#FFF3DC,#FDECEF);border:2px solid #EAE2D7;display:flex;align-items:center;justify-content:center;font-size:36px;flex:none;">🏫</div>
             <div style="flex:1;min-width:240px;">
               <h1 style="margin:0 0 6px;font-size:28px;font-weight:800;letter-spacing:-0.01em;">${escapeHtml(lesson.title)}</h1>
               ${lesson.storyContextVi ? `<p style="margin:0;font-size:15px;">${escapeHtml(lesson.storyContextVi)}</p>` : ''}
@@ -249,13 +246,6 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           if (word?.audio) audioService.play(word.audio);
         });
       });
-      const lessonBaoScope = shell.body.querySelector('[data-lesson-bao]');
-      if (lessonBaoScope) {
-        wireBaoPhoto(lessonBaoScope, {
-          reducedMotion: settings.reducedMotion,
-          onTap: () => audioService.playSfx('pop'),
-        });
-      }
       setKeyHandler((e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -451,7 +441,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         <div class="clay-card milestone-banner" style="padding:28px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
             <span class="chip" style="background:var(--review-soft);border-color:var(--review);">📘 Ngữ pháp trọng tâm bài này</span>
-            ${renderBaoSvg({ mood: 'point', size: 62, wardrobe })}
+            ${renderStudentBadgeHtml({ size: 'sm' })}
           </div>
           <h2 style="margin:0 0 10px;font-size:23px;">${escapeHtml(g.title)}</h2>
           <div style="padding:14px 18px;border-radius:16px;background:var(--vocab-soft);border:2px solid var(--vocab);font-size:18px;font-weight:800;margin-bottom:14px;text-align:center;">
@@ -705,18 +695,26 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
                 ${
                   chosen.length
                     ? chosen
-                        .map(
-                          (t, idx) => `<button type="button" class="btn btn-vocab btn-sm" data-rm-tile="${idx}"><span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span></button>`
-                        )
+                        .map((t, idx) => {
+                          const tPy = showPinyin ? pinyinForHanzi(t, pyMap) : undefined;
+                          return `<button type="button" class="btn btn-vocab btn-sm yw-hanzi-tile" data-rm-tile="${idx}">
+                            ${tPy ? `<span class="pinyin" style="color:#FFFDF7;">${escapeHtml(tPy)}</span>` : ''}
+                            <span class="hanzi" style="font-size:20px;">${escapeHtml(t)}</span>
+                          </button>`;
+                        })
                         .join('')
                     : `<span style="color:var(--ink-muted);">Chạm các thẻ bên dưới theo đúng thứ tự...</span>`
                 }
               </div>
               <div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px;">
                 ${pool
-                  .map(
-                    (t, idx) => `<button type="button" class="btn btn-soft" data-add-tile="${idx}"><span class="hanzi" style="font-size:22px;">${escapeHtml(t)}</span></button>`
-                  )
+                  .map((t, idx) => {
+                    const tPy = showPinyin ? pinyinForHanzi(t, pyMap) : undefined;
+                    return `<button type="button" class="btn btn-soft yw-hanzi-tile" data-add-tile="${idx}">
+                      ${tPy ? `<span class="pinyin">${colorizeTonePinyin(tPy)}</span>` : ''}
+                      <span class="hanzi" style="font-size:22px;">${escapeHtml(t)}</span>
+                    </button>`;
+                  })
                   .join('')}
               </div>
               <button type="button" class="btn btn-comm" data-check-tiles ${chosen.length === 0 ? 'disabled' : ''}>Kiểm tra (Enter)</button>
@@ -764,6 +762,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
       // choice exercise (meaning-choice / hanzi-choice / fill-blank)
       const isHanziOpt = ex.kind === 'hanzi-choice' || ex.kind === 'fill-blank';
+      const exPromptPy = ex.pinyinPrompt || (ex.hanziPrompt ? pinyinForHanzi(ex.hanziPrompt, pyMap) : undefined);
       shell.body.innerHTML = `
         <div class="clay-card" style="padding:28px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -772,18 +771,19 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
           </div>
           <h2 style="margin:0 0 14px;">${escapeHtml(ex.promptVi)}</h2>
           ${ex.hanziPrompt ? `<div class="hanzi-lg" style="margin-bottom:4px;">${escapeHtml(ex.hanziPrompt)}</div>` : ''}
-          ${ex.pinyinPrompt ? `<div class="pinyin" style="font-size:18px;margin-bottom:14px;">${colorizePinyin(ex.pinyinPrompt)}</div>` : ''}
+          ${showPinyin && exPromptPy ? `<div class="pinyin" style="font-size:18px;font-weight:800;margin-bottom:14px;">${colorizeTonePinyin(exPromptPy)}</div>` : ''}
           ${ex.audio ? `<button type="button" class="btn btn-vocab" data-ex-play style="margin-bottom:16px;">${iconSvg('speaker', 18)} Nghe audio (Space)</button>` : ''}
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
             ${shuffledOrder(ex, (ex.options ?? []).length)
               .map((origI, dispI) => {
                   const o = (ex.options ?? [])[origI];
-                  const optPy = hideVi && isHanziOpt ? pinyinForHanzi(o.label, pyMap) : undefined;
+                  const hasCh = isHanziOpt || hasHanzi(o.label);
+                  const optPy = showPinyin && hasCh ? (o.sub || pinyinForHanzi(o.label, pyMap)) : undefined;
                   return `<button type="button" class="btn btn-soft" data-ex-opt="${escapeHtml(o.value)}" style="justify-content:flex-start;padding:14px;text-align:left;">
                   <span class="chip" style="font-size:12px;">${dispI + 1}</span>
-                  <span style="display:flex;flex-direction:column;align-items:flex-start;">
-                    <span class="${isHanziOpt ? 'hanzi' : ''}" style="font-size:${isHanziOpt ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
-                    ${optPy ? `<span class="pinyin" style="font-size:13px;">${escapeHtml(optPy)}</span>` : ''}
+                  <span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;">
+                    ${optPy ? `<span class="pinyin" style="font-size:13px;font-weight:800;">${colorizeTonePinyin(optPy)}</span>` : ''}
+                    <span class="${hasCh ? 'hanzi' : ''}" style="font-size:${hasCh ? '22px' : '16px'};">${escapeHtml(o.label)}</span>
                   </span>
                 </button>`;
                 }
@@ -835,7 +835,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
               ${rp.npcAudio ? `<button type="button" class="btn btn-sm btn-comm" data-rp-play>${iconSvg('speaker', 16)}</button>` : ''}
             </div>
           </div>
-          <div style="font-weight:800;margin-bottom:10px;">Nhiệm vụ của Bao: ${escapeHtml(rp.promptVi)}</div>
+          <div style="font-weight:800;margin-bottom:10px;">Nhiệm vụ của bạn: ${escapeHtml(rp.promptVi)}</div>
           <div style="display:flex;flex-direction:column;gap:10px;">
             ${shuffledOrder(rp, rp.options.length)
               .map((origI, dispI) => {
@@ -881,8 +881,8 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
 
     shell.body.innerHTML = `
       <div class="clay-card milestone-banner" style="padding:32px;text-align:center;">
-        <div data-lesson-bao-celebrate style="max-width:340px;margin:0 auto 10px;">
-          ${renderBaoSvg({ mood: 'celebrate', size: 132, wardrobe })}
+        <div style="display:flex;justify-content:center;margin:0 auto 10px;">
+          ${renderStudentBadgeHtml({ emote: 'cheer' })}
         </div>
         <h2 style="margin:8px 0 6px;font-size:28px;">🎉 Tuyệt vời! Xong bài ${escapeHtml(lesson.title)}</h2>
         <p style="color:var(--ink-muted);margin:0 0 18px;">
@@ -906,7 +906,7 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         ${
           lesson.cultureTipVi
             ? `<div style="text-align:left;padding:14px 16px;border-radius:16px;background:var(--review-soft);border:1.5px solid var(--review);margin-bottom:14px;font-size:14px;">
-                 <strong>🏮 Mẹo văn hóa từ Bao:</strong> ${escapeHtml(lesson.cultureTipVi)}
+                 <strong>🏮 Ghi chú văn hóa:</strong> ${escapeHtml(lesson.cultureTipVi)}
                </div>`
             : ''
         }
@@ -920,14 +920,14 @@ export async function renderVocabLessonScreen(root: HTMLElement, lessonId: strin
         }
 
         <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-          <a href="#/shop" class="btn btn-review">🛍️ Dùng Xu sắm đồ cho Bao</a>
           <a href="#/dialogue/${escapeHtml(lesson.id)}" class="btn btn-comm">💬 Luyện thêm Hội thoại</a>
-          <a href="#/" class="btn btn-soft">Về bản đồ</a>
+          <a href="#/" class="btn btn-review">🏙️ Về Thành Phố</a>
         </div>
         <div data-coin-balance-after style="margin-top:12px;font-size:13px;font-weight:700;color:var(--ink-muted);"></div>
       </div>
     `;
 
+    mountStudentBadges(shell.body);
     if (!recordedSummary) {
       recordedSummary = true;
       (async () => {

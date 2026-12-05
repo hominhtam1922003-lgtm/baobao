@@ -58,8 +58,8 @@ export function openFishDexModal(
     card.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
         <div>
-          <div style="font-size:20px;font-weight:900;color:#186E8C;">📖 Sổ Cá Hán Tự · 鱼谱 (${prog.totalUnlocked}/81 loài)</div>
-          <div style="font-size:12.5px;color:#57534E;">Câu lần đầu mỗi loài mở thẻ từ vựng (Hán tự · Pinyin · Nghĩa Việt) & thưởng <b>+20 Xu</b>!</div>
+          <div style="font-size:20px;font-weight:900;color:#186E8C;">📖 Sổ Cá Thành Phố (${prog.totalUnlocked}/81 loài)</div>
+          <div style="font-size:12.5px;color:#57534E;">Câu lần đầu mỗi loài mở khóa mục lục cá quý hiếm & thưởng <b>+20 Xu</b>!</div>
         </div>
         <button type="button" data-close-dex style="width:36px;height:36px;border-radius:99px;border:2px solid #3B2A2E;background:#FFF3E4;font:900 16px inherit;cursor:pointer;">✕</button>
       </div>

@@ -692,10 +692,10 @@ export function drawGarageTracksideProp(
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 11px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('YUBAO RACING', 0, -52);
+    ctx.fillText('YUBAO RACING', 0, -52, 102);
     ctx.fillStyle = '#8CE8FF';
-    ctx.font = '800 10px "Be Vietnam Pro", sans-serif';
-    ctx.fillText('ĐƯỜNG ĐUA NGỌC BẢO', 0, -39);
+    ctx.font = '800 9px "Baloo 2", "Segoe UI", sans-serif';
+    ctx.fillText('ĐƯỜNG ĐUA NGỌC BẢO', 0, -39, 102);
   } else if (kind === 1) {
     // Trạm Pit-Stop: Chồng lốp cao su + Tủ dụng cụ đỏ + Cây xăng mini
     for (let row = 0; row < 3; row++) {

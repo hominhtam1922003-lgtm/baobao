@@ -10,6 +10,20 @@ import { escapeHtml } from '../utils/html';
 import { audioService } from '../services/audioPlayer';
 import { worldBgmManager } from '../services/bgmManager';
 import { spendWorldCoins } from '../services/srsEngine';
+import { moderateCommunityChat } from './chatModeration';
+
+export interface CinemaSnackItem {
+  id: string;
+  nameVi: string;
+  priceXu: number;
+  descVi: string;
+}
+
+export const CINEMA_SNACKS: readonly CinemaSnackItem[] = [
+  { id: 'popcorn', nameVi: 'Bắp Rang Bơ Nóng', priceXu: 25, descVi: 'Giòn thơm vị bơ mật ong' },
+  { id: 'soda', nameVi: 'Nước Ngọt Chanh Mát', priceXu: 15, descVi: 'Giải khát sảng khoái trong rạp' },
+  { id: 'combo', nameVi: 'Combo Đôi Bắp & Nước', priceXu: 35, descVi: 'Tiết kiệm 5 Xu cho buổi xem phim' },
+] as const;
 
 export interface ApprovedCinemaVideo {
   id: string;
@@ -59,10 +73,16 @@ export function computePublicSchedulePlayback(nowMs = Date.now()): {
 
 export function openCinemaTheaterModal(
   openModal: (html: string, wire?: (card: HTMLElement) => void) => void,
+  opts?: {
+    onCoinsChange?: (coins: number) => void;
+    onToast?: (msg: string) => void;
+  },
 ) {
   let roomMode: 'public' | 'private' = 'public';
   let started = false;
   let embedError = '';
+  let snackNotice = '';
+  const heldSnacks: string[] = [];
   const privateQueue: { id: string; titleVi: string }[] = [
     { id: APPROVED_CINEMA_PLAYLIST[0].id, titleVi: APPROVED_CINEMA_PLAYLIST[0].titleVi },
   ];
@@ -130,9 +150,22 @@ export function openCinemaTheaterModal(
                   (v) => `<button type="button" class="btn btn-sm btn-soft" data-cin-pick="${v.id}">${escapeHtml(v.titleVi)}</button>`,
                 ).join('')}
               </div>
-              <div style="font-size:11.5px;color:#6A637B;">Lưu ý: Nếu chủ sở hữu YouTube tắt tính năng nhúng video, trình phát sẽ báo lỗi theo chính sách YouTube (không lách nhúng).</div>
+              <div style="font-size:11.5px;color:#6A637B;">Không tìm kiếm mở trên YouTube · Chỉ dán link/ID trực tiếp từ chủ phòng. Nếu chủ sở hữu tắt nhúng video, trình phát sẽ báo lỗi theo chính sách YouTube.</div>
             </div>`
       }
+
+      <div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:#FFF7EB;border:1.5px solid #F5C443;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+          <strong style="font-size:12.5px;color:#5C4033;">Quầy Bắp Rang & Nước Ngọt (Mua bằng Xu)</strong>
+          ${heldSnacks.length > 0 ? `<span style="font-size:11.5px;font-weight:800;color:#0E7A64;">Đang cầm: ${escapeHtml(heldSnacks.join(' · '))}</span>` : ''}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${CINEMA_SNACKS.map(
+            (sn) => `<button type="button" class="btn btn-sm btn-soft" data-cin-snack="${sn.id}" title="${escapeHtml(sn.descVi)}">${escapeHtml(sn.nameVi)} · <strong>${sn.priceXu} Xu</strong></button>`,
+          ).join('')}
+        </div>
+        ${snackNotice ? `<div style="margin-top:6px;font-size:12px;font-weight:800;color:#0E7A64;">${escapeHtml(snackNotice)}</div>` : ''}
+      </div>
     `;
 
     card.querySelector('[data-modal-close]')?.addEventListener('click', () => {
@@ -182,6 +215,25 @@ export function openCinemaTheaterModal(
         render(card);
       });
     });
+    card.querySelectorAll<HTMLElement>('[data-cin-snack]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const sn = CINEMA_SNACKS.find((x) => x.id === b.dataset.cinSnack);
+        if (!sn) return;
+        const sp = await spendWorldCoins(sn.priceXu);
+        if (!sp.ok) {
+          audioService.playSfx('err');
+          snackNotice = sp.error ?? `Cần ${sn.priceXu} Xu để mua ${sn.nameVi}!`;
+          render(card);
+          return;
+        }
+        opts?.onCoinsChange?.(sp.coins);
+        heldSnacks.push(sn.nameVi);
+        audioService.playSfx('ok');
+        snackNotice = `Đã mua ${sn.nameVi} (-${sn.priceXu} Xu) — thưởng thức phim vui vẻ nhé!`;
+        opts?.onToast?.(snackNotice);
+        render(card);
+      });
+    });
   };
 
   openModal('', render);
@@ -191,15 +243,16 @@ export interface CafeJukeboxTrack {
   id: string;
   titleVi: string;
   artistVi: string;
+  licenseVi: string;
   trackKey: 'bgm_cafe' | 'bgm_pho_ngay' | 'bgm_pho_dem' | 'bgm_ho_cau' | 'bgm_giai_tri';
 }
 
 export const CAFE_JUKEBOX_TRACKS: CafeJukeboxTrack[] = [
-  { id: 'trk-cafe', titleVi: 'Chiều Quán Café Ngọc Bảo', artistVi: 'Chenliu (ACE Original)', trackKey: 'bgm_cafe' },
-  { id: 'trk-day', titleVi: 'Nắng Sớm Quảng Trường', artistVi: 'Chenliu (ACE Original)', trackKey: 'bgm_pho_ngay' },
-  { id: 'trk-night', titleVi: 'Đèn Lồng Phố Đêm', artistVi: 'Chenliu (ACE Original)', trackKey: 'bgm_pho_dem' },
-  { id: 'trk-lake', titleVi: 'Gió Hồ Tây Êm Dịu', artistVi: 'Chenliu (ACE Original)', trackKey: 'bgm_ho_cau' },
-  { id: 'trk-ent', titleVi: 'Giai Điệu Phố Giải Trí', artistVi: 'Chenliu (ACE Original)', trackKey: 'bgm_giai_tri' },
+  { id: 'trk-cafe', titleVi: 'Chiều Quán Café Ngọc Bảo', artistVi: 'Chenliu (ACE Original)', licenseVi: 'Bản quyền tác giả gốc / CC0 (Yubao Audio Archive)', trackKey: 'bgm_cafe' },
+  { id: 'trk-day', titleVi: 'Nắng Sớm Quảng Trường', artistVi: 'Chenliu (ACE Original)', licenseVi: 'Bản quyền tác giả gốc / CC0 (Yubao Audio Archive)', trackKey: 'bgm_pho_ngay' },
+  { id: 'trk-night', titleVi: 'Đèn Lồng Phố Đêm', artistVi: 'Chenliu (ACE Original)', licenseVi: 'Bản quyền tác giả gốc / CC0 (Yubao Audio Archive)', trackKey: 'bgm_pho_dem' },
+  { id: 'trk-lake', titleVi: 'Gió Hồ Tây Êm Dịu', artistVi: 'Chenliu (ACE Original)', licenseVi: 'Bản quyền tác giả gốc / CC0 (Yubao Audio Archive)', trackKey: 'bgm_ho_cau' },
+  { id: 'trk-ent', titleVi: 'Giai Điệu Phố Giải Trí', artistVi: 'Chenliu (ACE Original)', licenseVi: 'Bản quyền tác giả gốc / CC0 (Yubao Audio Archive)', trackKey: 'bgm_giai_tri' },
 ];
 
 export const CAFE_JUKEBOX_COST_XU = 20;
@@ -242,8 +295,9 @@ export function openMusicCafeModal(
 
       <div style="padding:9px 12px;border-radius:14px;background:linear-gradient(135deg,#1E263D,#334155);color:#FFFDF7;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
         <div>
-          <div style="font-size:10.5px;color:#FFE066;font-weight:800;text-transform:uppercase;">Đang phát</div>
+          <div style="font-size:10.5px;color:#FFE066;font-weight:800;text-transform:uppercase;">Đang phát · Hồ sơ giấy phép minh bạch</div>
           <div style="font-size:14.5px;font-weight:800;">${escapeHtml(nowPlaying.titleVi)} · <span style="font-weight:600;color:#CBD5E8;">${escapeHtml(nowPlaying.artistVi)}</span></div>
+          <div style="font-size:11px;color:#93C5FD;margin-top:2px;">Giấy phép: ${escapeHtml(nowPlaying.licenseVi)}</div>
         </div>
         <span style="font-size:11.5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,0.14);">Hàng chờ: ${queue.length}/${CAFE_JUKEBOX_MAX_QUEUE}</span>
       </div>
@@ -319,7 +373,15 @@ export function openMusicCafeModal(
       const inp = card.querySelector('[data-cafe-chat-in]') as HTMLInputElement | null;
       const txt = (inp?.value ?? '').trim();
       if (!txt) return;
-      cafeChat.push({ sender: `${opts.playerName} (T${floor}-G${seatId})`, text: txt });
+      const mod = moderateCommunityChat(txt);
+      if (!mod.allowed) {
+        audioService.playSfx('err');
+        notice = mod.messageVi ?? 'Tin nhắn bị chặn bởi bộ lọc an toàn.';
+        render(card);
+        return;
+      }
+      cafeChat.push({ sender: `${opts.playerName} (T${floor}-G${seatId})`, text: mod.sanitized });
+      notice = '';
       render(card);
     });
     card.querySelectorAll<HTMLElement>('[data-cafe-req]').forEach((b) => {

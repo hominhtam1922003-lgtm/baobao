@@ -77,3 +77,47 @@
 - **Engine Môi Trường, Nước 2.5D & Ngày/Đêm (`fishingZoneView.ts`, `fishingArt.ts`, `worldArt.ts`, `worldEngine.ts`):** xóa sạch nền cỏ caro tối & nước phẳng 1 màu; cỏ xanh cốm `#62B26B–#82CF76`; mặt nước gradient 3 tầng `#45A9C4 -> #2A85A5 -> #1E6A8A` + sóng lăn tăn + vòng sóng lan tỏa + hạt nước bắn + 4 cỡ bóng cá bơi uốn lượn; cầu gỗ 3 tầng (ván `#C48752` có vân/đinh · thành đứng `#8A5830` · cọc có bọt sóng trắng); bóng đổ tiếp đất `rgba(20, 15, 30, 0.28)` dưới chân Nhân vật/NPC/Pet/16 Xe; dây câu Bézier `quadraticCurveTo` chùng/căng động; Ambient chuồn chuồn ban ngày & đom đóm + lớp đêm `rgba(28, 38, 69, 0.45)` + nguồn sáng `#FFB84D` phản chiếu xuống nước ban đêm.
 - **Đại tu UI/UX & Xóa 100% Emoji (`WorldScreen.ts`, `hudIcons.ts`, `fishingZoneView.ts`, `fishShopModal.ts`, `fishDexModal.ts`):** chữ trắng `#FFFFFF` có `text-shadow` trên nút màu đậm; Showroom Gara cập nhật thành **16 Phương Tiện 2D** kèm thumbnail sprite thật (0 Emoji); Kho Đồ 14 lớp & 3 nút Mồi thay 100% sang Icon Vector/WebP; thu gọn dòng Khách thành badge `Khách` có tooltip; bong bóng thoại Hán tự + Pinyin nền `#FFFDF7` viền `#5C4033` có đuôi nhọn & nút loa nghe TTS; giảm mờ nền popup (`blur(5px)` + `rgba(15, 23, 42, 0.48)`).
 - **Nghiệm thu tươi:** `npm.cmd run build` **exit 0 (6.06s)** · `npm.cmd test` **40/40 tệp, 303/303 test pass** · trình duyệt trực tiếp tại `http://127.0.0.1:5174/#/` **0 lỗi console, 0 lỗi mạng (0/50 request)**.
+
+## Hoàn tất Giai đoạn 3, 4 & 5 (Phase 4–6) — 2026-12-05
+- **Giai đoạn 3 — Phố ≥ 3.600px, Điều hướng 3 Cấp, Cụm nút dưới Avatar & Xã hội (`worldMaps.ts`, `worldNavigation.ts`, `worldNavigation.test.ts`, `questsAndCheckinApi.ts`, `socialHubModals.ts`, `otp-worker/src/worker.js`, `worker.test.mjs`, `WorldScreen.ts`):**
+  - Kéo dài 5 phố còn ngắn (`street_plaza` 3.800px, `street_school`/`street_lakeside`/`street_nightmarket`/`street_station` 3.600px) → đủ 10/10 khu phố ≥ 3.600px, bỏ chữ Hán thừa ngoài Khu Người Hoa & Học Viện, sửa tên `Hồ Tây`.
+  - Xây **Minimap sống** góc trên phải (`drawLiveMinimap`) thay nút Bản đồ tròn + **Bản đồ 3 cấp** (`Thành phố` / `Khu hiện tại & Dẫn đường` / `10 Quận` ≤150 người/Quận) + **Mũi tên dẫn đường** trực tiếp trên canvas `worldEngine.ts`.
+  - Thêm cụm nút dưới avatar: `Quận 1..10`, `Điểm danh` (30 ngày + mốc thưởng Ngày 7/14/21/30 đồng bộ KV `/social/checkin-*`), `Nhiệm vụ` (Hằng ngày & Hằng tuần hợp nhất phía server `/social/quests-*`), `Hướng dẫn` (Sổ Hướng Dẫn Người Mới 5 chương).
+  - Khôi phục & hoàn thiện thanh xã hội Hồ sơ người chơi trong `openNpcMenu`: **Theo dõi · Kết bạn · Chat riêng 1–1 · Chặn · Báo cáo**.
+- **Giai đoạn 4 — Pet 10 loài & Trường Đua 16.000m (`types.ts`, `characterRenderer.ts`, `petSystem.ts`, `petSystem.test.ts`, `houseInteriorView.ts`, `racetrackView.ts`, `racetrackView.test.ts`, `dailyRewardQuota.ts`):**
+  - Mở rộng đủ **10 loài Pet** (bổ sung **Thỏ, Vịt, Vẹt, Rùa, Hamster** cùng Gấu Trúc, Mèo, Corgi, Cáo, Tiểu Long) + 6 phụ kiện riêng (thêm Nơ Cổ Pastel, Ba-lô Thám Hiểm) có sprite 2D riêng.
+  - Xây `petSystem.ts` quản lý độ no, 5 bậc điểm thân thiết, thoại tiếng Việt tự động theo loài và tương tác **Ổ Pet trong Nhà Riêng**.
+  - Xây **Trường Đua 16.000m/vòng** (`racetrackView.ts`) với 3 chế độ (**Đua NPC · Đua Bạn Bè 6 người · Time Trial**), cơ chế **Drift tích Turbo Boost**, **Núp gió Slipstream (+18%)**, chặn xe bay vào đường đua nhựa và cân bằng trần kinh tế Xu (`racetrack_finish`: 2 lần/ngày · tối đa 30 Xu/lần).
+- **Giai đoạn 5 — Hoàn thiện Khu Giải Trí (`entertainmentModals.ts`):**
+  - Bổ sung **Quầy Bắp Rang & Nước Ngọt (Xu)** cho Rạp Phim YouTube (không tìm kiếm mở).
+  - Bổ sung **Hồ sơ Giấy phép Nhạc** hiển thị ngay trên bảng "Đang phát" và lọc chat an toàn `moderateCommunityChat` cho Quán Café 3 tầng.
+- **Nghiệm thu tươi:** Sửa dứt điểm lỗi TDZ `engine` khi khởi tạo `WorldScreen`, kiểm chứng trực tiếp trên trình duyệt tại `http://127.0.0.1:5175/#/` đạt 6/6 hạng mục (**0 lỗi console, 0 lỗi trang, 0 lỗi mạng**), chạy lại `npm.cmd test` (**53/53 tệp, 358/358 test pass**) và `npm.cmd run build` (**exit 0**).
+
+## Session Tối 2026-12-05 — Đại Tu Lớp Học 2D + Duolingo ZH/VI + 46 Asset V4 + Chốt Rig Hướng 1 (`sw v102`)
+- **Đã hoàn thành & kiểm chứng (`tsc --noEmit && vite build` EXIT 0 · `vitest run` 56/56 tệp · 367/367 test PASS · Live QA 0 lỗi console):**
+  1. **Bảo mật Admin & Kết bạn 2 chiều:** Khóa cứng `adminTestKit` chỉ cho duy nhất `hominhtam19021991@gmail.com` (`adminTestKit.test.ts`); sửa lời mời kết bạn 2 chiều trên Firestore (`friends.ts`, `worldSocialModals.ts`, `firestore.rules`).
+  2. **Đại tu 8 màn hình học 2D & Xóa giao diện Bao 3D cũ:** Dựng giao diện lớp học Yubao World 2D (`academy2d.css`, `Academy2dUi.ts`), bật Pinyin có màu thanh điệu mặc định + nút bật/tắt 1 chạm (`pinyinLookup.ts`), sửa ghi âm/phát lại chuẩn PCM WAV cho iPadOS/iOS (`recorder.ts`).
+  3. **Hệ thống học kiểu Duolingo (`zh/vi`) tích hợp giáo trình thật 4 chặng · 28 chủ đề:**
+     - `#/path` (`LearningPathScreen.ts`): Lộ trình uốn lượn + Sổ tay Unit (ngữ pháp + từ vựng bấm nghe) + Boss kiểm tra chặng.
+     - `#/duo/unit/:topicId` & `#/duo/mistakes` (`DuoLessonScreen.ts`, `mistakeBank.ts`): 5 Tim, thanh tiến độ vàng khi Combo ≥ 4, 7 dạng bài trộn (nghe hiểu có thẻ TỪ MỚI, dịch Trung→Việt / Việt→Trung, ghép cặp, nhận diện thanh điệu, điền khuyết, luyện nói nhanh), ôn lại câu sai cuối bài, nạp thẻ FSRS + thưởng XP/Xu.
+     - `#/pinyin-lab` (`PinyinLabScreen.ts`): Bảng 4 thanh điệu SVG + 21 thanh mẫu + 15 vận mẫu + thử thách nghe 10 câu.
+     - `#/match-madness` (`MatchMadnessScreen.ts`): Ghép từ 60 giây nối tiếp 2×5 + kỷ lục cá nhân.
+  4. **Thế giới 2D & Bộ Asset V4 đã lên live:**
+     - Lên live **26 ngoại thất tòa nhà/nhà riêng `.webp`** tách nền trong suốt (`public/world/buildings/`) + **20 nội thất 16:9 `.webp`** (`public/world/interiors/`).
+     - Gỡ bảng gỗ đè giữa mặt tiền tòa nhà (chỉ hiện gợi ý `Vào ... (E)` trên mái khi lại gần) và gỡ chữ cứng trên nội thất địa ốc (`worldArt.ts`).
+     - Thêm `BACKDROP_BOTTOM_CROP` theo từng quận trong `assetLoader.ts` → xóa triệt để dải xám ngang phía sau vỉa hè vào ban đêm ở cả 10 quận.
+  5. **Chốt Hướng 1 — Nâng cấp Rig Khớp Động trong Code (`characterRenderer.ts`, `characterRenderer.test.ts`):**
+     - Đóng hoàn toàn tuyến ghép ảnh AI tĩnh cho frame hành động (`useV4PaperDoll = false` mặc định) sau kiểm định thực tế (ảnh tĩnh chỉ có 1 dáng đứng gây đơ + lệch viền).
+     - Nâng cấp rig khớp động 60fps chuẩn [YUBAO-STYLE-BRIEF-RIG-ANTI.md]: viền nâu đậm `#352832` bo tròn (tuyệt đối không `#000000`), bỏ gradient 3D trên đầu/tóc/mắt/áo/cánh/đạo cụ → thay bằng **cel-shading 2–3 tông ấm** & bảng màu pastel ấm đồng bộ 26 tòa nhà mới.
+     - Tỉ lệ chuẩn khuôn duyệt: **Nam 43.1%**, **Nữ 45.7%** (`RIG_PROPORTIONS`), pivot chân `(0.5, 1.0)`, trục cổ `headAnchor` giữ cụm đầu đồng khối khi đi/đạp xe/ngồi xe, nâng cấp tóc sau chuẩn mẫu `YUBAO-FIX-TOC-SAU-V2`, giữ nguyên 126+ món đồ.
+  6. **PWA Cache:** Nâng `public/sw.js` lên `yubao-world-cache-v102`.
+
+- **Đang làm tới đâu & Cần làm ngày mai (Checklist khi mở lại repo):**
+  - [ ] **Deploy thủ công Firebase Rules:** Mở Firebase Console (`baobao-b23ad` → Firestore Database → Rules) dán nội dung `firestore.rules` rồi bấm **Publish** để kết bạn 2 chiều hoạt động trên `yubao.online`.
+  - [ ] **Dọn gọn `public/characters/` (~18 MB):** Xác nhận với chủ dự án để xóa hoặc giữ `sheets/` (8.54 MB), `toc/` (3.10 MB), `mat/` (1.82 MB), `lop-do/` (4.44 MB) — chỉ cần giữ `khuon/` (0.06 MB) nếu không dùng Paper-Doll ảnh tĩnh để gói GitHub Pages nhẹ nhanh.
+  - [ ] **Tinh chỉnh sâu Rig Hướng 1 & 126+ món đồ:**
+    - Soi chi tiết cả **14 kiểu tóc góc Sau (`up`) và góc Ngang (`side`)** cho cả Nam & Nữ (bổ sung chi tiết rẽ lọn/cel-shading sâu hơn cho các kiểu còn lại ngoài `twin_bun` & `ponytail`).
+    - Rà lại toàn bộ **12 mũ, 8 kính, 23 phụ kiện cầm tay** và khớp ngồi trên đủ **14 xe** (`vehicles2d.ts`: xe đạp, xe điện, xe máy, Vespa, ô tô, siêu xe, trực thăng, phi kiếm) với trục cổ `headAnchor` mới.
+  - [ ] **Nâng cấp tiếp Mỹ thuật V4 theo `DANH-SACH-ASSET-V4.md`:** 9 nhà riêng còn lại, 10 loài Pet đồng bộ viền `#352832`, và đạo cụ đường phố (ghế đá, cây, đèn, xe hàng rong) cùng bảng màu cel-shading ấm.
+  - [ ] **Dọn tàn dư chữ `"Bao"` trong giáo trình JSON (`content/`):** Thay các câu ví dụ còn nhắc `我是Bao。` (`r-t1`, `t1-giao-tiep`, v.v.) cho đồng bộ thương hiệu Yubao World 2D.
+  - [ ] **Test thực tế trên iPad/iPhone:** Kiểm tra ghi âm WAV, bàn phím ảo và tốc độ tải trên 5 chế độ học Duolingo mới tại `https://yubao.online`.

@@ -24,3 +24,15 @@ export function shuffledOrder(owner: object, length: number): number[] {
   }
   return order;
 }
+
+/** Xáo trộn mảng một cách xác định theo seed (không đột biến mảng gốc). */
+export function shuffleWithSeed<T>(items: readonly T[], seed: number): T[] {
+  const arr = [...items];
+  let s = (Math.floor(seed) >>> 0) || 1;
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}

@@ -24,14 +24,17 @@ export function renderAppShell(opts: {
   const vip = computeVipProgress(opts.progress.vipExp ?? 0, jadePaid);
   const currentTheme = opts.settings.theme ?? getSavedTheme();
 
-  // Khung Học Tập toàn màn hình kiểu Game — KHÔNG còn sidebar hay footer web cũ!
+  // Khung Học Viện 2D riêng của Yubao World — hoàn toàn tách khỏi giao diện web cũ!
   opts.root.innerHTML = `
-    <div style="min-height:100vh;background:var(--bg);padding:14px 16px 36px;">
-      <div style="max-width:980px;margin:0 auto;">
-        <header class="topbar yb-topbar" style="margin-bottom:14px;gap:10px;flex-wrap:wrap;">
+    <div class="yw-study-stage">
+      <div class="yw-study-container">
+        <header class="topbar yb-topbar" style="gap:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
             <a href="#/" class="btn btn-sm btn-comm" style="text-decoration:none;border-radius:999px;">◀ Về Thành Phố</a>
-            <h1 class="topbar-title" style="margin:0;font-size:22px;">${escapeHtml(opts.title)}</h1>
+            <a href="#/path" class="btn btn-sm btn-soft" style="text-decoration:none;border-radius:999px;">🗺️ Lộ trình</a>
+            <a href="#/pinyin-lab" class="btn btn-sm btn-soft" style="text-decoration:none;border-radius:999px;">🔤 Pinyin</a>
+            <span class="yw-room-pill">🏫 Trường Hoa Ngữ</span>
+            <h1 class="topbar-title" style="margin:0;font-size:20px;">${escapeHtml(opts.title)}</h1>
           </div>
           <div class="topbar-chips yb-topbar-pills">
             <span class="yb-stat-pill" title="Chuỗi ngày học liên tiếp">
@@ -87,6 +90,7 @@ export function renderFocusShell(opts: {
   wide?: boolean;
   backHref?: string;
   labelRight?: string;
+  roomTitle?: string;
 }): { body: HTMLElement; setProgress: (pct: number, labelRight?: string) => void } {
   let backHref = opts.backHref ?? '#/';
   try {
@@ -97,17 +101,20 @@ export function renderFocusShell(opts: {
     // Bỏ qua khi sessionStorage bị chặn
   }
   opts.root.innerHTML = `
-    <div class="focus-shell ${opts.wide ? 'is-wide' : ''}">
-      <div class="focus-topbar">
-        <a href="${backHref}" class="btn btn-sm btn-soft" aria-label="Thoát bài học">${iconSvg('close', 18)}</a>
-        <div class="progress-track" role="progressbar" aria-label="Tiến độ bài học" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(opts.progressPct)}">
-          <div class="progress-fill" data-focus-fill style="--p:${opts.progressPct / 100};background:${opts.accentVar};"></div>
+    <div class="yw-study-stage">
+      <div class="focus-shell ${opts.wide ? 'is-wide' : ''}" style="min-height:auto;padding-top:0;">
+        <div class="focus-topbar">
+          <a href="${backHref}" class="btn btn-sm btn-comm" style="text-decoration:none;border-radius:999px;white-space:nowrap;" aria-label="Về Thành Phố">◀ Thành Phố</a>
+          ${opts.roomTitle ? `<span class="yw-room-pill">${escapeHtml(opts.roomTitle)}</span>` : ''}
+          <div class="progress-track" role="progressbar" aria-label="Tiến độ bài học" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(opts.progressPct)}">
+            <div class="progress-fill" data-focus-fill style="--p:${opts.progressPct / 100};background:${opts.accentVar};"></div>
+          </div>
+          <span data-focus-label style="font-size:13.5px;font-weight:800;color:var(--ink-muted);min-width:56px;text-align:right;white-space:nowrap;">
+            ${escapeHtml(opts.labelRight ?? `${Math.round(opts.progressPct)}%`)}
+          </span>
         </div>
-        <span data-focus-label style="font-size:14px;font-weight:700;color:var(--ink-muted);min-width:56px;text-align:right;">
-          ${escapeHtml(opts.labelRight ?? `${Math.round(opts.progressPct)}%`)}
-        </span>
+        <div class="focus-body" data-focus-body></div>
       </div>
-      <div class="focus-body" data-focus-body></div>
     </div>
   `;
 
